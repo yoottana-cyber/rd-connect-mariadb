@@ -3,7 +3,7 @@
 const t=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const read=p=>fs.readFileSync(path.resolve(__dirname,'..',p),'utf8');
 const html=read('public/index.html'),js=read('public/app.js'),server=read('src/server.cjs');
-const names=['reference-ui.css','smart-school-ui.css','mobile-app.css','login.css','portal-mobile.css','rd-design-system.css'];
+const names=['app.css','thai-date-picker.css','theme.css','reference-ui.css','charts.css','login.css','smart-school-ui.css','period-center.css','mobile-app.css','teacher-daily-work.css','late-gate.css','admin-settings.css','student-statistics.css','portal-mobile.css','student-affairs.css','score-recording.css','teacher-score-monitor.css','school-settings.css','rd-design-system.css'];
 t('restores all five authentic original RD CONNECT presentation styles in correct load order',()=>{
  const positions=names.map(x=>{
   const expected='./rd-original-'+x;
@@ -25,6 +25,13 @@ t('copies legacy school visual patterns, not a generic replacement template',()=
  for(const q of ['.rd-mobile-bar','.rd-mobile-sheet','.rd-mobile-primary'])a.ok(mobile.includes(q));
  const portal=read('public/rd-original-portal-mobile.css');
  for(const q of ['.rd-portal-mobile','.rd-portal-hero','.rd-portal-bottom','.rd-portal-quick'])a.ok(portal.includes(q));
+});
+t('staff attendance uses original Student cards and colored status pill actions',()=>{
+ for(const q of ['attendance-list','student-name','student-sub','daily-student-badge','data-student-row','aria-pressed','data-status','all-present'])a.ok(js.includes(q),q);
+ a.match(js,/querySelectorAll\('\[data-student-row\]'\)/);
+ a.match(js,/data\.selected/);
+ a.match(js,/\/api\/attendance\/daily/);
+ a.match(js,/\/api\/attendance\/period/);
 });
 t('auth screen uses original role-selection and crest with no fake school image',()=>{
  for(const x of ['login-choice-layout','login-choice-grid','login-choice-card',"['staff'","['student'",
