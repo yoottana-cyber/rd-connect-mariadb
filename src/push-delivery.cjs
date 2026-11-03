@@ -66,15 +66,16 @@ async function pushOverview(db,u){
  const device=await one(db,'SELECT COUNT(*) AS total FROM push_subscriptions WHERE active=1');
  return {window_days:7,queue:counts.map(x=>({...x,total:Number(x.total)})),receipts:receipts.map(x=>({...x,total:Number(x.total)})),active_devices:Number(device?.total||0)};
 }
-async function dispatchClaim(p,allowedIds){
+async function dispatchClaim(p,allowedIds,options={}){
+ if(options.eventKey!==undefined&&options.eventKey!=='test_push')throw C.err(400,'invalid_test_event_filter');
  if(!Array.isArray(allowedIds)||allowedIds.length<1||allowedIds.length>10)throw C.err(400,'test_recipient_allowlist_required');
  const ids=allowedIds.map(C.id);
  return tx(p,async db=>{
   const n=await one(db,`SELECT n.id,n.recipient_id,n.event_key,n.title,n.body,n.url,n.state
- FROM notification_outbox n WHERE n.recipient_id IN (${ids.map(()=>'?').join(',')}) AND (n.state='queued' OR
+ FROM notification_outbox n WHERE n.recipient_id IN (${ids.map(()=>'?').join(',')}) AND ${options.eventKey?'n.event_key=? AND ':''}(n.state='queued' OR
  (n.state='processing' AND EXISTS(SELECT 1 FROM push_delivery_receipts r
  WHERE r.outbox_id=n.id AND r.state IN ('pending','retry') AND r.next_attempt_at<=UTC_TIMESTAMP())))
- ORDER BY CASE WHEN n.state='processing' THEN 0 ELSE 1 END,n.id LIMIT 1 FOR UPDATE`,ids);
+ ORDER BY CASE WHEN n.state='processing' THEN 0 ELSE 1 END,n.id LIMIT 1 FOR UPDATE`,options.eventKey?[...ids,options.eventKey]:ids);
   if(!n)return null;
   if(n.state==='queued'){
    const eligible=await rows(db,`SELECT s.id FROM push_subscriptions s JOIN accounts a ON a.id=s.account_id AND a.active=1
