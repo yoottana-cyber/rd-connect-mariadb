@@ -101,4 +101,14 @@ async function portalLinkByKey(p,u,input){
   return {ok:true,student_id:s.id};
  });
 }
-module.exports={filterText,positive,roster,advisorOverview,attendanceOverview,accountStatus,portalLinks,portalLinkByKey};
+async function studentStatistics(db,u){
+ S.admin(u);
+ const items=await rows(db,`SELECT c.id,c.label,c.grade,c.room,COUNT(s.id) AS students
+  FROM classrooms c LEFT JOIN students s ON s.classroom_id=c.id AND s.active=1
+  WHERE c.active=1 GROUP BY c.id,c.label,c.grade,c.room ORDER BY c.grade,c.room`);
+ const normalized=items.map(x=>({id:x.id,label:x.label,grade:Number(x.grade),
+  room:Number(x.room),students:Number(x.students)}));
+ return {items:normalized,total:normalized.reduce((sum,x)=>sum+x.students,0),classrooms:normalized.length,
+  empty:normalized.filter(x=>x.students===0).length};
+}
+module.exports={filterText,positive,roster,advisorOverview,attendanceOverview,studentStatistics,accountStatus,portalLinks,portalLinkByKey};

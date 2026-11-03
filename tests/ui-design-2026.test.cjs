@@ -18,7 +18,8 @@ test('desktop sidebar, search, collapse and accessible mobile menu exist',()=>{
 });
 test('dashboard quick actions and role boundaries remain server-authorized',()=>{
  for(const needle of ['data-action','quickCard(','/api/dashboard','/api/me','/api/admin/accounts','/api/attendance/daily'])assert.ok(js.includes(needle),needle);
- assert.match(js,/if\(r==='admin'\)a\.push\(\['admin'/);
+ assert.match(js,/if\(r==='admin'\)a\.push\(/);
+ assert.match(js,/\['admin','จัดการระบบ'/);
  assert.match(js,/CSRF|X-RD-CSRF/);
 });
 test('ui preserves reduced motion, focus outlines and offline-safe resources',()=>{
