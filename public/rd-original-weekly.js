@@ -19,7 +19,7 @@
     const end=Number(t.period_end)||n,span=Math.max(1,Math.min(11-n,end-n+1));
     const saved=statuses.get(String(t.id)+'|'+date);
     const kind=Number(saved?.absent)>0?'absent':Number(saved?.recorded)>0?'done':'pending';
-    const delta=Math.round((Date.parse(state.date+'T00:00:00Z')-Date.parse(date+'T00:00:00Z'))/86400000);
+    const delta=Math.round((Date.parse((state.todayForPeriod||state.date)+'T00:00:00Z')-Date.parse(date+'T00:00:00Z'))/86400000);
     const allowed=delta>=0&&delta<=14;
     cells+='<td colspan="'+span+'" class="period-occupied">'+
      '<button type="button" class="period-slot '+kind+'" data-period-slot="'+esc(t.id)+':'+date+'" '+
