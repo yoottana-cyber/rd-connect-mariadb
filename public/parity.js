@@ -54,13 +54,64 @@ async function advisors(ctx){const [{items:rooms},{items:accounts}]=await Promis
  const form=`<form data-form="p:advisors" class="parity-advisor-form"><input type="hidden" name="classroom_id" value="${esc(ps.adviceRoom)}"><div class="parity-toolbar">${controls}<label class="field">ค้นหาชื่อครู<input data-p-input="advisor-search" placeholder="ค้นหาชื่อครูหรือ Username" autocomplete="off"></label></div><p class="hint">เลือกครูที่ปรึกษา 1–4 คนต่อห้อง • ติ๊กได้หลายคน • เลือก 0 คนเพื่อยกเลิกการมอบหมาย</p><div class="parity-advisor-grid">${items}</div><button type="submit" class="btn">บันทึกครูที่ปรึกษาห้องนี้</button></form>`;
  return section('ครูที่ปรึกษาทั้ง 48 ห้อง',listing)+section('มอบหมายครูที่ปรึกษาแบบค้นหาชื่อ',form);
 }
-async function portals(ctx){const {items:accounts}=await ctx.API('/api/admin/accounts');const portals=accounts.filter(x=>['student','guardian'].includes(x.role));const hits=portals.filter(x=>(!['student','guardian'].includes(ps.portalRole)||x.role===ps.portalRole)&&`${x.username} ${x.display_name}`.toLocaleLowerCase('th-TH').includes(ps.portalSearch.toLocaleLowerCase('th-TH')));
- let linked='';if(ps.linkStudent){const x=await ctx.API('/api/admin/portal-links?student_no='+encodeURIComponent(ps.linkStudent));linked=x.student?`<p>นักเรียน: <strong>${esc(x.student.full_name)}</strong> (${esc(x.student.student_no)})</p>`+table(['Username','ชื่อ','บทบาท','สถานะ'],x.links.map(a=>`<tr><td>${esc(a.username)}</td><td>${esc(a.display_name)}</td><td>${esc(roleNames[a.role])}</td><td>${a.active?'ใช้งาน':'ระงับ'}</td></tr>`).join('')):`<p class="hint">ไม่พบเลขประจำตัวนักเรียนนี้</p>`;}
- return section(ps.portalRole==='student'?'จัดการบัญชีนักเรียน':ps.portalRole==='guardian'?'จัดการบัญชีผู้ปกครอง':ps.portalRole==='links'?'ความสัมพันธ์นักเรียนและผู้ปกครอง':'บัญชีนักเรียนและผู้ปกครอง',`<div class="parity-toolbar"><label class="field">ค้นหาบัญชี<input data-p-input="portal-search" placeholder="ค้นหาบัญชีหรือชื่อ" value="${esc(ps.portalSearch)}"></label><span class="hint">ทั้งหมด ${portals.length} บัญชี • แสดง ${Math.min(60,hits.length)} รายการแรก</span></div>`+
- table(['Username','ชื่อ','ประเภท','สถานะ','จัดการ'],hits.slice(0,60).map(x=>`<tr><td>${esc(x.username)}</td><td>${esc(x.display_name)}</td><td>${esc(roleNames[x.role])}</td><td>${x.active?'ใช้งาน':'ระงับ'}</td><td>${btn(x.active?'ระงับ':'เปิดใช้',`p:user-status:${x.id}:${x.active?0:1}`,x.active?'danger':'ghost')}</td></tr>`).join('')))+
- section('เพิ่มบัญชี Portal',sForm('account',formInput('username','Username')+formInput('display_name','ชื่อ-สกุล')+`<label class="field">ประเภท${dropdown('role',[['student','นักเรียน'],['guardian','ผู้ปกครอง']],'student')}</label>`+formInput('password','รหัสผ่านที่ปลอดภัย','','password')+`<label class="check-row full"><input type="checkbox" name="update"> อัปเดตบัญชีที่มีอยู่แล้ว</label>`))+
- section('เชื่อม / ถอนสิทธิ์ดูนักเรียน',`<form data-form="p:portal-links" class="form-grid narrow">${formInput('student_no','เลขประจำตัวนักเรียน')+formInput('account_username','Username ของบัญชีนักเรียน/ผู้ปกครอง')+`<label class="field">บทบาท${dropdown('role',[['student','นักเรียน'],['guardian','ผู้ปกครอง']],'guardian')}</label>`+`<label class="field">ดำเนินการ${dropdown('operation',[['link','เชื่อมบัญชี'],['unlink','ถอนสิทธิ์']], 'link')}</label>`}<button class="btn full" type="submit">บันทึกความสัมพันธ์</button></form>`+
- `<form data-form="p:portal-lookup" class="parity-toolbar">${formInput('student_no','ตรวจสอบผู้ปกครองของนักเรียน','เลขประจำตัว','text',`value="${esc(ps.linkStudent)}"`)}<button class="btn ghost" type="submit">ตรวจสอบ</button></form>${linked}`);
+async function portals(ctx){
+ const {items:accounts}=await ctx.API('/api/admin/accounts');
+ const role=ps.portalRole,all=role==='all',linksOnly=role==='links';
+ const portals=accounts.filter(x=>['student','guardian'].includes(x.role));
+ const hits=portals.filter(x=>(!['student','guardian'].includes(role)||x.role===role)&&
+  (x.username+' '+x.display_name).toLocaleLowerCase('th-TH').includes(ps.portalSearch.toLocaleLowerCase('th-TH')));
+ const parts=[];
+ if(!linksOnly){
+  const label=role==='student'?'บัญชีนักเรียน':role==='guardian'?'บัญชีผู้ปกครอง':'บัญชีนักเรียนและผู้ปกครอง';
+  const page=role==='student'?'🎒':role==='guardian'?'👪':'👥';
+  parts.push('<section class="rd-settings-panel rd-original-portal-roster">'+
+   '<header class="rd-settings-panel-head"><span class="rd-settings-panel-symbol">'+page+'</span>'+
+   '<div><h3>จัดการ'+label+'</h3><p>ค้นหาบัญชีผู้ใช้และเลือกแสดงรายการได้สะดวก</p></div></header>'+
+   '<div class="parity-toolbar"><label class="field">ค้นหาบัญชีหรือชื่อ'+
+   '<input data-p-input="portal-search" type="search" placeholder="ค้นหาชื่อหรือ Username" value="'+esc(ps.portalSearch)+'"></label>'+
+   '<span class="rd-settings-counter">ทั้งหมด '+hits.length+' จาก '+portals.length+' บัญชี</span></div>'+
+   table(['Username','ชื่อ-สกุล','ประเภท','สถานะ','จัดการ'],hits.slice(0,60).map(x=>
+    '<tr><td>'+esc(x.username)+'</td><td><strong>'+esc(x.display_name)+'</strong></td>'+
+    '<td>'+esc(roleNames[x.role])+'</td><td>'+ (x.active?'ใช้งาน':'ระงับ')+'</td>'+
+    '<td>'+btn(x.active?'ระงับ':'เปิดใช้','p:user-status:'+x.id+':'+(x.active?0:1),x.active?'danger':'ghost')+
+    '</td></tr>').join(''))+
+   '<p class="muted">แสดงรายการสูงสุด 60 บัญชีในหน้าปัจจุบัน</p></section>');
+  const roleInput=['student','guardian'].includes(role)?
+   '<input type="hidden" name="role" value="'+role+'">':
+   '<label class="field">ประเภท'+dropdown('role',[['student','นักเรียน'],['guardian','ผู้ปกครอง']],'student')+'</label>';
+  parts.push('<section class="rd-settings-panel rd-original-portal-form">'+
+   '<header class="rd-settings-panel-head"><span class="rd-settings-panel-symbol">➕</span>'+
+   '<div><h3>เพิ่ม / อัปเดต'+label+'</h3><p>ชื่อบัญชีและรหัสผ่านใช้เฉพาะระบบ LAB</p></div></header>'+
+   sForm('account',formInput('username','Username')+formInput('display_name','ชื่อ-สกุล')+
+    roleInput+formInput('password','รหัสผ่าน','','password')+
+    '<label class="check-row full"><input type="checkbox" name="update"> อัปเดตบัญชีที่มีอยู่แล้ว</label>')+
+   '</section>');
+ }
+ if(all||linksOnly){
+  let linked='';
+  if(ps.linkStudent){
+   const x=await ctx.API('/api/admin/portal-links?student_no='+encodeURIComponent(ps.linkStudent));
+   linked=x.student?'<p>นักเรียน: <strong>'+esc(x.student.full_name)+'</strong> ('+esc(x.student.student_no)+')</p>'+
+    table(['Username','ชื่อ','บทบาท','สถานะ'],x.links.map(a=>
+     '<tr><td>'+esc(a.username)+'</td><td>'+esc(a.display_name)+'</td><td>'+esc(roleNames[a.role])+
+     '</td><td>'+(a.active?'ใช้งาน':'ระงับ')+'</td></tr>').join('')):'<p class="hint">ไม่พบเลขประจำตัวนักเรียนนี้</p>';
+  }
+  const linkForm='<form data-form="p:portal-links" class="form-grid narrow">'+
+   formInput('student_no','เลขประจำตัวนักเรียน')+
+   formInput('account_username','Username ของบัญชีนักเรียน/ผู้ปกครอง')+
+   '<label class="field">บทบาท'+dropdown('role',[['student','นักเรียน'],['guardian','ผู้ปกครอง']],'guardian')+'</label>'+
+   '<label class="field">ดำเนินการ'+dropdown('operation',[['link','เชื่อมบัญชี'],['unlink','ถอนสิทธิ์']], 'link')+'</label>'+
+   '<button class="btn full" type="submit">บันทึกความสัมพันธ์</button></form>';
+  const lookup='<form data-form="p:portal-lookup" class="parity-toolbar">'+
+   formInput('student_no','ตรวจสอบผู้ปกครองของนักเรียน','เลขประจำตัว','text','value="'+esc(ps.linkStudent)+'"')+
+   '<button class="btn ghost" type="submit">ตรวจสอบ</button></form>';
+  parts.push('<section class="rd-settings-panel">'+
+   '<header class="rd-settings-panel-head"><span class="rd-settings-panel-symbol">🔗</span>'+
+   '<div><h3>ความสัมพันธ์นักเรียนและผู้ปกครอง</h3>'+
+   '<p>เชื่อมบัญชีด้วยเลขประจำตัวนักเรียนและ Username ตามสิทธิ์ที่อนุญาต</p></div></header>'+
+   linkForm+'<hr>'+lookup+linked+'</section>');
+ }
+ return '<div class="rd-original-portal-admin rd-settings-content">'+parts.join('')+'</div>';
 }
 async function importer(ctx){const progress=ps.importProgress;const controls=`<div class="buttons">${btn('ตัวอย่าง CSV รวมทุกอย่าง','p:csv-unified')}${[['accounts','บัญชี'],['students','นักเรียน'],['links','เชื่อมบัญชี'],['advisors','ครูที่ปรึกษา']].map(([id,label])=>btn('ตัวอย่าง CSV '+label,'csv-'+id)).join('')}</div>`;
  const form=`<form class="form-grid narrow" data-form="p:import"><label class="field">ประเภท${dropdown('type',[['unified','นักเรียน + บัญชีนักเรียน + ผู้ปกครอง (ไฟล์เดียว)'],['accounts','บัญชีผู้ใช้'],['students','นักเรียน'],['links','เชื่อมบัญชี'],['advisors','ครูที่ปรึกษาหลายห้อง']],'students')}</label><label class="field">เลือกไฟล์ CSV UTF-8<input name="file" type="file" accept=".csv,text/csv" required></label><label class="check-row full"><input type="checkbox" name="update"> อัปเดตข้อมูลเดิม (แนะนำเมื่อต้องนำเข้าซ้ำ)</label><button type="submit" class="btn full">ตรวจสอบและนำเข้า</button></form>`;
