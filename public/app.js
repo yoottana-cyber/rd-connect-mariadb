@@ -388,8 +388,10 @@ async function adminPage(){
   portalStudentAccounts:'portals',portalGuardianAccounts:'portals',portalGuardianLinks:'portals',
   schoolSettings:'settings'};
  const portal={portalStudentAccounts:'student',portalGuardianAccounts:'guardian',portalGuardianLinks:'links'};
- window.RDParity.selectTab(tabs[state.page]||'accounts');
- window.RDParity.selectPortalRole(portal[state.page]||'all');
+ if(state.page!=='admin'){
+  window.RDParity.selectTab(tabs[state.page]||'accounts');
+  window.RDParity.selectPortalRole(portal[state.page]||'all');
+ }
  return window.RDParity.adminPage(parityCtx());
 }
 async function lateGate(){
