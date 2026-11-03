@@ -2,7 +2,7 @@
 // Clean-room RD CONNECT Node.js + MariaDB, independent of legacy Worker/SQLite.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs'),A=require('./admin.cjs'),O=require('./operations.cjs');
-const V=require('./advisor-center.cjs'),R=require('./staff-duties.cjs'),M=require('./attendance-monitor.cjs'),Push=require('./push-delivery.cjs'),PushLab=require('./push-test-lab.cjs'),PushAuto=require('./push-auto-pilot.cjs'),PushImmediate=require('./push-immediate.cjs');
+const V=require('./advisor-center.cjs'),R=require('./staff-duties.cjs'),M=require('./attendance-monitor.cjs'),Week=require('./weekly-timetable.cjs'),Push=require('./push-delivery.cjs'),PushLab=require('./push-test-lab.cjs'),PushAuto=require('./push-auto-pilot.cjs'),PushImmediate=require('./push-immediate.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 function config(env=process.env){
@@ -60,6 +60,7 @@ async function api(req,uri,p,res,cfg){
  if(uri.pathname==='/api/affairs/non-attendance-days'&&req.method==='POST')return M.setDayoff(p,u,await reqBody(req));
  if(uri.pathname==='/api/classrooms'&&req.method==='GET')return {items:await S.rooms(db,u)};
  if(uri.pathname==='/api/students'&&req.method==='GET')return {items:await S.students(db,u,uri.searchParams.get('classroom_id'))};
+ if(uri.pathname==='/api/timetable/week-status'&&req.method==='GET')return Week.summary(db,u,uri.searchParams.get('start')||C.bkkNow().day);
  if(uri.pathname==='/api/timetable'&&req.method==='GET')return {items:await S.timetableList(db,u)};
  if(uri.pathname==='/api/timetable'&&req.method==='POST')return S.scheduleWrite(p,u,await reqBody(req));
  let m=uri.pathname.match(/^\/api\/timetable\/(\d+)\/(update|archive)$/);
