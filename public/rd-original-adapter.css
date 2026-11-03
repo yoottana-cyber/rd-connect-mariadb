@@ -129,3 +129,40 @@ button{cursor:pointer}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+/* Role-specific original mobile portal: preserve all current MariaDB history/forms. */
+.rd-portal-mobile .rd-portal-panel>.section{margin:0;background:var(--pm-surface);
+ color:var(--pm-ink);padding:19px;border:1px solid var(--pm-border);border-radius:19px;box-shadow:var(--pm-shadow)}
+.rd-portal-mobile .rd-portal-panel>.section h2{color:var(--pm-ink);font-size:17px;font-weight:800}
+.rd-portal-mobile .rd-portal-panel>.section .table-wrap{max-width:100%;overflow:auto}
+.rd-portal-mobile .rd-portal-panel>.section .btn{min-height:43px;background:#087f59;color:white;
+ border:1px solid #087f59;border-radius:12px;padding:10px 15px;font-weight:700}
+.rd-portal-mobile .rd-portal-panel>.section .btn.ghost{background:#f1f9f5;color:#136a4b;border-color:#cfe6d9}
+.rd-portal-mobile .rd-portal-panel>.section .btn.danger{background:#ba4052;border-color:#ba4052;color:#fff}
+.rd-portal-mobile .rd-portal-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rd-portal-mobile .rd-portal-bottom.rd-portal-bottom-student{grid-template-columns:repeat(5,minmax(0,1fr))}
+.rd-portal-mobile .rd-portal-bottom.rd-portal-bottom-guardian{grid-template-columns:repeat(4,minmax(0,1fr))}
+.rd-portal-mobile .rd-portal-bottom button{padding:7px 2px}
+.rd-portal-mobile .rd-portal-bottom button span:last-child{font-size:10px}
+.rd-portal-mobile .rd-mobile-sheet.mobile-sheet:not([hidden]){display:flex;position:fixed;
+ z-index:110;bottom:0;left:50%;right:auto;transform:translateX(-50%);
+ width:min(100%,980px);max-height:80dvh;overflow:auto;background:var(--pm-surface);
+ border:1px solid var(--pm-border);border-radius:24px 24px 0 0;
+ padding:20px 18px calc(26px + env(safe-area-inset-bottom));box-shadow:0 -9px 35px #0002;gap:14px}
+.rd-portal-mobile .rd-mobile-shade.mobile-shade:not([hidden]){display:block;position:fixed;inset:0;z-index:105;background:#092e2866}
+.rd-portal-mobile .rd-mobile-sheet .rd-mobile-sheet-heading{display:flex;align-items:center;justify-content:space-between}
+.rd-portal-mobile .rd-mobile-sheet .rd-mobile-sheet-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rd-portal-mobile .rd-mobile-sheet .rd-mobile-sheet-actions button{min-height:44px;border-radius:12px;
+ border:1px solid #cfe6da;color:#0f7051;background:#f2faf6}
+.rd-portal-mobile .rd-mobile-sheet .rd-mobile-sheet-actions button:last-child{color:#b63e52}
+[data-theme=dark] .rd-portal-mobile .rd-portal-panel>.section{background:var(--pm-surface);
+ color:var(--pm-ink);border-color:var(--pm-border)}
+[data-theme=dark] .rd-portal-mobile .rd-portal-panel>.section h2{color:var(--pm-ink)}
+@media(min-width:781px){
+ .rd-portal-mobile .rd-mobile-sheet.mobile-sheet:not([hidden]){display:flex!important}
+ .rd-portal-mobile .rd-mobile-shade.mobile-shade:not([hidden]){display:block!important}
+}
+@media(max-width:370px){
+ .rd-portal-mobile .rd-portal-bottom button span:last-child{font-size:9px}
+ .rd-portal-mobile .rd-portal-quick-grid{gap:8px}
+}
