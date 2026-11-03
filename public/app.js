@@ -65,8 +65,63 @@ function loginView(){
   '<p class="hint login-help">หากลืมรหัสผ่าน กรุณาติดต่อผู้ดูแลระบบโรงเรียน</p></div>'+
   '<footer class="login-footer">พัฒนาโดย ครูยุทธนา บุญจันทร์ • LAB MariaDB</footer></section></div>';
 }
-function navItems(){const r=state.me.role;const a=[['home','ภาพรวม','⌂']];if(['admin','teacher','affairs'].includes(r))a.push(['daily','เช็คชื่อรายวัน','✓'],['period','เช็คชื่อรายคาบ','▦'],['timetable','ตารางสอน','▤'],['behavior','คะแนนพฤติกรรม','★'],['merit','คะแนนความดี','✦'],['late','นักเรียนมาสาย','◷'],['report','รายงานเช็คชื่อ','▥'],['advisorReview','ติดตามหนีเรียนรายคาบ','◉']);if(['admin','affairs'].includes(r)||state.me.affairs_duty)a.push(['affairsMonitor','ติดตามเช็คชื่อ/แจ้งเตือน','♧']);if(['admin','affairs'].includes(r)||state.me.affairs_duty||state.me.head_grades?.length)a.push(['gradeHead','รายงานหัวหน้าระดับ','▥']);if(['student','guardian'].includes(r))a.push(['history','ประวัติของฉัน','▤']);if(r==='student')a.push(['lateSelf','สแกนลงชื่อมาสาย','◷']);if(r==='admin')a.push(['admin','จัดการระบบ','⚙']);a.push(['notify','แจ้งเตือน','♧']);return a}
-const descriptions={home:'ภาพรวมการดูแลช่วยเหลือนักเรียน',daily:'บันทึกสถานะการมาเรียนประจำวัน',period:'ตรวจสอบการเข้าเรียนตามคาบ',timetable:'จัดการตารางสอนและชั่วโมงเรียน',behavior:'บันทึกและติดตามคะแนนพฤติกรรม',merit:'บันทึกและติดตามคะแนนความดี',report:'ติดตามความครบถ้วนของการเช็คชื่อรายวัน',advisorReview:'ตรวจสอบรายคาบที่บันทึกขาดโดยไม่ได้ขาดรายวัน',gradeHead:'รายงานเฉพาะระดับชั้นที่ได้รับมอบหมาย',affairsMonitor:'ติดตามการเช็คชื่อรายวัน แจ้งเตือนครูที่ปรึกษา และตั้งเวลาตรวจ',late:'ตรวจสอบรายชื่อและ QR นักเรียนมาสาย',lateSelf:'ลงชื่อมาสายด้วยบัญชีของนักเรียน',history:'ประวัติการเข้าเรียนและการดูแลนักเรียน',admin:'จัดการบัญชี ครูที่ปรึกษา และข้อมูลโรงเรียน',notify:'รายการและการตั้งค่าการแจ้งเตือน'};
+function navItems(){
+ const u=state.me,r=u.role,a=[['home','ภาพรวม','⌂']];
+ if(['admin','teacher','affairs'].includes(r)){
+  a.push(['daily','เช็กชื่อรายวัน','📅'],['period','เช็กชื่อรายคาบ','✅'],
+   ['timetable','ตารางสอนของฉัน','📚'],['advisorReview','ศูนย์ครูที่ปรึกษา','🧑‍🏫'],
+   ['late','มาสาย','⏰']);
+  if(r==='admin'||r==='affairs'||u.affairs_duty)a.push(['lateGate','QR มาสาย','📷']);
+  a.push(['behavior','คะแนนพฤติกรรม','⚖️'],['scoreMonitor','ติดตามคะแนนพฤติกรรม','📊'],
+   ['merit','คะแนนความดี','⭐'],['alerts','ตรวจสอบขาด','🔎'],['report','รายงานเช็คชื่อ','📈']);
+  if(r==='admin'||r==='affairs'||u.affairs_duty)a.push(['adjustment','บันทึกการปรับพฤติกรรม','🌱'],
+   ['studentAffairs','ฝ่ายกิจการนักเรียน','🏫']);
+  if(r==='admin'||r==='affairs'||u.affairs_duty||u.head_grades?.length)
+   a.push(['gradeHead','รายงานหัวหน้าระดับ','📊']);
+ }
+ if(['student','guardian'].includes(r))a.push(['history','ประวัติของฉัน','📘']);
+ if(r==='student')a.push(['lateSelf','สแกนลงชื่อมาสาย','📷']);
+ if(r==='admin'){
+  a.push(['studentStatistics','สถิติจำนวนนักเรียน','📊'],
+   ['adminStudents','จัดการนักเรียน','🎓'],
+   ['portalStudentAccounts','บัญชีนักเรียน','🎒'],
+   ['portalGuardianAccounts','บัญชีผู้ปกครอง','👥'],
+   ['portalGuardianLinks','ความสัมพันธ์ผู้ปกครอง','🔗'],
+   ['admin','ครูและระบบ','⚙️'],
+   ['schoolSettings','ตั้งค่าระบบโรงเรียน','🏫'],
+   ['timetableAudit','ตรวจสอบตารางสอน','🔍']);
+ }
+ a.push(['notify','แจ้งเตือน','🔔']);
+ return a;
+}
+const descriptions={
+ home:'ภาพรวมการดูแลช่วยเหลือนักเรียน',
+ daily:'บันทึกสถานะการมาเรียนประจำวันโดยครูที่ปรึกษา',
+ period:'ตรวจสอบการเข้าเรียนรายคาบและสถานะเช็คชื่อรายวัน',
+ timetable:'จัดการตารางสอนรายสัปดาห์ของผู้สอน',
+ advisorReview:'ติดตามรายการไม่เข้าคาบของนักเรียนในความดูแล',
+ alerts:'ตรวจสอบข้อมูลขาดรายคาบก่อนสรุปเหตุการณ์',
+ late:'ข้อมูลนักเรียนมาสายตามวันที่เลือก',
+ lateGate:'จุดสแกน QR ลงชื่อมาสายของนักเรียน',
+ behavior:'บันทึกคะแนนพฤติกรรมตามเกณฑ์โรงเรียน',
+ scoreMonitor:'ติดตามคะแนนความดี ความผิด และคงเหลือแบบอ่านอย่างเดียว',
+ adjustment:'บันทึกคะแนนการปรับพฤติกรรม',
+ merit:'บันทึกคะแนนความดีแยกจากคะแนนพฤติกรรม',
+ report:'ติดตามความครบถ้วนของการเช็คชื่อรายวัน',
+ studentAffairs:'ดูแลกิจการนักเรียนและติดตามเช็คชื่อทั้งโรงเรียน',
+ gradeHead:'รายงานเฉพาะระดับชั้นที่ได้รับมอบหมาย',
+ history:'ประวัติการเข้าเรียนและพฤติกรรม',
+ lateSelf:'ลงชื่อมาสายด้วยบัญชีของนักเรียน',
+ studentStatistics:'ตรวจนับจำนวนผู้เรียนรายห้องและระดับชั้น',
+ adminStudents:'จัดการข้อมูลทะเบียนนักเรียน',
+ portalStudentAccounts:'จัดการบัญชีผู้เรียน',
+ portalGuardianAccounts:'จัดการบัญชีผู้ปกครอง',
+ portalGuardianLinks:'กำหนดความเชื่อมโยงนักเรียนกับผู้ปกครอง',
+ admin:'ครูและบุคลากร งานที่ปรึกษา และระบบ',
+ schoolSettings:'ตั้งค่าข้อมูลโรงเรียนและปีการศึกษา',
+ timetableAudit:'ตรวจสอบคาบซ้อนของครูและห้องเรียน',
+ notify:'รับและจัดการการแจ้งเตือน'
+};
 const navButton=(x,where)=>{
  const active=state.page===x[0];
  if(where==='sidebar')return '<button type="button" class="rd-sidebar-link side-link '+(active?'active':'')+
@@ -116,9 +171,9 @@ function shell(body){
  const crest='https://www.ratsada.ac.th/images/symbol.png';
  const groups=[
   ['ภาพรวม',['home'],'◈'],
-  ['การเช็กชื่อและติดตาม',['daily','period','timetable','advisorReview','late','lateSelf','report'],'◷'],
-  ['ดูแลและส่งเสริม',['behavior','merit','history','affairsMonitor','gradeHead'],'✦'],
-  ['งานบริหารระบบ',['admin','notify'],'▦']
+  ['การเช็กชื่อและติดตาม',['daily','period','timetable','advisorReview','late','lateGate','alerts','lateSelf','report'],'◷'],
+  ['ดูแลและส่งเสริม',['behavior','scoreMonitor','adjustment','merit','history','studentAffairs','gradeHead'],'✦'],
+  ['งานบริหารระบบ',['studentStatistics','adminStudents','portalStudentAccounts','portalGuardianAccounts','portalGuardianLinks','admin','schoolSettings','timetableAudit','notify'],'▦']
  ].map(([title,ids,icon])=>({title,icon,items:nav.filter(x=>ids.includes(x[0]))})).filter(x=>x.items.length);
  const baseMenu=['home','daily','period',u.role==='admin'?'admin':'behavior'];
  if(['student','guardian'].includes(u.role))baseMenu.splice(0,baseMenu.length,...(u.role==='student'?['home','history','lateSelf','notify']:['home','history','notify']));
