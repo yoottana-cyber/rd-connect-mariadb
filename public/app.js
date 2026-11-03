@@ -376,7 +376,8 @@ async function action(k){
  if(k==='password'){const a=prompt('รหัสผ่านปัจจุบัน');if(a===null)return;const b=prompt('รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)');if(b===null)return;await API('/api/auth/change-password',{method:'POST',body:{current_password:a,new_password:b}});state.me=null;state.csrf=null;notify('เปลี่ยนรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบใหม่');return loginView()}
  if(k==='reload-dashboard'){state.date=dateNow();return home()}
  if(k==='reload'){state.date=document.getElementById('date')?.value||state.date;state.roomId=document.getElementById('room')?.value||state.roomId;state.timetableId=document.getElementById('lesson')?.value||state.timetableId;return render()}
- if(k==='all-present'){document.querySelectorAll('.status').forEach(x=>x.value='present');return}
+ if(k==='all-present'){document.querySelectorAll('.status').forEach(x=>{x.value='present';const group=x.closest('.pills');group?.querySelectorAll('[data-status-option]').forEach(b=>{const pressed=b.dataset.statusOption==='present';b.setAttribute('aria-pressed',String(pressed));b.classList.toggle(b.dataset.statusOption,pressed)})});updateAttendanceSummary();return}
+ if(k==='print-late-qr'){window.print();return}
  if(['save-daily','save-period'].includes(k)){const entries=[...document.querySelectorAll('[data-student]')].map(e=>({student_id:e.dataset.student,status:e.value})).filter(x=>x.status);if(!entries.length)throw Error('กรุณาเลือกสถานะก่อนบันทึก');const body=k==='save-daily'?{classroom_id:state.roomId,school_date:state.date,entries}:{timetable_id:state.timetableId,school_date:state.date,entries};await API(k==='save-daily'?'/api/attendance/daily':'/api/attendance/period',{method:'POST',body});notify('บันทึกการเช็คชื่อแล้ว');return render()}
  if(k.startsWith('archive-timetable:')){const id=k.split(':')[1];if(!confirm('ยกเลิกตารางสอนนี้?'))return;await API(`/api/timetable/${id}/archive`,{method:'POST',body:{}});notify('ยกเลิกตารางสอนแล้ว');return render()}
  if(k.startsWith('edit-timetable:')){const id=k.split(':')[1];const {items}=await API('/api/timetable');const x=items.find(a=>String(a.id)===id);if(!x)return;const f=document.querySelector('[data-form=timetable]');for(const [name,value] of Object.entries(x)){const el=f.elements.namedItem(name);if(el)el.value=value}f.elements.namedItem('id').value=id;f.scrollIntoView({behavior:'smooth'});return}
@@ -392,9 +393,39 @@ async function action(k){
  if(k.startsWith('push-disable:')){const id=k.split(':')[1];if(!confirm('ปิดรับ Push สำหรับอุปกรณ์นี้?'))return;await API('/api/push/devices/'+encodeURIComponent(id)+'/disable',{method:'POST',body:{}});notify('ปิดรับบนอุปกรณ์แล้ว');return notifications()}
  if(k==='enable-push'){if(!('serviceWorker'in navigator)||!('PushManager'in window))throw Error('อุปกรณ์ไม่รองรับ Push');const publicKey=(await API('/api/push/key')).key;if(!publicKey)throw Error('ยังไม่ได้ตั้งค่า VAPID บนเซิร์ฟเวอร์');const permission=await Notification.requestPermission();if(permission!=='granted')throw Error('ยังไม่ได้อนุญาตแจ้งเตือน');const reg=await navigator.serviceWorker.register(ROOT()+'sw.js',{scope:ROOT()});const key=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});await API('/api/push/subscribe',{method:'POST',body:sub.toJSON()});notify('ลงทะเบียนแจ้งเตือนแล้ว');return notifications()}
 }
-app.addEventListener('click',async e=>{const nav=e.target.closest('[data-page]');if(nav){state.page=nav.dataset.page;return render()}const b=e.target.closest('[data-action]');if(!b)return;try{await action(b.dataset.action)}catch(ex){notify(ex.message,true)}});
+function updateAttendanceSummary(){
+ const list=[...document.querySelectorAll('.rd-original-attendance-menu .status')].map(x=>({status:x.value}));
+ const summary=document.getElementById('counts');
+ if(summary&&window.RDOriginalMenus)summary.textContent=window.RDOriginalMenus.attendanceSummary(list,state.page==='period');
+ const notice=document.getElementById('attendanceDraftNotice');
+ if(notice)notice.textContent='มีการเลือกสถานะในหน้านี้ กรุณากด “ยืนยันและบันทึกทั้งห้อง” เพื่อจัดเก็บ';
+}
+app.addEventListener('click',async e=>{
+ const pick=e.target.closest('[data-attendance-pick]');
+ if(pick){
+  const [id,status]=pick.dataset.attendancePick.split(':');
+  const group=pick.closest('.pills'),select=group?.querySelector('select.status');
+  if(select&&String(select.dataset.student)===id){
+   select.value=status;
+   group.querySelectorAll('[data-status-option]').forEach(b=>{
+    const selected=b.dataset.statusOption===status;
+    b.setAttribute('aria-pressed',String(selected));
+    b.classList.toggle(b.dataset.statusOption,selected);
+   });
+   updateAttendanceSummary();
+  }
+  return;
+ }
+ const nav=e.target.closest('[data-page]');if(nav){state.page=nav.dataset.page;return render()}const b=e.target.closest('[data-action]');if(!b)return;try{await action(b.dataset.action)}catch(ex){notify(ex.message,true)}});
 app.addEventListener('change',async e=>{if(e.target.dataset.pChange){try{await window.RDParity.change(parityCtx(),e.target)}catch(ex){notify(ex.message,true)}return}if(e.target.name==='category'){const v={minor:2,moderate:1,serious:0,very_serious:0}[e.target.value];const t=e.target.closest('form')?.elements.namedItem('warnings_free');if(t)t.value=v}const key=e.target.dataset.pref;if(key){try{await API('/api/notification-preferences',{method:'POST',body:{event_key:key,enabled:e.target.checked}});notify('บันทึกการตั้งค่าแล้ว')}catch(x){notify(x.message,true)}}});
-app.addEventListener('input',e=>{if(e.target.dataset.pInput)return window.RDParity.input(parityCtx(),e.target);if(!e.target.matches('[data-nav-search]'))return;const term=e.target.value.toLocaleLowerCase('th-TH').trim();app.querySelectorAll('.nav-group').forEach(group=>{let count=0;group.querySelectorAll('button[data-page]').forEach(button=>{const match=button.textContent.toLocaleLowerCase('th-TH').includes(term);button.hidden=!match;if(match)count++});group.hidden=count===0})});
+app.addEventListener('input',e=>{
+ if(e.target.matches('[data-student-search]')){
+  const query=e.target.value.toLocaleLowerCase('th-TH').trim();
+  const select=e.target.closest('form')?.querySelector('[data-student-select]');
+  if(select){let count=0;for(const option of [...select.options].slice(1)){const hit=!query||option.dataset.search?.includes(query);option.hidden=!hit;if(hit)count++}if(query&&count===1){const found=[...select.options].find(x=>x.hidden===false&&x.value);if(found)select.value=found.value}}
+  return;
+ }
+ if(e.target.dataset.pInput)return window.RDParity.input(parityCtx(),e.target);if(!e.target.matches('[data-nav-search]'))return;const term=e.target.value.toLocaleLowerCase('th-TH').trim();app.querySelectorAll('.nav-group').forEach(group=>{let count=0;group.querySelectorAll('button[data-page]').forEach(button=>{const match=button.textContent.toLocaleLowerCase('th-TH').includes(term);button.hidden=!match;if(match)count++});group.hidden=count===0})});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!app.querySelector('.mobile-sheet')?.hidden){const sheet=app.querySelector('.mobile-sheet'),shade=app.querySelector('.mobile-shade');if(sheet)sheet.hidden=true;if(shade)shade.hidden=true;app.querySelector('.mobile-more')?.focus()}});
 app.addEventListener('submit',async e=>{const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();const b=f.querySelector('[type=submit],button.btn');if(b)b.disabled=true;try{await submit(f)}catch(ex){notify(ex.message,true)}finally{if(b)b.disabled=false}});
 (async()=>{try{await initHome()}catch{loginView()}})();
