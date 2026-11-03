@@ -50,27 +50,28 @@ async function run(env=process.env,deps={}){
  const pool=(deps.pool||D.pool)(env);
  let conn,locked=false;
  try{
-  const schema=await S.verify(pool);
+  const schema=await (deps.verify||S.verify)(pool);
   if(!schema.phase2d_migration||schema.tables!==26||schema.fks!==38)throw Error('phase2e_schema_mismatch');
   conn=await pool.getConnection();
   const lock=await D.one(conn,'SELECT GET_LOCK(?,0) AS acquired',[LOCK_NAME]);
   if(Number(lock?.acquired)!==1)return {...report,status:'BUSY_ANOTHER_DISPATCHER'};
   locked=true;
+  const dispatcher=deps.dispatcher||P;
   for(let index=0;index<MAX_JOBS;index++){
-   const job=await P.dispatchClaim(pool,ids,{scope:'phase2e_auto_pilot'});
+   const job=await dispatcher.dispatchClaim(pool,ids,{scope:'phase2e_auto_pilot'});
    if(!job)break;
    report.jobs++;
    if(job.skipped){report.skipped++;continue}
-   const due=await P.dueReceipts(pool,job);
+   const due=await dispatcher.dueReceipts(pool,job);
    for(const device of due){
-    const status=await P.dispatchOne(pool,job,device,webpush,{strictAuto:true});
+    const status=await dispatcher.dispatchOne(pool,job,device,webpush,{strictAuto:true});
     if(status==='accepted')report.service_accepted++;
     else if(status==='retry')report.retry++;
     else if(status==='invalid')report.invalid++;
     else if(status==='failed')report.failed++;
     else report.skipped++;
    }
-   await P.finalize(pool,job.id);
+   await dispatcher.finalize(pool,job.id);
   }
   return {...report,status:'DONE',recipient_count:ids.length};
  }finally{
