@@ -22,7 +22,7 @@ t('the schoolwide student statistics API is admin restricted and shows accurate 
   {id:1,label:'ม.1/1',grade:1,room:1,students:35},
   {id:2,label:'ม.1/2',grade:1,room:2,students:0},
   {id:3,label:'ม.2/1',grade:2,room:1,students:32}
- ]]};
+ ]]}};
  const stats=await O.studentStatistics(db,{role:'admin',id:1});
  a.equal(stats.total,67);a.equal(stats.empty,1);a.equal(stats.classrooms,3);
  a.deepEqual(stats.items.map(x=>x.students),[35,0,32]);
