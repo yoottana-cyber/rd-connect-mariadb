@@ -19,6 +19,10 @@ jobs:
       - run: node --check src/operations.cjs
       - run: node --check public/app.js
       - run: node --check public/parity.js
+      - run: node --check src/push-delivery.cjs
+      - run: node --check scripts/push-dispatch.cjs
+      - run: node --check scripts/phase2d-migrate.cjs
+      - run: node --check public/sw.js
       - run: node --check public/school-operations.js
       - run: node --check src/staff-duties.cjs
       - run: node --check src/attendance-monitor.cjs
