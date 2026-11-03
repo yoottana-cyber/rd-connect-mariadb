@@ -3,7 +3,7 @@
    No legacy D1 endpoints, credentials, data migration or browser storage of student data. */
 (() => {
 let searchTimer;
-const ps={tab:'accounts',accountSearch:'',accountSize:60,rosterSearch:'',rosterRoom:'',rosterPage:1,rosterPageSize:40,adviceRoom:'',adviceSearch:'',linkStudent:'',portalSearch:'',importProgress:null,reportDate:null};
+const ps={tab:'accounts',accountSearch:'',accountSize:60,rosterSearch:'',rosterRoom:'',rosterPage:1,rosterPageSize:40,adviceRoom:'',adviceSearch:'',linkStudent:'',portalSearch:'',portalType:'all',importProgress:null,reportDate:null};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const roleNames={teacher:'ครู',affairs:'ฝ่ายกิจการนักเรียน',student:'นักเรียน',guardian:'ผู้ปกครอง'};
 const tabs=[['accounts','ครูและบุคลากร'],['students','ทะเบียนนักเรียน'],['advisors','ครูที่ปรึกษา'],['portals','นักเรียน/ผู้ปกครอง'],['import','นำเข้าข้อมูล'],['rules','เกณฑ์พฤติกรรม'],['settings','ตั้งค่าโรงเรียน']];
@@ -40,9 +40,9 @@ async function advisors(ctx){const [{items:rooms},{items:accounts}]=await Promis
  const form=`<form data-form="p:advisors" class="parity-advisor-form"><input type="hidden" name="classroom_id" value="${esc(ps.adviceRoom)}"><div class="parity-toolbar">${controls}<label class="field">ค้นหาชื่อครู<input data-p-input="advisor-search" placeholder="ค้นหาชื่อครูหรือ Username" autocomplete="off"></label></div><p class="hint">เลือกครูที่ปรึกษา 1–4 คนต่อห้อง • ติ๊กได้หลายคน • เลือก 0 คนเพื่อยกเลิกการมอบหมาย</p><div class="parity-advisor-grid">${items}</div><button type="submit" class="btn">บันทึกครูที่ปรึกษาห้องนี้</button></form>`;
  return section('ครูที่ปรึกษาทั้ง 48 ห้อง',listing)+section('มอบหมายครูที่ปรึกษาแบบค้นหาชื่อ',form);
 }
-async function portals(ctx){const {items:accounts}=await ctx.API('/api/admin/accounts');const portals=accounts.filter(x=>['student','guardian'].includes(x.role));const hits=portals.filter(x=>`${x.username} ${x.display_name}`.toLocaleLowerCase('th-TH').includes(ps.portalSearch.toLocaleLowerCase('th-TH')));
+async function portals(ctx){const {items:accounts}=await ctx.API('/api/admin/accounts');const portals=accounts.filter(x=>['student','guardian'].includes(x.role) && (!['student','guardian'].includes(ps.portalType)||x.role===ps.portalType));const hits=portals.filter(x=>`${x.username} ${x.display_name}`.toLocaleLowerCase('th-TH').includes(ps.portalSearch.toLocaleLowerCase('th-TH')));
  let linked='';if(ps.linkStudent){const x=await ctx.API('/api/admin/portal-links?student_no='+encodeURIComponent(ps.linkStudent));linked=x.student?`<p>นักเรียน: <strong>${esc(x.student.full_name)}</strong> (${esc(x.student.student_no)})</p>`+table(['Username','ชื่อ','บทบาท','สถานะ'],x.links.map(a=>`<tr><td>${esc(a.username)}</td><td>${esc(a.display_name)}</td><td>${esc(roleNames[a.role])}</td><td>${a.active?'ใช้งาน':'ระงับ'}</td></tr>`).join('')):`<p class="hint">ไม่พบเลขประจำตัวนักเรียนนี้</p>`;}
- return section('บัญชีนักเรียนและผู้ปกครอง',`<div class="parity-toolbar"><label class="field">ค้นหาบัญชี<input data-p-input="portal-search" placeholder="ค้นหาบัญชีหรือชื่อ" value="${esc(ps.portalSearch)}"></label><span class="hint">ทั้งหมด ${portals.length} บัญชี • แสดง ${Math.min(60,hits.length)} รายการแรก</span></div>`+
+ return section(ps.portalType==='student'?'บัญชีนักเรียน':ps.portalType==='guardian'?'บัญชีผู้ปกครอง':ps.portalType==='links'?'ความสัมพันธ์นักเรียนและผู้ปกครอง':'บัญชีนักเรียนและผู้ปกครอง',`<div class="parity-toolbar"><label class="field">ค้นหาบัญชี<input data-p-input="portal-search" placeholder="ค้นหาบัญชีหรือชื่อ" value="${esc(ps.portalSearch)}"></label><span class="hint">ทั้งหมด ${portals.length} บัญชี • แสดง ${Math.min(60,hits.length)} รายการแรก</span></div>`+
  table(['Username','ชื่อ','ประเภท','สถานะ','จัดการ'],hits.slice(0,60).map(x=>`<tr><td>${esc(x.username)}</td><td>${esc(x.display_name)}</td><td>${esc(roleNames[x.role])}</td><td>${x.active?'ใช้งาน':'ระงับ'}</td><td>${btn(x.active?'ระงับ':'เปิดใช้',`p:user-status:${x.id}:${x.active?0:1}`,x.active?'danger':'ghost')}</td></tr>`).join('')))+
  section('เพิ่มบัญชี Portal',sForm('account',formInput('username','Username')+formInput('display_name','ชื่อ-สกุล')+`<label class="field">ประเภท${dropdown('role',[['student','นักเรียน'],['guardian','ผู้ปกครอง']],'student')}</label>`+formInput('password','รหัสผ่านที่ปลอดภัย','','password')+`<label class="check-row full"><input type="checkbox" name="update"> อัปเดตบัญชีที่มีอยู่แล้ว</label>`))+
  section('เชื่อม / ถอนสิทธิ์ดูนักเรียน',`<form data-form="p:portal-links" class="form-grid narrow">${formInput('student_no','เลขประจำตัวนักเรียน')+formInput('account_username','Username ของบัญชีนักเรียน/ผู้ปกครอง')+`<label class="field">บทบาท${dropdown('role',[['student','นักเรียน'],['guardian','ผู้ปกครอง']],'guardian')}</label>`+`<label class="field">ดำเนินการ${dropdown('operation',[['link','เชื่อมบัญชี'],['unlink','ถอนสิทธิ์']], 'link')}</label>`}<button class="btn full" type="submit">บันทึกความสัมพันธ์</button></form>`+
@@ -58,7 +58,7 @@ async function rules(ctx){const {items}=await ctx.API('/api/behavior/rules');ret
 }
 async function settings(ctx){const {items}=await ctx.API('/api/admin/settings');return section('การตั้งค่าโรงเรียน',table(['รหัสการตั้งค่า','ค่า'],items.map(x=>`<tr><td>${esc(x.setting_key)}</td><td>${esc(x.setting_value)}</td></tr>`).join('')))+section('บันทึกการตั้งค่า',sForm('settings',`<label class="field">รายการ${dropdown('key',[['school_name','ชื่อโรงเรียน'],['school_year','ปีการศึกษา'],['school_term','ภาคเรียน'],['school_director','ผู้อำนวยการ']], 'school_name')}</label>`+formInput('value','ค่า','กรอกข้อความที่ต้องการ')));
 }
-async function adminPage(ctx){if(ctx.state.me?.role!=='admin')throw Error('forbidden');let panel='';switch(ps.tab){case 'accounts':panel=await accounts(ctx);break;case 'students':panel=await students(ctx);break;case 'advisors':panel=await advisors(ctx);break;case 'portals':panel=await portals(ctx);break;case 'import':panel=await importer(ctx);break;case 'rules':panel=await rules(ctx);break;case 'settings':panel=await settings(ctx);break;default:ps.tab='accounts';panel=await accounts(ctx)}ctx.shell(header(ctx)+panel);}
+async function adminPage(ctx){if(ctx.state.me?.role!=='admin')throw Error('forbidden');let panel='';switch(ps.tab){case 'accounts':panel=await accounts(ctx);break;case 'students':panel=await students(ctx);break;case 'advisors':panel=await advisors(ctx);break;case 'portals':panel=await portals(ctx);break;case 'import':panel=await importer(ctx);break;case 'rules':panel=await rules(ctx);break;case 'settings':panel=await settings(ctx);break;default:ps.tab='accounts';panel=await accounts(ctx)}ctx.shell((ctx.state.page==='admin'?header(ctx):'')+panel);}
 async function report(ctx){if(!['admin','teacher','affairs'].includes(ctx.state.me.role))throw Error('forbidden');if(!ps.reportDate)ps.reportDate=ctx.state.date;
  const data=await ctx.API('/api/attendance/overview?date='+encodeURIComponent(ps.reportDate));const sums=data.items.reduce((a,x)=>{for(const k of ['total','checked','present','absent','leave','late'])a[k]+=x[k];return a},{total:0,checked:0,present:0,absent:0,leave:0,late:0});
  const bar=`<form data-form="p:report-filter" class="parity-toolbar"><label class="field">วันที่<input type="date" name="date" value="${esc(ps.reportDate)}"></label><button type="submit" class="btn">ดูรายงาน</button></form>`;
@@ -79,7 +79,7 @@ async function submit(ctx,f){const k=f.dataset.form.slice(2);const data=Object.f
  if(k==='portal-links'){await ctx.API('/api/admin/portal-links',{method:'POST',body:data});ps.linkStudent=data.student_no;ctx.notify('บันทึกความสัมพันธ์แล้ว');return ctx.render()}
  const endpoints={account:'/api/admin/accounts',student:'/api/admin/students',rule:'/api/behavior/rules',settings:'/api/admin/settings'};const target=endpoints[k];if(!target)throw Error('unknown_form');const body=k==='account'?{...data,update:Boolean(data.update)}:k==='student'?{...data,update:Boolean(data.update)}:k==='rule'?{...data,points:Number(data.points),warnings_free:Number(data.warnings_free)}:data;
  await ctx.API(target,{method:'POST',body});ctx.notify('บันทึกสำเร็จ');return ctx.render();}
-async function action(ctx,action){const a=action.split(':');const name=a[1];if(name==='tab'){ps.tab=a[2];return ctx.render()}
+async function action(ctx,action){const a=action.split(':');const name=a[1];if(name==='tab'){ps.tab=a[2];if(ps.tab==='portals')ps.portalType='all';return ctx.render()}
  if(name==='csv-unified'){
   const s='student_no,full_name,grade,room,roll_no,student_username,student_password,guardian_username,guardian_password,guardian_display_name\nTEST001,นักเรียนตัวอย่าง,1,1,1,teststudent01,ChangeMe123!,testguardian01,ChangeMe123!,ผู้ปกครองตัวอย่าง\n';
   const blob=new Blob(['\uFEFF'+s],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),el=document.createElement('a');el.href=url;el.download='rd-connect-unified-template.csv';el.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return;
@@ -101,5 +101,12 @@ function input(ctx,el){
  searchTimer=setTimeout(async()=>{try{await ctx.render();const match=document.querySelector(`[data-p-input="${name}"]`);if(match){match.focus();if(position!=null)match.setSelectionRange(position,position)}}catch(e){ctx.notify(e.message,true)}},280);
 }
 
-window.RDParity={adminPage,report,submit,action,change,input,tabs};
+function openTab(tab){
+ const portalViews={'portal-students':'student','portal-guardians':'guardian','portal-links':'links'};
+ if(Object.hasOwn(portalViews,tab)){ps.tab='portals';ps.portalType=portalViews[tab];return}
+ if(!tabs.some(([id])=>id===tab))throw Error('unknown_admin_tab');
+ ps.tab=tab;
+ if(tab==='portals')ps.portalType='all';
+}
+window.RDParity={adminPage,report,submit,action,change,input,tabs,openTab};
 })();
