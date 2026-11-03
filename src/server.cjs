@@ -2,7 +2,7 @@
 // Clean-room RD CONNECT Node.js + MariaDB, independent of legacy Worker/SQLite.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs'),A=require('./admin.cjs'),O=require('./operations.cjs');
-const V=require('./advisor-center.cjs');
+const V=require('./advisor-center.cjs'),R=require('./staff-duties.cjs'),M=require('./attendance-monitor.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 function config(env=process.env){
@@ -20,11 +20,11 @@ const baseHeaders=()=>({'Cache-Control':'no-store','X-Content-Type-Options':'nos
 const normalized=(url,mount)=>{const u=new URL(url,'https://internal.invalid');if(!u.pathname.startsWith('/')||u.pathname.includes('\\')||/%2f|%5c|%00|%2e/i.test(u.pathname)||u.pathname.split('/').some(x=>x==='..'||x==='.')||u.username||u.password)throw C.err(400,'invalid_path');if(mount==='/')return u;const p=u.pathname===mount?'/':u.pathname.startsWith(mount+'/')?u.pathname.slice(mount.length):null;if(p===null)throw C.err(404,'not_found');return new URL(p+u.search,'https://internal.invalid')};
 async function staticFile(req,res,uri,cfg){
  if(!['GET','HEAD'].includes(req.method))return answer(res,405,{ok:false,error:'method_not_allowed'});
- const names={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/style.css':'style.css','/font.css':'font.css','/parity.js':'parity.js','/advisor-center.js':'advisor-center.js','/manifest.webmanifest':'manifest.webmanifest','/sw.js':'sw.js','/brand.png':'brand.png'};
+ const names={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/style.css':'style.css','/font.css':'font.css','/parity.js':'parity.js','/advisor-center.js':'advisor-center.js','/school-operations.js':'school-operations.js','/manifest.webmanifest':'manifest.webmanifest','/sw.js':'sw.js','/brand.png':'brand.png'};
  const name=names[uri.pathname];if(!name)return answer(res,404,{ok:false,error:'not_found'});
  const filename=path.join(ROOT,name);const data=fs.readFileSync(filename);res.writeHead(200,{...baseHeaders(),'Content-Type':MIMES[path.extname(filename)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);
 }
-async function activeAccount(db,req){const raw=cookie(req);if(!raw||!/^[0-9a-f]{64}$/.test(raw))throw C.err(401,'login_required');const current=await D.one(db,`SELECT a.id,a.username,a.display_name,a.role,s.csrf_hash FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP() AND a.active=1`,[C.sha(raw)]);if(!current)throw C.err(401,'session_expired');return current}
+async function activeAccount(db,req){const raw=cookie(req);if(!raw||!/^[0-9a-f]{64}$/.test(raw))throw C.err(401,'login_required');const current=await D.one(db,`SELECT a.id,a.username,a.display_name,a.role,s.csrf_hash FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP() AND a.active=1`,[C.sha(raw)]);if(!current)throw C.err(401,'session_expired');return {...current,...await R.ownDuties(db,current)}}
 async function signIn(p,req,res,cfg,body){
  const uname=String(body.username||'').trim().toLowerCase();if(!/^[a-z0-9._-]{3,80}$/.test(uname)||typeof body.password!=='string'||body.password.length>128)throw C.err(400,'invalid_login');
  const db=await p.getConnection();try{
@@ -37,7 +37,7 @@ async function signIn(p,req,res,cfg,body){
  await db.execute('DELETE FROM login_attempts WHERE username=?',[uname]);const raw=C.token(),csrf=crypto.createHmac('sha256',cfg.env.RD_APP_SECRET).update(raw).digest('hex');const remember=body.remember===true;const duration=remember?30*86400:8*3600;
  await db.execute('INSERT INTO sessions(token_hash,account_id,csrf_hash,expires_at) VALUES(?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL ? SECOND))',[C.sha(raw),a.id,C.sha(csrf),duration]);
  res.setHeader('Set-Cookie',`rd_session=${raw}; HttpOnly; Secure; SameSite=Lax; Path=${cookiePath(cfg)}; Max-Age=${duration}`);
- return {ok:true,account:{id:a.id,username:a.username,display_name:a.display_name,role:a.role},csrf};
+ return {ok:true,account:{id:a.id,username:a.username,display_name:a.display_name,role:a.role,...await R.ownDuties(db,a)},csrf};
  }finally{db.release()}}
 function csrf(req,u){const provided=req.headers['x-rd-csrf'];if(typeof provided!=='string'||!(/^[0-9a-f]{64}$/.test(provided))||C.sha(provided)!==u.csrf_hash)throw C.err(403,'csrf_required')}
 async function api(req,uri,p,res,cfg){
@@ -45,12 +45,19 @@ async function api(req,uri,p,res,cfg){
  if(uri.pathname==='/api/auth/login'&&req.method==='POST')return signIn(p,req,res,cfg,await reqBody(req));
  const db=await p.getConnection();try{
  const u=await activeAccount(db,req);if(req.method==='POST')csrf(req,u);
- if(uri.pathname==='/api/me'&&req.method==='GET')return {ok:true,account:{id:u.id,username:u.username,display_name:u.display_name,role:u.role},csrf:crypto.createHmac('sha256',cfg.env.RD_APP_SECRET).update(cookie(req)).digest('hex')};
+ if(uri.pathname==='/api/me'&&req.method==='GET')return {ok:true,account:{id:u.id,username:u.username,display_name:u.display_name,role:u.role,affairs_duty:u.affairs_duty,head_grades:u.head_grades},csrf:crypto.createHmac('sha256',cfg.env.RD_APP_SECRET).update(cookie(req)).digest('hex')};
  if(uri.pathname==='/api/auth/logout'&&req.method==='POST'){await db.execute('DELETE FROM sessions WHERE token_hash=?',[C.sha(cookie(req))]);res.setHeader('Set-Cookie',`rd_session=; HttpOnly; Secure; SameSite=Lax; Path=${cookiePath(cfg)}; Max-Age=0`);return {ok:true}}
  if(uri.pathname==='/api/auth/change-password'&&req.method==='POST'){const b=await reqBody(req);if(typeof b.new_password!=='string'||b.new_password.length<8||b.new_password.length>128)throw C.err(400,'password_minimum_8');const a=await D.one(db,'SELECT password_salt,password_hash FROM accounts WHERE id=?',[u.id]);if(!C.verifyPassword(b.current_password,a.password_salt,a.password_hash))throw C.err(403,'incorrect_password');const h=C.freshPassword(b.new_password);await db.execute('UPDATE accounts SET password_salt=?,password_hash=? WHERE id=?',[h.salt,h.hash,u.id]);await db.execute('DELETE FROM sessions WHERE account_id=?',[u.id]);res.setHeader('Set-Cookie',`rd_session=; HttpOnly; Secure; SameSite=Lax; Path=${cookiePath(cfg)}; Max-Age=0`);return {ok:true}}
  if(uri.pathname==='/api/dashboard'&&req.method==='GET')return S.dashboard(db,u);
  if(uri.pathname==='/api/attendance/overview'&&req.method==='GET')return O.attendanceOverview(db,u,uri.searchParams.get('date'));
  if(uri.pathname==='/api/advisor/period-cases'&&req.method==='GET')return V.periodCases(db,u,Object.fromEntries(uri.searchParams));
+ if(uri.pathname==='/api/grade-head/attendance'&&req.method==='GET')return R.gradeReport(db,u,Object.fromEntries(uri.searchParams));
+ if(uri.pathname==='/api/affairs/attendance-monitor'&&req.method==='GET')return M.roomSummary(db,u,Object.fromEntries(uri.searchParams));
+ if(uri.pathname==='/api/affairs/attendance-remind'&&req.method==='POST')return M.manualReminder(p,u,await reqBody(req));
+ if(uri.pathname==='/api/affairs/reminder-settings'&&req.method==='GET')return M.settings(db,u);
+ if(uri.pathname==='/api/affairs/reminder-settings'&&req.method==='POST')return M.putSettings(p,u,await reqBody(req));
+ if(uri.pathname==='/api/affairs/non-attendance-days'&&req.method==='GET')return M.dayoffs(db,u);
+ if(uri.pathname==='/api/affairs/non-attendance-days'&&req.method==='POST')return M.setDayoff(p,u,await reqBody(req));
  if(uri.pathname==='/api/classrooms'&&req.method==='GET')return {items:await S.rooms(db,u)};
  if(uri.pathname==='/api/students'&&req.method==='GET')return {items:await S.students(db,u,uri.searchParams.get('classroom_id'))};
  if(uri.pathname==='/api/timetable'&&req.method==='GET')return {items:await S.timetableList(db,u)};
@@ -72,6 +79,9 @@ async function api(req,uri,p,res,cfg){
  m=uri.pathname.match(/^\/api\/students\/(\d+)\/records$/);if(m&&req.method==='GET')return S.records(db,u,m[1]);
  if(uri.pathname==='/api/admin/accounts'&&req.method==='GET')return {items:await A.accounts(db,u)};
  if(uri.pathname==='/api/admin/roster'&&req.method==='GET')return O.roster(db,u,Object.fromEntries(uri.searchParams));
+ if(uri.pathname==='/api/admin/staff-duties'&&req.method==='GET')return R.inventory(db,u);
+ if(uri.pathname==='/api/admin/staff-duties/affairs'&&req.method==='POST')return R.grantAffairs(p,u,await reqBody(req));
+ if(uri.pathname==='/api/admin/staff-duties/grade-head'&&req.method==='POST')return R.assignHead(p,u,await reqBody(req));
  if(uri.pathname==='/api/admin/advisor-overview'&&req.method==='GET')return O.advisorOverview(db,u);
  if(uri.pathname==='/api/admin/portal-links'&&req.method==='GET')return O.portalLinks(db,u,uri.searchParams.get('student_no'));
  if(uri.pathname==='/api/admin/accounts'&&req.method==='POST')return A.accountWrite(p,u,await reqBody(req));
@@ -86,7 +96,7 @@ async function api(req,uri,p,res,cfg){
  if(m&&req.method==='GET')return {items:await S.advisers(db,u,m[1])};
  if(m&&req.method==='POST')return S.setAdvisors(p,u,m[1],(await reqBody(req)).teacher_ids);
  if(uri.pathname==='/api/admin/settings'&&req.method==='GET'){S.admin(u);return {items:await D.rows(db,"SELECT setting_key,setting_value FROM app_settings WHERE setting_key<>'schema_sha256'")}}
- if(uri.pathname==='/api/admin/settings'&&req.method==='POST'){S.admin(u);const b=await reqBody(req);if(!/^school_[a-z0-9_]{1,40}$/.test(b.key||''))throw C.err(400,'invalid_setting');await db.execute('INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',[b.key,C.saneString(b.value,400)]);return {ok:true}}
+ if(uri.pathname==='/api/admin/settings'&&req.method==='POST'){S.admin(u);const b=await reqBody(req);if(!/^school_[a-z0-9_]{1,40}$/.test(b.key||'')||/^school_reminder_/.test(b.key))throw C.err(400,'invalid_setting');await db.execute('INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',[b.key,C.saneString(b.value,400)]);return {ok:true}}
  if(uri.pathname==='/api/push/key'&&req.method==='GET')return {key:cfg.env.RD_VAPID_PUBLIC||null};
  if(uri.pathname==='/api/push/subscribe'&&req.method==='POST'){
   const b=await reqBody(req);if(typeof b.endpoint!=='string'||!b.endpoint.startsWith('https://')||b.endpoint.length>2000||typeof b.keys?.p256dh!=='string'||typeof b.keys?.auth!=='string'||b.keys.p256dh.length>256||b.keys.auth.length>256)throw C.err(400,'invalid_subscription');
@@ -94,7 +104,7 @@ async function api(req,uri,p,res,cfg){
  }
  if(uri.pathname==='/api/push/unsubscribe'&&req.method==='POST'){const b=await reqBody(req);if(typeof b.endpoint!=='string')throw C.err(400,'invalid_subscription');await db.execute('UPDATE push_subscriptions SET active=0 WHERE account_id=? AND endpoint_hash=?',[u.id,C.sha(b.endpoint)]);return {ok:true}}
  if(uri.pathname==='/api/notification-preferences'&&req.method==='GET')return {items:await D.rows(db,'SELECT event_key,enabled FROM notification_preferences WHERE account_id=?',[u.id])};
- if(uri.pathname==='/api/notification-preferences'&&req.method==='POST'){const b=await reqBody(req);if(!['attendance_daily','truancy','late','behavior','score'].includes(b.event_key)||typeof b.enabled!=='boolean')throw C.err(400,'invalid_notification_preference');await db.execute('INSERT INTO notification_preferences(account_id,event_key,enabled) VALUES(?,?,?) ON DUPLICATE KEY UPDATE enabled=VALUES(enabled)',[u.id,b.event_key,b.enabled?1:0]);return {ok:true}}
+ if(uri.pathname==='/api/notification-preferences'&&req.method==='POST'){const b=await reqBody(req);if(!['attendance_daily','attendance_reminder','truancy','late','behavior','score'].includes(b.event_key)||typeof b.enabled!=='boolean')throw C.err(400,'invalid_notification_preference');await db.execute('INSERT INTO notification_preferences(account_id,event_key,enabled) VALUES(?,?,?) ON DUPLICATE KEY UPDATE enabled=VALUES(enabled)',[u.id,b.event_key,b.enabled?1:0]);return {ok:true}}
  if(uri.pathname==='/api/notifications'&&req.method==='GET')return {items:await D.rows(db,'SELECT id,event_key,title,body,created_at,state FROM notification_outbox WHERE recipient_id=? ORDER BY id DESC LIMIT 50',[u.id])};
  throw C.err(404,'unknown_api');
  }finally{db.release()}}
@@ -111,6 +121,10 @@ async function start(env=process.env){const cfg=config(env);const p=D.pool(env);
  const {SHA}=require('../scripts/schema.cjs');
  const state=await D.one(p,"SELECT setting_value FROM app_settings WHERE setting_key='schema_sha256'");
  if(state?.setting_value!==SHA)throw Error('schema_not_verified');
+ const state2=await D.one(p,"SELECT setting_value FROM app_settings WHERE setting_key='phase2_staff_monitor_v1'");
+ if(state2?.setting_value!=='complete')throw Error('phase2_migration_required');
+ const schema=await require('../scripts/schema.cjs').verify(p);
+ if(!schema.phase2_migration)throw Error('phase2_schema_not_verified');
  const room=await D.one(p,'SELECT COUNT(*) AS n FROM classrooms');
  if(Number(room?.n)!==48)throw Error('school_catalog_incomplete');
  const server=http.createServer((req,res)=>void handle(req,res,{p,cfg}));const port=Number(env.PORT||3000);if(!Number.isInteger(port)||port<1||port>65535)throw Error('invalid_port');server.listen(port,()=>console.log('RD CONNECT REBUILD LAB SERVER — NOT PRODUCTION RELEASE'));server.on('close',()=>void p.end());return server}catch(e){await p.end();throw e}}

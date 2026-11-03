@@ -1,6 +1,7 @@
 'use strict';
 const C=require('./core.cjs');
 const D=require('./database.cjs');
+const {isAffairs}=require('./staff-duties.cjs');
 const {tx,one,rows,log}=D;
 const deny=(roles,user)=>{if(!roles.includes(user?.role))throw C.err(403,'forbidden')};
 const staff=u=>deny(['admin','teacher','affairs'],u);
@@ -17,7 +18,7 @@ async function notifyStudent(db,studentId,key,title,body){
  for(const p of people)await insertOutbox(db,p.id,key,title,body);
 }
 async function rooms(db,u){
- if(['admin','affairs'].includes(u.role))return rows(db,'SELECT id,grade,room,label FROM classrooms WHERE active=1 ORDER BY grade,room');
+ if(isAffairs(u))return rows(db,'SELECT id,grade,room,label FROM classrooms WHERE active=1 ORDER BY grade,room');
  if(u.role==='teacher')return rows(db,`SELECT DISTINCT c.id,c.grade,c.room,c.label FROM classrooms c LEFT JOIN classroom_advisors a ON a.classroom_id=c.id AND a.teacher_id=? LEFT JOIN timetables t ON t.classroom_id=c.id AND t.teacher_id=? AND t.active=1 WHERE c.active=1 AND (a.teacher_id IS NOT NULL OR t.id IS NOT NULL) ORDER BY c.grade,c.room`,[u.id,u.id]);
  const studentIds=await visibleStudents(db,u);
  if(studentIds.length===0)return [];
@@ -31,7 +32,7 @@ async function visibleStudents(db,u){
 }
 async function studentAllowed(db,u,studentId){
  const sid=C.id(studentId);
- if(['admin','affairs'].includes(u.role))return true;
+ if(isAffairs(u))return true;
  if(['student','guardian'].includes(u.role))return (await visibleStudents(db,u)).includes(sid);
  if(u.role==='teacher'){
   const match=await one(db,`SELECT 1 AS ok FROM students s LEFT JOIN classroom_advisors a ON a.classroom_id=s.classroom_id AND a.teacher_id=? LEFT JOIN timetables t ON t.classroom_id=s.classroom_id AND t.teacher_id=? AND t.active=1 WHERE s.id=? AND (a.teacher_id IS NOT NULL OR t.id IS NOT NULL) LIMIT 1`,[u.id,u.id,sid]);return !!match;
@@ -42,7 +43,7 @@ async function teacherRoom(db,u,roomId,kind){
  const room=C.id(roomId);
  if(u.role==='admin')return true;
  if(!['teacher','affairs'].includes(u.role))throw C.err(403,'forbidden');
- if(u.role==='affairs'&&kind==='read')return true;
+ if(isAffairs(u)&&kind==='read')return true;
  const a=await one(db,'SELECT 1 AS ok FROM classroom_advisors WHERE classroom_id=? AND teacher_id=?',[room,u.id]);
  if(a)return true;
  if(kind==='read'){const t=await one(db,'SELECT 1 AS ok FROM timetables WHERE classroom_id=? AND teacher_id=? AND active=1',[room,u.id]);if(t)return true}
@@ -101,14 +102,14 @@ async function periodWrite(pool,u,data){staff(u);const tid=C.id(data.timetable_i
 })}
 async function scores(db,u,studentId){const sid=C.id(studentId);if(!await studentAllowed(db,u,sid))throw C.err(403,'forbidden');const [ledger,incidents,allSums]=await Promise.all([rows(db,'SELECT score_type,points,is_void,reason,created_at FROM score_entries WHERE student_id=? ORDER BY id DESC LIMIT 300',[sid]),rows(db,'SELECT id,reason,warning_number,points_applied,school_date,is_void,recorded_by,source FROM behavior_incidents WHERE student_id=? ORDER BY id DESC LIMIT 150',[sid]),rows(db,`SELECT score_type,SUM(points) AS n FROM score_entries WHERE student_id=? AND is_void=0 GROUP BY score_type`,[sid])]);const sums=Object.fromEntries(allSums.map(x=>[x.score_type,Number(x.n)]));return {totals:{merit:sums.merit||0,conduct:sums.conduct||0,adjustment:sums.adjustment||0,remaining:Math.max(0,(sums.conduct||0)-(sums.adjustment||0))},ledger,incidents}}
 async function addIncident(pool,u,data){staff(u);const sid=C.id(data.student_id),rid=C.id(data.rule_id),date=dateWindow(data.school_date);return tx(pool,async db=>{
- if(!await studentAllowed(db,u,sid))throw C.err(403,'forbidden');await one(db,'SELECT id FROM students WHERE id=? FOR UPDATE',[sid]);const rule=await one(db,'SELECT * FROM conduct_rules WHERE id=? AND active=1',[rid]);if(!rule)throw C.err(404,'rule_not_found');if(['serious','very_serious'].includes(rule.category)&&!['admin','affairs'].includes(u.role))throw C.err(403,'affairs_only');
+ if(!await studentAllowed(db,u,sid))throw C.err(403,'forbidden');await one(db,'SELECT id FROM students WHERE id=? FOR UPDATE',[sid]);const rule=await one(db,'SELECT * FROM conduct_rules WHERE id=? AND active=1',[rid]);if(!rule)throw C.err(404,'rule_not_found');if(['serious','very_serious'].includes(rule.category)&&!isAffairs(u))throw C.err(403,'affairs_only');
  const [count]=await db.execute('SELECT COUNT(*) AS n FROM behavior_incidents WHERE student_id=? AND rule_id=? AND is_void=0',[sid,rid]);const warn=Number(count[0].n)+1;const points=warn>Number(rule.warnings_free)?Number(rule.points):0;
  const [res]=await db.execute("INSERT INTO behavior_incidents(student_id,rule_id,recorded_by,reason,school_date,warning_number,points_applied) VALUES(?,?,?,?,?,?,?)",[sid,rid,u.id,C.saneString(data.reason||rule.title,255),date,warn,points]);if(points>0)await db.execute("INSERT INTO score_entries(student_id,actor_id,score_type,points,reason,incident_id) VALUES(?,?,'conduct',?,?,?)",[sid,u.id,points,rule.title,res.insertId]);await notifyStudent(db,sid,'behavior','แจ้งรายการพฤติกรรม',rule.title);await log(db,u.id,'incident_created','behavior_incidents',res.insertId);return {id:res.insertId,warning_number:warn,points_applied:points};
 })}
 async function scoreAdd(pool,u,data){staff(u);
  const sid=C.id(data.student_id),kind=data.score_type;
  if(!['merit','adjustment'].includes(kind))throw C.err(400,'invalid_score_type');
- if(kind==='adjustment'&&!['admin','affairs'].includes(u.role))throw C.err(403,'affairs_only_adjustment');
+ if(kind==='adjustment'&&!isAffairs(u))throw C.err(403,'affairs_only_adjustment');
  const points=Number(data.points);
  if(!Number.isSafeInteger(points)||points<1||points>100000)throw C.err(400,'invalid_points');
  return tx(pool,async db=>{
@@ -128,7 +129,7 @@ async function scoreAdd(pool,u,data){staff(u);
   return {id:r.insertId};
  })
 }
-async function voidIncident(pool,u,incidentId){staff(u);return tx(pool,async db=>{const item=await one(db,'SELECT * FROM behavior_incidents WHERE id=? FOR UPDATE',[C.id(incidentId)]);if(!item||item.is_void)throw C.err(404,'not_found');if(u.role!=='admin'&&u.role!=='affairs'&&String(item.recorded_by)!==String(u.id))throw C.err(403,'forbidden');if(item.source==='truancy'&&u.role!=='admin')throw C.err(403,'system_record');await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=?',[item.id]);await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=?',[item.id]);await log(db,u.id,'incident_voided','behavior_incidents',item.id);return {ok:true}})}
+async function voidIncident(pool,u,incidentId){staff(u);return tx(pool,async db=>{const item=await one(db,'SELECT * FROM behavior_incidents WHERE id=? FOR UPDATE',[C.id(incidentId)]);if(!item||item.is_void)throw C.err(404,'not_found');if(!isAffairs(u)&&String(item.recorded_by)!==String(u.id))throw C.err(403,'forbidden');if(item.source==='truancy'&&u.role!=='admin')throw C.err(403,'system_record');await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=?',[item.id]);await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=?',[item.id]);await log(db,u.id,'incident_voided','behavior_incidents',item.id);return {ok:true}})}
 async function lateSelf(pool,u){deny(['student'],u);const now=C.bkkNow();if(now.mins<480)throw C.err(400,'late_gate_not_open');return tx(pool,async db=>{
  const link=await one(db,'SELECT student_id FROM student_account_links WHERE account_id=?',[u.id]);if(!link)throw C.err(403,'student_account_missing');const sid=link.student_id;
  const existing=await one(db,'SELECT id FROM late_records WHERE student_id=? AND school_date=? FOR UPDATE',[sid,now.day]);if(existing)throw C.err(409,'late_already_recorded');
@@ -137,7 +138,7 @@ async function lateSelf(pool,u){deny(['student'],u);const now=C.bkkNow();if(now.
  const advisors=await rows(db,'SELECT a.teacher_id FROM classroom_advisors a JOIN students s ON s.classroom_id=a.classroom_id WHERE s.id=?',[sid]);for(const a of advisors)await insertOutbox(db,a.teacher_id,'late','นักเรียนมาสาย',`มีนักเรียนลงชื่อมาสายวันที่ ${now.day}`);
  await log(db,u.id,'late_self_check','students',sid);return {ok:true,school_date:now.day};
 })}
-async function lateQueue(db,u,date){staff(u);const day=C.ymd(date);if(u.role==='admin'||u.role==='affairs')return rows(db,`SELECT l.student_id,s.full_name,c.label AS classroom_label,l.arrived_at FROM late_records l JOIN students s ON s.id=l.student_id JOIN classrooms c ON c.id=s.classroom_id WHERE l.school_date=? AND l.state='approved' ORDER BY l.arrived_at DESC`,[day]);return rows(db,`SELECT l.student_id,s.full_name,c.label AS classroom_label,l.arrived_at FROM late_records l JOIN students s ON s.id=l.student_id JOIN classrooms c ON c.id=s.classroom_id JOIN classroom_advisors a ON a.classroom_id=c.id AND a.teacher_id=? WHERE l.school_date=? AND l.state='approved' ORDER BY l.arrived_at DESC`,[u.id,day]);}
+async function lateQueue(db,u,date){staff(u);const day=C.ymd(date);if(isAffairs(u))return rows(db,`SELECT l.student_id,s.full_name,c.label AS classroom_label,l.arrived_at FROM late_records l JOIN students s ON s.id=l.student_id JOIN classrooms c ON c.id=s.classroom_id WHERE l.school_date=? AND l.state='approved' ORDER BY l.arrived_at DESC`,[day]);return rows(db,`SELECT l.student_id,s.full_name,c.label AS classroom_label,l.arrived_at FROM late_records l JOIN students s ON s.id=l.student_id JOIN classrooms c ON c.id=s.classroom_id JOIN classroom_advisors a ON a.classroom_id=c.id AND a.teacher_id=? WHERE l.school_date=? AND l.state='approved' ORDER BY l.arrived_at DESC`,[u.id,day]);}
 async function records(db,u,sid){const studentId=C.id(sid);if(!await studentAllowed(db,u,studentId))throw C.err(403,'forbidden');const student=await one(db,'SELECT id,student_no,full_name,classroom_id FROM students WHERE id=? AND active=1',[studentId]);if(!student)throw C.err(404,'student_not_found');const [daily,period,late,score]=await Promise.all([rows(db,'SELECT school_date,status FROM daily_attendance WHERE student_id=? ORDER BY school_date DESC LIMIT 120',[studentId]),rows(db,`SELECT p.school_date,p.status,t.subject,t.period_start FROM period_attendance p JOIN timetables t ON t.id=p.timetable_id WHERE p.student_id=? ORDER BY p.school_date DESC LIMIT 120`,[studentId]),rows(db,'SELECT school_date,arrived_at,state FROM late_records WHERE student_id=? ORDER BY school_date DESC LIMIT 60',[studentId]),scores(db,u,studentId)]);return {student,daily,period,late,score};}
 async function dashboard(db,u){
  if(['student','guardian'].includes(u.role))return {students:await visibleStudents(db,u)};

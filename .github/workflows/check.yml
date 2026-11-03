@@ -19,3 +19,7 @@ jobs:
       - run: node --check src/operations.cjs
       - run: node --check public/app.js
       - run: node --check public/parity.js
+      - run: node --check public/school-operations.js
+      - run: node --check src/staff-duties.cjs
+      - run: node --check src/attendance-monitor.cjs
+      - run: node --check scripts/phase2-migrate.cjs
