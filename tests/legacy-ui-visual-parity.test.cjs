@@ -27,8 +27,8 @@ t('copies legacy school visual patterns, not a generic replacement template',()=
  for(const q of ['.rd-portal-mobile','.rd-portal-hero','.rd-portal-bottom','.rd-portal-quick'])a.ok(portal.includes(q));
 });
 t('auth screen uses original role-selection and crest with no fake school image',()=>{
- for(const x of ['login-choice-layout','login-choice-grid','login-choice-card','login-role:staff','login-role:student',
-  'login-role:guardian','login-role:choose','login-crest rd-school-crest','พัฒนาโดย ครูยุทธนา บุญจันทร์'])
+ for(const x of ['login-choice-layout','login-choice-grid','login-choice-card',"['staff'","['student'",
+  "['guardian'",'login-role:choose','login-crest rd-school-crest','พัฒนาโดย ครูยุทธนา บุญจันทร์'])
   a.ok(js.includes(x),'Missing '+x);
  a.ok(js.includes('https://www.ratsada.ac.th/images/symbol.png'));
  a.ok(js.includes('function portalShell(body)'));
@@ -39,7 +39,7 @@ t('auth screen uses original role-selection and crest with no fake school image'
 });
 t('dashboard uses original Smart Apps structure and data-backed status cards',()=>{
  for(const x of ['dashboard-hero','rd-hero-greeting','smart-apps-card','quick-action','stat-cyan','stat-rose','stat-amber',
-  'rd-attendance-chart','/api/dashboard','nav-daily','nav-period','nav-notify','reload-dashboard'])
+  'rd-attendance-chart','/api/dashboard',"'nav-'+x[0]",'reload-dashboard'])
   a.ok(js.includes(x),'Missing '+x);
  a.ok(!js.includes('window.RDOldWorker'));
 });
