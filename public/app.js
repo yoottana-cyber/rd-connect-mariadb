@@ -79,7 +79,39 @@ const navButton=(x,where)=>{
   '<span class="rd-mobile-icon mobile-icon" aria-hidden="true">'+x[2]+'</span>'+
   '<span class="rd-mobile-label mobile-label">'+H(x[1])+'</span></button>';
 };
+function portalShell(body){
+ // Original RD CONNECT student/guardian layout; API calls remain MariaDB.
+ const u=state.me,role=u.role,nav=navItems();
+ const crest='https://www.ratsada.ac.th/images/symbol.png';
+ const label=role==='guardian'?'ผู้ปกครอง':'นักเรียน';
+ const active=id=>state.page===id?'active':'';
+ app.innerHTML='<div class="rd-portal-mobile" data-role="'+role+'">'+
+  '<header class="rd-portal-bar"><div class="rd-portal-school">'+
+   '<img class="rd-school-crest" src="'+crest+'" alt="ตราโรงเรียนรัษฎา" width="45" height="45">'+
+   '<div><strong>RD CONNECT</strong><small>โรงเรียนรัษฎา</small></div></div>'+
+   '<span class="rd-portal-role">'+label+'</span></header>'+
+  '<main class="rd-portal-content" id="portalMain" tabindex="-1">'+
+   '<div class="rd-portal-panel">'+(state.page==='home'?'':('<header class="rd-portal-page-title"><span class="rd-portal-kicker">RD CONNECT</span>'+
+    '<h1>'+H(nav.find(x=>x[0]===state.page)?.[1]||'ข้อมูลของฉัน')+'</h1>'+
+    '<p>'+H(descriptions[state.page]||'ดูแลและติดตามการเรียน')+'</p></header>'))+
+   body+'</div></main>'+
+  '<nav class="rd-portal-bottom '+(role==='guardian'?'rd-portal-bottom-guardian':'rd-portal-bottom-student')+'" aria-label="เมนูหลัก">'+
+   nav.map(x=>'<button type="button" data-page="'+x[0]+'" class="'+active(x[0])+'" '+(active(x[0])?'aria-current="page"':'')+'>'+
+    '<span class="rd-portal-nav-icon" aria-hidden="true">'+x[2]+'</span><span>'+H(x[1])+'</span></button>').join('')+
+   '<button type="button" class="mobile-more" data-action="mobile-more" aria-label="เมนูบัญชี">'+
+    '<span class="rd-portal-nav-icon" aria-hidden="true">☷</span><span>บัญชี</span></button></nav>'+
+  '<div class="rd-mobile-shade mobile-shade" hidden data-action="mobile-close"></div>'+
+  '<section class="rd-mobile-sheet mobile-sheet" hidden role="dialog" aria-modal="true" aria-label="บัญชีผู้ใช้งาน">'+
+   '<div class="rd-mobile-sheet-heading sheet-header"><strong>บัญชี '+H(u.display_name)+'</strong>'+
+    '<button type="button" data-action="mobile-close" aria-label="ปิดเมนู">✕</button></div>'+
+   '<div class="rd-mobile-account sheet-user"><span class="rd-user-avatar avatar">'+H(String(u.display_name||'ค').charAt(0))+'</span>'+
+    '<div><strong>'+H(u.display_name)+'</strong><p>'+label+'</p></div></div>'+
+   '<div class="rd-mobile-sheet-actions sheet-actions"><button type="button" data-action="password">เปลี่ยนรหัสผ่าน</button>'+
+    '<button type="button" data-action="logout">ออกจากระบบ</button></div>'+
+   '<p class="rd-portal-help">RD CONNECT MariaDB • ระบบ LAB</p></section></div>';
+}
 function shell(body){
+ if(state.me?.role==='student'||state.me?.role==='guardian')return portalShell(body);
  const u=state.me,nav=navItems(),current=nav.find(x=>x[0]===state.page)||nav[0];
  const crest='https://www.ratsada.ac.th/images/symbol.png';
  const groups=[
