@@ -119,19 +119,18 @@ async function dispatchOne(db,job,receipt,push){
   await completeReceipt(db,receipt.id,'skipped',Number(receipt.attempts),'no_longer_authorized');
   return 'skipped';
  }
- try{
-  const response=await push.sendNotification({endpoint:receipt.endpoint,keys:{p256dh:receipt.p256dh,auth:receipt.auth}},
-    JSON.stringify({title:job.title,body:job.body,url:'./'}),{TTL:3600,timeout:8000});
-  const status=Number(response?.statusCode||201);
-  if(status<200||status>=300)throw {statusCode:status};
-  await completeReceipt(db,receipt.id,'accepted',attempts,null,status);
-  return 'accepted';
- }catch(error){
-  const c=classify(error,attempts);
-  await completeReceipt(db,receipt.id,c.state,attempts,c.error,c.http,c.wait);
-  if(c.state==='invalid')await db.execute('UPDATE push_subscriptions SET active=0 WHERE id=? AND account_id=?',[receipt.subscription_id,job.recipient_id]);
-  return c.state;
+ let response,sendError;
+ try{response=await push.sendNotification({endpoint:receipt.endpoint,keys:{p256dh:receipt.p256dh,auth:receipt.auth}},
+    JSON.stringify({title:job.title,body:job.body,url:'./'}),{TTL:3600,timeout:8000});}
+ catch(error){sendError=error}
+ if(!sendError){const status=Number(response?.statusCode||201);
+  if(status>=200&&status<300){await completeReceipt(db,receipt.id,'accepted',attempts,null,status);return 'accepted'}
+  sendError={statusCode:status};
  }
+ const c=classify(sendError,attempts);
+ await completeReceipt(db,receipt.id,c.state,attempts,c.error,c.http,c.wait);
+ if(c.state==='invalid')await db.execute('UPDATE push_subscriptions SET active=0 WHERE id=? AND account_id=?',[receipt.subscription_id,job.recipient_id]);
+ return c.state;
 }
 async function finalize(db,id){
  const counts=await one(db,`SELECT COALESCE(SUM(state IN ('pending','retry')),0) AS remaining,
