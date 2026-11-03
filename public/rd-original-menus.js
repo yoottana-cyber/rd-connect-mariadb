@@ -153,7 +153,7 @@
     esc(x.roll_no)+'. '+esc(x.full_name)+(x.student_no?' ('+esc(x.student_no)+')':'')+'</option>').join('')+
     '</select></label>';
  }
- function behavior(ctx,items,rules,meritOnly=false){
+ function behavior(ctx,items,rules,meritOnly=false,adjustmentOnly=false){
   const state=ctx.state,tableRows=items.map(x=>'<tr><td>'+esc(x.roll_no)+'</td>'+
    '<td><strong>'+esc(x.full_name)+'</strong></td><td>'+esc(x.merit)+'</td>'+
    '<td>'+esc(x.conduct)+'</td><td>'+esc(x.adjustment)+'</td>'+
@@ -161,7 +161,7 @@
    '<td>'+btn('ประวัติ','history:'+x.id,'secondary')+'</td></tr>').join('');
   const form='<form data-form="behavior" class="stack">'+
    '<div class="grid two">'+studentSelection(items)+
-   '<label class="field">ประเภท<select name="kind">'+(meritOnly?'<option value="merit">คะแนนความดี</option>':
+   '<label class="field">ประเภท<select name="kind">'+(meritOnly?'<option value="merit">คะแนนความดี</option>':adjustmentOnly?'<option value="adjustment">คะแนนปรับพฤติกรรม</option>':
     '<option value="incident">คะแนนพฤติกรรม</option>'+
     (['admin','affairs'].includes(state.me.role)||state.me.affairs_duty?'<option value="adjustment">คะแนนปรับพฤติกรรม</option>':''))+
    '</select></label>'+
@@ -171,7 +171,7 @@
    '<label class="field">วันที่<input type="date" name="school_date" value="'+esc(state.date)+'"></label>'+
    '<label class="field">เหตุผล<input name="reason" maxlength="300" placeholder="ระบุเหตุผล"></label></div>'+
    '<button type="submit" class="button full">บันทึก'+(meritOnly?'คะแนนความดี':'รายการพฤติกรรม')+'</button></form>';
-  ctx.shell('<section class="stack rd-original-menu-page"><div><h2>'+(meritOnly?'⭐ คะแนนความดี':'⚖️ คะแนนพฤติกรรม')+'</h2>'+
+  ctx.shell('<section class="stack rd-original-menu-page"><div><h2>'+(meritOnly?'⭐ คะแนนความดี':adjustmentOnly?'🌱 บันทึกการปรับพฤติกรรม':'⚖️ คะแนนพฤติกรรม')+'</h2>'+
    '<p class="muted">ระบบแยกความดี ความผิด และการปรับพฤติกรรม พร้อมดูประวัติรายคน</p></div>'+
    '<div class="card stack"><h3>นักเรียนในห้องเรียน</h3><div class="row"><label class="field">เลือกห้อง'+
    '<select id="room">'+filterRoom(state.rooms,state.roomId)+'</select></label>'+
@@ -179,7 +179,7 @@
    '<div class="table-wrap"><table class="table"><thead><tr><th>เลขที่</th><th>ชื่อ–สกุล</th><th>ความดี</th>'+
    '<th>ความผิด</th><th>ปรับพฤติกรรม</th><th>คงเหลือ</th><th>ประวัติ</th></tr></thead><tbody>'+
    (tableRows||'<tr><td colspan="7">ไม่มีนักเรียนในห้องที่เลือก</td></tr>')+'</tbody></table></div></div>'+
-   '<div class="card stack"><h3>บันทึก'+(meritOnly?'คะแนนความดี':'พฤติกรรมของนักเรียน')+'</h3>'+form+'</div></section>');
+   '<div class="card stack"><h3>บันทึก'+(meritOnly?'คะแนนความดี':adjustmentOnly?'การปรับพฤติกรรม':'พฤติกรรมของนักเรียน')+'</h3>'+form+'</div></section>');
  }
  function records(ctx,data,studentIds){
   const student=data.student,s=data.score?.totals||{},dateSelect=studentIds.length>1?
@@ -213,5 +213,114 @@
    '</section>';
   ctx.shell(body);
  }
- window.RDOriginalMenus={daily,period,timetable,late,behavior,records,dailyReference,attendanceRoster,attendanceSummary};
+
+ function scoreMonitor(ctx,items){
+  const state=ctx.state;
+  const sort=state.monitorSort||'remaining',dir=state.monitorAsc===true?1:-1;
+  const scored=items.map(x=>({...x,remaining:Math.max(0,Number(x.conduct)-Number(x.adjustment))}));
+  scored.sort((a,b)=>{const v=Number(a[sort]||0)-Number(b[sort]||0);return v*dir||Number(a.roll_no)-Number(b.roll_no)});
+  const table='<div class="table-wrap"><table class="table"><thead><tr><th>เลขที่</th><th>นักเรียน</th>'+
+   [['merit','ความดี'],['conduct','ความผิด'],['adjustment','ปรับพฤติกรรม'],['remaining','คงเหลือ']].map(([id,label])=>
+    '<th><button type="button" class="rd-original-table-sort" data-action="monitor-sort:'+id+'">'+label+
+    (sort===id?(dir===1?' ↑':' ↓'):' ↕')+'</button></th>').join('')+
+   '<th>ประวัติ</th></tr></thead><tbody>'+
+   scored.map(x=>'<tr><td>'+esc(x.roll_no)+'</td><td><strong>'+esc(x.full_name)+'</strong></td>'+
+    '<td>'+esc(x.merit)+'</td><td>'+esc(x.conduct)+'</td><td>'+esc(x.adjustment)+'</td>'+
+    '<td>'+esc(x.remaining)+'</td><td>'+btn('ดู','history:'+x.id,'secondary')+'</td></tr>').join('')+
+   '</tbody></table></div>';
+  const top='<section class="stack rd-original-menu-page rd-teacher-score-monitor">'+
+   '<div><h2>📊 ติดตามคะแนนพฤติกรรม</h2>'+
+   '<p class="muted">ตรวจสอบความดี ความผิด คะแนนปรับพฤติกรรม และยอดคงเหลือของนักเรียนแบบอ่านอย่างเดียว</p></div>'+
+   '<div class="card stack"><div class="row"><label class="field">ห้องเรียน<select id="room">'+
+   filterRoom(state.rooms,state.roomId)+'</select></label>'+btn('แสดงข้อมูล','reload','secondary')+'</div>'+
+   '<div class="rd-original-score-cards">'+[
+    ['นักเรียนในห้อง',scored.length,'👥'],
+    ['คะแนนความดีรวม',scored.reduce((a,x)=>a+Number(x.merit),0),'⭐'],
+    ['คะแนนความผิดรวม',scored.reduce((a,x)=>a+Number(x.conduct),0),'⚖️'],
+    ['คะแนนผิดคงเหลือรวม',scored.reduce((a,x)=>a+x.remaining,0),'📊']
+   ].map(([label,value,icon])=>'<div class="rd-original-score-card"><span>'+icon+'</span><small>'+label+'</small><strong>'+value+'</strong></div>').join('')+
+   '</div>'+table+'</div></section>';
+  ctx.shell(top);
+ }
+ function studentStatistics(ctx,items){
+  const sum=(name)=>items.reduce((total,x)=>total+Number(x[name]||0),0);
+  const total=sum('total'),empty=items.filter(x=>Number(x.total)===0);
+  const grade=ctx.state.statsGrade||'all';
+  const search=String(ctx.state.statsSearch||'').trim().toLocaleLowerCase('th-TH');
+  const filtered=items.filter(x=>(grade==='all'||String(x.grade)===String(grade))&&
+   (!search||String(x.label).toLocaleLowerCase('th-TH').includes(search)));
+  const stats=[['ห้องเรียนทั้งหมด',items.length],['นักเรียนทั้งหมด',total],
+   ['ห้องที่มีนักเรียน',items.length-empty.length],['ห้องที่ยังไม่มีนักเรียน',empty.length]];
+  ctx.shell('<div class="stack rd-room-statistics rd-original-menu-page">'+
+   '<header class="rd-stat-hero"><div><span class="rd-stat-kicker">RD CONNECT • RATSADA SCHOOL</span>'+
+   '<h2>สถิติจำนวนนักเรียน</h2><p>ตรวจนับนักเรียนรายระดับชั้นและห้องเรียนจากฐาน MariaDB ตามข้อมูลปัจจุบัน</p></div>'+
+   '<span aria-hidden="true" style="font-size:37px">🎓</span></header>'+
+   '<div class="rd-stat-metrics">'+stats.map(([title,value],i)=>
+    '<div class="rd-stat-metric '+(i===3?'rd-stat-alert':'')+'"><span>'+title+'</span>'+
+    '<strong>'+value.toLocaleString('th-TH')+'</strong><small>ข้อมูลปัจจุบัน</small></div>').join('')+'</div>'+
+   '<section class="card stack"><div class="rd-stat-grades">'+[1,2,3,4,5,6].map(g=>{
+    const rooms=items.filter(x=>Number(x.grade)===g);
+    return '<button type="button" data-action="stats-grade:'+g+'" class="rd-stat-grade '+(String(grade)===String(g)?'selected':'')+'">'+
+     '<span>มัธยมศึกษาปีที่ '+g+'</span><strong>'+rooms.reduce((n,x)=>n+Number(x.total),0)+' <small>คน</small></strong>'+
+     '<small>'+rooms.length+' ห้องเรียน</small></button>';
+   }).join('')+'</div><div class="rd-stat-filters">'+
+    '<label class="field">ระดับชั้น<select data-stats-grade><option value="all">ทุกระดับชั้น</option>'+
+    [1,2,3,4,5,6].map(x=>'<option value="'+x+'" '+(String(grade)===String(x)?'selected':'')+'>ม.'+x+'</option>').join('')+
+    '</select></label>'+
+    '<label class="field">ค้นหาห้อง<input data-stats-search type="search" placeholder="ค้นหาห้องเรียน" value="'+esc(ctx.state.statsSearch||'')+'"></label>'+
+    '<div class="field">'+btn('แสดงทุกระดับชั้น','stats-grade:all','ghost')+'</div></div>'+
+   '<div class="table-wrap rd-stat-table"><table class="table"><thead><tr><th>ห้องเรียน</th><th>ระดับชั้น</th>'+
+   '<th>จำนวนนักเรียน</th><th>เช็คชื่อแล้ววันนี้</th><th>สถานะ</th></tr></thead><tbody>'+
+   filtered.map(x=>'<tr class="'+(Number(x.total)===0?'rd-room-zero':'')+'">'+
+    '<td><strong>'+esc(x.label)+'</strong></td><td>ม.'+esc(x.grade)+'</td>'+
+    '<td class="rd-room-number">'+esc(x.total)+'</td><td>'+esc(x.checked)+'</td>'+
+    '<td><span class="rd-room-pill '+(Number(x.total)===0?'zero':'filled')+'">'+
+    (Number(x.total)===0?'ไม่มีนักเรียน':'มีนักเรียน')+'</span></td></tr>').join('')+
+   '</tbody></table></div></section></div>');
+ }
+ function timetableAudit(ctx,items){
+  const active=items.filter(x=>x.active===undefined||Number(x.active)===1);
+  const bySlot=new Map();
+  for(const item of active){
+   const day=Number(item.day_of_week),from=Number(item.period_start),to=Number(item.period_end);
+   if(!Number.isInteger(day)||!Number.isInteger(from)||!Number.isInteger(to)||from<1||to>10||to<from)continue;
+   for(let p=from;p<=to;p++){
+    for(const key of ['room:'+item.classroom_id,'teacher:'+item.teacher_id]){
+     const token=key+'|'+day+'|'+p;
+     if(!bySlot.has(token))bySlot.set(token,[]);
+     bySlot.get(token).push(item);
+    }
+   }
+  }
+  const clashes=new Set(),conflicted=new Set();
+  for(const group of bySlot.values())if(group.length>1)
+   for(let i=0;i<group.length;i++)for(let j=i+1;j<group.length;j++){
+    const a=String(group[i].id),b=String(group[j].id),pair=[a,b].sort().join(':');
+    clashes.add(pair);conflicted.add(a);conflicted.add(b);
+   }
+  const filter=String(ctx.state.auditFilter||'all'),q=String(ctx.state.auditSearch||'').toLocaleLowerCase('th-TH');
+  const shown=active.filter(x=>(filter!=='clashes'||conflicted.has(String(x.id)))&&
+   (!q||[x.subject,x.subject_code,x.teacher_name,x.classroom_label].some(v=>String(v||'').toLocaleLowerCase('th-TH').includes(q))));
+  const metrics=[['ตารางสอนทั้งหมด',items.length],['เปิดใช้งาน',active.length],['คู่คาบซ้อน',clashes.size]];
+  ctx.shell('<div class="stack rd-school-timetable-audit rd-original-menu-page">'+
+   '<div><h2>🔍 ตรวจสอบตารางสอนและคาบซ้อน</h2>'+
+   '<p class="muted">ตรวจสอบการซ้อนของคาบเรียนทั้งครูและห้องเรียนแบบอ่านอย่างเดียว ไม่แก้ไขตารางสอนจากหน้านี้</p></div>'+
+   '<section class="card stack"><div class="rd-school-audit-stats">'+
+   metrics.map(([name,value])=>'<div><small>'+name+'</small><strong>'+value+'</strong></div>').join('')+'</div>'+
+   '<div class="rd-school-audit-filters"><label class="field">ค้นหาวิชา / ห้อง / ครู<input type="search" data-audit-search value="'+
+   esc(ctx.state.auditSearch||'')+'" placeholder="ค้นหาข้อมูลตารางสอน"></label>'+
+   '<label class="field">แสดง<select data-audit-filter><option value="all">ทั้งหมด</option>'+
+    '<option value="clashes" '+(filter==='clashes'?'selected':'')+'>เฉพาะคาบซ้อน</option></select></label></div>'+
+   (clashes.size?'<p class="warn">พบตารางสอนคาบซ้อน '+clashes.size+' คู่ โปรดตรวจสอบตามวัน คาบ ห้อง และครู</p>':
+    '<p class="ok">✓ ไม่พบคาบซ้อนในรายการตารางสอนที่เปิดใช้งาน</p>')+
+   '<div class="table-wrap"><table class="table"><thead><tr><th>วัน</th><th>คาบ</th><th>ห้อง</th>'+
+    '<th>รายวิชา</th><th>ครู</th><th>สถานะ</th></tr></thead><tbody>'+
+   shown.map(x=>'<tr><td>'+esc(days[Number(x.day_of_week)]||'—')+'</td>'+
+   '<td>'+esc(x.period_start)+(Number(x.period_end)>Number(x.period_start)?'–'+esc(x.period_end):'')+'</td>'+
+   '<td>'+esc(x.classroom_label)+'</td><td>'+esc(x.subject_code||'')+' · '+esc(x.subject)+'</td>'+
+   '<td>'+esc(x.teacher_name||'')+'</td><td>'+(conflicted.has(String(x.id))?'คาบซ้อน':'ใช้งาน')+
+   '</td></tr>').join('')+'</tbody></table></div>'+
+   btn('↻ โหลดข้อมูลอีกครั้ง','reload-timetable-audit','secondary')+'</section></div>');
+ }
+ window.RDOriginalMenus={daily,period,timetable,late,behavior,scoreMonitor,studentStatistics,timetableAudit,records,dailyReference,attendanceRoster,attendanceSummary};
 })();
