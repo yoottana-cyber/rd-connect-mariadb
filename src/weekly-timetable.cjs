@@ -22,13 +22,13 @@ async function summary(db,u,input){
  if(!timetables.length)return {start,end,items:[],total_lessons:0,scope:'authorized_timetables'};
  const ids=timetables.map(x=>x.id);
  if(ids.length>2500)throw C.err(409,'too_many_timetable_rows');
- const list=await D.rows(db,\`SELECT timetable_id,school_date,COUNT(*) AS recorded,
+ const list=await D.rows(db,`SELECT timetable_id,school_date,COUNT(*) AS recorded,
  COALESCE(SUM(status='present'),0) AS present,
  COALESCE(SUM(status='absent'),0) AS absent,
  COALESCE(SUM(status='leave'),0) AS absence_leave
  FROM period_attendance
- WHERE timetable_id IN (\${ids.map(()=>'?').join(',')}) AND school_date BETWEEN ? AND ?
- GROUP BY timetable_id,school_date\`,[...ids,start,end]);
+ WHERE timetable_id IN (${ids.map(()=>'?').join(',')}) AND school_date BETWEEN ? AND ?
+ GROUP BY timetable_id,school_date`,[...ids,start,end]);
  return {start,end,items:list.map(x=>({
   timetable_id:x.timetable_id,school_date:String(x.school_date).slice(0,10),
   recorded:Number(x.recorded),present:Number(x.present),absent:Number(x.absent),
