@@ -444,9 +444,47 @@ async function notifications(){
   '<div class="buttons">'+(lab.can_queue?btn('สร้างคิว Push ทดลองถึงบัญชีนี้','push-lab-queue','ghost'):'<span class="hint">ต้องเปิด Push บนอุปกรณ์ทดลองก่อน</span>')+btn('ตรวจสถานะคิวทดลอง','push-lab-refresh','ghost')+'</div>'+
   (lab.recent?'<p>รายการทดสอบล่าสุด #'+H(lab.recent.id)+' • '+H(statuses[lab.recent.state]||lab.recent.state)+' • '+dateText(lab.recent.created_at)+'</p>':'<p class="hint">ยังไม่มีรายการ Push ทดสอบในบัญชีนี้</p>')+
   '<p class="hint">ข้อความบนหน้าจอล็อกเป็นข้อความทั่วไป ไม่แสดงชื่อหรือข้อมูลนักเรียน • จำกัด 1 รายการต่อ 10 นาที</p>'):'';
- shell(section('รายการแจ้งเตือน',items+'<p class="hint">สถานะ sent หมายถึง Push Service รับคำขอเท่านั้น ยังไม่ยืนยันว่ามีคนเปิดอ่านหรือมือถือแสดงผล</p>')+
- section('จัดการอุปกรณ์ของฉัน','<p class="hint">รหัสบัญชีของฉันสำหรับกำหนดบัญชีทดลอง: #'+H(state.me.id)+'</p><div class="buttons">'+btn('เปิด Push บนอุปกรณ์นี้','enable-push','ghost')+btn('ตรวจสถานะ Push ในเบราว์เซอร์','push-device-status','ghost')+'</div><p class="hint">ใช้งานจริงได้เฉพาะหลังผู้ดูแลเปิดตัวส่ง Push และตรวจสิทธิ์บัญชีทดลองเท่านั้น</p>'+deviceTable)+
- labPanel+section('ตั้งค่าประเภทแจ้งเตือน',preferenceList)+aggregate+autoPanel);
+ const staff=['admin','teacher','affairs'].includes(state.me.role);
+ const today=dateNow();
+ const urgent=(out.items||[]).filter(x=>x.event_key==='truancy'&&String(x.created_at).slice(0,10)===today).length;
+ const priority=staff?'<section class="rd-priority-card" aria-label="เหตุการณ์สำคัญวันนี้">'+
+  '<div class="rd-priority-heading"><span aria-hidden="true">🚨</span><div>'+
+  '<h3>รายการสำคัญวันนี้</h3><p>เหตุการณ์หนีเรียนที่ครูบันทึกและควรติดตามข้อเท็จจริง</p></div>'+
+  '<strong class="rd-priority-count">'+urgent+'</strong></div>'+
+  (urgent?'<p class="rd-priority-description">พบรายการในศูนย์แจ้งเตือนของบัญชีนี้ที่ควรติดตาม</p>':
+  '<p class="rd-priority-clear">ไม่มีรายการหนีเรียนใหม่ในรายการแจ้งเตือนของบัญชีนี้วันนี้</p>')+
+  '<button type="button" class="button rd-priority-action" data-page="advisorReview">เปิดศูนย์ครูที่ปรึกษา</button></section>':'';
+ const browserStatus='<p class="muted">สถานะอุปกรณ์ที่บัญชีนี้สมัครรับ: '+
+  H(devices.items.filter(x=>x.active).length)+' เครื่อง</p>'+
+  '<div class="row">'+btn('🔔 เปิดรับ Push','enable-push')+
+  btn('ตรวจสถานะ Push บนอุปกรณ์นี้','push-device-status','ghost')+'</div>'+
+  '<p class="muted">การสมัครรับเป็นความสมัครใจ • ข้อความบนหน้าจอล็อกไม่แสดงข้อมูลส่วนตัวนักเรียน</p>'+
+  deviceTable;
+ const settings='<section class="card stack"><h3>⚙️ ตั้งค่าประเภทการแจ้งเตือน</h3>'+
+  '<p class="muted">เลือกประเภทที่ต้องการเปิดรับแจ้งเตือนบนอุปกรณ์ที่สมัครไว้</p>'+
+  '<div class="rd-original-pref-list">'+preferenceList+'</div></section>';
+ const userQueue='<section class="card stack"><h3>📋 รายการแจ้งเตือนของฉัน</h3>'+
+  '<p class="muted">รายการนี้แสดงเฉพาะบัญชีที่เข้าสู่ระบบ • ผลจาก Push Service ไม่ยืนยันว่าโทรศัพท์แสดงหรือเปิดอ่าน</p>'+
+  items+'</section>';
+ const html='<section class="stack rd-notification-settings rd-original-menu-page">'+
+  '<div class="rd-mobile-welcome"><h2>🔔 ศูนย์แจ้งเตือน</h2>'+
+  '<p>เข้าถึงงานสำคัญและตั้งค่า RD CONNECT บนโทรศัพท์ของคุณ</p></div>'+
+  priority+
+  (staff?'<section class="card stack"><div class="row between"><h3>งานรอการตรวจสอบ</h3>'+
+   '<span class="tag">'+H(urgent)+' รายการสำคัญวันนี้</span></div>'+
+   '<p class="muted">รายการขาดรายคาบต้องได้รับการตรวจสอบข้อเท็จจริงก่อนสรุป</p>'+
+   '<div class="row">'+btn('ตรวจสอบการขาดเรียน','nav-alerts','secondary')+
+    btn('ศูนย์ครูที่ปรึกษา','nav-advisorReview','secondary')+'</div></section>':'')+
+  '<section class="card stack"><h3>📱 ติดตั้ง RD CONNECT ลงมือถือ</h3>'+
+  '<p class="muted">สามารถเพิ่มเว็บแอปไปยังหน้าจอหลักอุปกรณ์</p>'+
+  '<p class="muted">iPhone/iPad: เปิด Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม จากนั้นเปิดผ่านไอคอน RD CONNECT</p></section>'+
+  '<section class="card stack"><h3>🔔 Push Notification ของฉัน</h3>'+
+  browserStatus+'</section>'+
+  settings+userQueue+
+  (lab.enabled?'<div class="rd-original-notification-lab">'+labPanel+'</div>':'')+
+  (auto?'<div class="rd-original-notification-admin">'+aggregate+autoPanel+'</div>':aggregate)+
+  '</section>';
+ shell(html);
 }
 async function render(){try{
  switch(state.page){
