@@ -2,7 +2,7 @@
 // Clean-room RD CONNECT Node.js + MariaDB, independent of legacy Worker/SQLite.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs'),A=require('./admin.cjs'),O=require('./operations.cjs');
-const V=require('./advisor-center.cjs'),R=require('./staff-duties.cjs'),M=require('./attendance-monitor.cjs'),Push=require('./push-delivery.cjs'),PushLab=require('./push-test-lab.cjs'),PushAuto=require('./push-auto-pilot.cjs');
+const V=require('./advisor-center.cjs'),R=require('./staff-duties.cjs'),M=require('./attendance-monitor.cjs'),Push=require('./push-delivery.cjs'),PushLab=require('./push-test-lab.cjs'),PushAuto=require('./push-auto-pilot.cjs'),PushImmediate=require('./push-immediate.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 function config(env=process.env){
@@ -115,12 +115,18 @@ async function api(req,uri,p,res,cfg){
  if(uri.pathname==='/api/notifications'&&req.method==='GET')return Push.inbox(db,u);
  throw C.err(404,'unknown_api');
  }finally{db.release()}}
-async function handle(req,res,{p,cfg}){
+async function handle(req,res,{p,cfg,immediate=PushImmediate.scheduler}){
  let uri;try{uri=normalized(req.url,cfg.mount)}catch(e){return answer(res,e.status||400,{ok:false,error:e.code||'bad_request'})}
  const origin=req.headers.origin;if(origin&&origin!==cfg.origin)return answer(res,403,{ok:false,error:'origin_denied'});
  try{
  if(uri.pathname==='/api/late/qr.svg'&&req.method==='GET'){const qr=require('qrcode');const svg=await qr.toString(cfg.publicUrl+'/?late=1',{type:'svg',errorCorrectionLevel:'M',margin:3,width:400});res.writeHead(200,{...baseHeaders(),'Content-Type':'image/svg+xml; charset=utf-8','Content-Security-Policy':"default-src 'none'; img-src 'self'"});return res.end(svg)}
-  if(uri.pathname.startsWith('/api/')){if(!['GET','POST'].includes(req.method))throw C.err(405,'method_not_allowed');const result=await api(req,uri,p,res,cfg);return answer(res,200,result)}
+  if(uri.pathname.startsWith('/api/')){if(!['GET','POST'].includes(req.method))throw C.err(405,'method_not_allowed');const result=await api(req,uri,p,res,cfg);
+   answer(res,200,result);
+   // Transaction completed before api() returns. Send asynchronously only after 200 response.
+   // Invalid/unauthorized writes never trigger. Never fail the committed save for a Push outage.
+   if(PushImmediate.isMutation(req.method,uri.pathname))try{immediate.trigger(uri.pathname,cfg.env)}catch{}
+   return;
+  }
  return await staticFile(req,res,uri,cfg);
  }catch(e){const x=D.sqlError(e);if(x.status===500)console.error('RD_REBUILD_ERROR_CATEGORY',e.code&&/^[A-Z_]+$/.test(e.code)?e.code:'internal_error');return answer(res,x.status||500,{ok:false,error:x.code||'server_error'})}
 }
