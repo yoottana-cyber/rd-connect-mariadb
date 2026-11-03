@@ -113,5 +113,5 @@ function input(ctx,el){
  searchTimer=setTimeout(async()=>{try{await ctx.render();const match=document.querySelector(`[data-p-input="${name}"]`);if(match){match.focus();if(position!=null)match.setSelectionRange(position,position)}}catch(e){ctx.notify(e.message,true)}},280);
 }
 
-window.RDParity={adminPage,report,submit,action,change,input,tabs,selectTab:(id)=>{if(!tabs.some(x=>x[0]===id))throw Error('invalid_admin_tab');ps.tab=id}};
+window.RDParity={adminPage,report,submit,action,change,input,tabs,selectTab:(id,roomId)=>{if(!tabs.some(x=>x[0]===id))throw Error('invalid_admin_tab');ps.tab=id;if(id==='students'&&roomId!==undefined){ps.rosterRoom=String(roomId);ps.rosterPage=1}}};
 })();
