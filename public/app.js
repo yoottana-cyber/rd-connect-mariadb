@@ -268,12 +268,66 @@ async function home(){
  }
  shell(content+'</section>');
 }
-function selection(date=true){return `<div class="toolbar">${field('ห้องเรียน',`<select id="room">${roomOptions(state.roomId)}</select>`)}${date?field('วันที่',`<input id="date" type="date" value="${H(state.date)}">`):''}<button class="btn ghost" data-action="reload">แสดงข้อมูล</button></div>`}
-function statusSelect(studentId,value,allowed){return `<select class="status" data-student="${H(studentId)}">${['',...allowed].map(x=>`<option value="${x}" ${x===(value||'')?'selected':''}>${x?statusText[x]:'ยังไม่บันทึก'}</option>`).join('')}</select>`}
-async function daily(){if(!state.roomId)return shell(section('เช็คชื่อ',`<div class="empty">ยังไม่มีห้องเรียนที่ได้รับมอบหมาย</div>`));const q=new URLSearchParams({classroom_id:state.roomId,date:state.date});const {items}=await API('/api/attendance/daily?'+q);shell(section('เช็คชื่อรายวัน',selection()+table(['ลำดับ','เลขประจำตัว','ชื่อ-สกุล','สถานะ'],items.map(x=>`<tr><td>${H(x.roll_no)}</td><td>${H(x.student_no)}</td><td>${H(x.full_name)}</td><td>${statusSelect(x.student_id,x.status,['present','absent','leave','late'])}</td></tr>`))+`<div class="buttons" style="margin-top:16px">${btn('บันทึกการเช็คชื่อ','save-daily')} ${btn('ตั้งทั้งหมดเป็น มา','all-present','ghost')}</div>`))}
-async function period(){const {items}=await API('/api/timetable');const filtered=items.filter(x=>[state.me.id].map(String).includes(String(x.teacher_id))||state.me.role==='admin');if(!state.timetableId&&filtered[0])state.timetableId=filtered[0].id;const selection=`<div class="toolbar">${field('คาบเรียน',`<select id="lesson">${filtered.map(x=>`<option value="${H(x.id)}" ${String(state.timetableId)===String(x.id)?'selected':''}>${H(x.classroom_label)} • ${H(x.subject)} • วัน ${H(x.day_of_week)} คาบ ${H(x.period_start)}-${H(x.period_end)}</option>`).join('')}</select>`)}${field('วันที่',`<input id="date" type="date" value="${H(state.date)}">`)}${btn('แสดงข้อมูล','reload','ghost')}</div>`;
- if(!state.timetableId)return shell(section('เช็คชื่อรายคาบ','<div class="empty">ยังไม่มีตารางสอน กรุณาเพิ่มตารางสอนก่อน</div>'));
- const {items:students}=await API('/api/attendance/period?'+new URLSearchParams({timetable_id:state.timetableId,date:state.date}));shell(section('เช็คชื่อรายคาบ',selection+table(['ลำดับ','ชื่อ-สกุล','รายวัน','รายคาบ'],students.map(x=>`<tr><td>${H(x.roll_no)}</td><td>${H(x.full_name)}</td><td>${H(statusText[x.daily_status]||'ยังไม่บันทึก')}</td><td>${statusSelect(x.student_id,x.status,['present','absent','leave'])}</td></tr>`))+`<div style="margin-top:16px">${btn('บันทึกเช็คชื่อรายคาบ','save-period')}</div><p class="hint">เมื่อบันทึก “ขาด” รายคาบและรายวันไม่ใช่ “ขาด” ระบบจะสร้างรายการหนีเรียน -10 คะแนนตามเงื่อนไข</p>`))}
+function selection(date=true){return '<div class="card stack"><div class="row">'+
+ field('ห้องที่รับผิดชอบ','<select id="room">'+roomOptions(state.roomId)+'</select>')+
+ (date?field('วันที่','<input id="date" type="date" value="'+H(state.date)+'">'):'')+
+ '<button type="button" class="button secondary" data-action="reload">แสดงข้อมูล</button></div></div>'}
+const statusLabels={present:'มา',absent:'ขาด',late:'สาย',leave:'ลา',truancy:'หนีเรียน'};
+function attendanceStudents(items,allowed,periodMode=false){
+ if(!items.length)return '<div class="empty">ยังไม่มีรายชื่อนักเรียนในห้องนี้</div>';
+ return '<div class="attendance-list">'+items.map(student=>{
+  const selected=String(student.status||'');
+  const name=H(student.full_name),sid=H(student.student_id),roll=H(student.roll_no),number=H(student.student_no||'');
+  const daily=periodMode?'<span class="daily-student-badge daily-ref-'+H(student.daily_status||'unrecorded')+'">'+
+   'รายวัน: '+H(statusLabels[student.daily_status]||'ยังไม่บันทึก')+'</span>':'';
+  return '<div class="student" data-student-row="'+sid+'" data-selected="'+H(selected)+'">'+
+   '<div><div class="student-name">'+roll+'. '+name+'</div>'+
+   '<div class="student-sub">รหัส '+number+'</div>'+daily+'</div>'+
+   '<div class="pills" role="group" aria-label="สถานะการเข้าเรียนของ '+name+'">'+
+    allowed.map(code=>'<button type="button" class="pill '+(selected===code?code:'')+'" data-student="'+sid+'" data-status="'+code+
+    '" aria-pressed="'+(selected===code)+'">'+H(statusLabels[code])+'</button>').join('')+
+   '</div></div>';
+ }).join('')+'</div>';
+}
+async function daily(){
+ if(!state.roomId)return shell('<div class="empty">ยังไม่มีห้องเรียนที่ได้รับมอบหมาย</div>');
+ const q=new URLSearchParams({classroom_id:state.roomId,date:state.date});
+ const {items}=await API('/api/attendance/daily?'+q);
+ const body='<section class="stack"><div><h2>📅 เช็กชื่อรายวัน</h2>'+
+  '<p class="muted">สำหรับครูที่ปรึกษา • เช็กชื่อห้องที่รับผิดชอบ</p></div>'+
+  selection()+'<div class="card stack"><div class="row between"><h3>รายชื่อนักเรียน</h3>'+
+  '<span class="tag">'+H(items.length)+' คน</span></div>'+
+  attendanceStudents(items,['present','absent','late','leave'])+
+  '<div class="row">'+
+   '<button type="button" class="button secondary" data-action="all-present">✓ ตั้งทั้งหมดเป็น มา</button>'+
+   '<button type="button" class="button" data-action="save-daily">บันทึกการเช็กชื่อ</button></div></div></section>';
+ shell(body);
+}
+async function period(){
+ const {items}=await API('/api/timetable');
+ const filtered=items.filter(x=>String(x.teacher_id)===String(state.me.id)||state.me.role==='admin');
+ if(!state.timetableId&&filtered[0])state.timetableId=filtered[0].id;
+ const selectedLesson='<div class="card stack">'+
+  field('วันที่สอน','<input id="date" type="date" value="'+H(state.date)+'">')+
+  field('รายวิชาและคาบเรียน','<select id="lesson">'+filtered.map(x=>
+   '<option value="'+H(x.id)+'" '+(String(state.timetableId)===String(x.id)?'selected':'')+'>'+
+    'คาบ '+H(x.period_start)+'-'+H(x.period_end)+' • '+H(x.classroom_label)+' • '+H(x.subject)+'</option>').join('')+'</select>')+
+  '<div class="row"><button type="button" class="button secondary" data-action="nav-timetable">📚 จัดการตารางสอนของฉัน</button>'+
+  '<button type="button" class="button ghost" data-action="reload">แสดงข้อมูล</button></div></div>';
+ if(!state.timetableId)return shell('<section class="stack"><h2>✅ เช็กชื่อรายคาบ</h2>'+
+  selectedLesson+'<div class="empty">ยังไม่มีตารางสอน กรุณาเพิ่มตารางสอนก่อน</div></section>');
+ const {items:students}=await API('/api/attendance/period?'+new URLSearchParams({
+  timetable_id:state.timetableId,date:state.date
+ }));
+ const body='<section class="stack">'+
+  '<div><h2>✅ เช็กชื่อรายคาบ</h2><p class="muted">สำหรับครูผู้สอน • เลือกวิชาจากตารางสอนของตนเองได้</p></div>'+
+  selectedLesson+'<div class="card stack"><div class="row between"><h3>เช็กชื่อรายคาบ</h3>'+
+   '<span class="tag">'+H(students.length)+' คน</span></div>'+
+   '<p class="muted">แสดงสถานะเช็กชื่อรายวันเป็นข้อมูลประกอบแต่ละคน</p>'+
+   attendanceStudents(students,['present','absent','leave'],true)+
+   '<div class="row"><button type="button" class="button" data-action="save-period">บันทึกเช็กชื่อรายคาบ</button></div></div></section>';
+ shell(body);
+}
 async function timetable(){const {items}=await API('/api/timetable');const days=['','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์','อาทิตย์'];shell(section('ตารางสอนของฉัน',table(['วัน','ห้อง','คาบ','วิชา','ครู','จัดการ'],items.map(x=>`<tr><td>${days[Number(x.day_of_week)]||'-'}</td><td>${H(x.classroom_label)}</td><td>${H(x.period_start)}-${H(x.period_end)}</td><td>${H(x.subject)}</td><td>${H(x.teacher_name)}</td><td>${btn('แก้ไข','edit-timetable:'+x.id,'small ghost')} ${btn('ยกเลิก','archive-timetable:'+x.id,'small danger')}</td></tr>`)))+section('เพิ่ม/แก้ไขตารางสอน',`<form data-form="timetable" class="form-grid narrow"><input type="hidden" name="id" value="">${field('ห้องเรียน',`<select name="classroom_id">${roomOptions(state.roomId)}</select>`)}${field('วัน',`<select name="day_of_week">${days.slice(1).map((d,i)=>`<option value="${i+1}">${d}</option>`).join('')}</select>`)}${field('คาบเริ่ม',`<input name="period_start" type="number" min="1" max="10" value="1">`)}${field('คาบสิ้นสุด',`<input name="period_end" type="number" min="1" max="10" value="1">`)}${field('รหัสวิชา',input('subject_code','ว10101'))}${field('ชื่อวิชา',input('subject','วิทยาศาสตร์'))}${state.me.role==='admin'?field('รหัสครู (ID)',input('teacher_id','1','number')):''}<button class="btn full">บันทึกตารางสอน</button></form><p class="hint">ตรวจคาบชนและป้องกันการแก้ไขคาบที่มีประวัติเช็คชื่อแล้ว</p>`))}
 async function behavior(){const meritOnly=state.page==='merit';const rules=await API('/api/behavior/rules');state.rules=rules.items;const room=state.roomId;let list='<div class="empty">เลือกห้องเรียน</div>';if(room){const {items}=await API('/api/behavior/monitor?classroom_id='+encodeURIComponent(room));list=table(['เลขที่','ชื่อ-สกุล','ความดี','ความผิด','ปรับพฤติกรรม','คงเหลือ','ดูประวัติ'],items.map(x=>`<tr><td>${H(x.roll_no)}</td><td>${H(x.full_name)}</td><td>${H(x.merit)}</td><td>${H(x.conduct)}</td><td>${H(x.adjustment)}</td><td>${Math.max(0,Number(x.conduct)-Number(x.adjustment))}</td><td>${btn('เปิด','history:'+x.id,'small ghost')}</td></tr>`))}
  shell(section('ติดตามคะแนนนักเรียน',selection(false)+list)+section(meritOnly?'บันทึกคะแนนความดี':'บันทึกคะแนนพฤติกรรม',`<form data-form="behavior" class="form-grid narrow">${field('รหัสนักเรียนในฐานข้อมูล (ID)',input('student_id','ID ของนักเรียน','number'))}${field('ประเภท',`<select name="kind">${meritOnly?'<option value="merit">คะแนนความดี</option>':`<option value="incident">คะแนนพฤติกรรม</option>${(['admin','affairs'].includes(state.me.role)||state.me.affairs_duty)?'<option value="adjustment">คะแนนปรับพฤติกรรม</option>':''}`}</select>`)}${field('เกณฑ์ความผิด',`<select name="rule_id">${rules.items.map(x=>`<option value="${H(x.id)}">${H(x.title)} • ${H(x.category)} • -${H(x.points)}</option>`).join('')}</select>`)}${field('คะแนน (ความดี/ปรับพฤติกรรม)',input('points','5','number','5'))}${field('วันที่',`<input type="date" name="school_date" value="${H(state.date)}">`)}${field('เหตุผล',input('reason','รายละเอียด'))}<button class="btn full">บันทึกรายการ</button></form>`))}
@@ -344,8 +398,8 @@ async function action(k){
  if(k==='password'){const a=prompt('รหัสผ่านปัจจุบัน');if(a===null)return;const b=prompt('รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)');if(b===null)return;await API('/api/auth/change-password',{method:'POST',body:{current_password:a,new_password:b}});state.me=null;state.csrf=null;notify('เปลี่ยนรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบใหม่');return loginView()}
  if(k==='reload-dashboard'){state.date=dateNow();return home()}
  if(k==='reload'){state.date=document.getElementById('date')?.value||state.date;state.roomId=document.getElementById('room')?.value||state.roomId;state.timetableId=document.getElementById('lesson')?.value||state.timetableId;return render()}
- if(k==='all-present'){document.querySelectorAll('.status').forEach(x=>x.value='present');return}
- if(['save-daily','save-period'].includes(k)){const entries=[...document.querySelectorAll('[data-student]')].map(e=>({student_id:e.dataset.student,status:e.value})).filter(x=>x.status);if(!entries.length)throw Error('กรุณาเลือกสถานะก่อนบันทึก');const body=k==='save-daily'?{classroom_id:state.roomId,school_date:state.date,entries}:{timetable_id:state.timetableId,school_date:state.date,entries};await API(k==='save-daily'?'/api/attendance/daily':'/api/attendance/period',{method:'POST',body});notify('บันทึกการเช็คชื่อแล้ว');return render()}
+ if(k==='all-present'){document.querySelectorAll('[data-student-row]').forEach(row=>{row.dataset.selected='present';row.querySelectorAll('[data-status]').forEach(b=>{const active=b.dataset.status==='present';b.classList.toggle(b.dataset.status,active);b.setAttribute('aria-pressed',String(active))})});return}
+ if(['save-daily','save-period'].includes(k)){const entries=[...document.querySelectorAll('[data-student-row]')].map(e=>({student_id:e.dataset.studentRow,status:e.dataset.selected})).filter(x=>x.status);if(!entries.length)throw Error('กรุณาเลือกสถานะก่อนบันทึก');const body=k==='save-daily'?{classroom_id:state.roomId,school_date:state.date,entries}:{timetable_id:state.timetableId,school_date:state.date,entries};await API(k==='save-daily'?'/api/attendance/daily':'/api/attendance/period',{method:'POST',body});notify('บันทึกการเช็คชื่อแล้ว');return render()}
  if(k.startsWith('archive-timetable:')){const id=k.split(':')[1];if(!confirm('ยกเลิกตารางสอนนี้?'))return;await API(`/api/timetable/${id}/archive`,{method:'POST',body:{}});notify('ยกเลิกตารางสอนแล้ว');return render()}
  if(k.startsWith('edit-timetable:')){const id=k.split(':')[1];const {items}=await API('/api/timetable');const x=items.find(a=>String(a.id)===id);if(!x)return;const f=document.querySelector('[data-form=timetable]');for(const [name,value] of Object.entries(x)){const el=f.elements.namedItem(name);if(el)el.value=value}f.elements.namedItem('id').value=id;f.scrollIntoView({behavior:'smooth'});return}
  if(k.startsWith('history:'))return history(k.split(':')[1]);
@@ -360,7 +414,7 @@ async function action(k){
  if(k.startsWith('push-disable:')){const id=k.split(':')[1];if(!confirm('ปิดรับ Push สำหรับอุปกรณ์นี้?'))return;await API('/api/push/devices/'+encodeURIComponent(id)+'/disable',{method:'POST',body:{}});notify('ปิดรับบนอุปกรณ์แล้ว');return notifications()}
  if(k==='enable-push'){if(!('serviceWorker'in navigator)||!('PushManager'in window))throw Error('อุปกรณ์ไม่รองรับ Push');const publicKey=(await API('/api/push/key')).key;if(!publicKey)throw Error('ยังไม่ได้ตั้งค่า VAPID บนเซิร์ฟเวอร์');const permission=await Notification.requestPermission();if(permission!=='granted')throw Error('ยังไม่ได้อนุญาตแจ้งเตือน');const reg=await navigator.serviceWorker.register(ROOT()+'sw.js',{scope:ROOT()});const key=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});await API('/api/push/subscribe',{method:'POST',body:sub.toJSON()});notify('ลงทะเบียนแจ้งเตือนแล้ว');return notifications()}
 }
-app.addEventListener('click',async e=>{const nav=e.target.closest('[data-page]');if(nav){state.page=nav.dataset.page;return render()}const b=e.target.closest('[data-action]');if(!b)return;try{await action(b.dataset.action)}catch(ex){notify(ex.message,true)}});
+app.addEventListener('click',async e=>{const statusButton=e.target.closest('button[data-status][data-student]');if(statusButton){const row=statusButton.closest('[data-student-row]');if(!row)return;row.dataset.selected=statusButton.dataset.status;row.querySelectorAll('button[data-status]').forEach(b=>{const active=b===statusButton;b.classList.toggle(b.dataset.status,active);b.setAttribute('aria-pressed',String(active))});return}const nav=e.target.closest('[data-page]');if(nav){state.page=nav.dataset.page;return render()}const b=e.target.closest('[data-action]');if(!b)return;try{await action(b.dataset.action)}catch(ex){notify(ex.message,true)}});
 app.addEventListener('change',async e=>{if(e.target.dataset.pChange){try{await window.RDParity.change(parityCtx(),e.target)}catch(ex){notify(ex.message,true)}return}if(e.target.name==='category'){const v={minor:2,moderate:1,serious:0,very_serious:0}[e.target.value];const t=e.target.closest('form')?.elements.namedItem('warnings_free');if(t)t.value=v}const key=e.target.dataset.pref;if(key){try{await API('/api/notification-preferences',{method:'POST',body:{event_key:key,enabled:e.target.checked}});notify('บันทึกการตั้งค่าแล้ว')}catch(x){notify(x.message,true)}}});
 app.addEventListener('input',e=>{if(e.target.dataset.pInput)return window.RDParity.input(parityCtx(),e.target);if(!e.target.matches('[data-nav-search]'))return;const term=e.target.value.toLocaleLowerCase('th-TH').trim();app.querySelectorAll('.nav-group').forEach(group=>{let count=0;group.querySelectorAll('button[data-page]').forEach(button=>{const match=button.textContent.toLocaleLowerCase('th-TH').includes(term);button.hidden=!match;if(match)count++});group.hidden=count===0})});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!app.querySelector('.mobile-sheet')?.hidden){const sheet=app.querySelector('.mobile-sheet'),shade=app.querySelector('.mobile-shade');if(sheet)sheet.hidden=true;if(shade)shade.hidden=true;app.querySelector('.mobile-more')?.focus()}});
