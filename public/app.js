@@ -486,6 +486,9 @@ async function action(k){
  if(k.startsWith('nav-')){state.page=k.slice(4);return render()}
  if(k==='logout'){await API('/api/auth/logout',{method:'POST',body:{}});state.me=null;state.csrf=null;return loginView()}
  if(k==='password'){const a=prompt('รหัสผ่านปัจจุบัน');if(a===null)return;const b=prompt('รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)');if(b===null)return;await API('/api/auth/change-password',{method:'POST',body:{current_password:a,new_password:b}});state.me=null;state.csrf=null;notify('เปลี่ยนรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบใหม่');return loginView()}
+ if(k.startsWith('monitor-sort:')){const name=k.split(':')[1];if(!['merit','conduct','adjustment','remaining'].includes(name))return;state.monitorAsc=state.monitorSort===name?!state.monitorAsc:false;state.monitorSort=name;return scoreMonitor()}
+ if(k.startsWith('stats-grade:')){const grade=k.split(':')[1];if(grade!=='all'&&!/^[1-6]$/.test(grade))return;state.statsGrade=grade;return studentStatistics()}
+ if(k==='reload-timetable-audit')return timetableAudit();
  if(k==='reload-dashboard'){state.date=dateNow();return home()}
  if(k==='reload'){state.date=document.getElementById('date')?.value||state.date;state.roomId=document.getElementById('room')?.value||state.roomId;state.timetableId=document.getElementById('lesson')?.value||state.timetableId;return render()}
  if(k==='all-present'){document.querySelectorAll('.status').forEach(x=>{x.value='present';const group=x.closest('.pills');group?.querySelectorAll('[data-status-option]').forEach(b=>{const pressed=b.dataset.statusOption==='present';b.setAttribute('aria-pressed',String(pressed));b.classList.toggle(b.dataset.statusOption,pressed)})});updateAttendanceSummary();return}
@@ -529,7 +532,12 @@ app.addEventListener('click',async e=>{
   return;
  }
  const nav=e.target.closest('[data-page]');if(nav){state.page=nav.dataset.page;return render()}const b=e.target.closest('[data-action]');if(!b)return;try{await action(b.dataset.action)}catch(ex){notify(ex.message,true)}});
-app.addEventListener('change',async e=>{if(e.target.dataset.pChange){try{await window.RDParity.change(parityCtx(),e.target)}catch(ex){notify(ex.message,true)}return}if(e.target.name==='category'){const v={minor:2,moderate:1,serious:0,very_serious:0}[e.target.value];const t=e.target.closest('form')?.elements.namedItem('warnings_free');if(t)t.value=v}const key=e.target.dataset.pref;if(key){try{await API('/api/notification-preferences',{method:'POST',body:{event_key:key,enabled:e.target.checked}});notify('บันทึกการตั้งค่าแล้ว')}catch(x){notify(x.message,true)}}});
+app.addEventListener('change',async e=>{
+ if(e.target.matches('[data-stats-grade]')){state.statsGrade=e.target.value;return studentStatistics()}
+ if(e.target.matches('[data-stats-search]')){state.statsSearch=e.target.value;return studentStatistics()}
+ if(e.target.matches('[data-audit-filter]')){state.auditFilter=e.target.value;return timetableAudit()}
+ if(e.target.matches('[data-audit-search]')){state.auditSearch=e.target.value;return timetableAudit()}
+ if(e.target.dataset.pChange){try{await window.RDParity.change(parityCtx(),e.target)}catch(ex){notify(ex.message,true)}return}if(e.target.name==='category'){const v={minor:2,moderate:1,serious:0,very_serious:0}[e.target.value];const t=e.target.closest('form')?.elements.namedItem('warnings_free');if(t)t.value=v}const key=e.target.dataset.pref;if(key){try{await API('/api/notification-preferences',{method:'POST',body:{event_key:key,enabled:e.target.checked}});notify('บันทึกการตั้งค่าแล้ว')}catch(x){notify(x.message,true)}}});
 app.addEventListener('input',e=>{
  if(e.target.matches('[data-student-search]')){
   const query=e.target.value.toLocaleLowerCase('th-TH').trim();
