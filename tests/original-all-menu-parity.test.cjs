@@ -64,7 +64,7 @@ test('late screen keeps permanent QR workflow and a printable visitor view witho
  const c=context();menus.late(c,[{full_name:'นักเรียนตัวอย่าง',arrived_at:'08:11',classroom_label:'ม.1/1'}]);
  assert.match(c.result.html,/api\/late\/qr.svg/);
  assert.match(c.result.html,/print-late-qr/);
- assert.match(c.result.html,/รายงาน/);
+ assert.match(c.result.html,/รายการมาสายวันที่/);
 });
 test('portal history uses original green cards, daily and period records with escaped user data',()=>{
  const c=context({...state,me:{id:11,role:'guardian',display_name:'ผู้ปกครอง'},page:'history',historyStudent:4});
