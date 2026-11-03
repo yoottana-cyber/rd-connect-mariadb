@@ -12,6 +12,7 @@ function mock(){let names=[],fks=0,rooms=0,sha=null,closed=false,ddl=0;
    if(sql.includes('TABLE_NAME FROM information_schema.TABLES'))return [names.map(TABLE_NAME=>({TABLE_NAME}))];
    if(sql.includes('COUNT(*) AS n FROM information_schema.TABLE_CONSTRAINTS'))return [[{n:fks}]];
    if(sql.includes('DEFAULT_CHARACTER_SET_NAME'))return [[{charset:'utf8mb4'}]];
+   if(sql.includes("setting_key='phase2_staff_monitor_v1'"))return [[]];
    if(sql.includes('setting_value FROM app_settings'))return [[{setting_value:sha}]];
    if(sql.includes('COUNT(*) AS n FROM classrooms'))return [[{n:rooms}]];
    if(sql.startsWith('INSERT INTO classrooms(')){rooms++;return [{insertId:rooms}]}

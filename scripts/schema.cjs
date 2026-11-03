@@ -12,7 +12,18 @@ function guard(env,mode){const cfg=settings(env);if(!/_lab$/.test(cfg.database))
 async function count(p){const [a,b]=await Promise.all([
  rows(p,"SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME"),
  rows(p,"SELECT COUNT(*) AS n FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND CONSTRAINT_TYPE='FOREIGN KEY'")]);return {tables:a.map(x=>x.TABLE_NAME),fks:Number(b[0]?.n||0)}}
-async function verify(p){const actual=await count(p);if(actual.tables.length!==TABLES.length||TABLES.some(x=>!actual.tables.includes(x))||actual.fks!==FK)throw Error('schema_inventory_mismatch');const state=await one(p,"SELECT setting_value FROM app_settings WHERE setting_key='schema_sha256'");if(state?.setting_value!==SHA)throw Error('schema_checksum_mismatch');return {tables:actual.tables.length,fks:actual.fks,checksum_valid:true}}
+async function verify(p){
+ const actual=await count(p);
+ const state=await one(p,"SELECT setting_value FROM app_settings WHERE setting_key='schema_sha256'");
+ if(state?.setting_value!==SHA)throw Error('schema_checksum_mismatch');
+ const marker=await one(p,"SELECT setting_value FROM app_settings WHERE setting_key='phase2_staff_monitor_v1'");
+ const stage=marker?.setting_value||null;
+ if(stage!==null&&stage!=='complete')throw Error('unknown_phase2_marker');
+ const extra=stage==='complete'?['staff_affairs_assignments','grade_level_heads','attendance_reminder_runs','school_non_attendance_days']:[];
+ const expected=[...TABLES,...extra];const fkExpected=FK+(stage==='complete'?7:0);
+ if(actual.tables.length!==expected.length||expected.some(x=>!actual.tables.includes(x))||actual.fks!==fkExpected)throw Error('schema_inventory_mismatch');
+ return {tables:actual.tables.length,fks:actual.fks,checksum_valid:true,phase2_migration:stage==='complete'};
+}
 async function run(mode,env=process.env){guard(env,mode);const p=pool(env);const db=await p.getConnection();let gotLock=false;try{
  const a=await one(db,"SELECT GET_LOCK(CONCAT('rd_rebuild_schema_',DATABASE()),5) AS acquired");if(Number(a?.acquired)!==1)throw Error('schema_install_lock_busy');gotLock=true;
  if(mode==='--verify'){const r=await verify(db);console.log('RD_REBUILD_SCHEMA_VERIFY_PASS '+JSON.stringify({...r,production:'NO_GO'}));return}

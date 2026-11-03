@@ -1,5 +1,5 @@
 'use strict';
-const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs');
+const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs'),R=require('./staff-duties.cjs');
 const {tx,one,rows,log}=D;
 function username(v){if(typeof v!=='string'||!(/^[a-z0-9._-]{3,80}$/.test(v)))throw C.err(400,'invalid_username');return v}
 function role(v){if(!C.ROLES.includes(v)||v==='admin')throw C.err(400,'invalid_role');return v}
@@ -33,7 +33,7 @@ async function accountStudentLink(p,u,data){S.admin(u);return tx(p,async db=>{
  else if(role==='guardian')await db.execute('INSERT INTO guardian_student_links(guardian_id,student_id) VALUES(?,?)',[uid,sid]);else throw C.err(400,'invalid_link_role');await log(db,u.id,'portal_link_created','students',sid);return {ok:true};
 })}
 async function rules(db,u){S.staff(u);return rows(db,'SELECT id,code,title,category,points,warnings_free FROM conduct_rules WHERE active=1 ORDER BY category,id')}
-async function ruleWrite(p,u,data){S.deny(['admin','affairs'],u);const code=C.saneString(data.code,40),title=C.saneString(data.title,180),category=data.category,points=Number(data.points),warnings=Number(data.warnings_free);
+async function ruleWrite(p,u,data){if(!R.isAffairs(u))throw C.err(403,'affairs_only');const code=C.saneString(data.code,40),title=C.saneString(data.title,180),category=data.category,points=Number(data.points),warnings=Number(data.warnings_free);
  if(!['minor','moderate','serious','very_serious'].includes(category)||!Number.isSafeInteger(points)||points<0||points>100000||!Number.isInteger(warnings)||warnings!==({minor:2,moderate:1,serious:0,very_serious:0}[category]))throw C.err(400,'invalid_rule_or_warning_policy');
  return tx(p,async db=>{const [r]=await db.execute('INSERT INTO conduct_rules(code,title,category,points,warnings_free) VALUES(?,?,?,?,?)',[code,title,category,points,warnings]);await log(db,u.id,'rule_created','conduct_rules',r.insertId);return {id:r.insertId}})
 }

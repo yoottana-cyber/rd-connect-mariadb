@@ -34,3 +34,8 @@ npm run live:check
 ## Parity Phase 1 (3 พฤศจิกายน 2569)
 
 มีการเพิ่มหน้าจัดการครู/นักเรียน/ครูที่ปรึกษา/Portal, รายงานการเช็คชื่อ, การนำเข้า CSV แบบรวม และข้อจำกัดการปรับคะแนนพฤติกรรม. อ่าน [docs/PARITY_STATUS_TH.md](docs/PARITY_STATUS_TH.md) และ [DEPLOY_PARITY_PHASE1_TH.md](DEPLOY_PARITY_PHASE1_TH.md) ก่อนนำขึ้น DirectAdmin. **ยังไม่ครบเท่าเว็บ RD CONNECT เดิม** และยังคง `Production NO_GO`.
+
+
+## Phase 2B + 2C (LAB only)
+
+เตรียมสิทธิ์ครูหลายหน้าที่/หัวหน้าระดับ + ศูนย์ติดตามการเช็คชื่อและแจ้งเตือน, พร้อม Migration 4 ตาราง, 7 FK. **อย่า Sync โค้ดใหม่ก่อน Backup และแผนติดตั้ง Migration:** อ่าน `docs/PHASE2_BIG_DEPLOY_TH.md`.

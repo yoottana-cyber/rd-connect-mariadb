@@ -1,6 +1,6 @@
 'use strict';
 // Non-destructive parity extensions. Uses existing MariaDB 21-table schema.
-const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs');
+const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs'),R=require('./staff-duties.cjs');
 const {one,rows,tx,log}=D;
 const yesNo=v=>{if(typeof v!=='boolean')throw C.err(400,'boolean_required');return v?1:0};
 const filterText=(v,max=80)=>{const s=String(v||'').trim();if(s.length>max)throw C.err(400,'filter_too_long');return s};
@@ -35,7 +35,7 @@ async function attendanceOverview(db,u,date){
  S.staff(u);
  const day=C.ymd(date);
  let where='c.active=1';const args=[day];
- if(u.role==='teacher'){
+ if(u.role==='teacher'&&!R.isAffairs(u)){
   where+=' AND EXISTS (SELECT 1 FROM classroom_advisors ca WHERE ca.classroom_id=c.id AND ca.teacher_id=?)';args.push(C.id(u.id));
  }
  const list=await rows(db,`SELECT c.id,c.label,c.grade,c.room,COUNT(s.id) AS total,

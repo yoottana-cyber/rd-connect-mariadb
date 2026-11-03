@@ -5,6 +5,7 @@
 const C=require('./core.cjs');
 const D=require('./database.cjs');
 const S=require('./service.cjs');
+const R=require('./staff-duties.cjs');
 
 const pageNumber=(v,defaultValue,limit)=>{
  const n=v==null||v===''?defaultValue:Number(v);
@@ -12,7 +13,7 @@ const pageNumber=(v,defaultValue,limit)=>{
  return n;
 };
 const isSchoolStaff=u=>['admin','affairs','teacher'].includes(u?.role);
-const isAdvisorOnly=u=>u.role==='teacher';
+const isAdvisorOnly=u=>u.role==='teacher'&&!R.isAffairs(u);
 
 async function periodCases(db,u,query={}){
  if(!isSchoolStaff(u))throw C.err(403,'forbidden');
