@@ -345,7 +345,7 @@ async function timetable(){
  window.RDOriginalMenus.timetable({state,shell},items);
 }
 async function behavior(){
- const meritOnly=state.page==='merit';
+ const meritOnly=state.page==='merit',adjustmentOnly=state.page==='adjustment';
  const {items:rules}=await API('/api/behavior/rules');
  state.rules=rules;
  let students=[];
@@ -353,7 +353,20 @@ async function behavior(){
   const d=await API('/api/behavior/monitor?classroom_id='+encodeURIComponent(state.roomId));
   students=d.items||[];
  }
- window.RDOriginalMenus.behavior({state,shell},students,rules,meritOnly);
+ window.RDOriginalMenus.behavior({state,shell},students,rules,meritOnly,adjustmentOnly);
+}
+async function scoreMonitor(){
+ if(!state.roomId)return shell('<div class="card empty">ยังไม่ได้เลือกห้องเรียน</div>');
+ const {items}=await API('/api/behavior/monitor?classroom_id='+encodeURIComponent(state.roomId));
+ return window.RDOriginalMenus.scoreMonitor({state,shell},items);
+}
+async function studentStatistics(){
+ const d=await API('/api/attendance/overview?date='+encodeURIComponent(state.date));
+ return window.RDOriginalMenus.studentStatistics({state,shell},d.items);
+}
+async function timetableAudit(){
+ const d=await API('/api/timetable');
+ return window.RDOriginalMenus.timetableAudit({state,shell},d.items);
 }
 async function late(){
  const {items}=await API('/api/late/queue?date='+encodeURIComponent(state.date));
@@ -370,7 +383,25 @@ async function history(studentId){
  const data=await API('/api/students/'+encodeURIComponent(id)+'/records');
  window.RDOriginalMenus.records({state,shell},data,ids);
 }
-async function adminPage(){return window.RDParity.adminPage(parityCtx())}
+async function adminPage(){
+ const tabs={admin:'accounts',adminStudents:'students',
+  portalStudentAccounts:'portals',portalGuardianAccounts:'portals',portalGuardianLinks:'portals',
+  schoolSettings:'settings'};
+ const portal={portalStudentAccounts:'student',portalGuardianAccounts:'guardian',portalGuardianLinks:'links'};
+ window.RDParity.selectTab(tabs[state.page]||'accounts');
+ window.RDParity.selectPortalRole(portal[state.page]||'all');
+ return window.RDParity.adminPage(parityCtx());
+}
+async function lateGate(){
+ const qr='<section class="stack rd-original-menu-page"><div><h2>📷 จุดสแกน QR มาสาย</h2>'+
+  '<p class="muted">พิมพ์ QR ถาวรติดจุดตรวจนักเรียนมาสาย ไม่ต้องสร้างรหัสใหม่ทุกครั้ง</p></div>'+
+  '<section class="card stack"><h3>QR ลงชื่อมาสาย โรงเรียนรัษฎา</h3>'+
+  '<div class="late-qr-card"><img src="./api/late/qr.svg" alt="QR ลงชื่อมาสาย" width="300" height="300">'+
+  '<p>นักเรียนเข้าสู่ระบบก่อนลงชื่อมาสายหลังเวลา 08.00 น.</p></div>'+
+  '<div class="row">'+btn('🖨️ พิมพ์ QR','print-late-qr','ghost')+
+  btn('คัดลอกลิงก์','copy-late-url','ghost')+'</div></section></section>';
+ shell(qr);
+}
 async function attendanceOverviewPage(){return window.RDParity.report(parityCtx())}
 async function notifications(){
  const requests=[API('/api/notifications'),API('/api/notification-preferences'),API('/api/push/devices'),API('/api/push/lab-test/status')];
@@ -405,7 +436,31 @@ async function notifications(){
  section('จัดการอุปกรณ์ของฉัน','<p class="hint">รหัสบัญชีของฉันสำหรับกำหนดบัญชีทดลอง: #'+H(state.me.id)+'</p><div class="buttons">'+btn('เปิด Push บนอุปกรณ์นี้','enable-push','ghost')+btn('ตรวจสถานะ Push ในเบราว์เซอร์','push-device-status','ghost')+'</div><p class="hint">ใช้งานจริงได้เฉพาะหลังผู้ดูแลเปิดตัวส่ง Push และตรวจสิทธิ์บัญชีทดลองเท่านั้น</p>'+deviceTable)+
  labPanel+section('ตั้งค่าประเภทแจ้งเตือน',preferenceList)+aggregate+autoPanel);
 }
-async function render(){try{switch(state.page){case 'home':return await home();case 'daily':return await daily();case 'period':return await period();case 'timetable':return await timetable();case 'behavior':return await behavior();case 'merit':return await behavior();case 'report':return await attendanceOverviewPage();case 'advisorReview':return window.RDAdvisorCenter.render(advisorCtx());case 'gradeHead':return window.RDSchoolOps.gradeReport(opsCtx());case 'affairsMonitor':return window.RDSchoolOps.attendanceMonitor(opsCtx());case 'late':return await late();case 'lateSelf':return lateSelf();case 'history':return await history();case 'admin':return await adminPage();case 'notify':return await notifications();default:return await home()}}catch(e){shell(section('ไม่สามารถโหลดข้อมูล',`<div class="empty">${H(e.message)}</div>`));notify(e.message,true)}}
+async function render(){try{
+ switch(state.page){
+ case 'home':return await home();
+ case 'daily':return await daily();
+ case 'period':return await period();
+ case 'timetable':return await timetable();
+ case 'behavior':case 'merit':case 'adjustment':return await behavior();
+ case 'scoreMonitor':return await scoreMonitor();
+ case 'report':return await attendanceOverviewPage();
+ case 'advisorReview':case 'alerts':return window.RDAdvisorCenter.render(advisorCtx());
+ case 'gradeHead':return window.RDSchoolOps.gradeReport(opsCtx());
+ case 'studentAffairs':return window.RDSchoolOps.attendanceMonitor(opsCtx());
+ case 'late':return await late();
+ case 'lateGate':return lateGate();
+ case 'lateSelf':return lateSelf();
+ case 'history':return await history();
+ case 'studentStatistics':return await studentStatistics();
+ case 'timetableAudit':return await timetableAudit();
+ case 'admin':case 'adminStudents':case 'portalStudentAccounts':
+ case 'portalGuardianAccounts':case 'portalGuardianLinks':case 'schoolSettings':return await adminPage();
+ case 'notify':return await notifications();
+ default:return await home();
+ }
+ }catch(e){shell(section('ไม่สามารถโหลดข้อมูล','<div class="empty">'+H(e.message)+'</div>'));notify(e.message,true)}
+}
 const formData=f=>Object.fromEntries(new FormData(f).entries());
 async function submit(f){const type=f.dataset.form;if(type?.startsWith('p:'))return window.RDParity.submit(parityCtx(),f);if(type==='advisor:filter')return window.RDAdvisorCenter.submit(advisorCtx(),f);if(type?.startsWith('ops:'))return window.RDSchoolOps.submit(opsCtx(),f);const x=formData(f);if(type==='login'){const d=await API('/api/auth/login',{method:'POST',body:{username:x.username,password:x.password,remember:Boolean(x.remember)}});state.me=d.account;state.csrf=d.csrf;await initHome();return}
  if(type==='timetable'){const lesson={...x,teacher_id:state.me.role==='admin'?x.teacher_id:state.me.id};const id=x.id;await API(id?`/api/timetable/${id}/update`:'/api/timetable',{method:'POST',body:lesson});notify('บันทึกตารางสอนแล้ว');return render()}
