@@ -11,6 +11,7 @@ function harness(failOnTable){
    if(sql.includes('COUNT(*) AS n FROM information_schema.TABLE_CONSTRAINTS'))return [[{n:state.fks}]];
    if(sql.includes("setting_key='schema_sha256'"))return [[{setting_value:Base.SHA}]];
    if(sql.includes("setting_key='phase2_staff_monitor_v1'"))return [state.marker?[{setting_value:state.marker}]:[]];
+   if(sql.includes("setting_key='phase2d_push_receipts_v1'"))return [[]];
    if(sql.includes('setting_value FROM app_settings WHERE setting_key=?'))return [state.marker?[{setting_value:state.marker}]:[]];
    if(sql.startsWith('INSERT INTO app_settings(')){state.marker=args[1];return [{affectedRows:1}]}
    throw Error('unsupported_query '+sql.slice(0,70));
