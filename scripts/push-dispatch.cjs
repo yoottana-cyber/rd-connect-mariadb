@@ -30,7 +30,7 @@ async function run(env=process.env,deps={}){
   if(Number(lock?.acquired)!==1)return {...report,status:'BUSY_ANOTHER_DISPATCHER'};
   locked=true;
   for(let i=0;i<8;i++){
-   const job=await P.dispatchClaim(pool,allowed);
+   const job=await P.dispatchClaim(pool,allowed,deps.eventKey?{eventKey:deps.eventKey}:{});
    if(!job)break;
    report.jobs++;
    if(job.skipped){report.skipped++;continue}

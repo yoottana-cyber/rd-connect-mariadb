@@ -2,7 +2,7 @@
 // Clean-room RD CONNECT Node.js + MariaDB, independent of legacy Worker/SQLite.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs'),A=require('./admin.cjs'),O=require('./operations.cjs');
-const V=require('./advisor-center.cjs'),R=require('./staff-duties.cjs'),M=require('./attendance-monitor.cjs'),Push=require('./push-delivery.cjs');
+const V=require('./advisor-center.cjs'),R=require('./staff-duties.cjs'),M=require('./attendance-monitor.cjs'),Push=require('./push-delivery.cjs'),PushLab=require('./push-test-lab.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 function config(env=process.env){
@@ -98,6 +98,11 @@ async function api(req,uri,p,res,cfg){
  if(uri.pathname==='/api/admin/settings'&&req.method==='GET'){S.admin(u);return {items:await D.rows(db,"SELECT setting_key,setting_value FROM app_settings WHERE setting_key<>'schema_sha256'")}}
  if(uri.pathname==='/api/admin/settings'&&req.method==='POST'){S.admin(u);const b=await reqBody(req);if(!/^school_[a-z0-9_]{1,40}$/.test(b.key||'')||/^school_reminder_/.test(b.key))throw C.err(400,'invalid_setting');await db.execute('INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',[b.key,C.saneString(b.value,400)]);return {ok:true}}
  if(uri.pathname==='/api/push/key'&&req.method==='GET')return {key:cfg.env.RD_VAPID_PUBLIC||null};
+ if(uri.pathname==='/api/push/lab-test/status'&&req.method==='GET')return PushLab.status(db,u,cfg.env);
+ if(uri.pathname==='/api/push/lab-test/queue'&&req.method==='POST'){
+  const body=await reqBody(req);if(Object.keys(body).length)throw C.err(400,'test_push_does_not_accept_recipient');
+  return PushLab.queue(p,u,cfg.env);
+ }
  if(uri.pathname==='/api/push/devices'&&req.method==='GET')return Push.devices(db,u);
  if(uri.pathname==='/api/admin/push/overview'&&req.method==='GET')return Push.pushOverview(db,u);
  m=uri.pathname.match(/^\/api\/push\/devices\/(\d+)\/disable$/);
