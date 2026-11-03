@@ -3,7 +3,7 @@
 const t=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const read=p=>fs.readFileSync(path.resolve(__dirname,'..',p),'utf8');
 const html=read('public/index.html'),js=read('public/app.js'),server=read('src/server.cjs');
-const names=['reference-ui.css','smart-school-ui.css','mobile-app.css','login.css','rd-design-system.css'];
+const names=['reference-ui.css','smart-school-ui.css','mobile-app.css','login.css','portal-mobile.css','rd-design-system.css'];
 t('restores all five authentic original RD CONNECT presentation styles in correct load order',()=>{
  const positions=names.map(x=>{
   const expected='./rd-original-'+x;
@@ -23,12 +23,16 @@ t('copies legacy school visual patterns, not a generic replacement template',()=
  for(const q of ['.login-choice-layout','.login-choice-card','.login-crest','.login-brand'])a.ok(login.includes(q));
  for(const q of ['.rd-sidebar','.dashboard-hero','.smart-apps-card','.quick-action','.stats'])a.ok(smart.includes(q));
  for(const q of ['.rd-mobile-bar','.rd-mobile-sheet','.rd-mobile-primary'])a.ok(mobile.includes(q));
+ const portal=read('public/rd-original-portal-mobile.css');
+ for(const q of ['.rd-portal-mobile','.rd-portal-hero','.rd-portal-bottom','.rd-portal-quick'])a.ok(portal.includes(q));
 });
 t('auth screen uses original role-selection and crest with no fake school image',()=>{
  for(const x of ['login-choice-layout','login-choice-grid','login-choice-card','login-role:staff','login-role:student',
   'login-role:guardian','login-role:choose','login-crest rd-school-crest','พัฒนาโดย ครูยุทธนา บุญจันทร์'])
   a.ok(js.includes(x),'Missing '+x);
  a.ok(js.includes('https://www.ratsada.ac.th/images/symbol.png'));
+ a.ok(js.includes('function portalShell(body)'));
+ for(const q of ['rd-portal-mobile','rd-portal-bar','rd-portal-bottom','rd-portal-hero','rd-portal-quick-grid'])a.ok(js.includes(q));
  a.ok(js.includes("loginRole:'choose'"));
  a.ok(js.includes('data-form="login"'));
  a.ok(js.includes("'/api/auth/login'"));
