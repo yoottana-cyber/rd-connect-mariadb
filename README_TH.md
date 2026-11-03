@@ -30,3 +30,7 @@ npm run live:check
 ## Deployment
 
 สร้าง private GitHub repo ใหม่ เช่น `rd-connect-mariadb`; อัปโหลด source เป็น baseline. ทดสอบการเปลี่ยนแปลงใน branch ใหม่ และ Deploy เฉพาะไฟล์ที่เปลี่ยนไปยัง `rd-connect-rebuild-lab` เท่านั้น พร้อม backup/rollback. **ห้าม Deploy ทับเว็บไซต์หรือฐาน SQLite เดิมโดยอัตโนมัติ.**
+
+## Parity Phase 1 (3 พฤศจิกายน 2569)
+
+มีการเพิ่มหน้าจัดการครู/นักเรียน/ครูที่ปรึกษา/Portal, รายงานการเช็คชื่อ, การนำเข้า CSV แบบรวม และข้อจำกัดการปรับคะแนนพฤติกรรม. อ่าน [docs/PARITY_STATUS_TH.md](docs/PARITY_STATUS_TH.md) และ [DEPLOY_PARITY_PHASE1_TH.md](DEPLOY_PARITY_PHASE1_TH.md) ก่อนนำขึ้น DirectAdmin. **ยังไม่ครบเท่าเว็บ RD CONNECT เดิม** และยังคง `Production NO_GO`.

@@ -78,4 +78,55 @@ async function importBatch(p,u,data){S.admin(u);const type=data.type;if(!['accou
  else{const [r]=await db.execute('INSERT INTO students(student_no,full_name,classroom_id,roll_no) VALUES(?,?,?,?)',[code,name,roomId,roll]);await db.execute('INSERT INTO student_enrollments(student_id,classroom_id,start_date,roll_no) VALUES(?,?,?,?)',[r.insertId,roomId,C.bkkNow().day,roll]);output.push({id:r.insertId,created:true})}
  }}await log(db,u.id,'batch_import','import',type);return {ok:true,count:output.length,created:output.filter(x=>x.created).length,updated:output.filter(x=>x.updated).length}})
 }
-module.exports={username,role,upsertAccount,accounts,accountWrite,studentWrite,accountStudentLink,rules,ruleWrite,monitor,importBatch};
+// LAB-only unified CSV import: students, optional portal accounts and guardian mapping.
+// Each request is one transaction; client divides large files into small chunks.
+async function unifiedImport(p,u,data){S.admin(u);
+ if(!Array.isArray(data.items)||!data.items.length||data.items.length>20)throw C.err(400,'invalid_unified_batch');
+ const update=data.update===true;
+ if(new Set(data.items.map(r=>String(r.student_no||'').trim())).size!==data.items.length)throw C.err(409,'duplicate_student_no_in_batch');
+ return tx(p,async db=>{
+  const output=[];
+  for(const item of data.items){
+   const code=C.saneString(item.student_no,32),name=C.saneString(item.full_name,180);
+   const grade=Number(item.grade),room=Number(item.room),roll=Number(item.roll_no);
+   if(!Number.isInteger(grade)||grade<1||grade>6||!Number.isInteger(room)||room<1||room>(grade<=3?9:7)||!Number.isInteger(roll)||roll<1||roll>200)throw C.err(400,'invalid_student_room_or_roll');
+   const classroom=await one(db,'SELECT id FROM classrooms WHERE grade=? AND room=? AND active=1',[grade,room]);
+   if(!classroom)throw C.err(404,'room_not_found');
+   const original=await one(db,'SELECT id,classroom_id FROM students WHERE student_no=? FOR UPDATE',[code]);
+   if(original&&!update)throw C.err(409,'student_exists');
+   let sid;
+   if(original){
+    sid=original.id;
+    if(String(original.classroom_id)!==String(classroom.id)){
+     await db.execute('UPDATE student_enrollments SET end_date=? WHERE student_id=? AND end_date IS NULL',[C.bkkNow().day,sid]);
+     await db.execute('INSERT INTO student_enrollments(student_id,classroom_id,start_date,roll_no) VALUES(?,?,?,?)',[sid,classroom.id,C.bkkNow().day,roll]);
+    }
+    await db.execute('UPDATE students SET full_name=?,classroom_id=?,roll_no=?,active=1 WHERE id=?',[name,classroom.id,roll,sid]);
+   }else{
+    const [r]=await db.execute('INSERT INTO students(student_no,full_name,classroom_id,roll_no) VALUES(?,?,?,?)',[code,name,classroom.id,roll]);
+    sid=r.insertId;
+    await db.execute('INSERT INTO student_enrollments(student_id,classroom_id,start_date,roll_no) VALUES(?,?,?,?)',[sid,classroom.id,C.bkkNow().day,roll]);
+   }
+   // All portal links are checked inside the same transaction: no orphan portal accounts on failure.
+   for(const kind of ['student','guardian']){
+    const key=kind+'_username',passKey=kind+'_password';
+    const uname=String(item[key]||'').trim().toLowerCase();
+    if(!uname){if(item[passKey])throw C.err(400,'username_required_with_password');continue}
+    const details={username:uname,role:kind,display_name:kind==='student'?name:C.saneString(item.guardian_display_name,180),password:item[passKey]||''};
+    const acc=await upsertAccount(db,u,details,{update});
+    if(kind==='student'){
+     const old=await one(db,'SELECT account_id,student_id FROM student_account_links WHERE account_id=? OR student_id=? FOR UPDATE',[acc.id,sid]);
+     if(old&&(String(old.account_id)!==String(acc.id)||String(old.student_id)!==String(sid)))throw C.err(409,'student_link_conflict');
+     if(!old)await db.execute('INSERT INTO student_account_links(account_id,student_id) VALUES(?,?)',[acc.id,sid]);
+    }else{
+     const old=await one(db,'SELECT 1 AS linked FROM guardian_student_links WHERE guardian_id=? AND student_id=?',[acc.id,sid]);
+     if(!old)await db.execute('INSERT INTO guardian_student_links(guardian_id,student_id) VALUES(?,?)',[acc.id,sid]);
+    }
+   }
+   output.push({id:sid,created:!original,updated:!!original});
+  }
+  await log(db,u.id,'unified_batch','import','students_guardians');
+  return {ok:true,count:output.length,created:output.filter(x=>x.created).length,updated:output.filter(x=>x.updated).length};
+ });
+}
+module.exports={username,role,upsertAccount,accounts,accountWrite,studentWrite,accountStudentLink,rules,ruleWrite,monitor,importBatch,unifiedImport};

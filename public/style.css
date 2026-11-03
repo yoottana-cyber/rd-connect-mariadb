@@ -25,3 +25,21 @@ input:not([type=checkbox]),select,textarea{border:1px solid #cfdedb;border-radiu
 [data-theme=dark]{color-scheme:dark;--ink:#e6f1f6;--muted:#a8c0c8;--border:#3a5260;--paper:#203745;--bg:#152935;--pale:#274b46;--shadow:0 8px 30px #03121a34}
 [data-theme=dark] body,[data-theme=dark] html{background:var(--bg);color:var(--ink)}[data-theme=dark] .topbar,[data-theme=dark] .mobile-bar,[data-theme=dark] .mobile-sheet:not([hidden]){background:#203440;border-color:#3d5460}[data-theme=dark] .topbar h1,[data-theme=dark] .page-heading h2,[data-theme=dark] .section h2,[data-theme=dark] .metric strong,[data-theme=dark] .quick-card,[data-theme=dark] .sheet-header strong{color:#ecf8fc}[data-theme=dark] .user-chip strong,[data-theme=dark] .sheet-user strong{color:#e4f8f5}[data-theme=dark] .metric,[data-theme=dark] .section,[data-theme=dark] .quick-card{background:var(--paper);border-color:var(--border)}[data-theme=dark] .quick-card small,[data-theme=dark] .metric span{color:#a5c1c9}[data-theme=dark] .table th{background:#2b4a4d;color:#c8e9db}[data-theme=dark] .table tbody tr:nth-child(even),[data-theme=dark] .table tbody tr:hover td{background:#25404b}[data-theme=dark] .table td{border-color:#3b5361}[data-theme=dark] .login-wrap{background:linear-gradient(145deg,#162e25,#1d4436)}[data-theme=dark] .login-card,[data-theme=dark] .login-panel,[data-theme=dark] .login-footer{background:#213b3d;border-color:#3a5953}[data-theme=dark] .login-panel h2{color:#e2f9ec}[data-theme=dark] .login-roles,[data-theme=dark] .sheet-user{background:#294a4b}[data-theme=dark] .login-role{color:#c5dfcc}[data-theme=dark] .login-role.active{color:#fff}[data-theme=dark] input:not([type=checkbox]),[data-theme=dark] select,[data-theme=dark] textarea{background:#223d48;color:#e8f4f6;border-color:#48626b}[data-theme=dark] .check-box,[data-theme=dark] .empty{background:#263f48}[data-theme=dark] .btn.ghost,[data-theme=dark] .icon-btn{background:#2c514d;color:#d6f2eb;border-color:#43716a}[data-theme=dark] .mobile-bar button{color:#a9c7ca}[data-theme=dark] .mobile-bar button.active{background:#2c5550;color:#e9fff8}[data-theme=dark] .sheet-menu button,[data-theme=dark] .sheet-actions button{background:#2a4550;border-color:#405c65;color:#d1e4e9}[data-theme=dark] .topbar p,[data-theme=dark] .page-heading p{color:#acc4c8}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
+/* Parity administration: compact tabs, responsive staff list, search and attendance report */
+.parity-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px;padding:13px;background:var(--surface,#fff);border:1px solid var(--border,#dce8e4);border-radius:17px}
+.parity-tabs .btn{min-height:41px}
+.parity-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.parity-toolbar .field{flex:1 1 180px;max-width:320px}
+.parity-toolbar .field input,.parity-toolbar .field select{width:100%}
+.parity-toolbar .btn{min-height:44px}
+.parity-paging{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:14px}
+.parity-paging span{margin-right:auto}
+.parity-advisor-form{display:grid;gap:12px}
+.parity-advisor-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:9px;max-height:390px;overflow:auto;padding:10px;background:#f4faf7;border:1px solid #cfe5dc;border-radius:14px}
+.parity-advisor-entry{display:flex;align-items:center;gap:9px;padding:10px;background:#fff;border:1px solid #dce9e4;border-radius:12px;cursor:pointer}
+.parity-advisor-entry[hidden]{display:none!important}
+.parity-advisor-entry small{display:block;color:#64847a;font-size:11px}
+.parity-progress{padding:15px;background:#eff9f2;border:1px solid #c9e7d6;border-radius:14px;margin-top:12px}
+.parity-progress p{margin:7px 0}
+@media(max-width:650px){.parity-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.parity-toolbar{align-items:stretch}.parity-toolbar .field{flex:1 1 100%;max-width:none}.parity-advisor-grid{grid-template-columns:1fr 1fr}.parity-paging{justify-content:center}}
+@media(max-width:380px){.parity-advisor-grid{grid-template-columns:1fr}}

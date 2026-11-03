@@ -105,9 +105,29 @@ async function addIncident(pool,u,data){staff(u);const sid=C.id(data.student_id)
  const [count]=await db.execute('SELECT COUNT(*) AS n FROM behavior_incidents WHERE student_id=? AND rule_id=? AND is_void=0',[sid,rid]);const warn=Number(count[0].n)+1;const points=warn>Number(rule.warnings_free)?Number(rule.points):0;
  const [res]=await db.execute("INSERT INTO behavior_incidents(student_id,rule_id,recorded_by,reason,school_date,warning_number,points_applied) VALUES(?,?,?,?,?,?,?)",[sid,rid,u.id,C.saneString(data.reason||rule.title,255),date,warn,points]);if(points>0)await db.execute("INSERT INTO score_entries(student_id,actor_id,score_type,points,reason,incident_id) VALUES(?,?,'conduct',?,?,?)",[sid,u.id,points,rule.title,res.insertId]);await notifyStudent(db,sid,'behavior','แจ้งรายการพฤติกรรม',rule.title);await log(db,u.id,'incident_created','behavior_incidents',res.insertId);return {id:res.insertId,warning_number:warn,points_applied:points};
 })}
-async function scoreAdd(pool,u,data){staff(u);const sid=C.id(data.student_id);if(!['merit','adjustment'].includes(data.score_type))throw C.err(400,'invalid_score_type');const points=Number(data.points);if(!Number.isSafeInteger(points)||points<1||points>100000)throw C.err(400,'invalid_points');return tx(pool,async db=>{
- if(!await studentAllowed(db,u,sid))throw C.err(403,'forbidden');const [r]=await db.execute('INSERT INTO score_entries(student_id,actor_id,score_type,points,reason) VALUES(?,?,?,?,?)',[sid,u.id,data.score_type,points,C.saneString(data.reason,255)]);await log(db,u.id,'score_created','score_entries',r.insertId);await notifyStudent(db,sid,'score','แจ้งคะแนน',`มีการบันทึกคะแนน ${data.score_type}`);return {id:r.insertId};
-})}
+async function scoreAdd(pool,u,data){staff(u);
+ const sid=C.id(data.student_id),kind=data.score_type;
+ if(!['merit','adjustment'].includes(kind))throw C.err(400,'invalid_score_type');
+ if(kind==='adjustment'&&!['admin','affairs'].includes(u.role))throw C.err(403,'affairs_only_adjustment');
+ const points=Number(data.points);
+ if(!Number.isSafeInteger(points)||points<1||points>100000)throw C.err(400,'invalid_points');
+ return tx(pool,async db=>{
+  if(!await studentAllowed(db,u,sid))throw C.err(403,'forbidden');
+  // Lock student row so competing adjustments for the same child serialize.
+  const student=await one(db,'SELECT id FROM students WHERE id=? AND active=1 FOR UPDATE',[sid]);
+  if(!student)throw C.err(404,'student_not_found');
+  if(kind==='adjustment'){
+   const sums=await rows(db,`SELECT score_type,COALESCE(SUM(points),0) AS amount FROM score_entries WHERE student_id=? AND is_void=0 AND score_type IN ('conduct','adjustment') GROUP BY score_type`,[sid]);
+   const amount=Object.fromEntries(sums.map(x=>[x.score_type,Number(x.amount)]));
+   const remaining=Math.max(0,(amount.conduct||0)-(amount.adjustment||0));
+   if(points>remaining)throw C.err(409,'adjustment_exceeds_remaining_conduct');
+  }
+  const [r]=await db.execute('INSERT INTO score_entries(student_id,actor_id,score_type,points,reason) VALUES(?,?,?,?,?)',[sid,u.id,kind,points,C.saneString(data.reason,255)]);
+  await log(db,u.id,'score_created','score_entries',r.insertId);
+  await notifyStudent(db,sid,'score','แจ้งคะแนน',`มีการบันทึกคะแนน ${kind}`);
+  return {id:r.insertId};
+ })
+}
 async function voidIncident(pool,u,incidentId){staff(u);return tx(pool,async db=>{const item=await one(db,'SELECT * FROM behavior_incidents WHERE id=? FOR UPDATE',[C.id(incidentId)]);if(!item||item.is_void)throw C.err(404,'not_found');if(u.role!=='admin'&&u.role!=='affairs'&&String(item.recorded_by)!==String(u.id))throw C.err(403,'forbidden');if(item.source==='truancy'&&u.role!=='admin')throw C.err(403,'system_record');await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=?',[item.id]);await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=?',[item.id]);await log(db,u.id,'incident_voided','behavior_incidents',item.id);return {ok:true}})}
 async function lateSelf(pool,u){deny(['student'],u);const now=C.bkkNow();if(now.mins<480)throw C.err(400,'late_gate_not_open');return tx(pool,async db=>{
  const link=await one(db,'SELECT student_id FROM student_account_links WHERE account_id=?',[u.id]);if(!link)throw C.err(403,'student_account_missing');const sid=link.student_id;
