@@ -20,7 +20,7 @@ const baseHeaders=()=>({'Cache-Control':'no-store','X-Content-Type-Options':'nos
 const normalized=(url,mount)=>{const u=new URL(url,'https://internal.invalid');if(!u.pathname.startsWith('/')||u.pathname.includes('\\')||/%2f|%5c|%00|%2e/i.test(u.pathname)||u.pathname.split('/').some(x=>x==='..'||x==='.')||u.username||u.password)throw C.err(400,'invalid_path');if(mount==='/')return u;const p=u.pathname===mount?'/':u.pathname.startsWith(mount+'/')?u.pathname.slice(mount.length):null;if(p===null)throw C.err(404,'not_found');return new URL(p+u.search,'https://internal.invalid')};
 async function staticFile(req,res,uri,cfg){
  if(!['GET','HEAD'].includes(req.method))return answer(res,405,{ok:false,error:'method_not_allowed'});
- const names={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/style.css':'style.css','/font.css':'font.css','/parity.js':'parity.js','/advisor-center.js':'advisor-center.js','/manifest.webmanifest':'manifest.webmanifest','/sw.js':'sw.js','/brand.png':'brand.png'};
+ const names={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/style.css':'style.css','/font.css':'font.css','/legacy-parity.css':'legacy-parity.css','/parity.js':'parity.js','/advisor-center.js':'advisor-center.js','/manifest.webmanifest':'manifest.webmanifest','/sw.js':'sw.js','/brand.png':'brand.png'};
  const name=names[uri.pathname];if(!name)return answer(res,404,{ok:false,error:'not_found'});
  const filename=path.join(ROOT,name);const data=fs.readFileSync(filename);res.writeHead(200,{...baseHeaders(),'Content-Type':MIMES[path.extname(filename)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);
 }
