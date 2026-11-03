@@ -45,7 +45,7 @@ t('desktop and mobile navigation preserve authorization-bound destinations',()=>
   a.ok(js.includes(x),'Missing '+x);
  a.ok(js.includes('const u=state.me,nav=navItems()'));
  a.ok(js.includes("app.querySelector('.rd-layout')"));
- a.ok(js.includes('if(moreActive'));
+ a.ok(js.includes("moreActive?'active'"));
 });
 t('static route allowlist includes authentic CSS, SVG and CSP for original school crest only',()=>{
  for(const x of names)a.ok(server.includes("'/rd-original-"+x+"':'rd-original-"+x+"'"));
