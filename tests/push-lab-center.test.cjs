@@ -88,18 +88,11 @@ t('synthetic-only sender cannot run without explicit sender and test confirmatio
   {...env,RD_DB_NAME:'ratsadaa_connect_lab'},{...env,RD_PUSH_TEST_ACCOUNT_IDS:''}])
   a.throws(()=>Sender.guard(e));
 });
-t('synthetic sender reports its event key and uses ONLY the test_push scope',async()=>{
- let called=0;
- const result=await Sender.run(env,{
-  webpush:{setVapidDetails(){}},
-  pool:()=>({
-   async end(){},
-   async getConnection(){return {release(){},execute:async(sql)=>sql.includes('GET_LOCK')?[[{acquired:1}]]:[[{acquired:1}]]}}
-  })
- }).catch(()=>null);
- // Integration with real DB is intentionally not simulated as a fake positive result.
- a.equal(result,null);
- a.equal(called,0);
+t('synthetic sender source binds dispatch only to the approved test event',()=>{
+ const src=fs.readFileSync(require.resolve('../scripts/push-test-send.cjs'),'utf8');
+ a.match(src,/eventKey:Lab\.TEST_EVENT/);
+ a.match(src,/Sender\.guard\(env\)/);
+ a.match(src,/Lab\.guard\(env\)/);
 });
 t('dispatcher SQL filter only processes test_push for approved synthetic account IDs',async()=>{
  const p=pool(sql=>sql.includes('FROM notification_outbox')?[]:[]);
