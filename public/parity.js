@@ -15,7 +15,17 @@ const btn=(text,action,cls='ghost')=>`<button type="button" class="btn small ${c
 const table=(head,body)=>`<div class="table-wrap"><table class="table"><thead><tr>${head.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${body||`<tr><td colspan="${head.length}">${empty}</td></tr>`}</tbody></table></div>`;
 const sForm=(type,body)=>`<form class="form-grid narrow" data-form="p:${type}">${body}<button type="submit" class="btn full">บันทึก</button></form>`;
 const roomOptions=(ctx,selected,all=false)=>`${all?'<option value="">ทุกห้องเรียน</option>':''}${ctx.state.rooms.map(r=>`<option value="${esc(r.id)}" ${String(r.id)===String(selected)?'selected':''}>${esc(r.label)}</option>`).join('')}`;
-function header(ctx){return `<div class="parity-tabs" role="group" aria-label="เมนูผู้ดูแลระบบ">${tabs.map(([id,label])=>`<button class="btn small ${ps.tab===id?'':'ghost'}" data-action="p:tab:${id}" aria-pressed="${ps.tab===id}">${label}</button>`).join('')}</div>`}
+const tabIcons={accounts:'👩‍🏫',students:'🎓',advisors:'🧑‍🏫',portals:'👪',import:'📥',rules:'⚖️',settings:'🏫'};
+function header(ctx){
+ return '<div class="rd-settings-hero"><div><span>RD CONNECT • RATSADA SCHOOL</span>'+
+  '<h2>จัดการระบบและข้อมูลโรงเรียน</h2>'+
+  '<p>บริหารข้อมูลนักเรียน บุคลากร ครูที่ปรึกษา บัญชีผู้ปกครอง และการตั้งค่าการดูแลช่วยเหลือนักเรียน</p></div>'+
+  '<div class="rd-settings-hero-icon" aria-hidden="true">⚙️</div></div>'+
+  '<nav class="rd-settings-tabs parity-tabs" aria-label="เมนูผู้ดูแลระบบ">'+
+   tabs.map(([id,label])=>'<button type="button" class="'+(ps.tab===id?'active':'')+
+   '" data-action="p:tab:'+id+'" aria-pressed="'+(ps.tab===id)+'">'+
+   '<span aria-hidden="true">'+tabIcons[id]+'</span>'+esc(label)+'</button>').join('')+'</nav>';
+}
 async function accounts(ctx){const [{items},duties]=await Promise.all([ctx.API('/api/admin/accounts'),ctx.API('/api/admin/staff-duties')]);const people=items.filter(x=>['teacher','affairs'].includes(x.role));
  const filtered=people.filter(x=>(`${x.username} ${x.display_name}`.toLocaleLowerCase('th-TH')).includes(ps.accountSearch.toLocaleLowerCase('th-TH')));
  const visible=ps.accountSize===99999?filtered:filtered.slice(0,ps.accountSize);
@@ -62,7 +72,7 @@ async function rules(ctx){const {items}=await ctx.API('/api/behavior/rules');ret
 }
 async function settings(ctx){const {items}=await ctx.API('/api/admin/settings');return section('การตั้งค่าโรงเรียน',table(['รหัสการตั้งค่า','ค่า'],items.map(x=>`<tr><td>${esc(x.setting_key)}</td><td>${esc(x.setting_value)}</td></tr>`).join('')))+section('บันทึกการตั้งค่า',sForm('settings',`<label class="field">รายการ${dropdown('key',[['school_name','ชื่อโรงเรียน'],['school_year','ปีการศึกษา'],['school_term','ภาคเรียน'],['school_director','ผู้อำนวยการ']], 'school_name')}</label>`+formInput('value','ค่า','กรอกข้อความที่ต้องการ')));
 }
-async function adminPage(ctx){if(ctx.state.me?.role!=='admin')throw Error('forbidden');let panel='';switch(ps.tab){case 'accounts':panel=await accounts(ctx);break;case 'students':panel=await students(ctx);break;case 'advisors':panel=await advisors(ctx);break;case 'portals':panel=await portals(ctx);break;case 'import':panel=await importer(ctx);break;case 'rules':panel=await rules(ctx);break;case 'settings':panel=await settings(ctx);break;default:ps.tab='accounts';panel=await accounts(ctx)}ctx.shell(header(ctx)+panel);}
+async function adminPage(ctx){if(ctx.state.me?.role!=='admin')throw Error('forbidden');let panel='';switch(ps.tab){case 'accounts':panel=await accounts(ctx);break;case 'students':panel=await students(ctx);break;case 'advisors':panel=await advisors(ctx);break;case 'portals':panel=await portals(ctx);break;case 'import':panel=await importer(ctx);break;case 'rules':panel=await rules(ctx);break;case 'settings':panel=await settings(ctx);break;default:ps.tab='accounts';panel=await accounts(ctx)}ctx.shell('<div class="rd-settings">'+header(ctx)+'<div class="rd-settings-content">'+panel+'</div></div>');}
 async function report(ctx){if(!['admin','teacher','affairs'].includes(ctx.state.me.role))throw Error('forbidden');if(!ps.reportDate)ps.reportDate=ctx.state.date;
  const data=await ctx.API('/api/attendance/overview?date='+encodeURIComponent(ps.reportDate));const sums=data.items.reduce((a,x)=>{for(const k of ['total','checked','present','absent','leave','late'])a[k]+=x[k];return a},{total:0,checked:0,present:0,absent:0,leave:0,late:0});
  const bar=`<form data-form="p:report-filter" class="parity-toolbar"><label class="field">วันที่<input type="date" name="date" value="${esc(ps.reportDate)}"></label><button type="submit" class="btn">ดูรายงาน</button></form>`;
@@ -107,5 +117,6 @@ function input(ctx,el){
  searchTimer=setTimeout(async()=>{try{await ctx.render();const match=document.querySelector(`[data-p-input="${name}"]`);if(match){match.focus();if(position!=null)match.setSelectionRange(position,position)}}catch(e){ctx.notify(e.message,true)}},280);
 }
 
-window.RDParity={adminPage,report,submit,action,change,input,tabs};
+function selectTab(tab){if(!tabs.some(x=>x[0]===tab))throw Error('unknown_admin_tab');ps.tab=tab;return tab}
+window.RDParity={adminPage,report,submit,action,change,input,selectTab,tabs};
 })();
