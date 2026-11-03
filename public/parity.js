@@ -101,5 +101,9 @@ function input(ctx,el){
  searchTimer=setTimeout(async()=>{try{await ctx.render();const match=document.querySelector(`[data-p-input="${name}"]`);if(match){match.focus();if(position!=null)match.setSelectionRange(position,position)}}catch(e){ctx.notify(e.message,true)}},280);
 }
 
-window.RDParity={adminPage,report,submit,action,change,input,tabs};
+function openTab(tab){
+ if(!tabs.some(([id])=>id===tab))throw Error('unknown_admin_tab');
+ ps.tab=tab;
+}
+window.RDParity={adminPage,report,submit,action,change,input,tabs,openTab};
 })();
