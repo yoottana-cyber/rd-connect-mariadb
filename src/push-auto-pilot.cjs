@@ -44,7 +44,10 @@ async function run(env=process.env,deps={}){
  const ids=guard(env);
  const now=deps.now||C.bkkNow();
  const report=emptyReport();
- if(!withinHours(now))return {...report,status:'OUTSIDE_ALLOWED_BKK_HOURS',recipient_count:ids.length};
+ // User-initiated attendance/behavior saves dispatch at once, including outside the timed cron window.
+ // Still restricted to exact LAB, explicit synthetic allowlist, known events and current authorization.
+ if(deps.immediate===true)report.mode='PHASE2E_POST_COMMIT_IMMEDIATE_LAB';
+ if(deps.immediate!==true&&!withinHours(now))return {...report,status:'OUTSIDE_ALLOWED_BKK_HOURS',recipient_count:ids.length};
  const webpush=deps.webpush||require('web-push');
  webpush.setVapidDetails(env.RD_VAPID_SUBJECT,env.RD_VAPID_PUBLIC,env.RD_VAPID_PRIVATE);
  const pool=(deps.pool||D.pool)(env);
