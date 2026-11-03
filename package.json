@@ -27,7 +27,8 @@
     "reminder:cron": "node scripts/attendance-reminder-cron.cjs",
     "phase2d:preflight": "node scripts/phase2d-migrate.cjs --preflight",
     "phase2d:apply": "node scripts/phase2d-migrate.cjs --apply",
-    "phase2d:verify": "node scripts/phase2d-migrate.cjs --verify"
+    "phase2d:verify": "node scripts/phase2d-migrate.cjs --verify",
+    "phase2d:push-check": "node scripts/phase2d-push-check.cjs"
   },
   "dependencies": {
     "mysql2": "^3.15.3",
