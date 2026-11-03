@@ -102,19 +102,27 @@ async function adminPage(){return window.RDParity.adminPage(parityCtx())}
 async function attendanceOverviewPage(){return window.RDParity.report(parityCtx())}
 async function notifications(){
  const requests=[API('/api/notifications'),API('/api/notification-preferences'),API('/api/push/devices'),API('/api/push/lab-test/status')];
- if(state.me.role==='admin')requests.push(API('/api/admin/push/overview'));
- const [out,pref,devices,lab,overview]=await Promise.all(requests);
+ if(state.me.role==='admin'){requests.push(API('/api/admin/push/overview'));requests.push(API('/api/admin/push/auto-pilot'))}
+ const [out,pref,devices,lab,overview,auto]=await Promise.all(requests);
  const current=Object.fromEntries(pref.items.map(x=>[x.event_key,Number(x.enabled)===1]));
  const names={attendance_daily:'เช็คชื่อรายวัน',attendance_reminder:'เตือนครูที่ปรึกษา',truancy:'หนีเรียนรายคาบ',late:'ลงชื่อมาสาย',behavior:'พฤติกรรม',score:'คะแนนความดีและปรับพฤติกรรม',test_push:'แจ้งเตือนทดสอบ LAB'};
  const statuses={queued:'รอส่ง',processing:'กำลังลองส่ง / รอส่งซ้ำ',sent:'Push Service รับคำขอแล้วบางอุปกรณ์',failed:'ส่งไม่สำเร็จ / ไม่มีอุปกรณ์ที่อนุญาต'};
  const items=table(['วันที่','หัวข้อ','รายละเอียด','ผลจากบริการ Push'],out.items.map(x=>'<tr><td>'+dateText(x.created_at)+'</td><td>'+H(x.title)+'</td><td>'+H(x.body)+'</td><td>'+H(statuses[x.state]||x.state)+(Number(x.accepted)?' • รับคำขอ '+Number(x.accepted)+' อุปกรณ์':'')+(Number(x.retrying)?' • รอส่งซ้ำ '+Number(x.retrying):'')+'</td></tr>'));
  const deviceTable=table(['อุปกรณ์','สถานะ','จัดการ'],devices.items.map((d,i)=>'<tr><td>อุปกรณ์ #'+H(d.id)+'</td><td>'+(d.active?'เปิดรับ':'ปิดรับ')+'</td><td>'+(d.active?btn('ปิดรับบนอุปกรณ์นี้','push-disable:'+d.id,'small danger'):'-')+'</td></tr>'));
- const preferenceList=Object.entries(names).map(([key,label])=>'<label class="check-row"><input type="checkbox" data-pref="'+H(key)+'" '+(current[key]===false?'':'checked')+'> '+H(label)+'</label>').join('');
+ const preferenceList=Object.entries(names).filter(([key])=>key!=='test_push').map(([key,label])=>'<label class="check-row"><input type="checkbox" data-pref="'+H(key)+'" '+(current[key]===false?'':'checked')+'> '+H(label)+'</label>').join('');
  let aggregate='';
  if(overview){
   const chart=table(['ประเภท','สถานะคิว','จำนวน'],overview.queue.map(x=>'<tr><td>'+H(names[x.event_key]||x.event_key)+'</td><td>'+H(statuses[x.state]||x.state)+'</td><td>'+H(x.total)+'</td></tr>'));
   const receipt=table(['ผลการส่งรายอุปกรณ์','จำนวน'],overview.receipts.map(x=>'<tr><td>'+H(x.state==='accepted'?'Push Service รับคำขอ':x.state)+'</td><td>'+H(x.total)+'</td></tr>'));
   aggregate=section('สรุป Push ทั้งระบบ (Admin เท่านั้น • 7 วัน)', '<p class="hint">อุปกรณ์เปิดรับรวม '+H(overview.active_devices)+' รายการ • ไม่มีการแสดง Endpoint หรือ Key</p>'+chart+receipt);
+ }
+ let autoPanel='';
+ if(auto){
+  const counts=auto.enabled?table(['เหตุการณ์','สถานะ','คิวใหม่'],(auto.pending||[]).map(x=>'<tr><td>'+H(names[x.event_key]||x.event_key)+'</td><td>'+H(statuses[x.state]||x.state)+'</td><td>'+H(x.total)+'</td></tr>')):'';
+  autoPanel=section('Push อัตโนมัติ (Phase 2E LAB)',
+   '<p class="hint">'+(auto.enabled?'เปิดสิทธิ์ Pilot สำหรับ '+H(auto.recipients_in_allowlist)+' บัญชีสมมติ':'ยังปิดอยู่ — ปลอดภัยตามค่าเริ่มต้น')+'</p>'+
+   '<p class="hint">เวลาอนุญาต (กรุงเทพฯ) 07:00–20:00 • รับคิวใหม่ไม่เกิน 120 นาที • ไม่ส่ง test_push หรือคิวเก่าที่ค้างอยู่</p>'+
+   '<p class="hint">สถานะนี้เป็นเพียงการตั้งค่าของ LAB ไม่ได้ยืนยันว่าเปิด Cron แล้ว ต้องทดสอบก่อนเปิด Cron จริง</p>'+counts);
  }
  const labPanel=lab.enabled?section('ศูนย์ทดสอบ Push สำหรับบัญชีสมมติ',
   '<p class="hint">บัญชีนี้ได้รับอนุญาตทดสอบ • อุปกรณ์ที่ลงทะเบียน '+H(lab.active_devices)+' เครื่อง • กดเข้าคิวแล้วต้องให้ผู้ดูแลสั่งส่งทดลองแยกต่างหาก</p>'+
@@ -123,7 +131,7 @@ async function notifications(){
   '<p class="hint">ข้อความบนหน้าจอล็อกเป็นข้อความทั่วไป ไม่แสดงชื่อหรือข้อมูลนักเรียน • จำกัด 1 รายการต่อ 10 นาที</p>'):'';
  shell(section('รายการแจ้งเตือน',items+'<p class="hint">สถานะ sent หมายถึง Push Service รับคำขอเท่านั้น ยังไม่ยืนยันว่ามีคนเปิดอ่านหรือมือถือแสดงผล</p>')+
  section('จัดการอุปกรณ์ของฉัน','<p class="hint">รหัสบัญชีของฉันสำหรับกำหนดบัญชีทดลอง: #'+H(state.me.id)+'</p><div class="buttons">'+btn('เปิด Push บนอุปกรณ์นี้','enable-push','ghost')+btn('ตรวจสถานะ Push ในเบราว์เซอร์','push-device-status','ghost')+'</div><p class="hint">ใช้งานจริงได้เฉพาะหลังผู้ดูแลเปิดตัวส่ง Push และตรวจสิทธิ์บัญชีทดลองเท่านั้น</p>'+deviceTable)+
- labPanel+section('ตั้งค่าประเภทแจ้งเตือน',preferenceList)+aggregate);
+ labPanel+section('ตั้งค่าประเภทแจ้งเตือน',preferenceList)+aggregate+autoPanel);
 }
 async function render(){try{switch(state.page){case 'home':return await home();case 'daily':return await daily();case 'period':return await period();case 'timetable':return await timetable();case 'behavior':return await behavior();case 'merit':return await behavior();case 'report':return await attendanceOverviewPage();case 'advisorReview':return window.RDAdvisorCenter.render(advisorCtx());case 'gradeHead':return window.RDSchoolOps.gradeReport(opsCtx());case 'affairsMonitor':return window.RDSchoolOps.attendanceMonitor(opsCtx());case 'late':return await late();case 'lateSelf':return lateSelf();case 'history':return await history();case 'admin':return await adminPage();case 'notify':return await notifications();default:return await home()}}catch(e){shell(section('ไม่สามารถโหลดข้อมูล',`<div class="empty">${H(e.message)}</div>`));notify(e.message,true)}}
 const formData=f=>Object.fromEntries(new FormData(f).entries());
