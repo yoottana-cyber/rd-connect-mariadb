@@ -41,8 +41,8 @@ async function run(env=process.env, deps={}){
    report.student_links=Number(links[0]?.student_links||0);report.guardian_links=Number(links[0]?.guardian_links||0);
    report.checks.push(check('DB_COUNTS_READABLE',true));
   }finally{conn.release();}
-  try{const x=await Schema.verify(p);report.checks.push(check('SCHEMA_BASE_OR_PHASE2_CHECKSUM',x.checksum_valid===true&&((x.tables===21&&x.fks===29&&!x.phase2_migration)||(x.tables===25&&x.fks===36&&x.phase2_migration))))}
-  catch{report.checks.push(check('SCHEMA_BASE_OR_PHASE2_CHECKSUM',false,'schema_verify_failed'))}
+  try{const x=await Schema.verify(p);report.checks.push(check('SCHEMA_BASE_PHASE2_OR_PUSH_RECEIPTS',x.checksum_valid===true&&((x.tables===21&&x.fks===29&&!x.phase2_migration)||(x.tables===25&&x.fks===36&&x.phase2_migration&&!x.phase2d_migration)||(x.tables===26&&x.fks===38&&x.phase2d_migration))))}
+  catch{report.checks.push(check('SCHEMA_BASE_PHASE2_OR_PUSH_RECEIPTS',false,'schema_verify_failed'))}
  }catch(e){report.checks.push(check('REAL_DB_READ',false,e.message==='unexpected_lab_target'?'unexpected_lab_target':'connection_or_sql_failed'))}
  finally{if(p)try{await p.end()}catch{}}
  const base=TARGET_ORIGIN+TARGET_MOUNT;
