@@ -188,6 +188,38 @@ function quickCard(label,action,icon,tone='',sub=''){
 }
 async function home(){
  const d=await API('/api/dashboard'),role=state.me.role;
+ if(role==='student'||role==='guardian'){
+  // The original student/guardian portal uses a separate mobile-first presentation.
+  const count=Array.isArray(d.students)?d.students.length:0;
+  const name=H(state.me.display_name);
+  const label=role==='student'?'นักเรียน':'ผู้ปกครอง';
+  const quick=[
+   ['history','📘','ประวัติการเข้าเรียน','ดูการมาเรียนและข้อมูลของนักเรียน'],
+   ...(role==='student'?[['lateSelf','📷','สแกนลงชื่อมาสาย','เปิดแบบลงชื่อมาสาย']]:[]),
+   ['notify','🔔','แจ้งเตือน','ตรวจสอบและเปิดรับ Push Notification']
+  ];
+  const content='<div class="rd-portal-hero">'+
+   '<div class="rd-portal-hero-top"><span class="rd-portal-overline">RD CONNECT • RATSADA SCHOOL</span>'+
+   '<span class="rd-portal-hero-mark" aria-hidden="true">✦</span></div>'+
+   '<p class="rd-portal-eyebrow">ยินดีต้อนรับ '+label+'</p><h1>'+name+'</h1>'+
+   '<p>เชื่อมทุกความห่วงใย ดูแลทุกก้าวของนักเรียน</p>'+
+   '<div class="rd-portal-hero-footer"><span>โรงเรียนรัษฎา</span>'+
+   '<span>'+H(dateText(state.date||dateNow()))+'</span></div></div>'+
+   '<section class="rd-portal-card"><div class="rd-portal-section-heading">'+
+    '<div><span class="rd-portal-kicker">ข้อมูลในความดูแล</span><h2>ข้อมูลภาพรวม</h2></div>'+
+    '<span class="rd-portal-section-symbol" aria-hidden="true">🎓</span></div>'+
+    '<div class="rd-portal-metrics"><div class="rd-portal-metric"><span class="rd-portal-metric-symbol">👤</span>'+
+    '<strong>'+H(count)+'</strong><span>นักเรียน</span></div></div>'+
+    '<p class="rd-portal-help">ข้อมูลการเข้าเรียนและคะแนนอยู่ในเมนูประวัติของฉัน</p></section>'+
+   '<section class="rd-portal-card"><div class="rd-portal-section-heading">'+
+    '<div><span class="rd-portal-kicker">บริการสำหรับ'+label+'</span><h2>เมนูใช้งานด่วน</h2></div>'+
+    '<span class="rd-portal-section-symbol" aria-hidden="true">✦</span></div>'+
+    '<div class="rd-portal-quick-grid">'+quick.map(x=>
+     '<button type="button" class="rd-portal-quick" data-page="'+x[0]+'">'+
+     '<span class="rd-portal-quick-icon" aria-hidden="true">'+x[1]+'</span>'+
+     '<strong>'+H(x[2])+'</strong><small>'+H(x[3])+'</small></button>').join('')+'</div></section>';
+  shell(content);return;
+ }
  let content='<section class="stack"><div class="dashboard-hero">'+
   '<div class="rd-hero-greeting"><span class="rd-hero-avatar" aria-hidden="true">👤</span><div>'+
   '<span class="hero-chip">✦ RD CONNECT • Smart Student Care</span>'+
