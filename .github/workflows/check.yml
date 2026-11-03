@@ -25,6 +25,10 @@ jobs:
       - run: node --check scripts/rd-update-check.cjs
       - run: node --check src/push-test-lab.cjs
       - run: node --check scripts/push-test-send.cjs
+      - run: node --check src/push-auto-pilot.cjs
+      - run: node --check scripts/push-auto-run.cjs
+      - run: node --check scripts/push-auto-preview.cjs
+      - run: node --check tests/phase2e-auto-pilot.test.cjs
       - run: node --check tests/push-lab-center.test.cjs
       - run: node --check tests/rd-update-check.test.cjs
       - run: node --check public/sw.js
