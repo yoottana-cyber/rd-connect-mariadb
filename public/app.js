@@ -329,8 +329,56 @@ async function period(){
  shell(body);
 }
 async function timetable(){const {items}=await API('/api/timetable');const days=['','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์','อาทิตย์'];shell(section('ตารางสอนของฉัน',table(['วัน','ห้อง','คาบ','วิชา','ครู','จัดการ'],items.map(x=>`<tr><td>${days[Number(x.day_of_week)]||'-'}</td><td>${H(x.classroom_label)}</td><td>${H(x.period_start)}-${H(x.period_end)}</td><td>${H(x.subject)}</td><td>${H(x.teacher_name)}</td><td>${btn('แก้ไข','edit-timetable:'+x.id,'small ghost')} ${btn('ยกเลิก','archive-timetable:'+x.id,'small danger')}</td></tr>`)))+section('เพิ่ม/แก้ไขตารางสอน',`<form data-form="timetable" class="form-grid narrow"><input type="hidden" name="id" value="">${field('ห้องเรียน',`<select name="classroom_id">${roomOptions(state.roomId)}</select>`)}${field('วัน',`<select name="day_of_week">${days.slice(1).map((d,i)=>`<option value="${i+1}">${d}</option>`).join('')}</select>`)}${field('คาบเริ่ม',`<input name="period_start" type="number" min="1" max="10" value="1">`)}${field('คาบสิ้นสุด',`<input name="period_end" type="number" min="1" max="10" value="1">`)}${field('รหัสวิชา',input('subject_code','ว10101'))}${field('ชื่อวิชา',input('subject','วิทยาศาสตร์'))}${state.me.role==='admin'?field('รหัสครู (ID)',input('teacher_id','1','number')):''}<button class="btn full">บันทึกตารางสอน</button></form><p class="hint">ตรวจคาบชนและป้องกันการแก้ไขคาบที่มีประวัติเช็คชื่อแล้ว</p>`))}
-async function behavior(){const meritOnly=state.page==='merit';const rules=await API('/api/behavior/rules');state.rules=rules.items;const room=state.roomId;let list='<div class="empty">เลือกห้องเรียน</div>';if(room){const {items}=await API('/api/behavior/monitor?classroom_id='+encodeURIComponent(room));list=table(['เลขที่','ชื่อ-สกุล','ความดี','ความผิด','ปรับพฤติกรรม','คงเหลือ','ดูประวัติ'],items.map(x=>`<tr><td>${H(x.roll_no)}</td><td>${H(x.full_name)}</td><td>${H(x.merit)}</td><td>${H(x.conduct)}</td><td>${H(x.adjustment)}</td><td>${Math.max(0,Number(x.conduct)-Number(x.adjustment))}</td><td>${btn('เปิด','history:'+x.id,'small ghost')}</td></tr>`))}
- shell(section('ติดตามคะแนนนักเรียน',selection(false)+list)+section(meritOnly?'บันทึกคะแนนความดี':'บันทึกคะแนนพฤติกรรม',`<form data-form="behavior" class="form-grid narrow">${field('รหัสนักเรียนในฐานข้อมูล (ID)',input('student_id','ID ของนักเรียน','number'))}${field('ประเภท',`<select name="kind">${meritOnly?'<option value="merit">คะแนนความดี</option>':`<option value="incident">คะแนนพฤติกรรม</option>${(['admin','affairs'].includes(state.me.role)||state.me.affairs_duty)?'<option value="adjustment">คะแนนปรับพฤติกรรม</option>':''}`}</select>`)}${field('เกณฑ์ความผิด',`<select name="rule_id">${rules.items.map(x=>`<option value="${H(x.id)}">${H(x.title)} • ${H(x.category)} • -${H(x.points)}</option>`).join('')}</select>`)}${field('คะแนน (ความดี/ปรับพฤติกรรม)',input('points','5','number','5'))}${field('วันที่',`<input type="date" name="school_date" value="${H(state.date)}">`)}${field('เหตุผล',input('reason','รายละเอียด'))}<button class="btn full">บันทึกรายการ</button></form>`))}
+async function behavior(){
+ const meritOnly=state.page==='merit';
+ const {items:rules}=await API('/api/behavior/rules');
+ state.rules=rules;
+ const room=state.roomId;
+ const roster=room?(await API('/api/behavior/monitor?classroom_id='+encodeURIComponent(room))).items:[];
+ const active=roster.some(x=>String(x.id)===String(state.selectedStudentId))?state.selectedStudentId:roster[0]?.id||null;
+ state.selectedStudentId=active;
+ const studentList='<div class="score-student-list">'+roster.map(x=>
+  '<div class="score-student-row"><button type="button" class="score-adjust-select '+(String(x.id)===String(active)?'chosen':'')+
+  '" data-action="score-student:'+H(x.id)+'" aria-pressed="'+(String(x.id)===String(active))+'">'+
+  '<span class="score-adjust-student-name">'+H(x.roll_no)+'. '+H(x.full_name)+
+  '<small>รหัส '+H(x.student_no)+'</small></span><span class="score-adjust-pick-label">'+
+   (String(x.id)===String(active)?'เลือกแล้ว':'เลือกนักเรียน')+'</span></button></div>').join('')+
+  (roster.length?'':'<div class="empty">ไม่พบนักเรียนในห้องนี้</div>')+'</div>';
+ const current=roster.find(x=>String(x.id)===String(active));
+ const summary='<section class="card stack"><h3>ข้อมูลนักเรียนและคะแนน</h3>'+
+  '<div class="row between"><strong>'+H(current?.full_name||'ยังไม่ได้เลือกนักเรียน')+'</strong>'+
+  (current?'<span class="tag">เลขที่ '+H(current.roll_no)+'</span>':'')+'</div>'+
+  '<div class="grid four">'+
+  metric('คะแนนความดี',current?.merit||0)+metric('คะแนนความผิด',current?.conduct||0)+
+  metric('คะแนนปรับพฤติกรรม',current?.adjustment||0)+
+  metric('คะแนนผิดคงเหลือ',Math.max(0,Number(current?.conduct||0)-Number(current?.adjustment||0)))+
+  '</div></section>';
+ const ruleOptions=rules.map(x=>'<option value="'+H(x.id)+'">'+H(x.title)+' • '+H(x.category)+' • -'+H(x.points)+'</option>').join('');
+ const kind=meritOnly?'merit':'incident';
+ const form='<section class="card stack"><h3>'+(meritOnly?'⭐ บันทึกคะแนนความดี':'⚖️ บันทึกคะแนนพฤติกรรม')+'</h3>'+
+  '<form data-form="behavior" class="stack score-entry">'+
+   '<input type="hidden" name="student_id" value="'+H(active||'')+'">'+
+   '<input type="hidden" name="kind" value="'+kind+'">'+
+   '<div class="score-selected"><span class="score-selected-chip">'+H(current?.full_name||'กรุณาเลือกนักเรียนก่อน')+'</span></div>'+
+   (meritOnly?
+    field('คะแนนความดี','<input type="number" name="points" min="1" step="1" value="5" required>'):
+    field('เกณฑ์ความผิด','<select name="rule_id" required>'+ruleOptions+'</select>'))+
+   field('วันที่','<input type="date" name="school_date" value="'+H(state.date)+'">')+
+   field('รายละเอียด','<textarea name="reason" maxlength="500" placeholder="ระบุรายละเอียดเพิ่มเติม"></textarea>')+
+   '<div class="row"><button type="submit" class="button" '+(!active?'disabled':'')+'>บันทึกรายการ</button>'+
+   (active?'<button type="button" class="button secondary" data-action="history:'+H(active)+'">ดูประวัติคะแนน</button>':'')+
+   '</div></form></section>';
+ const all='<section class="card stack"><h3>ติดตามคะแนนนักเรียนทั้งห้อง</h3>'+
+  table(['เลขที่','ชื่อ–สกุล','ความดี','ความผิด','ปรับพฤติกรรม','คงเหลือ','ประวัติ'],roster.map(x=>
+    '<tr><td>'+H(x.roll_no)+'</td><td>'+H(x.full_name)+'</td><td>'+H(x.merit)+'</td><td>'+H(x.conduct)+
+    '</td><td>'+H(x.adjustment)+'</td><td>'+H(Math.max(0,Number(x.conduct)-Number(x.adjustment)))+
+    '</td><td>'+btn('เปิด','history:'+x.id,'small ghost')+'</td></tr>'))+'</section>';
+ shell('<section class="stack score-entry"><div><h2>'+(meritOnly?'⭐ คะแนนความดี':'⚖️ คะแนนพฤติกรรม')+'</h2>'+
+  '<p class="muted">เลือกนักเรียนตามห้อง • แยกคะแนนความดีและความผิด • ดูประวัติได้</p></div>'+
+  '<div class="card stack"><div class="score-room-bar">'+selection(false)+'</div>'+
+  '<div class="row between"><h3>เลือกรายชื่อนักเรียน</h3><span class="tag">'+H(roster.length)+' คน</span></div>'+
+  studentList+'</div>'+summary+form+all+'</section>');
+}
 async function late(){const {items}=await API('/api/late/queue?date='+encodeURIComponent(state.date));shell(section('รายการมาสาย',`<div class="toolbar">${field('วันที่',`<input id="date" type="date" value="${H(state.date)}">`)}${btn('แสดงข้อมูล','reload','ghost')}</div>`+table(['ชื่อ','ห้อง','เวลาบันทึก'],items.map(x=>`<tr><td>${H(x.full_name)}</td><td>${H(x.classroom_label)}</td><td>${H(x.arrived_at)}</td></tr>`)))+section('QR สำหรับลงชื่อมาสาย',`<div class="check-box"><img src="./api/late/qr.svg" alt="QR ลงชื่อมาสาย" style="width:230px;max-width:100%;display:block;margin-bottom:12px">ลิงก์ถาวรสำหรับนักเรียน: <strong id="late-url">${E(location.origin+ROOT()+'?late=1')}</strong></div><div class="buttons">${btn('คัดลอกลิงก์','copy-late-url','ghost')}</div><p class="hint">นักเรียนต้องเข้าสู่ระบบก่อนลงชื่อมาสาย หลังเวลา 08.00 น. ตามเวลาไทย</p>`))}
 async function lateSelf(){shell(section('ลงชื่อมาสาย',`<div class="check-box">หลังเวลา <strong>08.00 น.</strong> นักเรียนสามารถลงชื่อมาสายได้ด้วยบัญชีของตนเอง โดยระบบอนุมัติอัตโนมัติ</div>${btn('ยืนยันการมาสายวันนี้','late-self')}<p class="hint">ระบบจะบันทึกเพียงครั้งเดียวต่อวัน ไม่ต้องกรอกข้อมูลนักเรียนคนอื่น</p>`))}
 async function history(studentId){let students;if(studentId){students=[studentId]}else{const x=await API('/api/dashboard');students=x.students||[];}
@@ -398,6 +446,7 @@ async function action(k){
  if(k==='password'){const a=prompt('รหัสผ่านปัจจุบัน');if(a===null)return;const b=prompt('รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)');if(b===null)return;await API('/api/auth/change-password',{method:'POST',body:{current_password:a,new_password:b}});state.me=null;state.csrf=null;notify('เปลี่ยนรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบใหม่');return loginView()}
  if(k==='reload-dashboard'){state.date=dateNow();return home()}
  if(k==='reload'){state.date=document.getElementById('date')?.value||state.date;state.roomId=document.getElementById('room')?.value||state.roomId;state.timetableId=document.getElementById('lesson')?.value||state.timetableId;return render()}
+ if(k.startsWith('score-student:')){state.selectedStudentId=k.split(':')[1];return behavior()}
  if(k==='all-present'){document.querySelectorAll('[data-student-row]').forEach(row=>{row.dataset.selected='present';row.querySelectorAll('[data-status]').forEach(b=>{const active=b.dataset.status==='present';b.classList.toggle(b.dataset.status,active);b.setAttribute('aria-pressed',String(active))})});return}
  if(['save-daily','save-period'].includes(k)){const entries=[...document.querySelectorAll('[data-student-row]')].map(e=>({student_id:e.dataset.studentRow,status:e.dataset.selected})).filter(x=>x.status);if(!entries.length)throw Error('กรุณาเลือกสถานะก่อนบันทึก');const body=k==='save-daily'?{classroom_id:state.roomId,school_date:state.date,entries}:{timetable_id:state.timetableId,school_date:state.date,entries};await API(k==='save-daily'?'/api/attendance/daily':'/api/attendance/period',{method:'POST',body});notify('บันทึกการเช็คชื่อแล้ว');return render()}
  if(k.startsWith('archive-timetable:')){const id=k.split(':')[1];if(!confirm('ยกเลิกตารางสอนนี้?'))return;await API(`/api/timetable/${id}/archive`,{method:'POST',body:{}});notify('ยกเลิกตารางสอนแล้ว');return render()}
