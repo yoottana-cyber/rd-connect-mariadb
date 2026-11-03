@@ -476,9 +476,9 @@ async function studentStatisticsPage(){
   '<div class="grid four">'+metric('นักเรียนทั้งหมด',x.total)+metric('ห้องเรียนทั้งหมด',x.classrooms)+
    metric('ห้องที่ยังไม่มีนักเรียน',x.empty)+'</div>'+cards+'</section>');
 }
-async function adminTabPage(tab){
+async function adminTabPage(tab,roomId){
  if(state.me.role!=='admin')throw Error('admin_only');
- window.RDParity.selectTab(tab);
+ window.RDParity.selectTab(tab,roomId);
  return window.RDParity.adminPage(parityCtx());
 }
 async function late(){const {items}=await API('/api/late/queue?date='+encodeURIComponent(state.date));shell(section('รายการมาสาย',`<div class="toolbar">${field('วันที่',`<input id="date" type="date" value="${H(state.date)}">`)}${btn('แสดงข้อมูล','reload','ghost')}</div>`+table(['ชื่อ','ห้อง','เวลาบันทึก'],items.map(x=>`<tr><td>${H(x.full_name)}</td><td>${H(x.classroom_label)}</td><td>${H(x.arrived_at)}</td></tr>`)))+section('QR สำหรับลงชื่อมาสาย',`<div class="check-box"><img src="./api/late/qr.svg" alt="QR ลงชื่อมาสาย" style="width:230px;max-width:100%;display:block;margin-bottom:12px">ลิงก์ถาวรสำหรับนักเรียน: <strong id="late-url">${E(location.origin+ROOT()+'?late=1')}</strong></div><div class="buttons">${btn('คัดลอกลิงก์','copy-late-url','ghost')}</div><p class="hint">นักเรียนต้องเข้าสู่ระบบก่อนลงชื่อมาสาย หลังเวลา 08.00 น. ตามเวลาไทย</p>`))}
@@ -551,7 +551,7 @@ async function action(k){
  if(k==='reload'){state.date=document.getElementById('date')?.value||state.date;state.roomId=document.getElementById('room')?.value||state.roomId;state.timetableId=document.getElementById('lesson')?.value||state.timetableId;return render()}
  if(k.startsWith('score-student:')){state.selectedStudentId=k.split(':')[1];return behavior()}
  if(k.startsWith('adjust-student:')){state.adjustStudentId=k.split(':')[1];return adjustmentPage()}
- if(k.startsWith('admin-room:')){state.roomId=k.split(':')[1];return adminTabPage('students')}
+ if(k.startsWith('admin-room:')){state.roomId=k.split(':')[1];state.page='adminStudents';return adminTabPage('students',state.roomId)}
  if(k==='all-present'){document.querySelectorAll('[data-student-row]').forEach(row=>{row.dataset.selected='present';row.querySelectorAll('[data-status]').forEach(b=>{const active=b.dataset.status==='present';b.classList.toggle(b.dataset.status,active);b.setAttribute('aria-pressed',String(active))})});return}
  if(['save-daily','save-period'].includes(k)){const entries=[...document.querySelectorAll('[data-student-row]')].map(e=>({student_id:e.dataset.studentRow,status:e.dataset.selected})).filter(x=>x.status);if(!entries.length)throw Error('กรุณาเลือกสถานะก่อนบันทึก');const body=k==='save-daily'?{classroom_id:state.roomId,school_date:state.date,entries}:{timetable_id:state.timetableId,school_date:state.date,entries};await API(k==='save-daily'?'/api/attendance/daily':'/api/attendance/period',{method:'POST',body});notify('บันทึกการเช็คชื่อแล้ว');return render()}
  if(k.startsWith('archive-timetable:')){const id=k.split(':')[1];if(!confirm('ยกเลิกตารางสอนนี้?'))return;await API(`/api/timetable/${id}/archive`,{method:'POST',body:{}});notify('ยกเลิกตารางสอนแล้ว');return render()}
