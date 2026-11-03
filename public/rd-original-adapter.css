@@ -235,3 +235,70 @@ button{cursor:pointer}
  .rd-original-menu-page .late-qr-card img{width:320px;max-width:100%;height:auto}
  .rd-mobile-bar,.rd-sidebar,.rd-mobile-sheet,.rd-mobile-shade{display:none!important}
 }
+
+/* Management and monitoring menus: match the original fully scoped 2026 admin panels. */
+.rd-settings>.rd-settings-content>.section{display:flex;flex-direction:column;gap:15px;min-width:0;
+ padding:23px;background:var(--st-surface);border:1px solid var(--st-line);
+ border-radius:18px;box-shadow:0 6px 22px #2b51560b}
+.rd-settings>.rd-settings-content>.section>h2{font-size:17px;color:var(--st-ink);margin:0}
+.rd-settings .parity-toolbar{display:flex;flex-wrap:wrap;gap:11px;align-items:end}
+.rd-settings .parity-toolbar .field{min-width:160px;flex:1}
+.rd-settings .parity-toolbar button{min-height:43px}
+.rd-settings .parity-tabs{margin:0}
+.rd-settings .parity-tabs button{font-family:'Prompt',Tahoma,sans-serif}
+.rd-settings .parity-tabs button.active{font-weight:700}
+.rd-settings .parity-advisor-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:9px;
+ max-height:360px;overflow:auto}
+.rd-settings .parity-advisor-entry{display:flex;align-items:center;gap:11px;padding:10px;
+ background:#f8fbfa;border:1px solid #dceae5;border-radius:11px;font-size:12px}
+.rd-settings .parity-advisor-entry input{accent-color:#0d925f}
+.rd-settings .parity-advisor-entry small{display:block;color:#7c9195}
+.rd-settings .parity-progress{margin:14px 0;padding:13px;border-radius:13px;
+ background:#f2f8f7;border:1px solid #cddfd8}
+.rd-settings .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.rd-settings .form-grid .full{grid-column:1/-1}
+.rd-settings .form-grid input:not([type=checkbox]),.rd-settings .form-grid select{
+ min-height:43px;border-radius:11px}
+.rd-settings .btn{min-height:42px;border-radius:11px;padding:9px 13px;
+ background:#0e936a;color:white;border:1px solid #0d8b63;
+ font:700 12px 'Prompt',Tahoma,sans-serif}
+.rd-settings .btn.ghost{background:#f2f8f5;color:#246d57;border:1px solid #d4e8df}
+.rd-settings .btn.danger{background:#bf4a5b;border-color:#bf4a5b;color:white}
+.rd-settings .table th{font-size:12px}
+.rd-settings .table td{font-size:12px}
+.rd-workspace>.section{margin-bottom:18px}
+.rd-workspace>.section>.cards,.rd-workspace .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.rd-workspace .metric{display:flex;flex-direction:column;gap:8px;min-width:0;padding:15px 17px;
+ background:#fff;border:1px solid #e4ebec;border-radius:16px;box-shadow:0 5px 20px #193c4c08}
+.rd-workspace .metric span{font-size:12px;color:#6e8295}
+.rd-workspace .metric strong{font-size:29px;color:#16835f}
+.rd-workspace .parity-tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.rd-workspace .parity-toolbar{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.rd-original-menu-page .rd-original-table-sort{font:700 12px 'Prompt',Tahoma,sans-serif;
+ background:transparent;border:0;color:#277456;padding:8px;white-space:nowrap}
+.rd-original-menu-page .rd-original-table-sort:hover{background:#eaf6ef;border-radius:8px}
+.rd-original-menu-page .rd-stat-filters input{background:#fff}
+.rd-original-menu-page .rd-school-audit-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rd-original-menu-page .rd-school-audit-stats>div{display:grid;gap:5px;padding:13px;
+ border-radius:13px;background:#edf9f1;border:1px solid #cde7d9}
+.rd-original-menu-page .rd-school-audit-stats small{font-size:12px;color:#638675}
+.rd-original-menu-page .rd-school-audit-stats strong{font-size:25px;color:#117950}
+.rd-original-menu-page .rd-school-audit-filters{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rd-original-menu-page .rd-school-audit-filters .field{min-width:0}
+[data-theme=dark] .rd-settings>.rd-settings-content>.section{background:#1d3140;color:#e8eff6;border-color:#3e5261}
+[data-theme=dark] .rd-settings>.rd-settings-content>.section>h2{color:#e4f4ed}
+[data-theme=dark] .rd-settings .parity-advisor-entry{background:#233c47;border-color:#3a5460}
+[data-theme=dark] .rd-workspace .metric{background:#223a4c;border-color:#385663}
+[data-theme=dark] .rd-workspace .metric strong{color:#8be7b5}
+@media(max-width:780px){
+ .rd-settings>.rd-settings-content>.section{padding:16px}
+ .rd-settings .form-grid{grid-template-columns:1fr}
+ .rd-settings .rd-settings-tabs{gap:5px;padding:5px}
+ .rd-settings .rd-settings-tabs button{min-width:122px;font-size:11px;padding:10px}
+ .rd-original-menu-page .rd-school-audit-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rd-original-menu-page .rd-school-audit-filters{grid-template-columns:1fr}
+}
+@media(max-width:390px){
+ .rd-original-menu-page .rd-school-audit-stats{grid-template-columns:1fr 1fr}
+ .rd-settings .parity-advisor-grid{grid-template-columns:1fr}
+}
