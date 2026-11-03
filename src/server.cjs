@@ -2,6 +2,7 @@
 // Clean-room RD CONNECT Node.js + MariaDB, independent of legacy Worker/SQLite.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs'),A=require('./admin.cjs'),O=require('./operations.cjs');
+const V=require('./advisor-center.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 function config(env=process.env){
@@ -19,7 +20,7 @@ const baseHeaders=()=>({'Cache-Control':'no-store','X-Content-Type-Options':'nos
 const normalized=(url,mount)=>{const u=new URL(url,'https://internal.invalid');if(!u.pathname.startsWith('/')||u.pathname.includes('\\')||/%2f|%5c|%00|%2e/i.test(u.pathname)||u.pathname.split('/').some(x=>x==='..'||x==='.')||u.username||u.password)throw C.err(400,'invalid_path');if(mount==='/')return u;const p=u.pathname===mount?'/':u.pathname.startsWith(mount+'/')?u.pathname.slice(mount.length):null;if(p===null)throw C.err(404,'not_found');return new URL(p+u.search,'https://internal.invalid')};
 async function staticFile(req,res,uri,cfg){
  if(!['GET','HEAD'].includes(req.method))return answer(res,405,{ok:false,error:'method_not_allowed'});
- const names={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/style.css':'style.css','/font.css':'font.css','/parity.js':'parity.js','/manifest.webmanifest':'manifest.webmanifest','/sw.js':'sw.js','/brand.png':'brand.png'};
+ const names={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/style.css':'style.css','/font.css':'font.css','/parity.js':'parity.js','/advisor-center.js':'advisor-center.js','/manifest.webmanifest':'manifest.webmanifest','/sw.js':'sw.js','/brand.png':'brand.png'};
  const name=names[uri.pathname];if(!name)return answer(res,404,{ok:false,error:'not_found'});
  const filename=path.join(ROOT,name);const data=fs.readFileSync(filename);res.writeHead(200,{...baseHeaders(),'Content-Type':MIMES[path.extname(filename)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);
 }
@@ -49,6 +50,7 @@ async function api(req,uri,p,res,cfg){
  if(uri.pathname==='/api/auth/change-password'&&req.method==='POST'){const b=await reqBody(req);if(typeof b.new_password!=='string'||b.new_password.length<8||b.new_password.length>128)throw C.err(400,'password_minimum_8');const a=await D.one(db,'SELECT password_salt,password_hash FROM accounts WHERE id=?',[u.id]);if(!C.verifyPassword(b.current_password,a.password_salt,a.password_hash))throw C.err(403,'incorrect_password');const h=C.freshPassword(b.new_password);await db.execute('UPDATE accounts SET password_salt=?,password_hash=? WHERE id=?',[h.salt,h.hash,u.id]);await db.execute('DELETE FROM sessions WHERE account_id=?',[u.id]);res.setHeader('Set-Cookie',`rd_session=; HttpOnly; Secure; SameSite=Lax; Path=${cookiePath(cfg)}; Max-Age=0`);return {ok:true}}
  if(uri.pathname==='/api/dashboard'&&req.method==='GET')return S.dashboard(db,u);
  if(uri.pathname==='/api/attendance/overview'&&req.method==='GET')return O.attendanceOverview(db,u,uri.searchParams.get('date'));
+ if(uri.pathname==='/api/advisor/period-cases'&&req.method==='GET')return V.periodCases(db,u,Object.fromEntries(uri.searchParams));
  if(uri.pathname==='/api/classrooms'&&req.method==='GET')return {items:await S.rooms(db,u)};
  if(uri.pathname==='/api/students'&&req.method==='GET')return {items:await S.students(db,u,uri.searchParams.get('classroom_id'))};
  if(uri.pathname==='/api/timetable'&&req.method==='GET')return {items:await S.timetableList(db,u)};
