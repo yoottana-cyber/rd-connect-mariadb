@@ -65,8 +65,41 @@ function loginView(){
   '<p class="hint login-help">หากลืมรหัสผ่าน กรุณาติดต่อผู้ดูแลระบบโรงเรียน</p></div>'+
   '<footer class="login-footer">พัฒนาโดย ครูยุทธนา บุญจันทร์ • LAB MariaDB</footer></section></div>';
 }
-function navItems(){const r=state.me.role;const a=[['home','ภาพรวม','⌂']];if(['admin','teacher','affairs'].includes(r))a.push(['daily','เช็คชื่อรายวัน','✓'],['period','เช็คชื่อรายคาบ','▦'],['timetable','ตารางสอน','▤'],['behavior','คะแนนพฤติกรรม','★'],['merit','คะแนนความดี','✦'],['late','นักเรียนมาสาย','◷'],['report','รายงานเช็คชื่อ','▥'],['advisorReview','ติดตามหนีเรียนรายคาบ','◉']);if(['admin','affairs'].includes(r)||state.me.affairs_duty)a.push(['affairsMonitor','ติดตามเช็คชื่อ/แจ้งเตือน','♧']);if(['admin','affairs'].includes(r)||state.me.affairs_duty||state.me.head_grades?.length)a.push(['gradeHead','รายงานหัวหน้าระดับ','▥']);if(['student','guardian'].includes(r))a.push(['history','ประวัติของฉัน','▤']);if(r==='student')a.push(['lateSelf','สแกนลงชื่อมาสาย','◷']);if(r==='admin')a.push(['admin','จัดการระบบ','⚙']);a.push(['notify','แจ้งเตือน','♧']);return a}
-const descriptions={home:'ภาพรวมการดูแลช่วยเหลือนักเรียน',daily:'บันทึกสถานะการมาเรียนประจำวัน',period:'ตรวจสอบการเข้าเรียนตามคาบ',timetable:'จัดการตารางสอนและชั่วโมงเรียน',behavior:'บันทึกและติดตามคะแนนพฤติกรรม',merit:'บันทึกและติดตามคะแนนความดี',report:'ติดตามความครบถ้วนของการเช็คชื่อรายวัน',advisorReview:'ตรวจสอบรายคาบที่บันทึกขาดโดยไม่ได้ขาดรายวัน',gradeHead:'รายงานเฉพาะระดับชั้นที่ได้รับมอบหมาย',affairsMonitor:'ติดตามการเช็คชื่อรายวัน แจ้งเตือนครูที่ปรึกษา และตั้งเวลาตรวจ',late:'ตรวจสอบรายชื่อและ QR นักเรียนมาสาย',lateSelf:'ลงชื่อมาสายด้วยบัญชีของนักเรียน',history:'ประวัติการเข้าเรียนและการดูแลนักเรียน',admin:'จัดการบัญชี ครูที่ปรึกษา และข้อมูลโรงเรียน',notify:'รายการและการตั้งค่าการแจ้งเตือน'};
+function navItems(){
+ const u=state.me,r=u.role,staff=['admin','teacher','affairs'].includes(r);
+ const a=[['home','ภาพรวม','◈']];
+ if(staff)a.push(
+  ['daily','เช็กชื่อรายวัน','📅'],
+  ['period','เช็กชื่อรายคาบ','✅'],
+  ['timetable','ตารางสอนของฉัน','📚'],
+  ['advisorReview','ศูนย์ครูที่ปรึกษา','🧑‍🏫'],
+  ['late','มาสาย','⏰'],
+  ['behavior','คะแนนพฤติกรรม','⚖️'],
+  ['scoreMonitor','ติดตามคะแนนพฤติกรรม','📊'],
+  ['merit','คะแนนความดี','⭐'],
+  ['report','ติดตามเช็กชื่อรายวัน','📋']
+ );
+ if(staff&&(r==='admin'||r==='affairs'||u.affairs_duty))a.push(
+  ['adjustment','บันทึกการปรับพฤติกรรม','🌱'],
+  ['affairsMonitor','ฝ่ายกิจการนักเรียน','🏫']);
+ if(staff&&(r==='admin'||r==='affairs'||u.affairs_duty||u.head_grades?.length))a.push(
+  ['gradeHead','รายงานหัวหน้าระดับ','▥']);
+ if(['student','guardian'].includes(r))a.push(['history','ประวัติของฉัน','▤']);
+ if(r==='student')a.push(['lateSelf','สแกนลงชื่อมาสาย','📷']);
+ if(r==='admin')a.push(
+  ['studentStatistics','สถิติจำนวนนักเรียน','📊'],
+  ['adminStudents','จัดการนักเรียน','🎓'],
+  ['staffAccounts','ครูและบุคลากร','👩‍🏫'],
+  ['advisorManagement','จัดการครูที่ปรึกษา','👥'],
+  ['portalAccounts','บัญชีนักเรียน/ผู้ปกครอง','🔗'],
+  ['importData','นำเข้าข้อมูล','📥'],
+  ['criteriaManagement','เกณฑ์พฤติกรรม','⭐'],
+  ['schoolSettings','ตั้งค่าระบบโรงเรียน','⚙️'],
+  ['admin','จัดการระบบ','▦']
+ );
+ a.push(['notify','แจ้งเตือน','🔔']);return a;
+}
+const descriptions={home:'ภาพรวมการดูแลช่วยเหลือนักเรียน',daily:'บันทึกสถานะการมาเรียนประจำวัน',period:'ตรวจสอบการเข้าเรียนตามคาบ',timetable:'จัดการตารางสอนและชั่วโมงเรียน',behavior:'บันทึกและติดตามคะแนนพฤติกรรม',merit:'บันทึกและติดตามคะแนนความดี',report:'ติดตามความครบถ้วนของการเช็คชื่อรายวัน',advisorReview:'ตรวจสอบรายคาบที่บันทึกขาดโดยไม่ได้ขาดรายวัน',gradeHead:'รายงานเฉพาะระดับชั้นที่ได้รับมอบหมาย',affairsMonitor:'ติดตามการเช็คชื่อรายวัน แจ้งเตือนครูที่ปรึกษา และตั้งเวลาตรวจ',late:'ตรวจสอบรายชื่อและ QR นักเรียนมาสาย',lateSelf:'ลงชื่อมาสายด้วยบัญชีของนักเรียน',history:'ประวัติการเข้าเรียนและการดูแลนักเรียน',admin:'จัดการบัญชี ครูที่ปรึกษา และข้อมูลโรงเรียน',notify:'รายการและการตั้งค่าการแจ้งเตือน',scoreMonitor:'ตรวจสอบความดี ความผิด และการปรับพฤติกรรมของนักเรียน',adjustment:'ปรับคะแนนความผิดตามเกณฑ์',studentStatistics:'สรุปจำนวนนักเรียนรายห้อง',adminStudents:'จัดการทะเบียนนักเรียน',staffAccounts:'บริหารบัญชีครูและบุคลากร',advisorManagement:'จัดการครูที่ปรึกษารายห้อง',portalAccounts:'จัดการบัญชีนักเรียนและผู้ปกครอง',importData:'นำเข้าข้อมูลนักเรียนและบัญชี',criteriaManagement:'จัดการเกณฑ์พฤติกรรม',schoolSettings:'ตั้งค่าระบบโรงเรียน'};
 const navButton=(x,where)=>{
  const active=state.page===x[0];
  if(where==='sidebar')return '<button type="button" class="rd-sidebar-link side-link '+(active?'active':'')+
@@ -117,8 +150,8 @@ function shell(body){
  const groups=[
   ['ภาพรวม',['home'],'◈'],
   ['การเช็กชื่อและติดตาม',['daily','period','timetable','advisorReview','late','lateSelf','report'],'◷'],
-  ['ดูแลและส่งเสริม',['behavior','merit','history','affairsMonitor','gradeHead'],'✦'],
-  ['งานบริหารระบบ',['admin','notify'],'▦']
+  ['ดูแลและส่งเสริม',['behavior','scoreMonitor','merit','adjustment','history','affairsMonitor','gradeHead'],'✦'],
+  ['งานบริหารระบบ',['studentStatistics','adminStudents','staffAccounts','advisorManagement','portalAccounts','importData','criteriaManagement','schoolSettings','admin','notify'],'▦']
  ].map(([title,ids,icon])=>({title,icon,items:nav.filter(x=>ids.includes(x[0]))})).filter(x=>x.items.length);
  const baseMenu=['home','daily','period',u.role==='admin'?'admin':'behavior'];
  if(['student','guardian'].includes(u.role))baseMenu.splice(0,baseMenu.length,...(u.role==='student'?['home','history','lateSelf','notify']:['home','history','notify']));
