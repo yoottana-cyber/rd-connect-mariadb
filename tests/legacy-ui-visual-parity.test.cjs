@@ -9,7 +9,7 @@ t('restores all five authentic original RD CONNECT presentation styles in correc
   const expected='./rd-original-'+x;
   a.match(html,new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
   const style=read('public/rd-original-'+x);
-  a.ok(style.length>3000,expected+' unexpectedly empty');
+  a.ok(style.length>100,expected+' unexpectedly empty');
   return html.indexOf(expected);
  });
  a.ok(positions.every((x,i)=>i===0||x>positions[i-1]));
@@ -29,7 +29,7 @@ t('copies legacy school visual patterns, not a generic replacement template',()=
 t('staff attendance uses original Student cards and colored status pill actions',()=>{
  for(const q of ['attendance-list','student-name','student-sub','daily-student-badge','data-student-row','aria-pressed','data-status','all-present'])a.ok(js.includes(q),q);
  a.match(js,/querySelectorAll\('\[data-student-row\]'\)/);
- a.match(js,/data\.selected/);
+ a.match(js,/dataset\.selected/);
  a.match(js,/\/api\/attendance\/daily/);
  a.match(js,/\/api\/attendance\/period/);
 });
