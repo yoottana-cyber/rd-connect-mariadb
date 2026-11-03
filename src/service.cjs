@@ -84,7 +84,10 @@ async function dailyWrite(pool,u,data){staff(u);const roomId=C.id(data.classroom
    const voided=await rows(db,"SELECT id FROM behavior_incidents WHERE student_id=? AND school_date=? AND source='truancy' AND is_void=0 FOR UPDATE",[sid,date]);
    for(const incident of voided){await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=?',[incident.id]);await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=?',[incident.id])}
   }
-  if(priorDaily?.status!==e.status&&['absent','late'].includes(e.status))await notifyStudent(db,sid,'attendance_daily','แจ้งการเข้าเรียน',`สถานะรายวัน ${e.status} วันที่ ${date}`)}
+  if(priorDaily?.status!==e.status&&['absent','late'].includes(e.status)){
+   await notifyStudent(db,sid,'attendance_daily','แจ้งการเข้าเรียน',`สถานะรายวัน ${e.status} วันที่ ${date}`);
+   await notifyAdvisors(db,sid,'attendance_daily','แจ้งเช็คชื่อรายวัน',`มีนักเรียนในห้องที่ปรึกษาเปลี่ยนสถานะเป็น ${e.status} วันที่ ${date}`);
+  }}
  await log(db,u.id,'daily_attendance_saved','classrooms',roomId);return {ok:true,count:data.entries.length};
 })}
 async function periodRead(db,u,id,date){staff(u);const t=await one(db,'SELECT * FROM timetables WHERE id=? AND active=1',[C.id(id)]);if(!t)throw C.err(404,'not_found');if(u.role!=='admin'&&String(t.teacher_id)!==String(u.id))throw C.err(403,'not_owner');return rows(db,`SELECT s.id AS student_id,s.student_no,s.full_name,s.roll_no,p.status,d.status AS daily_status FROM students s LEFT JOIN period_attendance p ON p.student_id=s.id AND p.timetable_id=? AND p.school_date=? LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=? WHERE s.classroom_id=? AND s.active=1 ORDER BY s.roll_no`,[t.id,C.ymd(date),C.ymd(date),t.classroom_id])}
@@ -95,7 +98,7 @@ async function periodWrite(pool,u,data){staff(u);const tid=C.id(data.timetable_i
  const daily=await one(db,'SELECT status FROM daily_attendance WHERE student_id=? AND school_date=?',[sid,date]);const shouldTruant=e.status==='absent'&&daily?.status!=='absent';
  const prior=await one(db,"SELECT id,is_void FROM behavior_incidents WHERE student_id=? AND timetable_id=? AND school_date=? AND source='truancy' FOR UPDATE",[sid,tid,date]);
  if(!shouldTruant&&prior&&!prior.is_void){await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=?',[prior.id]);await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=?',[prior.id])}
- else if(shouldTruant){let incidentId=prior?.id;if(prior&&prior.is_void){await db.execute('UPDATE behavior_incidents SET is_void=0 WHERE id=?',[prior.id]);await db.execute('UPDATE score_entries SET is_void=0 WHERE incident_id=?',[prior.id])}
+ else if(shouldTruant){let incidentId=prior?.id;if(prior&&prior.is_void){await db.execute('UPDATE behavior_incidents SET is_void=0 WHERE id=?',[prior.id]);await db.execute('UPDATE score_entries SET is_void=0 WHERE incident_id=?',[prior.id]);await notifyStudent(db,sid,'truancy','แจ้งหนีเรียน',`หนีเรียนรายคาบ วันที่ ${date}`);await notifyAdvisors(db,sid,'truancy','แจ้งหนีเรียนรายคาบ',`นักเรียนในห้องที่ปรึกษามีรายการหนีเรียนวันที่ ${date}`)}
  else if(!prior){const [ins]=await db.execute("INSERT INTO behavior_incidents(student_id,rule_id,recorded_by,reason,school_date,warning_number,points_applied,source,timetable_id) VALUES(?,NULL,?,'หนีเรียนรายคาบ',?,0,10,'truancy',?)",[sid,u.id,date,tid]);incidentId=ins.insertId;await db.execute("INSERT INTO score_entries(student_id,actor_id,score_type,points,reason,incident_id) VALUES(?,?,'conduct',10,'หนีเรียนรายคาบ',?)",[sid,u.id,incidentId]);await notifyStudent(db,sid,'truancy','แจ้งหนีเรียน',`หนีเรียนรายคาบ วันที่ ${date}`);await notifyAdvisors(db,sid,'truancy','แจ้งหนีเรียนรายคาบ',`นักเรียนในห้องที่ปรึกษามีรายการหนีเรียนวันที่ ${date}`)}}
  }
  await log(db,u.id,'period_attendance_saved','timetables',tid);return {ok:true,count:data.entries.length};
