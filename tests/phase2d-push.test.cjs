@@ -21,7 +21,7 @@ t('phase2D guarded strictly to isolated LAB and explicit synthetic account allow
  a.deepEqual(Send.guard(env),['2','3']);
  for(const e of [{...env,RD_DB_NAME:'ratsadaa_connect_lab'},{...env,RD_DB_NAME:'ratsadaa_prod'},
   {...env,RD_PUSH_DISPATCH_CONFIRM:''},{...env,RD_PUSH_TEST_ACCOUNT_IDS:''},
-  {...env,RD_PUSH_TEST_ACCOUNT_IDS:'2,3;DELETE'},{...env,RD_PUSH_TEST_ACCOUNT_IDS:'12,'.replace(',','')}])
+  {...env,RD_PUSH_TEST_ACCOUNT_IDS:'2,3;DELETE'},{...env,RD_PUSH_TEST_ACCOUNT_IDS:'1,2,3,4,5,6,7,8,9,10,11'}])
   a.throws(()=>Send.guard(e));
  a.throws(()=>Migration.guard({...env,RD_DB_NAME:'ratsadaa_prod'},'--apply'));
  a.throws(()=>Migration.guard(env,'--apply'),/explicit_phase2d_confirmation_required/);
