@@ -28,7 +28,8 @@
     "phase2d:preflight": "node scripts/phase2d-migrate.cjs --preflight",
     "phase2d:apply": "node scripts/phase2d-migrate.cjs --apply",
     "phase2d:verify": "node scripts/phase2d-migrate.cjs --verify",
-    "phase2d:push-check": "node scripts/phase2d-push-check.cjs"
+    "phase2d:push-check": "node scripts/phase2d-push-check.cjs",
+    "update:check": "node scripts/rd-update-check.cjs"
   },
   "dependencies": {
     "mysql2": "^3.15.3",
