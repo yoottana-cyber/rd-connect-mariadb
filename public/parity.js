@@ -121,7 +121,37 @@ async function importer(ctx){const progress=ps.importProgress;const controls=`<d
 async function rules(ctx){const {items}=await ctx.API('/api/behavior/rules');return section('เกณฑ์พฤติกรรมที่มีอยู่',table(['รหัส','ชื่อเกณฑ์','ระดับ','คะแนน','ยกเว้นครั้ง'],items.map(x=>`<tr><td>${esc(x.code)}</td><td>${esc(x.title)}</td><td>${esc(x.category)}</td><td>${esc(x.points)}</td><td>${esc(x.warnings_free)}</td></tr>`).join('')))+
  section('เพิ่มเกณฑ์พฤติกรรม',sForm('rule',formInput('code','รหัสเกณฑ์','R001')+formInput('title','ชื่อเกณฑ์')+`<label class="field">ระดับ${dropdown('category',[['minor','เล็กน้อย (เตือน 2 ครั้ง)'],['moderate','ปานกลาง (เตือน 1 ครั้ง)'],['serious','ร้ายแรง'],['very_serious','ร้ายแรงมาก']],'minor')}</label>`+formInput('points','คะแนนที่หัก','10','number','min="0"')+formInput('warnings_free','จำนวนครั้งยกเว้น','2','number','min="0" max="2" value="2"')));
 }
-async function settings(ctx){const {items}=await ctx.API('/api/admin/settings');return section('การตั้งค่าโรงเรียน',table(['รหัสการตั้งค่า','ค่า'],items.map(x=>`<tr><td>${esc(x.setting_key)}</td><td>${esc(x.setting_value)}</td></tr>`).join('')))+section('บันทึกการตั้งค่า',sForm('settings',`<label class="field">รายการ${dropdown('key',[['school_name','ชื่อโรงเรียน'],['school_year','ปีการศึกษา'],['school_term','ภาคเรียน'],['school_director','ผู้อำนวยการ']], 'school_name')}</label>`+formInput('value','ค่า','กรอกข้อความที่ต้องการ')));
+async function settings(ctx){
+ const {items}=await ctx.API('/api/admin/settings');
+ const values=Object.fromEntries(items.map(x=>[x.setting_key,x.setting_value]));
+ const fields=[
+  ['school_name','ชื่อโรงเรียน','ชื่อโรงเรียน','โรงเรียนรัษฎา','🏫'],
+  ['school_year','ปีการศึกษา','ปีการศึกษา พ.ศ.','2570','📅'],
+  ['school_term','ภาคเรียน','ภาคเรียน 1 หรือ 2','1','📚'],
+  ['school_director','ผู้อำนวยการ','ชื่อผู้อำนวยการโรงเรียน','','👨‍🏫']
+ ];
+ const forms=fields.map(([key,label,hint,placeholder,icon])=>
+  '<section class="rd-school-setting-field rd-settings-panel">'+
+  '<header class="rd-settings-panel-head"><span class="rd-settings-panel-symbol" aria-hidden="true">'+icon+'</span>'+
+  '<div><h3>'+label+'</h3><p>'+hint+'</p></div></header>'+
+  '<form data-form="p:settings" class="rd-settings-form">'+
+  '<input type="hidden" name="key" value="'+key+'">'+
+  '<label class="field">ค่าปัจจุบัน<input name="value" value="'+esc(values[key]||'')+
+  '" placeholder="'+esc(placeholder)+'" maxlength="400" required></label>'+
+  '<button type="submit" class="button full">บันทึก'+label+'</button></form></section>'
+ ).join('');
+ return '<div class="rd-original-school-settings rd-settings">'+
+  '<header class="rd-settings-hero"><div><span>RD CONNECT • SCHOOL SETTINGS</span>'+
+  '<h2>🏫 ตั้งค่าระบบโรงเรียน</h2>'+
+  '<p>ข้อมูลโรงเรียน ปีการศึกษา ภาคเรียน และผู้บริหารที่ใช้ในระบบ</p></div>'+
+  '<div class="rd-settings-hero-icon" aria-hidden="true">🏫</div></header>'+
+  '<div class="rd-settings-fields-two">'+forms+'</div>'+
+  '<section class="rd-settings-panel"><div class="rd-settings-panel-head"><span class="rd-settings-panel-symbol">⚙️</span>'+
+  '<div><h3>การตั้งค่าอื่นที่มีอยู่</h3><p>รายการเก็บใน MariaDB แบบอ่านอย่างเดียว</p></div></div>'+
+  table(['รหัสการตั้งค่า','ค่าปัจจุบัน'],items.filter(x=>!fields.some(y=>y[0]===x.setting_key)&&
+   !/secret|token|key|password|vapid/i.test(x.setting_key)).map(x=>
+    '<tr><td>'+esc(x.setting_key)+'</td><td>'+esc(x.setting_value)+'</td></tr>').join(''))+
+  '</section></div>';
 }
 async function adminPage(ctx){if(ctx.state.me?.role!=='admin')throw Error('forbidden');let panel='';switch(ps.tab){case 'accounts':panel=await accounts(ctx);break;case 'students':panel=await students(ctx);break;case 'advisors':panel=await advisors(ctx);break;case 'portals':panel=await portals(ctx);break;case 'import':panel=await importer(ctx);break;case 'rules':panel=await rules(ctx);break;case 'settings':panel=await settings(ctx);break;default:ps.tab='accounts';panel=await accounts(ctx)}ctx.shell('<div class="rd-settings">'+header(ctx)+'<div class="rd-settings-content">'+panel+'</div></div>');}
 async function report(ctx){if(!['admin','teacher','affairs'].includes(ctx.state.me.role))throw Error('forbidden');if(!ps.reportDate)ps.reportDate=ctx.state.date;
