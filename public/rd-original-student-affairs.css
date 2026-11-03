@@ -1,0 +1,366 @@
+/* RD CONNECT • Scoped student-affairs workspace for staff and administrators. */
+.rd-affairs{max-width:1300px;margin:0 auto;display:grid;gap:16px}
+.rd-affairs-hero{padding:25px 27px;display:flex;align-items:center;justify-content:space-between;gap:18px;
+ color:#fff;border-radius:23px;background:linear-gradient(117deg,#055c40 0%,#078d60 65%,#33b47f);
+ box-shadow:0 14px 30px rgba(5,111,72,.13)}
+.rd-affairs-hero h2{color:white;font-weight:850;font-size:clamp(21px,4vw,30px);margin:5px 0}
+.rd-affairs-hero span:not(.rd-affairs-hero-icon){font-size:10px;letter-spacing:.1em;font-weight:850;opacity:.9}
+.rd-affairs-hero p{margin:0;font-size:13px;line-height:1.65;opacity:.9}
+.rd-affairs-hero-icon{font-size:39px}
+.rd-affairs-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.rd-affairs-tabs button{min-height:52px;padding:10px;background:#fff;color:#416c59;border:1px solid #cfe8d9;
+ border-radius:13px;cursor:pointer;font-size:13px;font-weight:750}
+.rd-affairs-tabs button.active{background:#078657;color:#fff;border-color:#078657;box-shadow:0 6px 16px rgba(7,135,83,.16)}
+.rd-affairs-content{display:grid;gap:16px;min-width:0}
+.rd-affairs .card{border:1px solid #d7e7de;border-radius:19px;box-shadow:0 8px 23px rgba(18,84,55,.055)}
+.rd-affairs .card h3{margin:0;color:#165138;font-size:18px}
+.rd-affairs .card .muted{line-height:1.65}
+.rd-affairs-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rd-affairs-metrics>div{display:grid;gap:5px;padding:16px 13px;border-radius:13px;
+ background:#eef7f1;border:1px solid #dceee2}
+.rd-affairs-metrics>div strong{font-size:27px;color:#164e37;line-height:1.1}
+.rd-affairs-metrics>div span{font-size:12px;color:#618270}
+.rd-affairs-metrics .good{background:#e7f9ef;border-color:#c9ead7}
+.rd-affairs-metrics .warn-metric{background:#fff5e8;border-color:#f1dfbc}
+.rd-affairs-metrics .warn-metric strong{color:#966222}
+.rd-affairs-weekdays{display:flex;flex-wrap:wrap;gap:8px}
+.rd-affairs-weekdays label{display:flex;gap:6px;align-items:center;padding:9px 12px;background:#f1f9f4;
+ border:1px solid #d4eadd;border-radius:11px;font-size:13px;font-weight:750;min-height:42px}
+.rd-affairs-attendance-grid,.rd-affairs-people-grid,.rd-affairs-rule-grid{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+.rd-affairs-attendance-item,.rd-affairs-person,.rd-affairs-rule{
+ display:grid;align-content:start;gap:10px;border:1px solid #d6e9df;padding:15px;
+ background:#fbfefc;border-radius:15px;min-width:0}
+.rd-affairs-attendance-item p{margin:0;font-size:12px;color:#536e61;line-height:1.7}
+.rd-affairs-attendance-item strong,.rd-affairs-person strong{color:#164c35}
+.rd-affairs-state{font-size:11px;font-weight:850;padding:5px 9px;border-radius:99px}
+.rd-affairs-state.ready{background:#e5f9eb;color:#08794d}
+.rd-affairs-state.pending{background:#fff0d8;color:#9a681a}
+.rd-affairs-progress{display:block;width:100%;height:10px;appearance:none;overflow:hidden;border:0;
+ background:#e4efe9;border-radius:99px}
+.rd-affairs-progress::-webkit-progress-bar{background:#e4efe9;border-radius:99px}
+.rd-affairs-progress::-webkit-progress-value{background:#0a9861;border-radius:99px}
+.rd-affairs-progress::-moz-progress-bar{background:#0a9861;border-radius:99px}
+.rd-affairs-search-wide{flex:1;min-width:150px}
+.rd-affairs-person select{height:43px;max-width:100%}
+.rd-affairs-rule b{font-size:21px;color:#168456}
+.rd-affairs-rule.inactive{opacity:.66}
+.rd-affairs-rule p{font-size:12px}
+.rd-affairs-search-results{display:grid;gap:7px;max-height:350px;overflow:auto}
+.rd-affairs-search-person{background:#f2faf5;text-align:left;border:1px solid #d6eade;
+ border-radius:12px;padding:11px 13px;display:grid;gap:3px;cursor:pointer}
+.rd-affairs-search-person strong{font-size:13px}
+.rd-affairs-search-person small{font-size:11px;color:#668273}
+.rd-affairs-case{padding:15px;border:1px solid #d9e9df;border-radius:15px;background:#fbfefc;display:grid;gap:8px}
+.rd-affairs-case p{margin:0;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.rd-affairs-case form{border-top:1px solid #e1ece6;padding-top:12px}
+.rd-affairs-score{display:grid;grid-template-columns:65px 1fr auto;align-items:center;gap:9px;
+ border-bottom:1px solid #e1eee6;padding:10px 4px;font-size:12px}
+.rd-affairs-score strong{font-size:18px;color:#068957}
+.rd-affairs-score small{color:#789084}
+.rd-affairs :is(button,input,select,textarea):focus-visible{outline:3px solid #e5b440;outline-offset:2px}
+@media(min-width:1100px){
+ .rd-affairs-attendance-grid,.rd-affairs-people-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:700px){
+ .rd-affairs-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rd-affairs-hero{padding:20px 17px;border-radius:18px}
+ .rd-affairs-attendance-grid,.rd-affairs-people-grid,.rd-affairs-rule-grid{grid-template-columns:1fr}
+ .rd-affairs-score{grid-template-columns:55px 1fr}
+ .rd-affairs-score small{grid-column:2}
+ .rd-affairs .card{padding:14px}
+}
+@media(max-width:390px){
+ .rd-affairs-metrics>div{padding:12px 7px}
+ .rd-affairs-metrics>div strong{font-size:23px}
+ .rd-affairs-metrics>div span{font-size:11px}
+ .rd-affairs-tabs button{font-size:11px}
+}
+[data-theme="dark"] .rd-affairs .card{border-color:#426550}
+[data-theme="dark"] .rd-affairs .card h3,[data-theme="dark"] .rd-affairs-attendance-item strong,[data-theme="dark"] .rd-affairs-person strong{color:#d7f7e2}
+[data-theme="dark"] .rd-affairs-attendance-item,[data-theme="dark"] .rd-affairs-person,
+[data-theme="dark"] .rd-affairs-rule,[data-theme="dark"] .rd-affairs-case{
+ background:#223b2c;border-color:#446c55}
+[data-theme="dark"] .rd-affairs-attendance-item p{color:#b7d4c0}
+[data-theme="dark"] .rd-affairs-tabs button:not(.active){background:#253e2e;color:#cee8d7;border-color:#446c55}
+[data-theme="dark"] .rd-affairs-metrics>div{background:#254530;border-color:#426550}
+[data-theme="dark"] .rd-affairs-metrics>div strong{color:#daf9e3}
+[data-theme="dark"] .rd-affairs-metrics>div span{color:#bedbc8}
+[data-theme="dark"] .rd-affairs-weekdays label,[data-theme="dark"] .rd-affairs-search-person{background:#284633;border-color:#446c55;color:#def6e6}
+
+.rd-affairs-holidays{border-top:1px solid #deece3;padding-top:12px;display:grid;gap:7px}
+.rd-affairs-holidays h4{margin:0 0 3px;font-size:13px;color:#146943}
+.rd-affairs-holiday{padding:10px 12px;gap:10px;background:#f6fbf8;border:1px solid #dcebe2;border-radius:11px}
+.rd-affairs-holiday span{font-size:12px;color:#436554}
+.rd-affairs-holiday button{font-size:12px;white-space:nowrap}
+@media(max-width:850px){.rd-affairs-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:540px){.rd-affairs-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+[data-theme="dark"] .rd-affairs-holiday{background:#234432;border-color:#456e56}
+[data-theme="dark"] .rd-affairs-holiday span{color:#d2ecda}
+
+
+.rd-monitor-student-link{border:0;background:none;text-align:left;padding:0;color:#07764c;font-weight:800;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.rd-monitor-student-link:hover{color:#075836}
+#affairsMonitorDetail{scroll-margin-top:24px}
+#affairsMonitorDetail h4{font-size:15px;color:#116041;margin:6px 0 0}
+#affairsMonitorDetail .score-history-group{display:grid;gap:10px}
+[data-theme="dark"] .rd-monitor-student-link{color:#87e4b9}
+
+
+/* Accessible student-score popup used by conduct monitoring and adjustment tracking. */
+body.rd-affairs-modal-open{overflow:hidden}
+.rd-affairs-modal-overlay{
+ position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;
+ padding:clamp(12px,3vw,32px);background:rgba(9,25,18,.66);backdrop-filter:blur(3px);
+}
+.rd-affairs-modal-dialog{
+ position:relative;display:flex;flex-direction:column;gap:16px;
+ width:min(980px,100%);max-height:calc(100dvh - 40px);overflow:auto;overscroll-behavior:contain;
+ box-shadow:0 25px 80px rgba(0,20,10,.32)!important;padding:25px!important;
+ border-radius:22px!important;background:#fff;
+}
+.rd-affairs-modal-dialog .row.between:first-child{align-items:flex-start;padding-right:42px}
+.rd-affairs-modal-x{
+ position:sticky;top:0;align-self:flex-start;z-index:2;border:1px solid #d9e9df;
+ background:#f4faf6;color:#255e42;border-radius:50%;height:40px;width:40px;
+ display:grid;place-items:center;font-size:28px;font-weight:500;cursor:pointer;flex:0 0 40px;
+}
+.rd-affairs-modal-x:hover{background:#e1f3e7}
+.rd-affairs-modal-x:focus-visible{outline:3px solid #d5a62a}
+@media(max-width:700px){
+ .rd-affairs-modal-overlay{padding:8px;align-items:center}
+ .rd-affairs-modal-dialog{width:100%;max-height:calc(100dvh - 16px);padding:17px!important;border-radius:17px!important}
+ .rd-affairs-modal-dialog .rd-affairs-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .rd-affairs-modal-x{height:38px;width:38px;flex-basis:38px;font-size:26px}
+}
+[data-theme="dark"] .rd-affairs-modal-dialog{background:#193429;color:#e5f6e9}
+[data-theme="dark"] .rd-affairs-modal-x{background:#254838;border-color:#426550;color:#e6f8ed}
+
+.rd-affairs-message-compose .summary{border-radius:12px;padding:12px;background:#edf9f0}
+.rd-affairs-message-history{gap:12px}
+.rd-affairs-message-item{display:grid;gap:6px;padding:13px;border:1px solid #dcece3;border-radius:12px;background:#f7fbf9}
+.rd-affairs-message-item p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.rd-affairs-message-item small{color:#617b6d}
+[data-theme="dark"] .rd-affairs-message-item{background:#234234;border-color:#426853}
+[data-theme="dark"] .rd-affairs-message-compose .summary{background:#29523a}
+
+/* Excel import belongs to Student Affairs > School score criteria, not student records. */
+.rd-criteria-import-block{display:grid;gap:12px;border-top:1px solid #d9ebe0;margin-top:16px;padding-top:16px}
+.rd-criteria-import-block h4{font-size:16px;font-weight:800;color:#126342;margin:0}
+.rd-criteria-import-block>.row.between{gap:12px;flex-wrap:wrap}
+.rd-criteria-import-block input[type=file]{width:100%;padding:12px;border:1px dashed #8cc6a1;
+ border-radius:13px;background:#f5faf7;color:inherit}
+.rd-criteria-import-summary{display:flex;align-items:center;justify-content:space-between;
+ flex-wrap:wrap;gap:8px;padding:12px 14px;background:#e9f8ef;border-radius:13px;color:#145b39}
+.rd-criteria-import-summary strong{overflow-wrap:anywhere}
+.rd-criteria-import-tools{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.rd-criteria-import-tools button[aria-pressed=true]{background:#087c4c;color:#fff}
+.rd-criteria-import-preview{max-height:350px;overflow:auto;border:1px solid #d6e7de;border-radius:12px}
+.rd-criteria-import-preview table{min-width:750px;width:100%}
+.rd-criteria-import-preview th{position:sticky;top:0;background:#e1f3e8;z-index:1}
+.rd-criteria-import-preview td{white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+.rd-criteria-import-invalid{background:#ffefec;color:#8f3326}
+[data-theme="dark"] .rd-criteria-import-block{border-color:#3c674b}
+[data-theme="dark"] .rd-criteria-import-block h4{color:#a1edbe}
+[data-theme="dark"] .rd-criteria-import-block input[type=file]{background:#23422f;border-color:#588d6d}
+[data-theme="dark"] .rd-criteria-import-summary{background:#2b5439;color:#e0f8e7}
+[data-theme="dark"] .rd-criteria-import-preview th{background:#28523a;color:#e3f7e9}
+[data-theme="dark"] .rd-criteria-import-invalid{background:#5a302b;color:#ffe9e5}
+@media(max-width:650px){.rd-criteria-import-block #affairsCriteriaDownload{width:100%}}
+
+/* School criteria: color-coded and keyboard-friendly management table. */
+.rd-criteria-panel{gap:14px}
+.rd-criteria-panel h3{margin:0}
+.rd-criteria-panel .row.between{align-items:center;flex-wrap:wrap;gap:10px}
+.rd-criteria-filters{display:grid;grid-template-columns:minmax(230px,2fr) minmax(175px,1fr) minmax(130px,0.7fr);gap:12px;align-items:end}
+.rd-criteria-filters .field{min-width:0}
+.rd-criteria-filters input,.rd-criteria-filters select{min-width:0;width:100%}
+.rd-criteria-list-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;margin:5px 0 12px}
+.rd-criteria-list-meta strong{color:#1b6245}
+.rd-criteria-table-scroll{overflow:auto;max-width:100%;border:1px solid #d9e7df;border-radius:15px;max-height:690px}
+.rd-criteria-table{border-collapse:separate;border-spacing:0;min-width:740px;width:100%;font-size:13px}
+.rd-criteria-table th,.rd-criteria-table td{padding:11px 12px;text-align:left;vertical-align:middle;border-bottom:1px solid #e7eee9}
+.rd-criteria-table thead th{position:sticky;top:0;z-index:2;background:#e9f4ec;color:#235740;font-weight:800;white-space:nowrap}
+.rd-criteria-table .rd-criteria-group-heading th{background:#f5f9f5;padding:9px 12px;border-top:2px solid #e1eae4}
+.rd-criteria-group-count{font-size:12px;font-weight:500;color:#728178;margin-left:10px}
+.rd-criteria-row:nth-child(odd){background:rgba(7,73,43,.018)}
+.rd-criteria-row:hover{background:#f0f9f3}
+.rd-criteria-row.rd-criteria-inactive{opacity:.7}
+.rd-criteria-id{font-variant-numeric:tabular-nums;color:#76857d;white-space:nowrap}
+.rd-criteria-name{display:block;font-weight:700;color:#204a36;overflow-wrap:anywhere;min-width:180px}
+.rd-criteria-points{font-weight:850;font-variant-numeric:tabular-nums;font-size:15px;white-space:nowrap}
+.rd-criteria-points.minus{color:#aa3c37}
+.rd-criteria-points.plus{color:#087b4b}
+.rd-criteria-level{display:inline-flex;align-items:center;border-radius:100px;line-height:1.5;
+ border:1px solid transparent;padding:3px 11px;font-weight:800;white-space:nowrap;font-size:12px}
+.rd-criteria-level-minor{color:#156b4a;background:#e1f5eb;border-color:#b5dec8}
+.rd-criteria-level-moderate{color:#80590d;background:#fff2cc;border-color:#efd789}
+.rd-criteria-level-serious{color:#a04b18;background:#ffe9d8;border-color:#f0c4a5}
+.rd-criteria-level-very_serious{color:#a32843;background:#ffe5ed;border-color:#f5b3c6}
+.rd-criteria-level-good{color:#0d7857;background:#d9f7e9;border-color:#a8dec5}
+.rd-criteria-level-adjustment{color:#3c59a5;background:#e8efff;border-color:#c4d3fd}
+.rd-criteria-status{font-size:12px;font-weight:750;white-space:nowrap}
+.rd-criteria-status.on{color:#16814f}
+.rd-criteria-status.off{color:#858f88}
+.rd-criteria-actions{white-space:nowrap;min-width:145px}
+.rd-criteria-actions .rd-criteria-action,.rd-criteria-actions .rd-criteria-delete{padding:7px 10px;font-size:12px;margin:2px}
+.rd-criteria-delete{background:#fff0ee!important;border:1px solid #e8b8b2!important;color:#aa3634!important}
+.rd-criteria-delete:hover{background:#ffe0dc!important}
+.rd-criteria-lock,.rd-criteria-managed{font-size:11px;color:#626f67;white-space:normal}
+.rd-criteria-managed{display:block;margin-top:4px}
+.rd-criteria-empty{padding:28px 16px;text-align:center;color:#6c8575;background:#f5faf6;border-radius:12px}
+.rd-criteria-pagination{display:flex;gap:9px;align-items:center;justify-content:flex-end;flex-wrap:wrap;padding-top:12px}
+[data-theme="dark"] .rd-criteria-table-scroll{border-color:#466f54}
+[data-theme="dark"] .rd-criteria-table th,[data-theme="dark"] .rd-criteria-table td{border-color:#395c47}
+[data-theme="dark"] .rd-criteria-table thead th{background:#264635;color:#d5f5df}
+[data-theme="dark"] .rd-criteria-table .rd-criteria-group-heading th{background:#244032;border-color:#486755}
+[data-theme="dark"] .rd-criteria-name,[data-theme="dark"] .rd-criteria-list-meta strong{color:#d4f5e2}
+[data-theme="dark"] .rd-criteria-row:nth-child(odd){background:rgba(255,255,255,.03)}
+[data-theme="dark"] .rd-criteria-row:hover{background:#284937}
+[data-theme="dark"] .rd-criteria-points.minus{color:#ffaca9}
+[data-theme="dark"] .rd-criteria-points.plus{color:#8ce6b2}
+[data-theme="dark"] .rd-criteria-status.on{color:#91e5ad}
+[data-theme="dark"] .rd-criteria-level-minor{background:#1b4d38;color:#b8f0d0;border-color:#416b54}
+[data-theme="dark"] .rd-criteria-level-moderate{background:#54451d;color:#ffe6a3;border-color:#80652a}
+[data-theme="dark"] .rd-criteria-level-serious{background:#633d24;color:#ffceb1;border-color:#8c5935}
+[data-theme="dark"] .rd-criteria-level-very_serious{background:#652f40;color:#ffccd8;border-color:#905166}
+[data-theme="dark"] .rd-criteria-level-good{background:#225c44;color:#b6f6d0;border-color:#4c8465}
+[data-theme="dark"] .rd-criteria-level-adjustment{background:#313f67;color:#d0dfff;border-color:#4c6392}
+[data-theme="dark"] .rd-criteria-delete{background:#49302e!important;color:#ffc2bf!important;border-color:#80524d!important}
+[data-theme="dark"] .rd-criteria-empty{background:#213c2f;color:#d3e9d8}
+@media(max-width:750px){
+ .rd-criteria-filters{grid-template-columns:1fr 1fr}
+ .rd-criteria-filters .field:first-child{grid-column:1/-1}
+ .rd-criteria-table-scroll{border:0;max-height:none;overflow:visible}
+ .rd-criteria-table{display:block;min-width:0}
+ .rd-criteria-table thead{display:none}
+ .rd-criteria-table tbody{display:block;margin-bottom:10px}
+ .rd-criteria-table tr.rd-criteria-group-heading{display:block}
+ .rd-criteria-table tr.rd-criteria-group-heading th{display:block;border:0;border-radius:9px;padding:10px}
+ .rd-criteria-table .rd-criteria-row{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;
+   padding:13px;margin:8px 0;background:var(--card,#fff);border:1px solid #dbe9df;border-radius:12px}
+ .rd-criteria-table .rd-criteria-row td{display:flex;align-items:center;gap:7px;padding:4px 0;border:0;min-width:0}
+ .rd-criteria-table .rd-criteria-row td:before{content:attr(data-label);font-size:11px;font-weight:650;color:#668476;flex:0 0 auto}
+ .rd-criteria-table .rd-criteria-row td:nth-child(2){grid-column:1/-1;grid-row:1;display:block}
+ .rd-criteria-table .rd-criteria-row td:nth-child(2):before{display:block;margin-bottom:3px}
+ .rd-criteria-table .rd-criteria-row td:last-child{grid-column:1/-1}
+ .rd-criteria-table .rd-criteria-name{min-width:0}
+ .rd-criteria-actions .rd-criteria-action,.rd-criteria-actions .rd-criteria-delete{flex:1}
+ [data-theme="dark"] .rd-criteria-table .rd-criteria-row{border-color:#436a50;background:#243f30}
+}
+@media(max-width:420px){.rd-criteria-filters{grid-template-columns:1fr}.rd-criteria-filters .field:first-child{grid-column:auto}}
+
+/* Attendance monitoring: real tables for daily grade summary and each classroom. */
+.rd-affairs-table-scroll{max-width:100%;overflow:auto;overscroll-behavior-x:contain;
+ border:1px solid #d9e7df;border-radius:15px}
+.rd-affairs-attendance-table{border-collapse:separate;border-spacing:0;width:100%;
+ font-size:13px;line-height:1.45}
+.rd-affairs-summary-table{min-width:650px}
+.rd-affairs-rooms-table{min-width:990px}
+.rd-affairs-attendance-table th,.rd-affairs-attendance-table td{
+ border-bottom:1px solid #e5eee8;padding:12px 13px;vertical-align:middle;text-align:left}
+.rd-affairs-attendance-table thead th{position:sticky;top:0;z-index:2;
+ background:#e8f5ec;color:#21593e;font-weight:800;white-space:nowrap}
+.rd-affairs-attendance-table tbody tr:nth-child(even){background:#f8fcf9}
+.rd-affairs-attendance-table tbody tr:hover{background:#eef8f1}
+.rd-affairs-attendance-table tbody th{font-weight:800;color:#175b40;white-space:nowrap}
+.rd-affairs-attendance-table .rd-att-num{font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap;font-weight:650}
+.rd-affairs-attendance-table .rd-att-good{color:#0b8554;font-weight:850}
+.rd-affairs-attendance-table .rd-att-warn{color:#a16511;font-weight:850}
+.rd-affairs-summary-table tfoot th,.rd-affairs-summary-table tfoot td{
+ background:#e9f5ed;font-weight:850;color:#145b3a;border-bottom:0}
+.rd-att-table-progress{display:flex;align-items:center;gap:9px;min-width:115px}
+.rd-att-table-progress progress{flex:1;min-width:65px;height:9px;appearance:none;
+ border:0;overflow:hidden;background:#e3ede6;border-radius:99px}
+.rd-att-table-progress progress::-webkit-progress-bar{background:#e3ede6;border-radius:99px}
+.rd-att-table-progress progress::-webkit-progress-value{background:#089663;border-radius:99px}
+.rd-att-table-progress progress::-moz-progress-bar{background:#089663;border-radius:99px}
+.rd-att-table-progress span{font-size:12px;font-variant-numeric:tabular-nums;font-weight:800;color:#186543}
+.rd-att-filters{display:grid;grid-template-columns:minmax(190px,1.75fr) repeat(3,minmax(122px,1fr));
+ gap:10px;align-items:end}
+.rd-att-filters .field{min-width:0}
+.rd-att-filters input,.rd-att-filters select{width:100%;min-width:0}
+.rd-att-table-result{display:flex;justify-content:space-between;align-items:center;
+ gap:10px;flex-wrap:wrap;font-size:12px;color:#627e6d;margin:3px 0 10px}
+.rd-att-table-result strong{color:#165c3c;font-weight:800}
+.rd-att-advisors{min-width:150px;max-width:260px;overflow-wrap:anywhere;line-height:1.5}
+.rd-att-row-unstarted{background:#fffaf1!important}
+.rd-att-row-pending{background:#fffdf8!important}
+.rd-att-row-complete{background:#f5fcf7}
+.rd-att-action-cell{min-width:154px}
+.rd-att-action-cell .rd-att-remind-btn{font-size:11px;font-weight:750;white-space:nowrap;
+ padding:8px 10px;min-height:35px}
+.rd-att-reminder-detail{display:block;margin-top:5px;font-size:11px;color:#648072}
+.rd-att-muted{font-size:12px;color:#7c8982}
+.rd-att-empty{text-align:center!important;padding:28px 12px!important;color:#738477}
+.rd-att-pagination{display:flex;align-items:center;justify-content:flex-end;
+ flex-wrap:wrap;gap:8px;margin-top:12px}
+.rd-affairs-rooms-table .rd-affairs-state{white-space:nowrap;display:inline-flex;align-items:center}
+.rd-affairs-rooms-table .rd-affairs-state.pending{background:#fff0d7;color:#996015}
+.rd-affairs-rooms-table .rd-att-row-unstarted .rd-affairs-state.pending{background:#f9e6d1;color:#a14c1e}
+[data-theme="dark"] .rd-affairs-table-scroll{border-color:#426851}
+[data-theme="dark"] .rd-affairs-attendance-table thead th{background:#254e39;color:#d4f6e1}
+[data-theme="dark"] .rd-affairs-attendance-table th,[data-theme="dark"] .rd-affairs-attendance-table td{border-color:#375c45}
+[data-theme="dark"] .rd-affairs-attendance-table tbody tr:nth-child(even){background:#234332}
+[data-theme="dark"] .rd-affairs-attendance-table tbody tr:hover{background:#28543c}
+[data-theme="dark"] .rd-affairs-attendance-table tbody th{color:#d3f4dd}
+[data-theme="dark"] .rd-affairs-summary-table tfoot th,[data-theme="dark"] .rd-affairs-summary-table tfoot td{background:#2a563e;color:#d9f6e5}
+[data-theme="dark"] .rd-att-row-unstarted,[data-theme="dark"] .rd-att-row-pending{background:#403d2b!important}
+[data-theme="dark"] .rd-att-row-complete{background:#213f30}
+[data-theme="dark"] .rd-att-table-result strong{color:#d2f5e0}
+[data-theme="dark"] .rd-att-table-progress span,[data-theme="dark"] .rd-affairs-attendance-table .rd-att-good{color:#8de3b3}
+[data-theme="dark"] .rd-affairs-attendance-table .rd-att-warn{color:#ffd28e}
+[data-theme="dark"] .rd-att-muted,[data-theme="dark"] .rd-att-reminder-detail{color:#bed3c5}
+@media(max-width:900px){.rd-att-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.rd-att-filters .field:first-child{grid-column:1/-1}}
+@media(max-width:550px){
+ .rd-att-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rd-affairs-summary-table{min-width:590px}
+ .rd-affairs-rooms-table{min-width:900px}
+ .rd-affairs-table-scroll{scrollbar-width:thin}
+ .rd-affairs-table-scroll:focus-visible{outline:3px solid #e5b440;outline-offset:2px}
+ .rd-att-table-result{align-items:flex-start}
+}
+
+/* Editable 48-class advisor roster: desktop table, mobile horizontal scroll. */
+.rd-affairs-advisor-manager{min-width:0}
+.rd-affairs-advisor-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.rd-affairs-counter{display:inline-flex;align-items:center;padding:8px 12px;background:#e5f8ed;
+ border-radius:12px;color:#146c4d;font-size:12px;white-space:nowrap}
+.rd-affairs-advisor-filters{display:grid;grid-template-columns:minmax(170px,1.8fr) minmax(120px,.7fr) minmax(140px,.8fr);
+ gap:10px;align-items:end}
+.rd-affairs-advisor-filters label,.rd-affairs-cell-label{display:grid;gap:5px;color:#526e5e;font-size:11px;font-weight:650}
+.rd-affairs-advisor-filters :is(input,select),.rd-affairs-searchable-teacher{display:block;width:100%;min-width:0;
+ min-height:42px;border:1px solid #cadfd1;border-radius:10px;padding:9px 10px;
+ background:#fff;color:#1b4532;font:inherit;font-size:12px}
+.rd-affairs-searchable-teacher:focus-visible,.rd-affairs-advisor-filters :is(input,select):focus-visible{
+ outline:3px solid #c4f0d7;border-color:#209969}
+.rd-affairs-advisor-table-wrap{max-width:100%;overflow:auto;border:1px solid #d6e8dc;border-radius:12px}
+.rd-affairs-advisor-table{min-width:880px;width:100%;border-collapse:separate;border-spacing:0}
+.rd-affairs-advisor-table thead th{position:sticky;top:0;background:#eaf7ee;color:#21543e;
+ z-index:2;white-space:nowrap;text-align:left}
+.rd-affairs-advisor-table tr:nth-child(even){background:#f8fcf9}
+.rd-affairs-advisor-table tr[hidden]{display:none}
+.rd-affairs-advisor-table :is(th,td){vertical-align:middle;padding:10px 9px}
+.rd-affairs-advisor-table th:first-child{white-space:nowrap;font-weight:800}
+.rd-affairs-advisor-table td:nth-child(2),.rd-affairs-advisor-table td:nth-child(3){min-width:255px}
+.rd-affairs-advisor-table .rd-affairs-save-room{min-height:38px;white-space:nowrap}
+.rd-affairs-status{display:inline-block;border-radius:100px;padding:5px 9px;font-size:11px;
+ font-weight:750;white-space:nowrap}
+.rd-affairs-status.two{background:#e0f7e9;color:#167346}
+.rd-affairs-status.one{background:#fff2d7;color:#8d671c}
+.rd-affairs-status.empty{background:#ffebec;color:#9a4551}
+.rd-affairs-advisor-table-wrap #rdAffairsAdvisorEmpty{padding:16px}
+.rd-affairs-person .rd-affairs-searchable-teacher{margin-top:5px}
+@media(max-width:720px){
+ .rd-affairs-advisor-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rd-affairs-advisor-filters label:first-child{grid-column:1/-1}
+ .rd-affairs-advisor-table{min-width:820px}
+}
+@media(max-width:410px){.rd-affairs-advisor-filters{grid-template-columns:1fr}
+ .rd-affairs-advisor-filters label:first-child{grid-column:auto}}
+[data-theme="dark"] .rd-affairs-counter{background:#1c583e;color:#c7f6da}
+[data-theme="dark"] .rd-affairs-advisor-table-wrap{border-color:#456a50}
+[data-theme="dark"] .rd-affairs-advisor-table thead th{background:#275139;color:#dbf7e5}
+[data-theme="dark"] .rd-affairs-advisor-table tr:nth-child(even){background:#233b2c}
+[data-theme="dark"] .rd-affairs-advisor-filters :is(input,select),
+[data-theme="dark"] .rd-affairs-searchable-teacher{background:#1f3528;color:#e7f8ee;border-color:#4d795b}

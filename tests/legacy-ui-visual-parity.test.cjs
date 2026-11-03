@@ -3,7 +3,7 @@
 const t=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const read=p=>fs.readFileSync(path.resolve(__dirname,'..',p),'utf8');
 const html=read('public/index.html'),js=read('public/app.js'),server=read('src/server.cjs');
-const names=['reference-ui.css','smart-school-ui.css','mobile-app.css','login.css','portal-mobile.css','rd-design-system.css'];
+const names=['reference-ui.css','login.css','smart-school-ui.css','mobile-app.css','portal-mobile.css','rd-design-system.css'];
 t('restores all five authentic original RD CONNECT presentation styles in correct load order',()=>{
  const positions=names.map(x=>{
   const expected='./rd-original-'+x;

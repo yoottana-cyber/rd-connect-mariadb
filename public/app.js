@@ -65,8 +65,63 @@ function loginView(){
   '<p class="hint login-help">หากลืมรหัสผ่าน กรุณาติดต่อผู้ดูแลระบบโรงเรียน</p></div>'+
   '<footer class="login-footer">พัฒนาโดย ครูยุทธนา บุญจันทร์ • LAB MariaDB</footer></section></div>';
 }
-function navItems(){const r=state.me.role;const a=[['home','ภาพรวม','⌂']];if(['admin','teacher','affairs'].includes(r))a.push(['daily','เช็คชื่อรายวัน','✓'],['period','เช็คชื่อรายคาบ','▦'],['timetable','ตารางสอน','▤'],['behavior','คะแนนพฤติกรรม','★'],['merit','คะแนนความดี','✦'],['late','นักเรียนมาสาย','◷'],['report','รายงานเช็คชื่อ','▥'],['advisorReview','ติดตามหนีเรียนรายคาบ','◉']);if(['admin','affairs'].includes(r)||state.me.affairs_duty)a.push(['affairsMonitor','ติดตามเช็คชื่อ/แจ้งเตือน','♧']);if(['admin','affairs'].includes(r)||state.me.affairs_duty||state.me.head_grades?.length)a.push(['gradeHead','รายงานหัวหน้าระดับ','▥']);if(['student','guardian'].includes(r))a.push(['history','ประวัติของฉัน','▤']);if(r==='student')a.push(['lateSelf','สแกนลงชื่อมาสาย','◷']);if(r==='admin')a.push(['admin','จัดการระบบ','⚙']);a.push(['notify','แจ้งเตือน','♧']);return a}
-const descriptions={home:'ภาพรวมการดูแลช่วยเหลือนักเรียน',daily:'บันทึกสถานะการมาเรียนประจำวัน',period:'ตรวจสอบการเข้าเรียนตามคาบ',timetable:'จัดการตารางสอนและชั่วโมงเรียน',behavior:'บันทึกและติดตามคะแนนพฤติกรรม',merit:'บันทึกและติดตามคะแนนความดี',report:'ติดตามความครบถ้วนของการเช็คชื่อรายวัน',advisorReview:'ตรวจสอบรายคาบที่บันทึกขาดโดยไม่ได้ขาดรายวัน',gradeHead:'รายงานเฉพาะระดับชั้นที่ได้รับมอบหมาย',affairsMonitor:'ติดตามการเช็คชื่อรายวัน แจ้งเตือนครูที่ปรึกษา และตั้งเวลาตรวจ',late:'ตรวจสอบรายชื่อและ QR นักเรียนมาสาย',lateSelf:'ลงชื่อมาสายด้วยบัญชีของนักเรียน',history:'ประวัติการเข้าเรียนและการดูแลนักเรียน',admin:'จัดการบัญชี ครูที่ปรึกษา และข้อมูลโรงเรียน',notify:'รายการและการตั้งค่าการแจ้งเตือน'};
+function navItems(){
+ const u=state.me,r=u.role,a=[['home','ภาพรวม','⌂']];
+ if(['admin','teacher','affairs'].includes(r)){
+  a.push(['daily','เช็กชื่อรายวัน','📅'],['period','เช็กชื่อรายคาบ','✅'],
+   ['timetable','ตารางสอนของฉัน','📚'],['advisorReview','ศูนย์ครูที่ปรึกษา','🧑‍🏫'],
+   ['late','มาสาย','⏰']);
+  if(r==='admin'||r==='affairs'||u.affairs_duty)a.push(['lateGate','QR มาสาย','📷']);
+  a.push(['behavior','คะแนนพฤติกรรม','⚖️'],['scoreMonitor','ติดตามคะแนนพฤติกรรม','📊'],
+   ['merit','คะแนนความดี','⭐'],['alerts','ตรวจสอบขาด','🔎'],['report','รายงานเช็คชื่อ','📈']);
+  if(r==='admin'||r==='affairs'||u.affairs_duty)a.push(['adjustment','บันทึกการปรับพฤติกรรม','🌱'],
+   ['studentAffairs','ฝ่ายกิจการนักเรียน','🏫']);
+  if(r==='admin'||r==='affairs'||u.affairs_duty||u.head_grades?.length)
+   a.push(['gradeHead','รายงานหัวหน้าระดับ','📊']);
+ }
+ if(['student','guardian'].includes(r))a.push(['history','ประวัติของฉัน','📘']);
+ if(r==='student')a.push(['lateSelf','สแกนลงชื่อมาสาย','📷']);
+ if(r==='admin'){
+  a.push(['studentStatistics','สถิติจำนวนนักเรียน','📊'],
+   ['adminStudents','จัดการนักเรียน','🎓'],
+   ['portalStudentAccounts','บัญชีนักเรียน','🎒'],
+   ['portalGuardianAccounts','บัญชีผู้ปกครอง','👥'],
+   ['portalGuardianLinks','ความสัมพันธ์ผู้ปกครอง','🔗'],
+   ['admin','ครูและระบบ','⚙️'],
+   ['schoolSettings','ตั้งค่าระบบโรงเรียน','🏫'],
+   ['timetableAudit','ตรวจสอบตารางสอน','🔍']);
+ }
+ a.push(['notify','แจ้งเตือน','🔔']);
+ return a;
+}
+const descriptions={
+ home:'ภาพรวมการดูแลช่วยเหลือนักเรียน',
+ daily:'บันทึกสถานะการมาเรียนประจำวันโดยครูที่ปรึกษา',
+ period:'ตรวจสอบการเข้าเรียนรายคาบและสถานะเช็คชื่อรายวัน',
+ timetable:'จัดการตารางสอนรายสัปดาห์ของผู้สอน',
+ advisorReview:'ติดตามรายการไม่เข้าคาบของนักเรียนในความดูแล',
+ alerts:'ตรวจสอบข้อมูลขาดรายคาบก่อนสรุปเหตุการณ์',
+ late:'ข้อมูลนักเรียนมาสายตามวันที่เลือก',
+ lateGate:'จุดสแกน QR ลงชื่อมาสายของนักเรียน',
+ behavior:'บันทึกคะแนนพฤติกรรมตามเกณฑ์โรงเรียน',
+ scoreMonitor:'ติดตามคะแนนความดี ความผิด และคงเหลือแบบอ่านอย่างเดียว',
+ adjustment:'บันทึกคะแนนการปรับพฤติกรรม',
+ merit:'บันทึกคะแนนความดีแยกจากคะแนนพฤติกรรม',
+ report:'ติดตามความครบถ้วนของการเช็คชื่อรายวัน',
+ studentAffairs:'ดูแลกิจการนักเรียนและติดตามเช็คชื่อทั้งโรงเรียน',
+ gradeHead:'รายงานเฉพาะระดับชั้นที่ได้รับมอบหมาย',
+ history:'ประวัติการเข้าเรียนและพฤติกรรม',
+ lateSelf:'ลงชื่อมาสายด้วยบัญชีของนักเรียน',
+ studentStatistics:'ตรวจนับจำนวนผู้เรียนรายห้องและระดับชั้น',
+ adminStudents:'จัดการข้อมูลทะเบียนนักเรียน',
+ portalStudentAccounts:'จัดการบัญชีผู้เรียน',
+ portalGuardianAccounts:'จัดการบัญชีผู้ปกครอง',
+ portalGuardianLinks:'กำหนดความเชื่อมโยงนักเรียนกับผู้ปกครอง',
+ admin:'ครูและบุคลากร งานที่ปรึกษา และระบบ',
+ schoolSettings:'ตั้งค่าข้อมูลโรงเรียนและปีการศึกษา',
+ timetableAudit:'ตรวจสอบคาบซ้อนของครูและห้องเรียน',
+ notify:'รับและจัดการการแจ้งเตือน'
+};
 const navButton=(x,where)=>{
  const active=state.page===x[0];
  if(where==='sidebar')return '<button type="button" class="rd-sidebar-link side-link '+(active?'active':'')+
@@ -116,9 +171,9 @@ function shell(body){
  const crest='https://www.ratsada.ac.th/images/symbol.png';
  const groups=[
   ['ภาพรวม',['home'],'◈'],
-  ['การเช็กชื่อและติดตาม',['daily','period','timetable','advisorReview','late','lateSelf','report'],'◷'],
-  ['ดูแลและส่งเสริม',['behavior','merit','history','affairsMonitor','gradeHead'],'✦'],
-  ['งานบริหารระบบ',['admin','notify'],'▦']
+  ['การเช็กชื่อและติดตาม',['daily','period','timetable','advisorReview','late','lateGate','alerts','lateSelf','report'],'◷'],
+  ['ดูแลและส่งเสริม',['behavior','scoreMonitor','adjustment','merit','history','studentAffairs','gradeHead'],'✦'],
+  ['งานบริหารระบบ',['studentStatistics','adminStudents','portalStudentAccounts','portalGuardianAccounts','portalGuardianLinks','admin','schoolSettings','timetableAudit','notify'],'▦']
  ].map(([title,ids,icon])=>({title,icon,items:nav.filter(x=>ids.includes(x[0]))})).filter(x=>x.items.length);
  const baseMenu=['home','daily','period',u.role==='admin'?'admin':'behavior'];
  if(['student','guardian'].includes(u.role))baseMenu.splice(0,baseMenu.length,...(u.role==='student'?['home','history','lateSelf','notify']:['home','history','notify']));
@@ -270,20 +325,95 @@ async function home(){
 }
 function selection(date=true){return `<div class="toolbar">${field('ห้องเรียน',`<select id="room">${roomOptions(state.roomId)}</select>`)}${date?field('วันที่',`<input id="date" type="date" value="${H(state.date)}">`):''}<button class="btn ghost" data-action="reload">แสดงข้อมูล</button></div>`}
 function statusSelect(studentId,value,allowed){return `<select class="status" data-student="${H(studentId)}">${['',...allowed].map(x=>`<option value="${x}" ${x===(value||'')?'selected':''}>${x?statusText[x]:'ยังไม่บันทึก'}</option>`).join('')}</select>`}
-async function daily(){if(!state.roomId)return shell(section('เช็คชื่อ',`<div class="empty">ยังไม่มีห้องเรียนที่ได้รับมอบหมาย</div>`));const q=new URLSearchParams({classroom_id:state.roomId,date:state.date});const {items}=await API('/api/attendance/daily?'+q);shell(section('เช็คชื่อรายวัน',selection()+table(['ลำดับ','เลขประจำตัว','ชื่อ-สกุล','สถานะ'],items.map(x=>`<tr><td>${H(x.roll_no)}</td><td>${H(x.student_no)}</td><td>${H(x.full_name)}</td><td>${statusSelect(x.student_id,x.status,['present','absent','leave','late'])}</td></tr>`))+`<div class="buttons" style="margin-top:16px">${btn('บันทึกการเช็คชื่อ','save-daily')} ${btn('ตั้งทั้งหมดเป็น มา','all-present','ghost')}</div>`))}
-async function period(){const {items}=await API('/api/timetable');const filtered=items.filter(x=>[state.me.id].map(String).includes(String(x.teacher_id))||state.me.role==='admin');if(!state.timetableId&&filtered[0])state.timetableId=filtered[0].id;const selection=`<div class="toolbar">${field('คาบเรียน',`<select id="lesson">${filtered.map(x=>`<option value="${H(x.id)}" ${String(state.timetableId)===String(x.id)?'selected':''}>${H(x.classroom_label)} • ${H(x.subject)} • วัน ${H(x.day_of_week)} คาบ ${H(x.period_start)}-${H(x.period_end)}</option>`).join('')}</select>`)}${field('วันที่',`<input id="date" type="date" value="${H(state.date)}">`)}${btn('แสดงข้อมูล','reload','ghost')}</div>`;
- if(!state.timetableId)return shell(section('เช็คชื่อรายคาบ','<div class="empty">ยังไม่มีตารางสอน กรุณาเพิ่มตารางสอนก่อน</div>'));
- const {items:students}=await API('/api/attendance/period?'+new URLSearchParams({timetable_id:state.timetableId,date:state.date}));shell(section('เช็คชื่อรายคาบ',selection+table(['ลำดับ','ชื่อ-สกุล','รายวัน','รายคาบ'],students.map(x=>`<tr><td>${H(x.roll_no)}</td><td>${H(x.full_name)}</td><td>${H(statusText[x.daily_status]||'ยังไม่บันทึก')}</td><td>${statusSelect(x.student_id,x.status,['present','absent','leave'])}</td></tr>`))+`<div style="margin-top:16px">${btn('บันทึกเช็คชื่อรายคาบ','save-period')}</div><p class="hint">เมื่อบันทึก “ขาด” รายคาบและรายวันไม่ใช่ “ขาด” ระบบจะสร้างรายการหนีเรียน -10 คะแนนตามเงื่อนไข</p>`))}
-async function timetable(){const {items}=await API('/api/timetable');const days=['','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์','อาทิตย์'];shell(section('ตารางสอนของฉัน',table(['วัน','ห้อง','คาบ','วิชา','ครู','จัดการ'],items.map(x=>`<tr><td>${days[Number(x.day_of_week)]||'-'}</td><td>${H(x.classroom_label)}</td><td>${H(x.period_start)}-${H(x.period_end)}</td><td>${H(x.subject)}</td><td>${H(x.teacher_name)}</td><td>${btn('แก้ไข','edit-timetable:'+x.id,'small ghost')} ${btn('ยกเลิก','archive-timetable:'+x.id,'small danger')}</td></tr>`)))+section('เพิ่ม/แก้ไขตารางสอน',`<form data-form="timetable" class="form-grid narrow"><input type="hidden" name="id" value="">${field('ห้องเรียน',`<select name="classroom_id">${roomOptions(state.roomId)}</select>`)}${field('วัน',`<select name="day_of_week">${days.slice(1).map((d,i)=>`<option value="${i+1}">${d}</option>`).join('')}</select>`)}${field('คาบเริ่ม',`<input name="period_start" type="number" min="1" max="10" value="1">`)}${field('คาบสิ้นสุด',`<input name="period_end" type="number" min="1" max="10" value="1">`)}${field('รหัสวิชา',input('subject_code','ว10101'))}${field('ชื่อวิชา',input('subject','วิทยาศาสตร์'))}${state.me.role==='admin'?field('รหัสครู (ID)',input('teacher_id','1','number')):''}<button class="btn full">บันทึกตารางสอน</button></form><p class="hint">ตรวจคาบชนและป้องกันการแก้ไขคาบที่มีประวัติเช็คชื่อแล้ว</p>`))}
-async function behavior(){const meritOnly=state.page==='merit';const rules=await API('/api/behavior/rules');state.rules=rules.items;const room=state.roomId;let list='<div class="empty">เลือกห้องเรียน</div>';if(room){const {items}=await API('/api/behavior/monitor?classroom_id='+encodeURIComponent(room));list=table(['เลขที่','ชื่อ-สกุล','ความดี','ความผิด','ปรับพฤติกรรม','คงเหลือ','ดูประวัติ'],items.map(x=>`<tr><td>${H(x.roll_no)}</td><td>${H(x.full_name)}</td><td>${H(x.merit)}</td><td>${H(x.conduct)}</td><td>${H(x.adjustment)}</td><td>${Math.max(0,Number(x.conduct)-Number(x.adjustment))}</td><td>${btn('เปิด','history:'+x.id,'small ghost')}</td></tr>`))}
- shell(section('ติดตามคะแนนนักเรียน',selection(false)+list)+section(meritOnly?'บันทึกคะแนนความดี':'บันทึกคะแนนพฤติกรรม',`<form data-form="behavior" class="form-grid narrow">${field('รหัสนักเรียนในฐานข้อมูล (ID)',input('student_id','ID ของนักเรียน','number'))}${field('ประเภท',`<select name="kind">${meritOnly?'<option value="merit">คะแนนความดี</option>':`<option value="incident">คะแนนพฤติกรรม</option>${(['admin','affairs'].includes(state.me.role)||state.me.affairs_duty)?'<option value="adjustment">คะแนนปรับพฤติกรรม</option>':''}`}</select>`)}${field('เกณฑ์ความผิด',`<select name="rule_id">${rules.items.map(x=>`<option value="${H(x.id)}">${H(x.title)} • ${H(x.category)} • -${H(x.points)}</option>`).join('')}</select>`)}${field('คะแนน (ความดี/ปรับพฤติกรรม)',input('points','5','number','5'))}${field('วันที่',`<input type="date" name="school_date" value="${H(state.date)}">`)}${field('เหตุผล',input('reason','รายละเอียด'))}<button class="btn full">บันทึกรายการ</button></form>`))}
-async function late(){const {items}=await API('/api/late/queue?date='+encodeURIComponent(state.date));shell(section('รายการมาสาย',`<div class="toolbar">${field('วันที่',`<input id="date" type="date" value="${H(state.date)}">`)}${btn('แสดงข้อมูล','reload','ghost')}</div>`+table(['ชื่อ','ห้อง','เวลาบันทึก'],items.map(x=>`<tr><td>${H(x.full_name)}</td><td>${H(x.classroom_label)}</td><td>${H(x.arrived_at)}</td></tr>`)))+section('QR สำหรับลงชื่อมาสาย',`<div class="check-box"><img src="./api/late/qr.svg" alt="QR ลงชื่อมาสาย" style="width:230px;max-width:100%;display:block;margin-bottom:12px">ลิงก์ถาวรสำหรับนักเรียน: <strong id="late-url">${E(location.origin+ROOT()+'?late=1')}</strong></div><div class="buttons">${btn('คัดลอกลิงก์','copy-late-url','ghost')}</div><p class="hint">นักเรียนต้องเข้าสู่ระบบก่อนลงชื่อมาสาย หลังเวลา 08.00 น. ตามเวลาไทย</p>`))}
+async function daily(){
+ if(!state.roomId)return shell('<section class="stack"><div class="empty">ยังไม่มีห้องเรียนที่ได้รับมอบหมาย</div></section>');
+ const query=new URLSearchParams({classroom_id:state.roomId,date:state.date});
+ const {items}=await API('/api/attendance/daily?'+query);
+ window.RDOriginalMenus.daily({state,shell},items);
+}
+async function period(){
+ const {items}=await API('/api/timetable');
+ const filtered=items.filter(x=>String(x.teacher_id)===String(state.me.id)||state.me.role==='admin');
+ if(!state.timetableId||!filtered.some(x=>String(x.id)===String(state.timetableId))){
+  state.timetableId=filtered[0]?.id||null;
+ }
+ if(!filtered.length)return shell('<section class="stack"><div class="card warn">ยังไม่มีตารางสอน กรุณาเพิ่มตารางสอนก่อน</div>'+
+  '<div class="card stack">'+btn('📚 จัดการตารางสอนของฉัน','nav-timetable','ghost')+'</div></section>');
+ state.todayForPeriod=dateNow();
+ if(state.me.role!=='admin'&&state.periodView!=='roster'){
+  const week=await API('/api/timetable/week-status?start='+encodeURIComponent(state.weekStart||dateNow()));
+  state.weekStart=week.start;
+  return window.RDOriginalWeek.render({state,shell},filtered,week);
+ }
+ const {items:students}=await API('/api/attendance/period?'+new URLSearchParams({timetable_id:state.timetableId,date:state.date}));
+ const rosterShell=body=>shell((state.me.role==='admin'?'':'<div class="period-return">'+
+  '<button type="button" class="button ghost" data-action="period-week">← กลับตารางสอนรายสัปดาห์</button></div>')+body);
+ return window.RDOriginalMenus.period({state,shell:rosterShell},students,filtered);
+}
+async function timetable(){
+ const {items}=await API('/api/timetable');
+ window.RDOriginalMenus.timetable({state,shell},items);
+}
+async function behavior(){
+ const meritOnly=state.page==='merit',adjustmentOnly=state.page==='adjustment';
+ const {items:rules}=await API('/api/behavior/rules');
+ state.rules=rules;
+ let students=[];
+ if(state.roomId){
+  const d=await API('/api/behavior/monitor?classroom_id='+encodeURIComponent(state.roomId));
+  students=d.items||[];
+ }
+ window.RDOriginalMenus.behavior({state,shell},students,rules,meritOnly,adjustmentOnly);
+}
+async function scoreMonitor(){
+ if(!state.roomId)return shell('<div class="card empty">ยังไม่ได้เลือกห้องเรียน</div>');
+ const {items}=await API('/api/behavior/monitor?classroom_id='+encodeURIComponent(state.roomId));
+ return window.RDOriginalMenus.scoreMonitor({state,shell},items);
+}
+async function studentStatistics(){
+ const d=await API('/api/attendance/overview?date='+encodeURIComponent(state.date));
+ return window.RDOriginalMenus.studentStatistics({state,shell},d.items);
+}
+async function timetableAudit(){
+ const d=await API('/api/timetable');
+ return window.RDOriginalMenus.timetableAudit({state,shell},d.items);
+}
+async function late(){
+ const {items}=await API('/api/late/queue?date='+encodeURIComponent(state.date));
+ window.RDOriginalMenus.late({state,shell,ROOT},items);
+}
 async function lateSelf(){shell(section('ลงชื่อมาสาย',`<div class="check-box">หลังเวลา <strong>08.00 น.</strong> นักเรียนสามารถลงชื่อมาสายได้ด้วยบัญชีของตนเอง โดยระบบอนุมัติอัตโนมัติ</div>${btn('ยืนยันการมาสายวันนี้','late-self')}<p class="hint">ระบบจะบันทึกเพียงครั้งเดียวต่อวัน ไม่ต้องกรอกข้อมูลนักเรียนคนอื่น</p>`))}
-async function history(studentId){let students;if(studentId){students=[studentId]}else{const x=await API('/api/dashboard');students=x.students||[];}
- if(!students.length)return shell(section('ประวัติของฉัน','<div class="empty">ยังไม่มีนักเรียนที่เชื่อมโยงกับบัญชีนี้</div>'));
- const id=studentId||students[0];state.historyStudent=id;const data=await API(`/api/students/${encodeURIComponent(id)}/records`);const s=data.score.totals;let select='';if(students.length>1)select=`<div class="toolbar">${field('เลือกนักเรียน',`<select id="history-student">${students.map(x=>`<option value="${H(x)}" ${String(x)===String(id)?'selected':''}>นักเรียน ID ${H(x)}</option>`).join('')}</select>`)}${btn('แสดงข้อมูล','history-reload','ghost')}</div>`;
- shell(section('ข้อมูลนักเรียน',select+`<h3>${H(data.student.full_name)} (${H(data.student.student_no)})</h3><div class="cards">${metric('คะแนนความดี',s.merit)}${metric('คะแนนความผิด',s.conduct)}${metric('คะแนนปรับพฤติกรรม',s.adjustment)}${metric('คะแนนผิดคงเหลือ',s.remaining)}</div>`)+section('ประวัติการมาเรียนรายวัน',table(['วันที่','สถานะ'],data.daily.map(x=>`<tr><td>${dateText(x.school_date)}</td><td>${H(statusText[x.status]||x.status)}</td></tr>`)))+section('ประวัติรายคาบ',table(['วันที่','วิชา','คาบ','สถานะ'],data.period.map(x=>`<tr><td>${dateText(x.school_date)}</td><td>${H(x.subject)}</td><td>${H(x.period_start)}</td><td>${H(statusText[x.status]||x.status)}</td></tr>`)))+section('ประวัติคะแนน',table(['วันที่','ประเภท','คะแนน','เหตุผล'],data.score.ledger.map(x=>`<tr><td>${dateText(x.created_at)}</td><td>${H(x.score_type)}</td><td>${H(x.points)}</td><td>${H(x.reason)}${x.is_void?' (ยกเลิก)':''}</td></tr>`)))+section('ประวัติพฤติกรรม',table(['วันที่','เหตุผล','ครั้งที่','คะแนนที่หัก','จัดการ'],data.score.incidents.map(x=>`<tr><td>${dateText(x.school_date)}</td><td>${H(x.reason)}${x.is_void?' (ยกเลิก)':''}</td><td>${H(x.warning_number)}</td><td>${H(x.points_applied)}</td><td>${!x.is_void&&['admin','teacher','affairs'].includes(state.me.role)&&(state.me.role==='admin'||state.me.role==='affairs'||String(x.recorded_by)===String(state.me.id))?btn('ยกเลิก','void-incident:'+x.id,'small danger'):''}</td></tr>`))))}
-async function adminPage(){return window.RDParity.adminPage(parityCtx())}
+async function history(studentId){
+ let ids;
+ if(studentId){ids=[studentId]}
+ else{const x=await API('/api/dashboard');ids=x.students||[]}
+ if(!ids.length)return shell('<section class="rd-portal-card"><div class="empty">ยังไม่มีนักเรียนที่เชื่อมโยงกับบัญชีนี้</div></section>');
+ const id=studentId||state.historyStudent||ids[0];
+ state.historyStudent=id;
+ const data=await API('/api/students/'+encodeURIComponent(id)+'/records');
+ window.RDOriginalMenus.records({state,shell},data,ids);
+}
+async function adminPage(){
+ const tabs={admin:'accounts',adminStudents:'students',
+  portalStudentAccounts:'portals',portalGuardianAccounts:'portals',portalGuardianLinks:'portals',
+  schoolSettings:'settings'};
+ const portal={portalStudentAccounts:'student',portalGuardianAccounts:'guardian',portalGuardianLinks:'links'};
+ if(state.page!=='admin'){
+  window.RDParity.selectTab(tabs[state.page]||'accounts');
+  window.RDParity.selectPortalRole(portal[state.page]||'all');
+ }
+ return window.RDParity.adminPage(parityCtx());
+}
+async function lateGate(){
+ const qr='<section class="stack rd-original-menu-page"><div><h2>📷 จุดสแกน QR มาสาย</h2>'+
+  '<p class="muted">พิมพ์ QR ถาวรติดจุดตรวจนักเรียนมาสาย ไม่ต้องสร้างรหัสใหม่ทุกครั้ง</p></div>'+
+  '<section class="card stack"><h3>QR ลงชื่อมาสาย โรงเรียนรัษฎา</h3>'+
+  '<div class="late-qr-card"><img src="./api/late/qr.svg" alt="QR ลงชื่อมาสาย" width="300" height="300">'+
+  '<p>นักเรียนเข้าสู่ระบบก่อนลงชื่อมาสายหลังเวลา 08.00 น.</p></div>'+
+  '<div class="row">'+btn('🖨️ พิมพ์ QR','print-late-qr','ghost')+
+  btn('คัดลอกลิงก์','copy-late-url','ghost')+'</div></section></section>';
+ shell(qr);
+}
 async function attendanceOverviewPage(){return window.RDParity.report(parityCtx())}
 async function notifications(){
  const requests=[API('/api/notifications'),API('/api/notification-preferences'),API('/api/push/devices'),API('/api/push/lab-test/status')];
@@ -314,11 +444,73 @@ async function notifications(){
   '<div class="buttons">'+(lab.can_queue?btn('สร้างคิว Push ทดลองถึงบัญชีนี้','push-lab-queue','ghost'):'<span class="hint">ต้องเปิด Push บนอุปกรณ์ทดลองก่อน</span>')+btn('ตรวจสถานะคิวทดลอง','push-lab-refresh','ghost')+'</div>'+
   (lab.recent?'<p>รายการทดสอบล่าสุด #'+H(lab.recent.id)+' • '+H(statuses[lab.recent.state]||lab.recent.state)+' • '+dateText(lab.recent.created_at)+'</p>':'<p class="hint">ยังไม่มีรายการ Push ทดสอบในบัญชีนี้</p>')+
   '<p class="hint">ข้อความบนหน้าจอล็อกเป็นข้อความทั่วไป ไม่แสดงชื่อหรือข้อมูลนักเรียน • จำกัด 1 รายการต่อ 10 นาที</p>'):'';
- shell(section('รายการแจ้งเตือน',items+'<p class="hint">สถานะ sent หมายถึง Push Service รับคำขอเท่านั้น ยังไม่ยืนยันว่ามีคนเปิดอ่านหรือมือถือแสดงผล</p>')+
- section('จัดการอุปกรณ์ของฉัน','<p class="hint">รหัสบัญชีของฉันสำหรับกำหนดบัญชีทดลอง: #'+H(state.me.id)+'</p><div class="buttons">'+btn('เปิด Push บนอุปกรณ์นี้','enable-push','ghost')+btn('ตรวจสถานะ Push ในเบราว์เซอร์','push-device-status','ghost')+'</div><p class="hint">ใช้งานจริงได้เฉพาะหลังผู้ดูแลเปิดตัวส่ง Push และตรวจสิทธิ์บัญชีทดลองเท่านั้น</p>'+deviceTable)+
- labPanel+section('ตั้งค่าประเภทแจ้งเตือน',preferenceList)+aggregate+autoPanel);
+ const staff=['admin','teacher','affairs'].includes(state.me.role);
+ const today=dateNow();
+ const urgent=(out.items||[]).filter(x=>x.event_key==='truancy'&&String(x.created_at).slice(0,10)===today).length;
+ const priority=staff?'<section class="rd-priority-card" aria-label="เหตุการณ์สำคัญวันนี้">'+
+  '<div class="rd-priority-heading"><span aria-hidden="true">🚨</span><div>'+
+  '<h3>รายการสำคัญวันนี้</h3><p>เหตุการณ์หนีเรียนที่ครูบันทึกและควรติดตามข้อเท็จจริง</p></div>'+
+  '<strong class="rd-priority-count">'+urgent+'</strong></div>'+
+  (urgent?'<p class="rd-priority-description">พบรายการในศูนย์แจ้งเตือนของบัญชีนี้ที่ควรติดตาม</p>':
+  '<p class="rd-priority-clear">ไม่มีรายการหนีเรียนใหม่ในรายการแจ้งเตือนของบัญชีนี้วันนี้</p>')+
+  '<button type="button" class="button rd-priority-action" data-page="advisorReview">เปิดศูนย์ครูที่ปรึกษา</button></section>':'';
+ const browserStatus='<p class="muted">สถานะอุปกรณ์ที่บัญชีนี้สมัครรับ: '+
+  H(devices.items.filter(x=>x.active).length)+' เครื่อง</p>'+
+  '<div class="row">'+btn('🔔 เปิดรับ Push','enable-push')+
+  btn('ตรวจสถานะ Push บนอุปกรณ์นี้','push-device-status','ghost')+'</div>'+
+  '<p class="muted">การสมัครรับเป็นความสมัครใจ • ข้อความบนหน้าจอล็อกไม่แสดงข้อมูลส่วนตัวนักเรียน</p>'+
+  deviceTable;
+ const settings='<section class="card stack"><h3>⚙️ ตั้งค่าประเภทการแจ้งเตือน</h3>'+
+  '<p class="muted">เลือกประเภทที่ต้องการเปิดรับแจ้งเตือนบนอุปกรณ์ที่สมัครไว้</p>'+
+  '<div class="rd-original-pref-list">'+preferenceList+'</div></section>';
+ const userQueue='<section class="card stack"><h3>📋 รายการแจ้งเตือนของฉัน</h3>'+
+  '<p class="muted">รายการนี้แสดงเฉพาะบัญชีที่เข้าสู่ระบบ • ผลจาก Push Service ไม่ยืนยันว่าโทรศัพท์แสดงหรือเปิดอ่าน</p>'+
+  items+'</section>';
+ const html='<section class="stack rd-notification-settings rd-original-menu-page">'+
+  '<div class="rd-mobile-welcome"><h2>🔔 ศูนย์แจ้งเตือน</h2>'+
+  '<p>เข้าถึงงานสำคัญและตั้งค่า RD CONNECT บนโทรศัพท์ของคุณ</p></div>'+
+  priority+
+  (staff?'<section class="card stack"><div class="row between"><h3>งานรอการตรวจสอบ</h3>'+
+   '<span class="tag">'+H(urgent)+' รายการสำคัญวันนี้</span></div>'+
+   '<p class="muted">รายการขาดรายคาบต้องได้รับการตรวจสอบข้อเท็จจริงก่อนสรุป</p>'+
+   '<div class="row">'+btn('ตรวจสอบการขาดเรียน','nav-alerts','secondary')+
+    btn('ศูนย์ครูที่ปรึกษา','nav-advisorReview','secondary')+'</div></section>':'')+
+  '<section class="card stack"><h3>📱 ติดตั้ง RD CONNECT ลงมือถือ</h3>'+
+  '<p class="muted">สามารถเพิ่มเว็บแอปไปยังหน้าจอหลักอุปกรณ์</p>'+
+  '<p class="muted">iPhone/iPad: เปิด Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม จากนั้นเปิดผ่านไอคอน RD CONNECT</p></section>'+
+  '<section class="card stack"><h3>🔔 Push Notification ของฉัน</h3>'+
+  browserStatus+'</section>'+
+  settings+userQueue+
+  (lab.enabled?'<div class="rd-original-notification-lab">'+labPanel+'</div>':'')+
+  (auto?'<div class="rd-original-notification-admin">'+aggregate+autoPanel+'</div>':aggregate)+
+  '</section>';
+ shell(html);
 }
-async function render(){try{switch(state.page){case 'home':return await home();case 'daily':return await daily();case 'period':return await period();case 'timetable':return await timetable();case 'behavior':return await behavior();case 'merit':return await behavior();case 'report':return await attendanceOverviewPage();case 'advisorReview':return window.RDAdvisorCenter.render(advisorCtx());case 'gradeHead':return window.RDSchoolOps.gradeReport(opsCtx());case 'affairsMonitor':return window.RDSchoolOps.attendanceMonitor(opsCtx());case 'late':return await late();case 'lateSelf':return lateSelf();case 'history':return await history();case 'admin':return await adminPage();case 'notify':return await notifications();default:return await home()}}catch(e){shell(section('ไม่สามารถโหลดข้อมูล',`<div class="empty">${H(e.message)}</div>`));notify(e.message,true)}}
+async function render(){try{
+ switch(state.page){
+ case 'home':return await home();
+ case 'daily':return await daily();
+ case 'period':return await period();
+ case 'timetable':return await timetable();
+ case 'behavior':case 'merit':case 'adjustment':return await behavior();
+ case 'scoreMonitor':return await scoreMonitor();
+ case 'report':return await attendanceOverviewPage();
+ case 'advisorReview':case 'alerts':return window.RDAdvisorCenter.render(advisorCtx());
+ case 'gradeHead':return window.RDSchoolOps.gradeReport(opsCtx());
+ case 'studentAffairs':case 'affairsMonitor':return window.RDSchoolOps.attendanceMonitor(opsCtx());
+ case 'late':return await late();
+ case 'lateGate':return lateGate();
+ case 'lateSelf':return lateSelf();
+ case 'history':return await history();
+ case 'studentStatistics':return await studentStatistics();
+ case 'timetableAudit':return await timetableAudit();
+ case 'admin':case 'adminStudents':case 'portalStudentAccounts':
+ case 'portalGuardianAccounts':case 'portalGuardianLinks':case 'schoolSettings':return await adminPage();
+ case 'notify':return await notifications();
+ default:return await home();
+ }
+ }catch(e){shell(section('ไม่สามารถโหลดข้อมูล','<div class="empty">'+H(e.message)+'</div>'));notify(e.message,true)}
+}
 const formData=f=>Object.fromEntries(new FormData(f).entries());
 async function submit(f){const type=f.dataset.form;if(type?.startsWith('p:'))return window.RDParity.submit(parityCtx(),f);if(type==='advisor:filter')return window.RDAdvisorCenter.submit(advisorCtx(),f);if(type?.startsWith('ops:'))return window.RDSchoolOps.submit(opsCtx(),f);const x=formData(f);if(type==='login'){const d=await API('/api/auth/login',{method:'POST',body:{username:x.username,password:x.password,remember:Boolean(x.remember)}});state.me=d.account;state.csrf=d.csrf;await initHome();return}
  if(type==='timetable'){const lesson={...x,teacher_id:state.me.role==='admin'?x.teacher_id:state.me.id};const id=x.id;await API(id?`/api/timetable/${id}/update`:'/api/timetable',{method:'POST',body:lesson});notify('บันทึกตารางสอนแล้ว');return render()}
@@ -342,9 +534,23 @@ async function action(k){
  if(k.startsWith('nav-')){state.page=k.slice(4);return render()}
  if(k==='logout'){await API('/api/auth/logout',{method:'POST',body:{}});state.me=null;state.csrf=null;return loginView()}
  if(k==='password'){const a=prompt('รหัสผ่านปัจจุบัน');if(a===null)return;const b=prompt('รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)');if(b===null)return;await API('/api/auth/change-password',{method:'POST',body:{current_password:a,new_password:b}});state.me=null;state.csrf=null;notify('เปลี่ยนรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบใหม่');return loginView()}
+ if(k==='period-week'){state.periodView='week';return period()}
+ if(['period-week-prev','period-week-next','period-week-current'].includes(k)){
+  if(k==='period-week-current')state.weekStart=dateNow();
+  else {
+   const base=state.weekStart||dateNow(),date=new Date(base+'T00:00:00Z');
+   date.setUTCDate(date.getUTCDate()+(k==='period-week-prev'?-7:7));
+   state.weekStart=date.toISOString().slice(0,10);
+  }
+  state.periodView='week';return period();
+ }
+ if(k.startsWith('monitor-sort:')){const name=k.split(':')[1];if(!['merit','conduct','adjustment','remaining'].includes(name))return;state.monitorAsc=state.monitorSort===name?!state.monitorAsc:false;state.monitorSort=name;return scoreMonitor()}
+ if(k.startsWith('stats-grade:')){const grade=k.split(':')[1];if(grade!=='all'&&!/^[1-6]$/.test(grade))return;state.statsGrade=grade;return studentStatistics()}
+ if(k==='reload-timetable-audit')return timetableAudit();
  if(k==='reload-dashboard'){state.date=dateNow();return home()}
  if(k==='reload'){state.date=document.getElementById('date')?.value||state.date;state.roomId=document.getElementById('room')?.value||state.roomId;state.timetableId=document.getElementById('lesson')?.value||state.timetableId;return render()}
- if(k==='all-present'){document.querySelectorAll('.status').forEach(x=>x.value='present');return}
+ if(k==='all-present'){document.querySelectorAll('.status').forEach(x=>{x.value='present';const group=x.closest('.pills');group?.querySelectorAll('[data-status-option]').forEach(b=>{const pressed=b.dataset.statusOption==='present';b.setAttribute('aria-pressed',String(pressed));b.classList.toggle(b.dataset.statusOption,pressed)})});updateAttendanceSummary();return}
+ if(k==='print-late-qr'){window.print();return}
  if(['save-daily','save-period'].includes(k)){const entries=[...document.querySelectorAll('[data-student]')].map(e=>({student_id:e.dataset.student,status:e.value})).filter(x=>x.status);if(!entries.length)throw Error('กรุณาเลือกสถานะก่อนบันทึก');const body=k==='save-daily'?{classroom_id:state.roomId,school_date:state.date,entries}:{timetable_id:state.timetableId,school_date:state.date,entries};await API(k==='save-daily'?'/api/attendance/daily':'/api/attendance/period',{method:'POST',body});notify('บันทึกการเช็คชื่อแล้ว');return render()}
  if(k.startsWith('archive-timetable:')){const id=k.split(':')[1];if(!confirm('ยกเลิกตารางสอนนี้?'))return;await API(`/api/timetable/${id}/archive`,{method:'POST',body:{}});notify('ยกเลิกตารางสอนแล้ว');return render()}
  if(k.startsWith('edit-timetable:')){const id=k.split(':')[1];const {items}=await API('/api/timetable');const x=items.find(a=>String(a.id)===id);if(!x)return;const f=document.querySelector('[data-form=timetable]');for(const [name,value] of Object.entries(x)){const el=f.elements.namedItem(name);if(el)el.value=value}f.elements.namedItem('id').value=id;f.scrollIntoView({behavior:'smooth'});return}
@@ -360,9 +566,52 @@ async function action(k){
  if(k.startsWith('push-disable:')){const id=k.split(':')[1];if(!confirm('ปิดรับ Push สำหรับอุปกรณ์นี้?'))return;await API('/api/push/devices/'+encodeURIComponent(id)+'/disable',{method:'POST',body:{}});notify('ปิดรับบนอุปกรณ์แล้ว');return notifications()}
  if(k==='enable-push'){if(!('serviceWorker'in navigator)||!('PushManager'in window))throw Error('อุปกรณ์ไม่รองรับ Push');const publicKey=(await API('/api/push/key')).key;if(!publicKey)throw Error('ยังไม่ได้ตั้งค่า VAPID บนเซิร์ฟเวอร์');const permission=await Notification.requestPermission();if(permission!=='granted')throw Error('ยังไม่ได้อนุญาตแจ้งเตือน');const reg=await navigator.serviceWorker.register(ROOT()+'sw.js',{scope:ROOT()});const key=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});await API('/api/push/subscribe',{method:'POST',body:sub.toJSON()});notify('ลงทะเบียนแจ้งเตือนแล้ว');return notifications()}
 }
-app.addEventListener('click',async e=>{const nav=e.target.closest('[data-page]');if(nav){state.page=nav.dataset.page;return render()}const b=e.target.closest('[data-action]');if(!b)return;try{await action(b.dataset.action)}catch(ex){notify(ex.message,true)}});
-app.addEventListener('change',async e=>{if(e.target.dataset.pChange){try{await window.RDParity.change(parityCtx(),e.target)}catch(ex){notify(ex.message,true)}return}if(e.target.name==='category'){const v={minor:2,moderate:1,serious:0,very_serious:0}[e.target.value];const t=e.target.closest('form')?.elements.namedItem('warnings_free');if(t)t.value=v}const key=e.target.dataset.pref;if(key){try{await API('/api/notification-preferences',{method:'POST',body:{event_key:key,enabled:e.target.checked}});notify('บันทึกการตั้งค่าแล้ว')}catch(x){notify(x.message,true)}}});
-app.addEventListener('input',e=>{if(e.target.dataset.pInput)return window.RDParity.input(parityCtx(),e.target);if(!e.target.matches('[data-nav-search]'))return;const term=e.target.value.toLocaleLowerCase('th-TH').trim();app.querySelectorAll('.nav-group').forEach(group=>{let count=0;group.querySelectorAll('button[data-page]').forEach(button=>{const match=button.textContent.toLocaleLowerCase('th-TH').includes(term);button.hidden=!match;if(match)count++});group.hidden=count===0})});
+function updateAttendanceSummary(){
+ const list=[...document.querySelectorAll('.rd-original-attendance-menu .status')].map(x=>({status:x.value}));
+ const summary=document.getElementById('counts');
+ if(summary&&window.RDOriginalMenus)summary.textContent=window.RDOriginalMenus.attendanceSummary(list,state.page==='period');
+ const notice=document.getElementById('attendanceDraftNotice');
+ if(notice)notice.textContent='มีการเลือกสถานะในหน้านี้ กรุณากด “ยืนยันและบันทึกทั้งห้อง” เพื่อจัดเก็บ';
+}
+app.addEventListener('click',async e=>{
+ const slot=e.target.closest('[data-period-slot]');
+ if(slot&&!slot.disabled){
+  const [id,date]=slot.dataset.periodSlot.split(':');
+  if(!/^[1-9]\d*$/.test(id)||!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
+  state.timetableId=id;state.date=date;state.periodView='roster';
+  return render();
+ }
+ const pick=e.target.closest('[data-attendance-pick]');
+ if(pick){
+  const [id,status]=pick.dataset.attendancePick.split(':');
+  const group=pick.closest('.pills'),select=group?.querySelector('select.status');
+  if(select&&String(select.dataset.student)===id){
+   select.value=status;
+   group.querySelectorAll('[data-status-option]').forEach(b=>{
+    const selected=b.dataset.statusOption===status;
+    b.setAttribute('aria-pressed',String(selected));
+    b.classList.toggle(b.dataset.statusOption,selected);
+   });
+   updateAttendanceSummary();
+  }
+  return;
+ }
+ const nav=e.target.closest('[data-page]');if(nav){state.page=nav.dataset.page;return render()}const b=e.target.closest('[data-action]');if(!b)return;try{await action(b.dataset.action)}catch(ex){notify(ex.message,true)}});
+app.addEventListener('change',async e=>{
+ if(e.target.matches('[data-period-week-jump]')){state.weekStart=e.target.value;state.periodView='week';return period()}
+ if(e.target.matches('[data-stats-grade]')){state.statsGrade=e.target.value;return studentStatistics()}
+ if(e.target.matches('[data-stats-search]')){state.statsSearch=e.target.value;return studentStatistics()}
+ if(e.target.matches('[data-audit-filter]')){state.auditFilter=e.target.value;return timetableAudit()}
+ if(e.target.matches('[data-audit-search]')){state.auditSearch=e.target.value;return timetableAudit()}
+ if(e.target.dataset.pChange){try{await window.RDParity.change(parityCtx(),e.target)}catch(ex){notify(ex.message,true)}return}if(e.target.name==='category'){const v={minor:2,moderate:1,serious:0,very_serious:0}[e.target.value];const t=e.target.closest('form')?.elements.namedItem('warnings_free');if(t)t.value=v}const key=e.target.dataset.pref;if(key){try{await API('/api/notification-preferences',{method:'POST',body:{event_key:key,enabled:e.target.checked}});notify('บันทึกการตั้งค่าแล้ว')}catch(x){notify(x.message,true)}}});
+app.addEventListener('input',e=>{
+ if(e.target.matches('[data-student-search]')){
+  const query=e.target.value.toLocaleLowerCase('th-TH').trim();
+  const select=e.target.closest('form')?.querySelector('[data-student-select]');
+  if(select){let count=0;for(const option of [...select.options].slice(1)){const hit=!query||option.dataset.search?.includes(query);option.hidden=!hit;if(hit)count++}if(query&&count===1){const found=[...select.options].find(x=>x.hidden===false&&x.value);if(found)select.value=found.value}}
+  return;
+ }
+ if(e.target.dataset.pInput)return window.RDParity.input(parityCtx(),e.target);if(!e.target.matches('[data-nav-search]'))return;const term=e.target.value.toLocaleLowerCase('th-TH').trim();app.querySelectorAll('.nav-group').forEach(group=>{let count=0;group.querySelectorAll('button[data-page]').forEach(button=>{const match=button.textContent.toLocaleLowerCase('th-TH').includes(term);button.hidden=!match;if(match)count++});group.hidden=count===0})});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!app.querySelector('.mobile-sheet')?.hidden){const sheet=app.querySelector('.mobile-sheet'),shade=app.querySelector('.mobile-shade');if(sheet)sheet.hidden=true;if(shade)shade.hidden=true;app.querySelector('.mobile-more')?.focus()}});
 app.addEventListener('submit',async e=>{const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();const b=f.querySelector('[type=submit],button.btn');if(b)b.disabled=true;try{await submit(f)}catch(ex){notify(ex.message,true)}finally{if(b)b.disabled=false}});
 (async()=>{try{await initHome()}catch{loginView()}})();
