@@ -416,7 +416,53 @@ async function periodCheckin(){
    '<div class="row"><button type="button" class="button" data-action="save-period">บันทึกเช็กชื่อรายคาบ</button></div></div></section>';
  shell(body);
 }
-async function timetable(){const {items}=await API('/api/timetable');const days=['','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์','อาทิตย์'];shell(section('ตารางสอนของฉัน',table(['วัน','ห้อง','คาบ','วิชา','ครู','จัดการ'],items.map(x=>`<tr><td>${days[Number(x.day_of_week)]||'-'}</td><td>${H(x.classroom_label)}</td><td>${H(x.period_start)}-${H(x.period_end)}</td><td>${H(x.subject)}</td><td>${H(x.teacher_name)}</td><td>${btn('แก้ไข','edit-timetable:'+x.id,'small ghost')} ${btn('ยกเลิก','archive-timetable:'+x.id,'small danger')}</td></tr>`)))+section('เพิ่ม/แก้ไขตารางสอน',`<form data-form="timetable" class="form-grid narrow"><input type="hidden" name="id" value="">${field('ห้องเรียน',`<select name="classroom_id">${roomOptions(state.roomId)}</select>`)}${field('วัน',`<select name="day_of_week">${days.slice(1).map((d,i)=>`<option value="${i+1}">${d}</option>`).join('')}</select>`)}${field('คาบเริ่ม',`<input name="period_start" type="number" min="1" max="10" value="1">`)}${field('คาบสิ้นสุด',`<input name="period_end" type="number" min="1" max="10" value="1">`)}${field('รหัสวิชา',input('subject_code','ว10101'))}${field('ชื่อวิชา',input('subject','วิทยาศาสตร์'))}${state.me.role==='admin'?field('รหัสครู (ID)',input('teacher_id','1','number')):''}<button class="btn full">บันทึกตารางสอน</button></form><p class="hint">ตรวจคาบชนและป้องกันการแก้ไขคาบที่มีประวัติเช็คชื่อแล้ว</p>`))}
+async function timetable(){
+ const {items}=await API('/api/timetable');
+ const days=['จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์','อาทิตย์'];
+ const isAdmin=state.me.role==='admin';
+ const lessons=items.filter(x=>isAdmin||String(x.teacher_id)===String(state.me.id));
+ const options=Array.from({length:10},(_,i)=>{const p=i+1;return [String(p),...(p<10?[p+'-'+(p+1)]:[])]}).flat();
+ const current=lessons.find(x=>String(x.id)===String(state.editLessonId));
+ const value=current?(Number(current.period_start)===Number(current.period_end)?String(current.period_start):
+   current.period_start+'-'+current.period_end):'1';
+ const inputOptions=options.map(v=>'<option value="'+v+'" '+(v===value?'selected':'')+'>คาบ '+v+'</option>').join('');
+ const form='<section class="card stack"><h3>'+(current?'แก้ไขรายการตารางสอน':'เพิ่มรายการตารางสอน')+'</h3>'+
+ '<form id="myTimetableForm" data-form="timetable" class="stack teacher-timetable-form">'+
+  '<input type="hidden" name="id" value="'+H(current?.id||'')+'">'+
+  '<div class="grid two">'+field('ห้องที่สอน','<select name="classroom_id" required>'+
+    state.rooms.map(r=>'<option value="'+H(r.id)+'" '+(String(r.id)===String(current?.classroom_id||state.roomId)?'selected':'')+
+    '>'+H(r.label)+'</option>').join('')+'</select>')+
+   field('วันสอน','<select name="day_of_week">'+days.map((day,i)=>'<option value="'+(i+1)+'" '+
+    (Number(current?.day_of_week||1)===i+1?'selected':'')+'>'+day+'</option>').join('')+'</select>')+
+  '</div><div class="grid two">'+
+   field('รหัสวิชา','<input name="subject_code" maxlength="30" required placeholder="เช่น ว22103" value="'+H(current?.subject_code||'')+'">')+
+   field('ชื่อวิชา','<input name="subject" maxlength="120" required placeholder="เช่น วิทยาการคำนวณ" value="'+H(current?.subject||'')+'">')+'</div>'+
+  field('คาบเรียน (เดี่ยวหรือคู่ต่อเนื่อง)','<select name="period_range" required>'+inputOptions+'</select>')+
+  '<p class="muted">เลือกคาบ 1, 1-2, 2, 2-3 ... 9-10, 10 ระบบจะตรวจคาบสอนซ้ำก่อนบันทึก</p>'+
+  (isAdmin?field('ครูผู้สอน (ID)','<input name="teacher_id" type="number" min="1" value="'+H(current?.teacher_id||state.me.id)+'" required>'):'')+
+  '<div class="row"><button class="button" type="submit">'+(current?'บันทึกการแก้ไข':'เพิ่มตารางสอน')+'</button>'+
+  (current?'<button type="button" class="button secondary" data-action="timetable-cancel">ยกเลิกแก้ไข</button>':'')+
+  '</div></form></section>';
+ const rows=lessons.map(x=>
+   '<tr><td>'+H(days[Number(x.day_of_week)-1]||'-')+'</td>'+
+    '<td><strong>'+H(x.period_start===x.period_end?x.period_start:x.period_start+'-'+x.period_end)+'</strong></td>'+
+    '<td>'+H(x.classroom_label)+'</td>'+
+    '<td>'+H(x.subject_code||'–')+'</td>'+
+    '<td>'+H(x.subject)+'</td><td><span class="tag">พร้อมเช็กชื่อ</span></td>'+
+    '<td><div class="row">'+
+    '<button type="button" class="button secondary" data-action="timetable-edit:'+H(x.id)+'">แก้ไข</button>'+
+    '<button type="button" class="button ghost" data-action="timetable-checkin:'+H(x.id)+':'+H(x.day_of_week)+'">เช็กชื่อ</button>'+
+    '<button type="button" class="button danger" data-action="archive-timetable:'+H(x.id)+'">ลบ</button>'+
+    '</div></td></tr>');
+ const list='<section class="card stack"><div class="row between"><h3>ตารางสอนรายสัปดาห์ ('+H(lessons.length)+' รายการ)</h3>'+
+  '<span class="muted">เรียงตามวันและคาบ</span></div>'+
+  table(['วัน','คาบ','ห้อง','รหัสวิชา','ชื่อวิชา','สถานะ','จัดการ'],rows)+
+  '<p class="muted">เพิ่มวิชาที่สอนแล้วสามารถเช็กชื่อรายคาบได้ทันที</p></section>';
+ shell('<section class="stack teacher-timetable">'+
+  '<div class="period-return"><button type="button" class="button ghost" data-action="nav-period">← กลับตารางสอนรายสัปดาห์</button></div>'+
+  '<div><h2>📚 ตารางสอนของฉัน</h2><p class="muted">ครูเพิ่มตารางสอนด้วยตนเองแล้วเช็กชื่อรายคาบได้ทันที ไม่ต้องรออนุมัติ</p></div>'+
+  form+list+'</section>');
+}
 async function behavior(){
  const meritOnly=state.page==='merit';
  const {items:rules}=await API('/api/behavior/rules');
@@ -581,7 +627,7 @@ async function render(){try{switch(state.page){case 'home':return await home();c
 const formData=f=>Object.fromEntries(new FormData(f).entries());
 async function submit(f){const type=f.dataset.form;if(type?.startsWith('p:'))return window.RDParity.submit(parityCtx(),f);if(type==='advisor:filter')return window.RDAdvisorCenter.submit(advisorCtx(),f);if(type?.startsWith('ops:'))return window.RDSchoolOps.submit(opsCtx(),f);const x=formData(f);if(type==='login'){const d=await API('/api/auth/login',{method:'POST',body:{username:x.username,password:x.password,remember:Boolean(x.remember)}});state.me=d.account;state.csrf=d.csrf;await initHome();return}
  if(type==='adjustment'){const studentId=Number(x.student_id),points=Number(x.points);if(!Number.isInteger(studentId)||studentId<1||!Number.isSafeInteger(points)||points<1)throw Error('กรุณาเลือกนักเรียนและคะแนน');await API('/api/behavior/score',{method:'POST',body:{student_id:studentId,score_type:'adjustment',points,reason:x.reason}});notify('บันทึกการปรับพฤติกรรมแล้ว');return render()}
- if(type==='timetable'){const lesson={...x,teacher_id:state.me.role==='admin'?x.teacher_id:state.me.id};const id=x.id;await API(id?`/api/timetable/${id}/update`:'/api/timetable',{method:'POST',body:lesson});notify('บันทึกตารางสอนแล้ว');return render()}
+ if(type==='timetable'){const period=String(x.period_range||'1').split('-').map(Number);const lesson={...x,period_start:period[0],period_end:period[1]||period[0],teacher_id:state.me.role==='admin'?x.teacher_id:state.me.id};delete lesson.period_range;const id=x.id;await API(id?`/api/timetable/${id}/update`:'/api/timetable',{method:'POST',body:lesson});state.editLessonId=null;notify('บันทึกตารางสอนแล้ว');return render()}
  if(type==='behavior'){const body=x.kind==='incident'?{student_id:x.student_id,rule_id:x.rule_id,school_date:x.school_date,reason:x.reason||undefined}:{student_id:x.student_id,score_type:x.kind,points:Number(x.points),reason:x.reason};const p=x.kind==='incident'?'/api/behavior/incident':'/api/behavior/score';const d=await API(p,{method:'POST',body});notify('บันทึกคะแนนสำเร็จ'+(d.warning_number?' • เตือนครั้งที่ '+d.warning_number:''));return render()}
  if(type==='account'){await API('/api/admin/accounts',{method:'POST',body:{...x,update:!!x.update}});notify('บันทึกบัญชีแล้ว');return render()}
  if(type==='student'){await API('/api/admin/students',{method:'POST',body:{...x,update:!!x.update}});notify('บันทึกข้อมูลนักเรียนแล้ว');return render()}
@@ -612,7 +658,9 @@ async function action(k){
  if(k==='all-present'){document.querySelectorAll('[data-student-row]').forEach(row=>{row.dataset.selected='present';row.querySelectorAll('[data-status]').forEach(b=>{const active=b.dataset.status==='present';b.classList.toggle(b.dataset.status,active);b.setAttribute('aria-pressed',String(active))})});return}
  if(['save-daily','save-period'].includes(k)){const entries=[...document.querySelectorAll('[data-student-row]')].map(e=>({student_id:e.dataset.studentRow,status:e.dataset.selected})).filter(x=>x.status);if(!entries.length)throw Error('กรุณาเลือกสถานะก่อนบันทึก');const body=k==='save-daily'?{classroom_id:state.roomId,school_date:state.date,entries}:{timetable_id:state.timetableId,school_date:state.date,entries};await API(k==='save-daily'?'/api/attendance/daily':'/api/attendance/period',{method:'POST',body});notify('บันทึกการเช็คชื่อแล้ว');return render()}
  if(k.startsWith('archive-timetable:')){const id=k.split(':')[1];if(!confirm('ยกเลิกตารางสอนนี้?'))return;await API(`/api/timetable/${id}/archive`,{method:'POST',body:{}});notify('ยกเลิกตารางสอนแล้ว');return render()}
- if(k.startsWith('edit-timetable:')){const id=k.split(':')[1];const {items}=await API('/api/timetable');const x=items.find(a=>String(a.id)===id);if(!x)return;const f=document.querySelector('[data-form=timetable]');for(const [name,value] of Object.entries(x)){const el=f.elements.namedItem(name);if(el)el.value=value}f.elements.namedItem('id').value=id;f.scrollIntoView({behavior:'smooth'});return}
+ if(k.startsWith('timetable-edit:')||k.startsWith('edit-timetable:')){state.editLessonId=k.split(':')[1];return timetable()}
+ if(k==='timetable-cancel'){state.editLessonId=null;return timetable()}
+ if(k.startsWith('timetable-checkin:')){const [,id,day]=k.split(':');state.timetableId=id;state.date=schoolDateForDay(day);state.page='periodCheckin';return periodCheckin()}
  if(k.startsWith('history:'))return history(k.split(':')[1]);
  if(k.startsWith('void-incident:')){const id=k.split(':')[1];if(!confirm('ยกเลิกรายการพฤติกรรมนี้?'))return;await API('/api/behavior/incident/'+id+'/void',{method:'POST',body:{}});notify('ยกเลิกรายการแล้ว');return history(state.historyStudent)}
  if(k==='history-reload')return history(document.getElementById('history-student').value);
