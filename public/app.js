@@ -67,35 +67,73 @@ function loginView(){
 }
 function navItems(){const r=state.me.role;const a=[['home','ภาพรวม','⌂']];if(['admin','teacher','affairs'].includes(r))a.push(['daily','เช็คชื่อรายวัน','✓'],['period','เช็คชื่อรายคาบ','▦'],['timetable','ตารางสอน','▤'],['behavior','คะแนนพฤติกรรม','★'],['merit','คะแนนความดี','✦'],['late','นักเรียนมาสาย','◷'],['report','รายงานเช็คชื่อ','▥'],['advisorReview','ติดตามหนีเรียนรายคาบ','◉']);if(['admin','affairs'].includes(r)||state.me.affairs_duty)a.push(['affairsMonitor','ติดตามเช็คชื่อ/แจ้งเตือน','♧']);if(['admin','affairs'].includes(r)||state.me.affairs_duty||state.me.head_grades?.length)a.push(['gradeHead','รายงานหัวหน้าระดับ','▥']);if(['student','guardian'].includes(r))a.push(['history','ประวัติของฉัน','▤']);if(r==='student')a.push(['lateSelf','สแกนลงชื่อมาสาย','◷']);if(r==='admin')a.push(['admin','จัดการระบบ','⚙']);a.push(['notify','แจ้งเตือน','♧']);return a}
 const descriptions={home:'ภาพรวมการดูแลช่วยเหลือนักเรียน',daily:'บันทึกสถานะการมาเรียนประจำวัน',period:'ตรวจสอบการเข้าเรียนตามคาบ',timetable:'จัดการตารางสอนและชั่วโมงเรียน',behavior:'บันทึกและติดตามคะแนนพฤติกรรม',merit:'บันทึกและติดตามคะแนนความดี',report:'ติดตามความครบถ้วนของการเช็คชื่อรายวัน',advisorReview:'ตรวจสอบรายคาบที่บันทึกขาดโดยไม่ได้ขาดรายวัน',gradeHead:'รายงานเฉพาะระดับชั้นที่ได้รับมอบหมาย',affairsMonitor:'ติดตามการเช็คชื่อรายวัน แจ้งเตือนครูที่ปรึกษา และตั้งเวลาตรวจ',late:'ตรวจสอบรายชื่อและ QR นักเรียนมาสาย',lateSelf:'ลงชื่อมาสายด้วยบัญชีของนักเรียน',history:'ประวัติการเข้าเรียนและการดูแลนักเรียน',admin:'จัดการบัญชี ครูที่ปรึกษา และข้อมูลโรงเรียน',notify:'รายการและการตั้งค่าการแจ้งเตือน'};
-const navButton=(x,where)=>`<button type="button" data-page="${x[0]}" aria-label="${x[1]}" title="${x[1]}" ${state.page===x[0]?'aria-current="page"':''} class="${where==='sidebar'?'side-link':'mobile-link'} ${state.page===x[0]?'active':''}"><span class="${where==='sidebar'?'nav-icon':'mobile-icon'}" aria-hidden="true">${x[2]}</span><span class="${where==='sidebar'?'nav-text':'mobile-label'}">${x[1]}</span></button>`;
+const navButton=(x,where)=>{
+ const active=state.page===x[0];
+ if(where==='sidebar')return '<button type="button" class="rd-sidebar-link side-link '+(active?'active':'')+
+  '" data-page="'+x[0]+'" '+(active?'aria-current="page"':'')+' title="'+H(x[1])+'">'+
+  '<span class="rd-sidebar-symbol" aria-hidden="true">'+x[2]+'</span>'+
+  '<span class="rd-sidebar-label">'+H(x[1])+'</span></button>';
+ const primary=x[0]==='daily'||x[0]==='lateSelf';
+ return '<button type="button" class="rd-mobile-link mobile-link '+(primary?'rd-mobile-primary ':'')+(active?'active':'')+
+  '" data-page="'+x[0]+'" '+(active?'aria-current="page"':'')+' title="'+H(x[1])+'">'+
+  '<span class="rd-mobile-icon mobile-icon" aria-hidden="true">'+x[2]+'</span>'+
+  '<span class="rd-mobile-label mobile-label">'+H(x[1])+'</span></button>';
+};
 function shell(body){
- const u=state.me, nav=navItems();
- const current=nav.find(x=>x[0]===state.page)||nav[0];
- const groups=[['ภาพรวม',nav.filter(x=>x[0]==='home')],['งานดูแลนักเรียน',nav.filter(x=>!['home','admin','notify'].includes(x[0]))],['การตั้งค่าและระบบ',nav.filter(x=>['admin','notify'].includes(x[0]))]].filter(x=>x[1].length);
- const favorites=['home','daily','period',u.role==='admin'?'admin':'behavior'];
- if(['student','guardian'].includes(u.role))favorites.splice(0,favorites.length,...(u.role==='student'?['home','history','lateSelf','notify']:['home','history','notify']));
- const pinned=favorites.map(k=>nav.find(x=>x[0]===k)).filter(Boolean).slice(0,4);
+ const u=state.me,nav=navItems(),current=nav.find(x=>x[0]===state.page)||nav[0];
+ const crest='https://www.ratsada.ac.th/images/symbol.png';
+ const groups=[
+  ['ภาพรวม',['home'],'◈'],
+  ['การเช็กชื่อและติดตาม',['daily','period','timetable','advisorReview','late','lateSelf','report'],'◷'],
+  ['ดูแลและส่งเสริม',['behavior','merit','history','affairsMonitor','gradeHead'],'✦'],
+  ['งานบริหารระบบ',['admin','notify'],'▦']
+ ].map(([title,ids,icon])=>({title,icon,items:nav.filter(x=>ids.includes(x[0]))})).filter(x=>x.items.length);
+ const baseMenu=['home','daily','period',u.role==='admin'?'admin':'behavior'];
+ if(['student','guardian'].includes(u.role))baseMenu.splice(0,baseMenu.length,...(u.role==='student'?['home','history','lateSelf','notify']:['home','history','notify']));
+ const pinned=baseMenu.map(id=>nav.find(x=>x[0]===id)).filter(Boolean).slice(0,4);
  const moreActive=!pinned.some(x=>x[0]===state.page);
- const themeDark=document.documentElement.dataset.theme==='dark';
- app.innerHTML=`<div class="shell ${ui.sidebarCollapsed?'sidebar-collapsed':''}">
-  <aside class="sidebar"><div class="side-brand"><img src="./brand.png" alt="RD CONNECT"><div><strong>RD CONNECT</strong><small>โรงเรียนรัษฎา</small></div></div>
-  <p class="side-info">ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน</p>
-  <div class="sidebar-search"><span aria-hidden="true">⌕</span><input type="search" data-nav-search aria-label="ค้นหาเมนู" placeholder="ค้นหาเมนู..."></div>
-  <nav class="nav" aria-label="เมนูระบบ">${groups.map(([name,items])=>`<div class="nav-group"><div class="nav-group-label">${name}</div>${items.map(x=>navButton(x,'sidebar')).join('')}</div>`).join('')}</nav>
-  <div class="side-user"><div class="avatar" aria-hidden="true">${E(String(u.display_name||'R').slice(0,1))}</div><div><strong>${E(u.display_name)}</strong><small>${H(roles[u.role]||u.role)}</small></div></div>
-  <button type="button" class="sidebar-collapse" data-action="sidebar-collapse" title="ย่อ/ขยายเมนู" aria-label="ย่อหรือขยายเมนู">☰</button></aside>
-  <div class="main"><header class="topbar"><div class="topbar-left"><img class="topbar-logo" src="./brand.png" alt="RD CONNECT"><div><h1>RD CONNECT</h1><p>โรงเรียนรัษฎา • ระบบดูแลช่วยเหลือนักเรียน</p></div></div>
-  <div class="topbar-actions"><span class="lab-badge">LAB • MariaDB</span><button type="button" class="icon-btn" data-action="theme-toggle" title="สลับโหมดสี" aria-label="สลับโหมดสี">${themeDark?'☀':'☾'}</button>
-  <div class="user-chip"><div class="avatar">${E(String(u.display_name||'R').slice(0,1))}</div><div><strong>${E(u.display_name)}</strong><small>${H(roles[u.role]||u.role)}</small></div></div>
-  <button type="button" class="btn small ghost" data-action="password">เปลี่ยนรหัสผ่าน</button><button type="button" class="btn small danger" data-action="logout">ออกจากระบบ</button><button type="button" class="icon-btn mobile-header-menu" data-action="mobile-more" aria-label="เปิดเมนูเพิ่มเติม">☰</button></div></header>
-  <main class="content"><div class="page-heading"><div><div class="breadcrumb">โรงเรียนรัษฎา / <strong>${H(current[1])}</strong></div><h2>${H(current[1])}</h2><p>${H(descriptions[state.page]||'RD CONNECT')}</p></div><div class="page-mark" aria-hidden="true">${current[2]}</div></div>${body}</main></div>
-  <nav class="mobile-bar" aria-label="เมนูหลักมือถือ">${pinned.map(x=>navButton(x,'mobile')).join('')}<button type="button" class="mobile-more ${moreActive?'active':''}" data-action="mobile-more" aria-label="เมนูเพิ่มเติม"><span class="mobile-icon">☷</span><span class="mobile-label">เพิ่มเติม</span></button></nav>
-  <div class="mobile-shade" hidden data-action="mobile-close"></div><section class="mobile-sheet" hidden role="dialog" aria-modal="true" aria-label="เมนูทั้งหมด"><div class="sheet-header"><strong>เมนู RD CONNECT</strong><button type="button" class="icon-btn" data-action="mobile-close" aria-label="ปิดเมนู">✕</button></div>
-   <div class="sheet-menu">${nav.map(x=>`<button type="button" data-page="${x[0]}" class="${state.page===x[0]?'active':''}"><span class="mobile-icon" aria-hidden="true">${x[2]}</span><span>${x[1]}</span></button>`).join('')}</div>
-   <div class="sheet-user"><div class="avatar" aria-hidden="true">${E(String(u.display_name||'R').slice(0,1))}</div><div><strong>${E(u.display_name)}</strong><small>${H(roles[u.role]||u.role)}</small></div></div>
-   <div class="sheet-actions"><button type="button" data-action="password">เปลี่ยนรหัสผ่าน</button><button type="button" data-action="logout">ออกจากระบบ</button></div>
-   <span class="hint">ระบบทดสอบ MariaDB • ยังไม่อนุมัติให้ใช้งานจริง</span></section>
- </div>`;
+ const dark=document.documentElement.dataset.theme==='dark';
+ const menu=groups.map(group=>'<section class="rd-sidebar-group nav-group">'+
+  '<p class="rd-sidebar-group-heading nav-group-label"><span aria-hidden="true">'+group.icon+'</span> '+H(group.title)+'</p>'+
+  group.items.map(x=>navButton(x,'sidebar')).join('')+'</section>').join('');
+ const heading=state.page==='home'?'':'<header class="rd-content-head page-heading"><div class="rd-content-heading">'+
+  '<div class="rd-breadcrumb breadcrumb"><span>RD CONNECT</span> <span aria-hidden="true">›</span> <span>'+H(current[1])+'</span></div>'+
+  '<h2>'+H(current[1])+'</h2><p>'+H(descriptions[state.page]||'ระบบดูแลช่วยเหลือนักเรียน')+'</p></div>'+
+  '<div class="rd-page-mark page-mark" aria-hidden="true">'+current[2]+'</div></header>';
+ app.innerHTML='<main class="rd-shell shell">'+
+  '<header class="top"><div class="brand"><img class="brand-logo rd-school-crest" src="'+crest+'" alt="ตราโรงเรียนรัษฎา" width="56" height="56">'+
+  '<div><h1>RD CONNECT</h1><p>ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน โรงเรียนรัษฎา</p></div></div>'+
+  '<div class="rd-mobile-header-actions"><button type="button" data-page="notify" aria-label="ศูนย์แจ้งเตือน">🔔</button>'+
+  '<button type="button" data-action="mobile-more" aria-label="เปิดเมนู">☰</button></div>'+
+  '<div class="user"><span class="rd-date-chip">📅 '+H(dateText(state.date||dateNow()))+'</span>'+
+  '<span class="rd-user-avatar" aria-hidden="true">'+H(String(u.display_name||'ค').charAt(0))+'</span>'+
+  '<div><strong>'+H(u.display_name)+'</strong><span>'+H(roles[u.role]||u.role)+'</span></div>'+
+  '<button type="button" class="button ghost theme-switch" data-action="theme-toggle">เปลี่ยนธีม</button>'+
+  '<button type="button" class="button ghost" data-action="password">เปลี่ยนรหัสผ่าน</button>'+
+  '<button type="button" class="button ghost" data-action="logout">ออกจากระบบ</button></div></header>'+
+  '<div class="rd-layout '+(ui.sidebarCollapsed?'sidebar-collapsed':'')+'">'+
+  '<aside class="rd-sidebar" aria-label="เมนูหลัก"><div class="rd-sidebar-title">'+
+  '<div class="rd-side-brand"><img class="rd-school-crest" src="'+crest+'" alt="" width="38" height="38">'+
+  '<span><strong>RD CONNECT</strong><small>RATSADA SCHOOL</small></span></div>'+
+  '<button type="button" id="sidebarToggle" class="button ghost sidebar-collapse" data-action="sidebar-collapse" title="ย่อหรือขยายเมนู">☰</button></div>'+
+  '<label class="rd-sidebar-search sidebar-search"><span class="rd-sidebar-search-symbol" aria-hidden="true">⌕</span>'+
+  '<input type="search" data-nav-search maxlength="40" autocomplete="off" placeholder="ค้นหาเมนู..." aria-label="ค้นหาเมนู"></label>'+
+  '<nav class="rd-sidebar-nav" aria-label="เมนูหลัก">'+menu+'</nav></aside>'+
+  '<div class="rd-workspace content">'+heading+body+'</div></div>'+
+  '<footer class="foot">RD CONNECT — เชื่อมทุกความห่วงใย ดูแลทุกก้าวของนักเรียน · พัฒนาโดย ครูยุทธนา บุญจันทร์ · MariaDB LAB</footer>'+
+  '<nav class="rd-mobile-bar mobile-bar" aria-label="เมนูมือถือ">'+pinned.map(x=>navButton(x,'mobile')).join('')+
+  '<button type="button" class="mobile-more '+(moreActive?'active':'')+'" data-action="mobile-more" aria-label="เมนูเพิ่มเติม">'+
+  '<span class="rd-mobile-icon mobile-icon">☷</span><span class="rd-mobile-label mobile-label">เพิ่มเติม</span></button></nav>'+
+  '<div class="rd-mobile-shade mobile-shade" hidden data-action="mobile-close"></div>'+
+  '<section class="rd-mobile-sheet mobile-sheet" hidden role="dialog" aria-modal="true" aria-label="เมนูทั้งหมด">'+
+  '<div class="rd-mobile-sheet-heading sheet-header"><strong>เมนู RD CONNECT</strong>'+
+  '<button type="button" data-action="mobile-close" aria-label="ปิดเมนู">✕</button></div>'+
+  '<div class="rd-mobile-sheet-grid sheet-menu">'+nav.map(x=>'<button type="button" data-page="'+x[0]+'" class="'+(state.page===x[0]?'active':'')+'">'+
+  '<span aria-hidden="true">'+x[2]+'</span><span>'+H(x[1])+'</span></button>').join('')+'</div>'+
+  '<div class="rd-mobile-account sheet-user"><span class="rd-user-avatar avatar">'+H(String(u.display_name||'ค').charAt(0))+'</span>'+
+  '<div><strong>'+H(u.display_name)+'</strong><p>'+H(roles[u.role]||u.role)+'</p></div></div>'+
+  '<div class="rd-mobile-sheet-actions sheet-actions"><button type="button" data-action="password">เปลี่ยนรหัสผ่าน</button>'+
+  '<button type="button" data-action="logout">ออกจากระบบ</button></div></section></main>';
 }
 function metric(label,value){const colors={'นักเรียนทั้งหมด':['♙','tone-blue'],'มาเรียนวันนี้':['✓',''],'ขาดเรียน':['!','tone-pink'],'มาสาย':['◷','tone-orange'],'ลาป่วย/ลากิจ':['▤','tone-violet'],'นักเรียนในความดูแล':['♙','tone-blue'],'สถานะระบบ':['◈','']};const [icon,tone]=colors[label]||['◈',''];return `<div class="metric ${tone}"><span class="metric-icon" aria-hidden="true">${icon}</span><span>${label}</span><strong>${E(value)}</strong></div>`}
 function quickCard(label,action,icon,tone='',sub=''){return `<button type="button" class="quick-card ${tone}" data-action="${action}"><span class="quick-symbol" aria-hidden="true">${icon}</span><span>${label}</span>${sub?`<small>${sub}</small>`:''}</button>`}
@@ -180,7 +218,7 @@ async function action(k){
  if(k.startsWith('p:'))return window.RDParity.action(parityCtx(),k);if(k.startsWith('advisor:'))return window.RDAdvisorCenter.action(advisorCtx(),k);if(k.startsWith('ops:'))return window.RDSchoolOps.action(opsCtx(),k);
  if(k.startsWith('login-role:')){const role=k.split(':')[1];if(!['choose','staff','student','guardian'].includes(role))return;ui.loginRole=role;loginView();}
 
- if(k==='sidebar-collapse'){ui.sidebarCollapsed=!ui.sidebarCollapsed;const s=app.querySelector('.shell');s?.classList.toggle('sidebar-collapsed',ui.sidebarCollapsed);return}
+ if(k==='sidebar-collapse'){ui.sidebarCollapsed=!ui.sidebarCollapsed;app.querySelector('.rd-layout')?.classList.toggle('sidebar-collapsed',ui.sidebarCollapsed);return}
  if(k==='mobile-more'||k==='mobile-close'){const sheet=app.querySelector('.mobile-sheet'),shade=app.querySelector('.mobile-shade');if(!sheet||!shade)return;const open=k==='mobile-more'&&sheet.hidden;sheet.hidden=!open;shade.hidden=!open;if(open)sheet.querySelector('[data-action="mobile-close"]')?.focus();else app.querySelector('.mobile-more')?.focus();return}
  if(k==='theme-toggle'){const dark=document.documentElement.dataset.theme==='dark';document.documentElement.dataset.theme=dark?'light':'dark';try{localStorage.setItem('rd-rebuild-theme',dark?'light':'dark')}catch{}document.querySelectorAll('[data-action="theme-toggle"]').forEach(b=>b.textContent=dark?'☾':'☀');return}
  if(k.startsWith('nav-')){state.page=k.slice(4);return render()}
