@@ -79,6 +79,7 @@ async function api(req,uri,p,res,cfg){
  m=uri.pathname.match(/^\/api\/students\/(\d+)\/records$/);if(m&&req.method==='GET')return S.records(db,u,m[1]);
  if(uri.pathname==='/api/admin/accounts'&&req.method==='GET')return {items:await A.accounts(db,u)};
  if(uri.pathname==='/api/admin/roster'&&req.method==='GET')return O.roster(db,u,Object.fromEntries(uri.searchParams));
+ if(uri.pathname==='/api/admin/student-statistics'&&req.method==='GET')return O.studentStatistics(db,u);
  if(uri.pathname==='/api/admin/staff-duties'&&req.method==='GET')return R.inventory(db,u);
  if(uri.pathname==='/api/admin/staff-duties/affairs'&&req.method==='POST')return R.grantAffairs(p,u,await reqBody(req));
  if(uri.pathname==='/api/admin/staff-duties/grade-head'&&req.method==='POST')return R.assignHead(p,u,await reqBody(req));
