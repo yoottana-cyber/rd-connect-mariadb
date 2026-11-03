@@ -3,6 +3,20 @@
 const C=require('./core.cjs'),D=require('./database.cjs');
 const {one,rows,tx}=D;
 const EVENTS=['attendance_daily','attendance_reminder','truancy','late','behavior','score'];
+// Auto pilot has an immutable event allowlist and never includes synthetic test events.
+const AUTO_EVENTS=Object.freeze([...EVENTS]);
+const AUTO_MAX_AGE_MINUTES=120;
+const AUTO_ROLES=Object.freeze({
+ attendance_daily:['student','guardian'],
+ attendance_reminder:['teacher','affairs','admin'],
+ truancy:['teacher','affairs','admin','student','guardian'],
+ late:['teacher','affairs','admin','student','guardian'],
+ behavior:['student','guardian'],
+ score:['student','guardian']
+});
+function autoRecipientAuthorized(eventKey,role,linkActive){
+ return Object.hasOwn(AUTO_ROLES,eventKey)&&AUTO_ROLES[eventKey].includes(role)&&Number(linkActive)===1;
+}
 const MAX_ATTEMPTS=5;
 const ALLOWED_HOSTS=['fcm.googleapis.com','updates.push.services.mozilla.com','web.push.apple.com'];
 function validateEndpoint(value){
