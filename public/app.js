@@ -43,11 +43,14 @@ function navItems(){
   ['period','เช็กชื่อรายคาบ','✅','การเช็กชื่อและติดตาม'],
   ['timetable','ตารางสอนของฉัน','📚','การเช็กชื่อและติดตาม'],
   ['advisorReview','ศูนย์ครูที่ปรึกษา','🧑‍🏫','การเช็กชื่อและติดตาม'],
-  ['late','มาสาย / QR มาสาย','⏰','การเช็กชื่อและติดตาม'],
+  ['late','มาสาย','⏰','การเช็กชื่อและติดตาม'],
+  ['lateGate','QR มาสาย','📷','การเช็กชื่อและติดตาม'],
   ['report','รายงานการเช็กชื่อ','📊','การเช็กชื่อและติดตาม'],
   ['behavior','คะแนนพฤติกรรม','⚖️','ดูแลและส่งเสริม'],
+  ['scoreMonitor','ติดตามคะแนนพฤติกรรม','📊','ดูแลและส่งเสริม'],
   ['merit','คะแนนความดี','⭐','ดูแลและส่งเสริม']
  );
+ if(['admin','affairs'].includes(r))nav.push(['adjustment','บันทึกการปรับพฤติกรรม','🌱','ดูแลและส่งเสริม']);
  if(r==='admin')nav.push(
   ['admin:students','จัดการนักเรียน','🎓','งานบริหารระบบ'],
   ['admin:accounts','ครูและบุคลากร','👩‍🏫','งานบริหารระบบ'],
@@ -119,6 +122,24 @@ async function timetable(){const {items}=await API('/api/timetable');const days=
 async function behavior(){const meritOnly=state.page==='merit';const rules=await API('/api/behavior/rules');state.rules=rules.items;const room=state.roomId;let list='<div class="empty">เลือกห้องเรียน</div>';if(room){const {items}=await API('/api/behavior/monitor?classroom_id='+encodeURIComponent(room));list=table(['เลขที่','ชื่อ-สกุล','ความดี','ความผิด','ปรับพฤติกรรม','คงเหลือ','ดูประวัติ'],items.map(x=>`<tr><td>${H(x.roll_no)}</td><td>${H(x.full_name)}</td><td>${H(x.merit)}</td><td>${H(x.conduct)}</td><td>${H(x.adjustment)}</td><td>${Math.max(0,Number(x.conduct)-Number(x.adjustment))}</td><td>${btn('เปิด','history:'+x.id,'small ghost')}</td></tr>`))}
  shell(section('ติดตามคะแนนนักเรียน',selection(false)+list)+section(meritOnly?'บันทึกคะแนนความดี':'บันทึกคะแนนพฤติกรรม',`<form data-form="behavior" class="form-grid narrow">${field('รหัสนักเรียนในฐานข้อมูล (ID)',input('student_id','ID ของนักเรียน','number'))}${field('ประเภท',`<select name="kind">${meritOnly?'<option value="merit">คะแนนความดี</option>':`<option value="incident">คะแนนพฤติกรรม</option>${['admin','affairs'].includes(state.me.role)?'<option value="adjustment">คะแนนปรับพฤติกรรม</option>':''}`}</select>`)}${field('เกณฑ์ความผิด',`<select name="rule_id">${rules.items.map(x=>`<option value="${H(x.id)}">${H(x.title)} • ${H(x.category)} • -${H(x.points)}</option>`).join('')}</select>`)}${field('คะแนน (ความดี/ปรับพฤติกรรม)',input('points','5','number','5'))}${field('วันที่',`<input type="date" name="school_date" value="${H(state.date)}">`)}${field('เหตุผล',input('reason','รายละเอียด'))}<button class="btn full">บันทึกรายการ</button></form>`))}
 async function late(){const {items}=await API('/api/late/queue?date='+encodeURIComponent(state.date));shell(section('รายการมาสาย',`<div class="toolbar">${field('วันที่',`<input id="date" type="date" value="${H(state.date)}">`)}${btn('แสดงข้อมูล','reload','ghost')}</div>`+table(['ชื่อ','ห้อง','เวลาบันทึก'],items.map(x=>`<tr><td>${H(x.full_name)}</td><td>${H(x.classroom_label)}</td><td>${H(x.arrived_at)}</td></tr>`)))+section('QR สำหรับลงชื่อมาสาย',`<div class="check-box"><img src="./api/late/qr.svg" alt="QR ลงชื่อมาสาย" style="width:230px;max-width:100%;display:block;margin-bottom:12px">ลิงก์ถาวรสำหรับนักเรียน: <strong id="late-url">${E(location.origin+ROOT()+'?late=1')}</strong></div><div class="buttons">${btn('คัดลอกลิงก์','copy-late-url','ghost')}</div><p class="hint">นักเรียนต้องเข้าสู่ระบบก่อนลงชื่อมาสาย หลังเวลา 08.00 น. ตามเวลาไทย</p>`))}
+async function lateGate(){
+ shell(section('QR สำหรับลงชื่อมาสาย',`<p class="hint">พิมพ์ QR นี้ติดตั้งบริเวณจุดลงชื่อมาสาย นักเรียนเข้าสู่ระบบก่อนลงชื่อหลัง 08.00 น.</p><div class="check-box"><img src="./api/late/qr.svg" alt="QR ลงชื่อมาสาย" style="width:230px;max-width:100%;display:block;margin-bottom:12px"><span>ลิงก์ถาวร: <strong>${E(location.origin+ROOT()+'?late=1')}</strong></span></div><div class="buttons">${btn('คัดลอกลิงก์','copy-late-url','ghost')}</div>`));
+}
+async function scoreMonitor(){
+ if(!state.roomId)return shell(section('ติดตามคะแนนพฤติกรรม','<div class="empty">ยังไม่มีห้องเรียนที่เลือก</div>'));
+ const {items}=await API('/api/behavior/monitor?classroom_id='+encodeURIComponent(state.roomId));
+ const rows=items.map(x=>`<tr><td>${H(x.roll_no)}</td><td>${H(x.full_name)}</td><td>${H(x.merit)}</td><td>${H(x.conduct)}</td><td>${H(x.adjustment)}</td><td>${Math.max(0,Number(x.conduct)-Number(x.adjustment))}</td><td>${btn('ประวัติ','history:'+x.id,'small ghost')}</td></tr>`);
+ shell(section('ติดตามคะแนนพฤติกรรม',selection(false)+table(['เลขที่','ชื่อ-สกุล','ความดี','ความผิด','ปรับพฤติกรรม','คงเหลือ','ดูประวัติ'],rows)));
+}
+async function adjustment(){
+ if(!['admin','affairs'].includes(state.me.role))throw Error('forbidden');
+ shell(section('บันทึกการปรับพฤติกรรม',`<p class="hint">คะแนนปรับพฤติกรรมแยกจากคะแนนความดีและใช้ชดเชยคะแนนความผิดคงเหลือตามสิทธิ์ที่กำหนด</p>
+ <form data-form="behavior" class="form-grid narrow"><input type="hidden" name="kind" value="adjustment">
+ ${field('รหัสนักเรียนในฐานข้อมูล (ID)',input('student_id','ID ของนักเรียน','number'))}
+ ${field('คะแนนที่ปรับพฤติกรรม',input('points','จำนวนคะแนน','number'))}
+ ${field('เหตุผล',input('reason','รายละเอียด'))}
+ <button type="submit" class="btn full">บันทึกคะแนนปรับพฤติกรรม</button></form>`));
+}
 async function lateSelf(){shell(section('ลงชื่อมาสาย',`<div class="check-box">หลังเวลา <strong>08.00 น.</strong> นักเรียนสามารถลงชื่อมาสายได้ด้วยบัญชีของตนเอง โดยระบบอนุมัติอัตโนมัติ</div>${btn('ยืนยันการมาสายวันนี้','late-self')}<p class="hint">ระบบจะบันทึกเพียงครั้งเดียวต่อวัน ไม่ต้องกรอกข้อมูลนักเรียนคนอื่น</p>`))}
 async function history(studentId){let students;if(studentId){students=[studentId]}else{const x=await API('/api/dashboard');students=x.students||[];}
  if(!students.length)return shell(section('ประวัติของฉัน','<div class="empty">ยังไม่มีนักเรียนที่เชื่อมโยงกับบัญชีนี้</div>'));
@@ -127,7 +148,7 @@ async function history(studentId){let students;if(studentId){students=[studentId
 async function adminPage(){return window.RDParity.adminPage(parityCtx())}
 async function attendanceOverviewPage(){return window.RDParity.report(parityCtx())}
 async function notifications(){const [{items},pref]=await Promise.all([API('/api/notifications'),API('/api/notification-preferences')]);const current=Object.fromEntries(pref.items.map(x=>[x.event_key,Number(x.enabled)===1]));const names={attendance_daily:'เช็คชื่อรายวัน',truancy:'หนีเรียนรายคาบ',late:'ลงชื่อมาสาย',behavior:'พฤติกรรม',score:'คะแนนความดีและปรับพฤติกรรม'};shell(section('รายการแจ้งเตือน',`<div class="buttons">${btn('เปิดการแจ้งเตือนบนอุปกรณ์','enable-push','ghost')}</div><p class="hint">การแจ้งเตือน Push ต้องตั้งค่า VAPID และ Cron ส่งคิวบนเซิร์ฟเวอร์ก่อนใช้งานจริง</p>`+table(['วันที่','หัวข้อ','รายละเอียด','สถานะ'],items.map(x=>`<tr><td>${dateText(x.created_at)}</td><td>${H(x.title)}</td><td>${H(x.body)}</td><td>${H(x.state)}</td></tr>`)))+section('ตั้งค่าการแจ้งเตือน',Object.entries(names).map(([key,label])=>`<label class="check-row"><input type="checkbox" data-pref="${key}" ${current[key]===false?'':'checked'}> ${label}</label>`).join('')+`<p class="hint">การตั้งค่านี้ควบคุมรายการที่เลือกส่ง Push จากคิว ไม่ลบประวัติการบันทึก</p>`))}
-async function render(){try{if(state.page.startsWith('admin:')){if(state.me.role!=='admin')throw Error('forbidden');return await adminPage()}switch(state.page){case 'home':return await home();case 'daily':return await daily();case 'period':return await period();case 'timetable':return await timetable();case 'behavior':return await behavior();case 'merit':return await behavior();case 'report':return await attendanceOverviewPage();case 'advisorReview':return window.RDAdvisorCenter.render(advisorCtx());case 'late':return await late();case 'lateSelf':return lateSelf();case 'history':return await history();case 'admin':return await adminPage();case 'notify':return await notifications();default:return await home()}}catch(e){shell(section('ไม่สามารถโหลดข้อมูล',`<div class="empty">${H(e.message)}</div>`));notify(e.message,true)}}
+async function render(){try{if(state.page.startsWith('admin:')){if(state.me.role!=='admin')throw Error('forbidden');return await adminPage()}switch(state.page){case 'home':return await home();case 'daily':return await daily();case 'period':return await period();case 'timetable':return await timetable();case 'behavior':return await behavior();case 'merit':return await behavior();case 'report':return await attendanceOverviewPage();case 'advisorReview':return window.RDAdvisorCenter.render(advisorCtx());case 'late':return await late();case 'lateGate':return await lateGate();case 'scoreMonitor':return await scoreMonitor();case 'adjustment':return await adjustment();case 'lateSelf':return lateSelf();case 'history':return await history();case 'admin':return await adminPage();case 'notify':return await notifications();default:return await home()}}catch(e){shell(section('ไม่สามารถโหลดข้อมูล',`<div class="empty">${H(e.message)}</div>`));notify(e.message,true)}}
 const formData=f=>Object.fromEntries(new FormData(f).entries());
 async function submit(f){const type=f.dataset.form;if(type?.startsWith('p:'))return window.RDParity.submit(parityCtx(),f);if(type==='advisor:filter')return window.RDAdvisorCenter.submit(advisorCtx(),f);const x=formData(f);if(type==='login'){const d=await API('/api/auth/login',{method:'POST',body:{username:x.username,password:x.password,remember:Boolean(x.remember)}});state.me=d.account;state.csrf=d.csrf;await initHome();return}
  if(type==='timetable'){const lesson={...x,teacher_id:state.me.role==='admin'?x.teacher_id:state.me.id};const id=x.id;await API(id?`/api/timetable/${id}/update`:'/api/timetable',{method:'POST',body:lesson});notify('บันทึกตารางสอนแล้ว');return render()}
