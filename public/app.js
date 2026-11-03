@@ -1,7 +1,7 @@
 'use strict';
 const app=document.getElementById('app');
 const state={me:null,csrf:null,rooms:[],page:'home',date:null,roomId:null,timetableId:null,rules:[],lastRecords:null};
-const ui={sidebarCollapsed:false,loginRole:'staff'};
+const ui={sidebarCollapsed:false,loginRole:'choose'};
 try{if(localStorage.getItem('rd-rebuild-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
 const parityCtx=()=>({state,API,render,shell,notify,parseCSV});
 const opsCtx=()=>({state,API,render,shell,notify});
@@ -24,17 +24,46 @@ function notify(msg,err=false){document.querySelector('.toast')?.remove();const 
 function ROOT(){return location.pathname.endsWith('/')?location.pathname:location.pathname.replace(/\/[^/]*$/,'/')}
 async function API(path,options={}){const config={credentials:'same-origin',headers:{'Accept':'application/json'},...options};if(options.body&&typeof options.body!=='string')config.body=JSON.stringify(options.body);if(config.body){config.headers={...config.headers,'Content-Type':'application/json','X-RD-CSRF':state.csrf||''}}const response=await fetch(ROOT()+path.replace(/^\//,''),config);let data;try{data=await response.json()}catch{throw Error('invalid_response')}if(!response.ok||data.ok===false)throw Error(data.error||`HTTP_${response.status}`);return data}
 function loginView(){
-  const selected=ui.loginRole;
-  const types=[['staff','บุคลากร'],['student','นักเรียน'],['guardian','ผู้ปกครอง']];
-  const caption={staff:'ผู้บริหาร ครู และฝ่ายกิจการนักเรียน',student:'สำหรับบัญชีนักเรียนที่โรงเรียนจัดให้',guardian:'สำหรับบัญชีผู้ปกครองที่โรงเรียนจัดให้'};
-  app.innerHTML=`<div class="login-wrap"><div class="login-card">
-    <div class="login-brand"><img src="./brand.png" alt="ตรา RD CONNECT"><div class="school-name">ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน</div><h1>RD CONNECT</h1><p>เชื่อมทุกความห่วงใย ดูแลทุกก้าวของนักเรียน</p><p>โรงเรียนรัษฎา</p><span class="lab-badge">เวอร์ชันทดสอบ MariaDB • ยังไม่เปิดใช้งานจริง</span></div>
-    <div class="login-panel"><h2>เข้าสู่ระบบ</h2><p class="login-desc">เลือกประเภทบัญชีของคุณ</p>
-      <div class="login-roles" role="group" aria-label="ประเภทบัญชี">${types.map(([key,text])=>`<button type="button" class="login-role ${selected===key?'active':''}" data-action="login-role:${key}" aria-pressed="${selected===key}">${text}</button>`).join('')}</div>
-      <form data-form="login" class="form-grid">${field('ชื่อผู้ใช้',input('username','กรอกชื่อผู้ใช้'))}${field('รหัสผ่าน',input('password','กรอกรหัสผ่าน','password'))}<label class="check-row full"><input type="checkbox" name="remember" checked> จดจำการเข้าสู่ระบบ 30 วันบนอุปกรณ์นี้</label><button type="submit" class="btn full">เข้าสู่ระบบ RD CONNECT</button></form>
-      <p id="login-role-caption" class="login-note">${caption[selected]}</p><p class="hint login-help">หากลืมรหัสผ่าน กรุณาติดต่อผู้ดูแลระบบโรงเรียน</p>
-    </div><div class="login-footer">RD CONNECT • โรงเรียนรัษฎา · ระบบทดสอบแยกจากระบบเดิม</div>
-  </div></div>`;
+ const school='ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน โรงเรียนรัษฎา';
+ const crest='https://www.ratsada.ac.th/images/symbol.png';
+ const rolesList=[
+  ['staff','👩‍🏫','ครูและบุคลากร','ครูที่ปรึกษา ครูผู้สอน ครูเวร และผู้ดูแลระบบ'],
+  ['student','🎒','นักเรียน','ลงชื่อมาสาย ตรวจสอบการมาเรียนและข้อมูลของตนเอง'],
+  ['guardian','👨‍👩‍👧','ผู้ปกครอง','ติดตามการมาเรียนและรับแจ้งเตือนของนักเรียนในความดูแล']
+ ];
+ if(ui.loginRole==='choose'){
+  app.innerHTML='<div class="login-wrap login-choice-wrap"><main class="login-choice-layout">'+
+   '<header class="login-choice-heading"><span class="brand-code">RD CONNECT • RATSADA SCHOOL</span>'+
+   '<img class="login-crest rd-school-crest" src="'+crest+'" alt="ตราโรงเรียนรัษฎา" width="150" height="140">'+
+   '<h1>RD CONNECT</h1><p class="brand-system-name">'+school+'</p>'+
+   '<p class="brand-choice-prompt">เชื่อมทุกความห่วงใย ดูแลทุกก้าวของนักเรียน</p>'+
+   '<p class="brand-choice-prompt">เลือกประเภทผู้เข้าใช้งาน</p></header>'+
+   '<nav class="login-choice-grid" aria-label="เลือกประเภทบัญชี">'+rolesList.map(x=>
+    '<button type="button" class="login-choice-card" data-action="login-role:'+x[0]+'">'+
+    '<span class="login-choice-icon" aria-hidden="true">'+x[1]+'</span>'+
+    '<span class="login-choice-body"><strong>'+x[2]+'</strong><small>'+x[3]+'</small></span>'+
+    '<span class="login-choice-arrow" aria-hidden="true">›</span></button>').join('')+'</nav>'+
+   '<div class="login-choice-foot"><p>พัฒนาโดย ครูยุทธนา บุญจันทร์</p>'+
+   '<p>RD CONNECT MariaDB • ระบบทดสอบแยกจากระบบเดิม</p></div></main></div>';
+  return;
+ }
+ const choice=rolesList.find(x=>x[0]===ui.loginRole)||rolesList[0];
+ const caption={staff:'ผู้บริหาร ครู และฝ่ายกิจการนักเรียน',student:'สำหรับบัญชีนักเรียนที่โรงเรียนจัดให้',guardian:'สำหรับบัญชีผู้ปกครองที่โรงเรียนจัดให้'};
+ app.innerHTML='<div class="login-wrap"><section class="card login-card" aria-label="เข้าสู่ระบบ RD CONNECT">'+
+  '<header class="login-brand"><span class="brand-code">RD CONNECT • RATSADA SCHOOL</span>'+
+  '<img class="login-crest rd-school-crest" src="'+crest+'" alt="ตราโรงเรียนรัษฎา" width="200" height="185">'+
+  '<h1>RD CONNECT</h1><p class="brand-system-name">'+school+'</p>'+
+  '<p class="brand-subtitle">เชื่อมทุกความห่วงใย ดูแลทุกก้าวของนักเรียน</p></header>'+
+  '<div class="login-content"><h2 class="login-heading">เข้าสู่ระบบ'+choice[2]+'</h2>'+
+  '<form class="form-grid" data-form="login">'+
+  field('ชื่อผู้ใช้',input('username','กรอกชื่อผู้ใช้'))+
+  field('รหัสผ่าน',input('password','กรอกรหัสผ่าน','password'))+
+  '<label class="check-row"><input type="checkbox" name="remember" checked> จดจำการเข้าสู่ระบบ 30 วันบนอุปกรณ์นี้</label>'+
+  '<button class="button btn full" type="submit">เข้าสู่ระบบ RD CONNECT</button></form>'+
+  '<p id="login-role-caption" class="login-note">'+caption[ui.loginRole]+'</p>'+
+  '<div class="login-links"><button type="button" class="button ghost" data-action="login-role:choose">← เลือกประเภทบัญชี</button></div>'+
+  '<p class="hint login-help">หากลืมรหัสผ่าน กรุณาติดต่อผู้ดูแลระบบโรงเรียน</p></div>'+
+  '<footer class="login-footer">พัฒนาโดย ครูยุทธนา บุญจันทร์ • LAB MariaDB</footer></section></div>';
 }
 function navItems(){const r=state.me.role;const a=[['home','ภาพรวม','⌂']];if(['admin','teacher','affairs'].includes(r))a.push(['daily','เช็คชื่อรายวัน','✓'],['period','เช็คชื่อรายคาบ','▦'],['timetable','ตารางสอน','▤'],['behavior','คะแนนพฤติกรรม','★'],['merit','คะแนนความดี','✦'],['late','นักเรียนมาสาย','◷'],['report','รายงานเช็คชื่อ','▥'],['advisorReview','ติดตามหนีเรียนรายคาบ','◉']);if(['admin','affairs'].includes(r)||state.me.affairs_duty)a.push(['affairsMonitor','ติดตามเช็คชื่อ/แจ้งเตือน','♧']);if(['admin','affairs'].includes(r)||state.me.affairs_duty||state.me.head_grades?.length)a.push(['gradeHead','รายงานหัวหน้าระดับ','▥']);if(['student','guardian'].includes(r))a.push(['history','ประวัติของฉัน','▤']);if(r==='student')a.push(['lateSelf','สแกนลงชื่อมาสาย','◷']);if(r==='admin')a.push(['admin','จัดการระบบ','⚙']);a.push(['notify','แจ้งเตือน','♧']);return a}
 const descriptions={home:'ภาพรวมการดูแลช่วยเหลือนักเรียน',daily:'บันทึกสถานะการมาเรียนประจำวัน',period:'ตรวจสอบการเข้าเรียนตามคาบ',timetable:'จัดการตารางสอนและชั่วโมงเรียน',behavior:'บันทึกและติดตามคะแนนพฤติกรรม',merit:'บันทึกและติดตามคะแนนความดี',report:'ติดตามความครบถ้วนของการเช็คชื่อรายวัน',advisorReview:'ตรวจสอบรายคาบที่บันทึกขาดโดยไม่ได้ขาดรายวัน',gradeHead:'รายงานเฉพาะระดับชั้นที่ได้รับมอบหมาย',affairsMonitor:'ติดตามการเช็คชื่อรายวัน แจ้งเตือนครูที่ปรึกษา และตั้งเวลาตรวจ',late:'ตรวจสอบรายชื่อและ QR นักเรียนมาสาย',lateSelf:'ลงชื่อมาสายด้วยบัญชีของนักเรียน',history:'ประวัติการเข้าเรียนและการดูแลนักเรียน',admin:'จัดการบัญชี ครูที่ปรึกษา และข้อมูลโรงเรียน',notify:'รายการและการตั้งค่าการแจ้งเตือน'};
@@ -149,7 +178,8 @@ function parseCSV(txt){txt=txt.replace(/^\uFEFF/,'');const rows=[];let item='',r
 async function initHome(){const m=await API('/api/me');state.me=m.account;state.csrf=m.csrf;state.date=dateNow();const room=await API('/api/classrooms');state.rooms=room.items;state.roomId=state.rooms[0]?.id||null;state.page=new URL(location.href).searchParams.has('late')&&state.me.role==='student'?'lateSelf':'home';return render()}
 async function action(k){
  if(k.startsWith('p:'))return window.RDParity.action(parityCtx(),k);if(k.startsWith('advisor:'))return window.RDAdvisorCenter.action(advisorCtx(),k);if(k.startsWith('ops:'))return window.RDSchoolOps.action(opsCtx(),k);
- if(k.startsWith('login-role:')){const role=k.split(':')[1];if(!['staff','student','guardian'].includes(role))return;ui.loginRole=role;document.querySelectorAll('.login-role').forEach(b=>{const active=b.dataset.action==='login-role:'+role;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});const captions={staff:'ผู้บริหาร ครู และฝ่ายกิจการนักเรียน',student:'สำหรับบัญชีนักเรียนที่โรงเรียนจัดให้',guardian:'สำหรับบัญชีผู้ปกครองที่โรงเรียนจัดให้'};const cap=document.getElementById('login-role-caption');if(cap)cap.textContent=captions[role];return}
+ if(k.startsWith('login-role:')){const role=k.split(':')[1];if(!['choose','staff','student','guardian'].includes(role))return;ui.loginRole=role;loginView();}
+
  if(k==='sidebar-collapse'){ui.sidebarCollapsed=!ui.sidebarCollapsed;const s=app.querySelector('.shell');s?.classList.toggle('sidebar-collapsed',ui.sidebarCollapsed);return}
  if(k==='mobile-more'||k==='mobile-close'){const sheet=app.querySelector('.mobile-sheet'),shade=app.querySelector('.mobile-shade');if(!sheet||!shade)return;const open=k==='mobile-more'&&sheet.hidden;sheet.hidden=!open;shade.hidden=!open;if(open)sheet.querySelector('[data-action="mobile-close"]')?.focus();else app.querySelector('.mobile-more')?.focus();return}
  if(k==='theme-toggle'){const dark=document.documentElement.dataset.theme==='dark';document.documentElement.dataset.theme=dark?'light':'dark';try{localStorage.setItem('rd-rebuild-theme',dark?'light':'dark')}catch{}document.querySelectorAll('[data-action="theme-toggle"]').forEach(b=>b.textContent=dark?'☾':'☀');return}
