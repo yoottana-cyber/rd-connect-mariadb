@@ -135,20 +135,74 @@ function shell(body){
   '<div class="rd-mobile-sheet-actions sheet-actions"><button type="button" data-action="password">เปลี่ยนรหัสผ่าน</button>'+
   '<button type="button" data-action="logout">ออกจากระบบ</button></div></section></main>';
 }
-function metric(label,value){const colors={'นักเรียนทั้งหมด':['♙','tone-blue'],'มาเรียนวันนี้':['✓',''],'ขาดเรียน':['!','tone-pink'],'มาสาย':['◷','tone-orange'],'ลาป่วย/ลากิจ':['▤','tone-violet'],'นักเรียนในความดูแล':['♙','tone-blue'],'สถานะระบบ':['◈','']};const [icon,tone]=colors[label]||['◈',''];return `<div class="metric ${tone}"><span class="metric-icon" aria-hidden="true">${icon}</span><span>${label}</span><strong>${E(value)}</strong></div>`}
-function quickCard(label,action,icon,tone='',sub=''){return `<button type="button" class="quick-card ${tone}" data-action="${action}"><span class="quick-symbol" aria-hidden="true">${icon}</span><span>${label}</span>${sub?`<small>${sub}</small>`:''}</button>`}
+function metric(label,value){
+ const colors={
+  'นักเรียนทั้งหมด':['🎓','stat-cyan'],
+  'มาเรียนวันนี้':['✅','stat-green'],
+  'ขาดเรียน':['🔎','stat-rose'],
+  'มาสาย':['⏰','stat-amber'],
+  'ลาป่วย/ลากิจ':['📝','stat-violet'],
+  'นักเรียนในความดูแล':['👥','stat-blue'],
+  'สถานะระบบ':['◈','stat-green']
+ };
+ const [icon,tone]=colors[label]||['📊','stat-blue'];
+ return '<div class="card stats '+tone+'"><span class="stat-icon" aria-hidden="true">'+icon+'</span>'+
+  '<small>'+H(label)+'</small><strong>'+H(value)+'</strong></div>';
+}
+function quickCard(label,action,icon,tone='',sub=''){
+ return '<button type="button" class="quick-action '+H(tone)+'" data-action="'+H(action)+'" title="'+H(sub||label)+'">'+
+  '<span class="quick-symbol" aria-hidden="true">'+icon+'</span>'+
+  '<span class="quick-text"><strong>'+H(label)+'</strong><small>'+H(sub)+'</small></span></button>';
+}
 async function home(){
- const d=await API('/api/dashboard');const x=state.me.role;
- let content=`<div class="hero"><span class="hero-eyebrow">RD CONNECT • โรงเรียนรัษฎา</span><h2>ยินดีต้อนรับ ${E(state.me.display_name)}</h2><p>เชื่อมทุกความห่วงใย ดูแลทุกก้าวของนักเรียน</p></div>`;
- if(x==='student'||x==='guardian'){
-  content+=`<div class="cards">${metric('นักเรียนในความดูแล',d.students?.length||0)}${metric('สถานะระบบ','ทดสอบ')}</div>`;
-  content+=section('ข้อมูลและประวัติการดูแล',`<p>เลือกเมนู “ประวัติของฉัน” เพื่อดูข้อมูลการมาเรียนและการดูแลนักเรียน</p><div class="quick-actions">${quickCard('ดูประวัติ','nav-history','▤','tone-blue')}</div>`);
+ const d=await API('/api/dashboard'),role=state.me.role;
+ let content='<section class="stack"><div class="dashboard-hero">'+
+  '<div class="rd-hero-greeting"><span class="rd-hero-avatar" aria-hidden="true">👤</span><div>'+
+  '<span class="hero-chip">✦ RD CONNECT • Smart Student Care</span>'+
+  '<h2>ยินดีต้อนรับ '+H(state.me.display_name)+'</h2>'+
+  '<p>ภาพรวมการดูแลช่วยเหลือนักเรียน • วันที่ '+H(dateText(state.date||dateNow()))+'</p></div></div>'+
+  '<button type="button" class="button" data-action="reload-dashboard">↻ ดูข้อมูลล่าสุด</button></div>';
+ if(role==='student'||role==='guardian'){
+  content+='<h3 class="dashboard-section-title">📊 สถิติภาพรวม</h3>'+
+   '<div class="grid four">'+metric('นักเรียนในความดูแล',d.students?.length||0)+metric('สถานะระบบ','LAB')+'</div>'+
+   '<h3 class="dashboard-section-title">🌈 แอปพลิเคชัน (Smart Apps)</h3>'+
+   '<div class="card smart-apps-card"><div class="grid quick-actions">'+
+    quickCard('ดูประวัติการเรียน','nav-history','📘','quick-blue','ประวัติการเข้าเรียนและดูแล')+
+    (role==='student'?quickCard('สแกนลงชื่อมาสาย','nav-lateSelf','📷','quick-orange','QR ลงชื่อมาสาย'):'')+
+    quickCard('แจ้งเตือน','nav-notify','🔔','quick-pink','รับข่าวสารและ Push')+
+   '</div></div>';
  }else{
   const t=d.attendance||{};
-  content+=`<div class="cards">${metric('นักเรียนทั้งหมด',d.students||0)}${metric('มาเรียนวันนี้',t.present||0)}${metric('ขาดเรียน',t.absent||0)}${metric('มาสาย',t.late||0)}${metric('ลาป่วย/ลากิจ',t.leave||0)}</div>`;
-  content+=section('เมนูใช้งานด่วน',`<div class="quick-actions">${quickCard('เช็คชื่อรายวัน','nav-daily','✓','','บันทึกการมาเรียน')}${quickCard('เช็คชื่อรายคาบ','nav-period','▦','tone-blue','ตามตารางเรียน')}${quickCard('ตารางสอน','nav-timetable','▤','tone-orange','จัดการคาบเรียน')}${quickCard('คะแนนนักเรียน','nav-behavior','★','tone-violet','พฤติกรรมและความดี')}</div>`);
+  const available=new Set(navItems().map(x=>x[0]));
+  const cards=[
+   ['daily','📅','เช็คชื่อรายวัน','สำหรับครูที่ปรึกษา','quick-purple'],
+   ['period','✅','เช็คชื่อรายคาบ','สำหรับครูผู้สอน','quick-teal'],
+   ['timetable','📚','ตารางสอนของฉัน','จัดการคาบเรียน','quick-blue'],
+   ['advisorReview','🧑‍🏫','ศูนย์ครูที่ปรึกษา','ติดตามนักเรียนขาดรายคาบ','quick-purple'],
+   ['late','⏰','มาสาย','ตรวจสอบรายการมาสาย','quick-teal'],
+   ['behavior','⚖️','คะแนนพฤติกรรม','ดูแลพฤติกรรม','quick-orange'],
+   ['merit','⭐','คะแนนความดี','ส่งเสริมความดี','quick-blue'],
+   ['report','📊','รายงานเช็คชื่อ','ติดตามสถานะ','quick-pink'],
+   ['affairsMonitor','🏫','ฝ่ายกิจการนักเรียน','ติดตามการเช็คชื่อ','quick-teal'],
+   ['notify','🔔','ศูนย์แจ้งเตือน','อุปกรณ์และตั้งค่า Push','quick-pink'],
+   ['admin','⚙️','จัดการระบบ','ข้อมูลโรงเรียน','quick-blue']
+  ];
+  content+='<h3 class="dashboard-section-title">🌈 แอปพลิเคชัน (Smart Apps)</h3>'+
+   '<div class="card smart-apps-card"><div class="grid quick-actions">'+cards.filter(x=>available.has(x[0])).map(x=>
+    quickCard(x[2],'nav-'+x[0],x[1],x[4],x[3])).join('')+'</div></div>'+
+   '<h3 class="dashboard-section-title">📊 สถิติภาพรวม</h3>'+
+   '<div class="grid four">'+metric('นักเรียนทั้งหมด',d.students||0)+
+    metric('มาเรียนวันนี้',t.present||0)+metric('ขาดเรียน',t.absent||0)+metric('มาสาย',t.late||0)+'</div>'+
+   '<div class="grid three">'+metric('ลาป่วย/ลากิจ',t.leave||0)+'</div>';
+  const total=Number(t.present||0)+Number(t.absent||0)+Number(t.late||0)+Number(t.leave||0);
+  if(total>0){
+   const series=[['มาเรียน',Number(t.present||0),'present'],['ขาดเรียน',Number(t.absent||0),'absent'],['มาสาย',Number(t.late||0),'late'],['ลา',Number(t.leave||0),'leave']];
+   content+='<h3 class="dashboard-section-title">📈 สัดส่วนการมาเรียนวันนี้</h3><div class="card rd-attendance-chart">'+
+    '<p class="muted">ข้อมูลสรุปเฉพาะวันที่เลือก ไม่ใช่กราฟย้อนหลัง</p>'+
+    series.map(x=>'<div class="rd-attendance-row"><span>'+H(x[0])+'</span><div class="rd-attendance-track"><i class="rd-attendance-fill '+x[2]+'" style="width:'+Math.max(0,Math.min(100,Math.round(x[1]/total*100)))+'%"></i></div><strong>'+H(x[1])+'</strong></div>').join('')+'</div>';
+  }
  }
- shell(content);
+ shell(content+'</section>');
 }
 function selection(date=true){return `<div class="toolbar">${field('ห้องเรียน',`<select id="room">${roomOptions(state.roomId)}</select>`)}${date?field('วันที่',`<input id="date" type="date" value="${H(state.date)}">`):''}<button class="btn ghost" data-action="reload">แสดงข้อมูล</button></div>`}
 function statusSelect(studentId,value,allowed){return `<select class="status" data-student="${H(studentId)}">${['',...allowed].map(x=>`<option value="${x}" ${x===(value||'')?'selected':''}>${x?statusText[x]:'ยังไม่บันทึก'}</option>`).join('')}</select>`}
@@ -224,6 +278,7 @@ async function action(k){
  if(k.startsWith('nav-')){state.page=k.slice(4);return render()}
  if(k==='logout'){await API('/api/auth/logout',{method:'POST',body:{}});state.me=null;state.csrf=null;return loginView()}
  if(k==='password'){const a=prompt('รหัสผ่านปัจจุบัน');if(a===null)return;const b=prompt('รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)');if(b===null)return;await API('/api/auth/change-password',{method:'POST',body:{current_password:a,new_password:b}});state.me=null;state.csrf=null;notify('เปลี่ยนรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบใหม่');return loginView()}
+ if(k==='reload-dashboard'){state.date=dateNow();return home()}
  if(k==='reload'){state.date=document.getElementById('date')?.value||state.date;state.roomId=document.getElementById('room')?.value||state.roomId;state.timetableId=document.getElementById('lesson')?.value||state.timetableId;return render()}
  if(k==='all-present'){document.querySelectorAll('.status').forEach(x=>x.value='present');return}
  if(['save-daily','save-period'].includes(k)){const entries=[...document.querySelectorAll('[data-student]')].map(e=>({student_id:e.dataset.student,status:e.value})).filter(x=>x.status);if(!entries.length)throw Error('กรุณาเลือกสถานะก่อนบันทึก');const body=k==='save-daily'?{classroom_id:state.roomId,school_date:state.date,entries}:{timetable_id:state.timetableId,school_date:state.date,entries};await API(k==='save-daily'?'/api/attendance/daily':'/api/attendance/period',{method:'POST',body});notify('บันทึกการเช็คชื่อแล้ว');return render()}
