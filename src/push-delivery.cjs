@@ -121,7 +121,7 @@ async function dispatchOne(db,job,receipt,push){
  }
  let response,sendError;
  try{response=await push.sendNotification({endpoint:receipt.endpoint,keys:{p256dh:receipt.p256dh,auth:receipt.auth}},
-    JSON.stringify({title:job.title,body:job.body,url:'./'}),{TTL:3600,timeout:8000});}
+    JSON.stringify({id:job.id,title:job.title,body:job.body,url:'./'}),{TTL:3600,timeout:8000});}
  catch(error){sendError=error}
  if(!sendError){const status=Number(response?.statusCode||201);
   if(status>=200&&status<300){await completeReceipt(db,receipt.id,'accepted',attempts,null,status);return 'accepted'}
