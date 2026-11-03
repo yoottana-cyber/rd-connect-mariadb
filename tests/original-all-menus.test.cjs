@@ -28,7 +28,7 @@ t('the schoolwide student statistics API is admin restricted and shows accurate 
  a.deepEqual(stats.items.map(x=>x.students),[35,0,32]);
  a.equal(calls.length,1);a.match(calls[0].sql,/COUNT\(s\.id\)/);
  a.match(calls[0].sql,/s\.active=1/);
- await a.rejects(()=>O.studentStatistics(db,{role:'teacher',id:2}),/admin/);
+ await a.rejects(()=>O.studentStatistics(db,{role:'teacher',id:2}),/forbidden/);
  a.equal(calls.length,1);
 });
 t('original score workflows use existing authenticated APIs and input checks',()=>{
