@@ -52,7 +52,9 @@ function navItems(){
   ['admin:students','จัดการนักเรียน','🎓','งานบริหารระบบ'],
   ['admin:accounts','ครูและบุคลากร','👩‍🏫','งานบริหารระบบ'],
   ['admin:advisors','จัดการครูที่ปรึกษา','🧑‍🏫','งานบริหารระบบ'],
-  ['admin:portals','บัญชีนักเรียน / ผู้ปกครอง','👥','งานบริหารระบบ'],
+  ['admin:portal-students','บัญชีนักเรียน','🎓','งานบริหารระบบ'],
+  ['admin:portal-guardians','บัญชีผู้ปกครอง','👥','งานบริหารระบบ'],
+  ['admin:portal-links','ความสัมพันธ์ผู้ปกครอง','🔗','งานบริหารระบบ'],
   ['admin:import','นำเข้าข้อมูล','📥','งานบริหารระบบ'],
   ['admin:rules','เกณฑ์พฤติกรรม','⚖️','งานบริหารระบบ'],
   ['admin:settings','ตั้งค่าระบบโรงเรียน','🏫','งานบริหารระบบ']
@@ -68,8 +70,7 @@ function shell(body){
  const u=state.me, nav=navItems();
  const current=nav.find(x=>x[0]===state.page)||nav[0];
  const groups=['ภาพรวม','การเช็กชื่อและติดตาม','ดูแลและส่งเสริม','งานบริหารระบบ','การตั้งค่าและระบบ'].map(name=>[name,nav.filter(x=>x[3]===name)]).filter(x=>x[1].length);
- const favorites=['home','daily','period',u.role==='admin'?'admin':'behavior'];
- if(['student','guardian'].includes(u.role))favorites.splice(0,favorites.length,...(u.role==='student'?['home','history','lateSelf','notify']:['home','history','notify']));
+ const favorites=u.role==='teacher'?['home','notify','period','advisorReview']:u.role==='admin'?['home','notify','daily','admin:students']:u.role==='affairs'?['home','notify','daily','advisorReview']:u.role==='student'?['home','notify','lateSelf','history']:['home','notify','history'];
  const pinned=favorites.map(k=>nav.find(x=>x[0]===k)).filter(Boolean).slice(0,4);
  const moreActive=!pinned.some(x=>x[0]===state.page);
  const themeDark=document.documentElement.dataset.theme==='dark';
@@ -85,7 +86,7 @@ function shell(body){
   <div class="user-chip"><div class="avatar">${E(String(u.display_name||'R').slice(0,1))}</div><div><strong>${E(u.display_name)}</strong><small>${H(roles[u.role]||u.role)}</small></div></div>
   <button type="button" class="btn small ghost" data-action="password">เปลี่ยนรหัสผ่าน</button><button type="button" class="btn small danger" data-action="logout">ออกจากระบบ</button><button type="button" class="icon-btn mobile-header-menu" data-action="mobile-more" aria-label="เปิดเมนูเพิ่มเติม">☰</button></div></header>
   <main class="content"><div class="page-heading"><div><div class="breadcrumb">โรงเรียนรัษฎา / <strong>${H(current[1])}</strong></div><h2>${H(current[1])}</h2><p>${H(descriptions[state.page]||'RD CONNECT')}</p></div><div class="page-mark" aria-hidden="true">${current[2]}</div></div>${body}</main></div>
-  <nav class="mobile-bar" aria-label="เมนูหลักมือถือ">${pinned.map(x=>navButton(x,'mobile')).join('')}<button type="button" class="mobile-more ${moreActive?'active':''}" data-action="mobile-more" aria-label="เมนูเพิ่มเติม"><span class="mobile-icon">☷</span><span class="mobile-label">เพิ่มเติม</span></button></nav>
+  <nav class="mobile-bar" aria-label="เมนูหลักมือถือ" style="grid-template-columns:repeat(${pinned.length+1},minmax(0,1fr))">${pinned.map(x=>navButton(x,'mobile')).join('')}<button type="button" class="mobile-more ${moreActive?'active':''}" data-action="mobile-more" aria-label="เมนูเพิ่มเติม"><span class="mobile-icon">☷</span><span class="mobile-label">เพิ่มเติม</span></button></nav>
   <div class="mobile-shade" hidden data-action="mobile-close"></div><section class="mobile-sheet" hidden role="dialog" aria-modal="true" aria-label="เมนูทั้งหมด"><div class="sheet-header"><strong>เมนู RD CONNECT</strong><button type="button" class="icon-btn" data-action="mobile-close" aria-label="ปิดเมนู">✕</button></div>
    <div class="sheet-menu">${nav.map(x=>`<button type="button" data-page="${x[0]}" class="${state.page===x[0]?'active':''}"><span class="mobile-icon" aria-hidden="true">${x[2]}</span><span>${x[1]}</span></button>`).join('')}</div>
    <div class="sheet-user"><div class="avatar" aria-hidden="true">${E(String(u.display_name||'R').slice(0,1))}</div><div><strong>${E(u.display_name)}</strong><small>${H(roles[u.role]||u.role)}</small></div></div>
