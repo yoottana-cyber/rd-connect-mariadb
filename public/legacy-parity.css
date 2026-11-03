@@ -1,0 +1,133 @@
+/* Visual parity layer for RD CONNECT original (yoottana-cyber/rd-care).
+   Loaded after rebuild styles. Presentation-only; API, roles and DB are unchanged.
+   Do not label unimplemented legacy modules as operational. */
+:root {
+  --rdx-green:#087f59; --rdx-deep:#075f49; --rdx-mint:#13ae7c;
+  --rdx-blue:#2376d1; --rdx-violet:#7755bf; --rdx-amber:#bc741a;
+  --rdx-coral:#c65266; --rdx-ink:#20374a; --rdx-sub:#60758a;
+  --rdx-border:#ddebe8; --rdx-canvas:#f4f9f8; --rdx-card:#fff;
+  --rdx-shadow:0 7px 26px rgba(29,77,75,.07);
+}
+body{background:var(--rdx-canvas);color:var(--rdx-ink)}
+/* The original desktop uses a centered school shell and a pale navigation card,
+   rather than the rebuild's full-height dark gradient sidebar. */
+.shell {
+  max-width:1520px; min-height:100dvh; margin:0 auto;
+  padding:18px 21px 95px;
+  display:grid;grid-template-columns:238px minmax(0,1fr);
+  gap:21px;align-items:start;
+}
+.shell.sidebar-collapsed{grid-template-columns:72px minmax(0,1fr)}
+.sidebar {
+  position:sticky;top:18px;align-self:start;
+  height:auto;max-height:calc(100dvh - 36px);min-height:330px;
+  padding:13px 11px;
+  border-radius:19px;
+  background:#fff;color:var(--rdx-ink);
+  border:1px solid var(--rdx-border);
+  box-shadow:var(--rdx-shadow);
+  gap:11px;overflow-y:auto;
+}
+.side-brand{border-bottom:1px solid #e8efed;padding:5px 7px 11px}
+.side-brand img{background:#f8fcf9;border:1px solid #e4efe8;box-shadow:none}
+.side-brand strong{color:var(--rdx-ink);font-size:14px}
+.side-brand small{color:var(--rdx-sub);font-size:9px;letter-spacing:.08em}
+.side-info{margin:0 8px;color:#657c87;font-size:11px}
+.sidebar-search{border:1px solid #dbe8e3;background:#f8fbfa;border-radius:12px;color:#537469}
+.sidebar-search span{color:#6c8b85}
+.sidebar-search input{color:#234c45!important;background:transparent!important}
+.sidebar-search input::placeholder{color:#80938f}
+.nav{gap:9px}
+.nav-group{gap:2px;padding-bottom:9px;border-bottom:1px solid #edf1ef}
+.nav-group:last-child{border-bottom:0}
+.nav-group-label{color:#6a817e;margin:7px 8px 8px;font-size:11px;letter-spacing:0;font-weight:790}
+.nav button {
+  border-radius:12px;min-height:43px;padding:8px 9px;
+  background:transparent;border-color:transparent;
+  font-size:12px;font-weight:660;color:#2c5060;
+  box-shadow:none;
+}
+.nav button:hover{color:#087f59;background:#f0f8f5}
+.nav button.active {
+  border-color:#b8e6d4;
+  color:#075f49;background:#e6f6ed;
+  box-shadow:none;
+}
+.nav-icon{background:#f0f6f4;color:#2d7a62;border-radius:10px;font-size:17px}
+.nav button.active .nav-icon{background:#d5f0e3;color:#087f59}
+.side-user{border-top:1px solid #e4ede9;margin-top:auto}
+.side-user strong{color:#284f58}
+.side-user small{color:#6d828a}
+.sidebar-collapse{background:#f1f8f4;color:#187858;border-color:#d6e9dc}
+.sidebar-collapsed .sidebar{padding-inline:8px}
+.sidebar-collapsed .side-brand{padding:7px 0 12px}
+.main{min-width:0;display:block}
+.topbar{
+  position:relative;top:auto;z-index:8;min-height:75px;
+  margin:0 0 18px;padding:15px 20px;
+  border:1px solid var(--rdx-border);border-radius:20px;
+  background:rgba(255,255,255,.96);box-shadow:var(--rdx-shadow);
+}
+.topbar h1{font-weight:820;font-size:19px;color:#214956}
+.topbar p{font-size:12px;color:#67818c}
+.topbar-logo{width:50px;height:50px;object-fit:contain;background:white;border:1px solid #e3ece7}
+.user-chip{border-left:1px solid #e4eee9}
+.user-chip strong{color:#2c5160}
+.content{max-width:none;padding:0 0 28px}
+.page-heading{background:transparent;padding:2px 3px 17px}
+.page-heading h2{font-size:23px;font-weight:800;color:#20374a}
+.breadcrumb{color:#67877e}
+.page-mark{background:#edf8f4;border-color:#d5ebe2}
+.hero{border-radius:22px;background:linear-gradient(110deg,#08714f,#138f70 65%,#287eb0)}
+.section,.metric{border-radius:20px;border-color:var(--rdx-border);box-shadow:var(--rdx-shadow)}
+.section{padding:22px}
+.section h2{font-size:18px;font-weight:750;color:#20374a}
+.quick-card{border-radius:17px}
+.table th{background:#edf8f4;color:#286b54}
+.btn{border-radius:13px}
+.parity-tabs {border-radius:16px}
+.foot{color:var(--rdx-sub)}
+/* The legacy login uses a larger, sharp school crest and a green identity panel. */
+.login-wrap .login-brand{background:linear-gradient(138deg,#117e4a,#10a267 60%,#29bf7d)}
+.login-wrap .login-brand img{
+  width:146px;height:138px;max-width:64%;object-fit:contain;
+  border-radius:22px;padding:10px;background:#fff;
+}
+.login-wrap .login-brand h1{font-size:25px}
+.login-card{width:min(476px,100%)}
+/* Keep each administration destination readable within the original layout. */
+.parity-toolbar,.toolbar{max-width:100%}
+.table-wrap{max-width:100%}
+.parity-tabs{display:flex;flex-wrap:wrap;gap:8px}
+.sheet-menu button,.mobile-bar button{font-family:inherit}
+@media(max-width:1100px) and (min-width:781px){
+  .shell{padding:14px 13px 70px;grid-template-columns:211px minmax(0,1fr);gap:13px}
+  .shell.sidebar-collapsed{grid-template-columns:72px minmax(0,1fr)}
+  .topbar{padding:12px 14px}
+}
+@media(max-width:780px){
+  .shell,.shell.sidebar-collapsed{display:block;max-width:none;min-height:100dvh;padding:0 0 calc(85px + env(safe-area-inset-bottom,0px))}
+  .sidebar{display:none}
+  .topbar{border:0;border-bottom:1px solid #e1ede8;border-radius:0;margin:0;min-height:70px;padding:10px 14px}
+  .content{padding:16px 14px 32px}
+  .page-heading h2{font-size:20px}
+  .section{padding:17px}
+  .mobile-bar{border-color:#e2ede9;background:#fff}
+  .mobile-bar button.active{background:#e7f7ef;color:#087f59}
+  .mobile-sheet:not([hidden]){border-radius:25px 25px 0 0;background:#fff}
+  .sheet-menu button{background:#f6faf9;border-color:#dfece7}
+  .sheet-menu button.active{background:#e5f7ed;border-color:#a9dec9;color:#087f59}
+}
+[data-theme=dark] body{background:#152935;color:#e6f1f6}
+[data-theme=dark] .sidebar,[data-theme=dark] .topbar,[data-theme=dark] .section,
+[data-theme=dark] .metric{background:#203745;color:#e6f1f6;border-color:#3a5260}
+[data-theme=dark] .side-brand,[data-theme=dark] .side-user,[data-theme=dark] .nav-group{border-color:#3a5260}
+[data-theme=dark] .side-brand strong,[data-theme=dark] .side-user strong,
+[data-theme=dark] .topbar h1,[data-theme=dark] .page-heading h2{color:#e6f1f6}
+[data-theme=dark] .side-info,[data-theme=dark] .nav-group-label,[data-theme=dark] .side-user small{color:#a6bec6}
+[data-theme=dark] .nav button{color:#d3e3e8}
+[data-theme=dark] .nav button.active{background:#275149;border-color:#427b69;color:#e5fff0}
+[data-theme=dark] .nav-icon{background:#2c514d;color:#d6f1e8}
+[data-theme=dark] .sidebar-search{background:#263e4b;border-color:#48616a}
+[data-theme=dark] .sidebar-search input{color:#e5f3f5!important}
+@media(prefers-reduced-motion:reduce){.shell,.nav button{transition:none!important}}
