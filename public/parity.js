@@ -15,7 +15,13 @@ const btn=(text,action,cls='ghost')=>`<button type="button" class="btn small ${c
 const table=(head,body)=>`<div class="table-wrap"><table class="table"><thead><tr>${head.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${body||`<tr><td colspan="${head.length}">${empty}</td></tr>`}</tbody></table></div>`;
 const sForm=(type,body)=>`<form class="form-grid narrow" data-form="p:${type}">${body}<button type="submit" class="btn full">บันทึก</button></form>`;
 const roomOptions=(ctx,selected,all=false)=>`${all?'<option value="">ทุกห้องเรียน</option>':''}${ctx.state.rooms.map(r=>`<option value="${esc(r.id)}" ${String(r.id)===String(selected)?'selected':''}>${esc(r.label)}</option>`).join('')}`;
-function header(ctx){return `<div class="parity-tabs" role="group" aria-label="เมนูผู้ดูแลระบบ">${tabs.map(([id,label])=>`<button class="btn small ${ps.tab===id?'':'ghost'}" data-action="p:tab:${id}" aria-pressed="${ps.tab===id}">${label}</button>`).join('')}</div>`}
+function header(ctx){return '<section class="rd-settings"><header class="rd-settings-hero">'+
+ '<div><span>RD CONNECT • ADMINISTRATION</span><h2>⚙️ จัดการระบบโรงเรียน</h2>'+
+ '<p>ครูและบุคลากร ทะเบียนนักเรียน ครูที่ปรึกษา บัญชีผู้เรียน และการตั้งค่าโรงเรียน</p></div>'+
+ '<span class="rd-settings-hero-icon" aria-hidden="true">🏫</span></header>'+
+ '<nav class="rd-settings-tabs parity-tabs" role="group" aria-label="เมนูผู้ดูแลระบบ">'+
+ tabs.map(([id,label])=>'<button type="button" class="'+(ps.tab===id?'active':'')+'" data-action="p:tab:'+id+'" aria-pressed="'+(ps.tab===id)+'">'+label+'</button>').join('')+
+ '</nav></section>'}
 async function accounts(ctx){const [{items},duties]=await Promise.all([ctx.API('/api/admin/accounts'),ctx.API('/api/admin/staff-duties')]);const people=items.filter(x=>['teacher','affairs'].includes(x.role));
  const filtered=people.filter(x=>(`${x.username} ${x.display_name}`.toLocaleLowerCase('th-TH')).includes(ps.accountSearch.toLocaleLowerCase('th-TH')));
  const visible=ps.accountSize===99999?filtered:filtered.slice(0,ps.accountSize);
@@ -107,5 +113,5 @@ function input(ctx,el){
  searchTimer=setTimeout(async()=>{try{await ctx.render();const match=document.querySelector(`[data-p-input="${name}"]`);if(match){match.focus();if(position!=null)match.setSelectionRange(position,position)}}catch(e){ctx.notify(e.message,true)}},280);
 }
 
-window.RDParity={adminPage,report,submit,action,change,input,tabs};
+window.RDParity={adminPage,report,submit,action,change,input,tabs,selectTab:(id)=>{if(!tabs.some(x=>x[0]===id))throw Error('invalid_admin_tab');ps.tab=id}};
 })();
