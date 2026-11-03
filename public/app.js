@@ -449,7 +449,7 @@ async function render(){try{
  case 'report':return await attendanceOverviewPage();
  case 'advisorReview':case 'alerts':return window.RDAdvisorCenter.render(advisorCtx());
  case 'gradeHead':return window.RDSchoolOps.gradeReport(opsCtx());
- case 'studentAffairs':return window.RDSchoolOps.attendanceMonitor(opsCtx());
+ case 'studentAffairs':case 'affairsMonitor':return window.RDSchoolOps.attendanceMonitor(opsCtx());
  case 'late':return await late();
  case 'lateGate':return lateGate();
  case 'lateSelf':return lateSelf();
