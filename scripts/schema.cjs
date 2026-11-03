@@ -19,10 +19,14 @@ async function verify(p){
  const marker=await one(p,"SELECT setting_value FROM app_settings WHERE setting_key='phase2_staff_monitor_v1'");
  const stage=marker?.setting_value||null;
  if(stage!==null&&stage!=='complete')throw Error('unknown_phase2_marker');
+ const phase2d=await one(p,"SELECT setting_value FROM app_settings WHERE setting_key='phase2d_push_receipts_v1'");
+ const ready=phase2d?.setting_value||null;
+ if(ready!==null&&ready!=='complete')throw Error('unknown_phase2d_marker');
+ if(ready==='complete'&&stage!=='complete')throw Error('phase2d_requires_phase2');
  const extra=stage==='complete'?['staff_affairs_assignments','grade_level_heads','attendance_reminder_runs','school_non_attendance_days']:[];
- const expected=[...TABLES,...extra];const fkExpected=FK+(stage==='complete'?7:0);
+ const expected=[...TABLES,...extra,...(ready==='complete'?['push_delivery_receipts']:[])];const fkExpected=FK+(stage==='complete'?7:0)+(ready==='complete'?2:0);
  if(actual.tables.length!==expected.length||expected.some(x=>!actual.tables.includes(x))||actual.fks!==fkExpected)throw Error('schema_inventory_mismatch');
- return {tables:actual.tables.length,fks:actual.fks,checksum_valid:true,phase2_migration:stage==='complete'};
+ return {tables:actual.tables.length,fks:actual.fks,checksum_valid:true,phase2_migration:stage==='complete',phase2d_migration:ready==='complete'};
 }
 async function run(mode,env=process.env){guard(env,mode);const p=pool(env);const db=await p.getConnection();let gotLock=false;try{
  const a=await one(db,"SELECT GET_LOCK(CONCAT('rd_rebuild_schema_',DATABASE()),5) AS acquired");if(Number(a?.acquired)!==1)throw Error('schema_install_lock_busy');gotLock=true;
