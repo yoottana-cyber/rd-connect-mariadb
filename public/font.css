@@ -1,0 +1,40 @@
+/* RD CONNECT REBUILD — Thai typography patch (Prompt / 3 Nov 2026).
+   Uses Google Fonts when available. Falls back to installed Thai fonts.
+   Presentation only: no API changes, no cookies or personal data passed to the font stylesheet. */
+:root {
+  --rd-font-th: 'Prompt', 'Sarabun', 'Noto Sans Thai', Tahoma, system-ui, sans-serif;
+  font-family: var(--rd-font-th);
+}
+html, body, button, input, select, textarea {
+  font-family: var(--rd-font-th);
+}
+body { font-size: 14px; line-height: 1.75; }
+button, input, select, textarea { letter-spacing: normal; }
+/* Consistent weight and line height for all Thai headings, tables, and inputs. */
+h1, h2, h3, h4 { line-height: 1.5; }
+.field { font-weight: 600; line-height: 1.65; }
+.field input, .field select, .field textarea { font-weight: 400; line-height: 1.55; }
+.btn, .nav button, .quick-card, .login-role { font-weight: 600; }
+.login-brand h1, .topbar h1, .side-brand strong { font-weight: 800; }
+.page-heading h2, .hero h2, .section h2 { font-weight: 700; }
+.metric strong { font-weight: 800; }
+.table { line-height: 1.65; }
+.table th { font-weight: 700; }
+.table td { font-weight: 400; }
+/* Prevent tiny desktop side menu text after Prompt loads. */
+@media (min-width: 781px) {
+  .nav button { font-size: 13px; }
+  .sidebar-search input { font-size: 13px; }
+}
+/* Mobile typography: readable without losing a 5-item bottom bar. */
+@media (max-width: 780px) {
+  body { font-size: 14px; }
+  .mobile-bar .mobile-label { font-size: 10px; font-weight: 600; }
+  .sheet-menu button { font-size: 11px; line-height: 1.5; }
+  .topbar h1 { font-weight: 700; }
+  .page-heading h2 { font-size: clamp(20px, 5vw, 23px); }
+  .field { font-size: 13px; }
+}
+@media (max-width: 360px) {
+  .mobile-bar .mobile-label { font-size: 9px; }
+}

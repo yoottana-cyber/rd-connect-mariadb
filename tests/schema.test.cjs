@@ -1,0 +1,7 @@
+'use strict';const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const sql=fs.readFileSync(require.resolve('../db/001_schema.sql'),'utf8');const statements=sql.split(/;\s*(?:\r?\n|$)/).map(x=>x.trim()).filter(Boolean);
+test('fresh SQL defines 21 distinct InnoDB tables',()=>{assert.equal(statements.length,21);const names=statements.map(x=>/^\s*(?:--[^\n]*\n\s*)*CREATE TABLE\s+([a-z_]+)\s*\(/.exec(x)?.[1]);assert.ok(names.every(Boolean));assert.equal(new Set(names).size,names.length);assert.ok(statements.every(x=>x.includes('ENGINE=InnoDB')))});
+test('foreign key inventory and no destructive SQL',()=>{assert.equal((sql.match(/FOREIGN KEY\(/g)||[]).length,29);assert.ok(!/\bDROP\s+(?:TABLE|DATABASE)|\bTRUNCATE\b|\bDELETE\s+FROM\b/i.test(sql))});
+test('separate guardian/student mappings and no plaintext password column',()=>{assert.match(sql,/CREATE TABLE guardian_student_links/);assert.match(sql,/CREATE TABLE student_account_links/);assert.match(sql,/password_salt CHAR\(32\)/);assert.match(sql,/password_hash CHAR\(128\)/);assert.ok(!/password_plain|raw_password/i.test(sql))});
+test('timetable constraints and attendance uniqueness',()=>{assert.match(sql,/UNIQUE KEY uq_daily\(student_id,school_date\)/);assert.match(sql,/UNIQUE KEY uq_period\(student_id,timetable_id,school_date\)/);assert.match(sql,/INDEX ix_timetable_teacher_day/);assert.match(sql,/INDEX ix_timetable_room_day/)});
+test('no real student rows included',()=>{assert.ok(!/INSERT\s+INTO\s+(?:students|accounts|guardian_student_links)/i.test(sql))});

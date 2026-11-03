@@ -1,0 +1,7 @@
+'use strict';const test=require('node:test'),assert=require('node:assert/strict');const c=require('../src/core.cjs');
+test('date, weekday and Thailand clock',()=>{assert.equal(c.weekday('2026-11-02'),1);assert.throws(()=>c.ymd('2026-02-30'));assert.deepEqual(c.bkkNow(new Date('2026-11-03T01:01:00Z')),{day:'2026-11-03',mins:481})});
+test('schedule input and overlap',()=>{const a=c.schedule({teacher_id:1,classroom_id:1,day_of_week:1,period_start:2,period_end:3,subject:'คณิตศาสตร์',subject_code:'M101'});assert.ok(c.overlap(a,{period_start:3,period_end:4}));assert.ok(!c.overlap(a,{period_start:4,period_end:5}));assert.throws(()=>c.schedule({...a,period_end:9}));});
+test('password scrypt and rejection',()=>{const p=c.freshPassword('SecurePass_123');assert.ok(c.verifyPassword('SecurePass_123',p.salt,p.hash));assert.ok(!c.verifyPassword('wrongpass',p.salt,p.hash));assert.throws(()=>c.freshPassword('1234'))});
+test('student guardian rights isolated',()=>{assert.equal(c.canAccessStudent('guardian',1,2,{guardianLinked:false}),false);assert.equal(c.canAccessStudent('guardian',1,2,{guardianLinked:true}),true);assert.equal(c.canAccessStudent('teacher',1,2,{teaches:false}),false)});
+test('score ledgers remain separate',()=>assert.deepEqual(c.scoreTotals([{score_type:'conduct',points:10,is_void:0},{score_type:'merit',points:50,is_void:0},{score_type:'adjustment',points:4,is_void:0}]),{merit:50,conduct:10,adjustment:4,remaining:6}));
+test('cross-site text prohibited',()=>{assert.throws(()=>c.saneString('<script>'));assert.throws(()=>c.saneString('abc\u0000'))});
