@@ -2,7 +2,7 @@
 // Clean-room RD CONNECT Node.js + MariaDB, independent of legacy Worker/SQLite.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs'),A=require('./admin.cjs'),O=require('./operations.cjs');
-const V=require('./advisor-center.cjs'),R=require('./staff-duties.cjs'),M=require('./attendance-monitor.cjs');
+const V=require('./advisor-center.cjs'),R=require('./staff-duties.cjs'),M=require('./attendance-monitor.cjs'),Push=require('./push-delivery.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 function config(env=process.env){
@@ -98,14 +98,15 @@ async function api(req,uri,p,res,cfg){
  if(uri.pathname==='/api/admin/settings'&&req.method==='GET'){S.admin(u);return {items:await D.rows(db,"SELECT setting_key,setting_value FROM app_settings WHERE setting_key<>'schema_sha256'")}}
  if(uri.pathname==='/api/admin/settings'&&req.method==='POST'){S.admin(u);const b=await reqBody(req);if(!/^school_[a-z0-9_]{1,40}$/.test(b.key||'')||/^school_reminder_/.test(b.key))throw C.err(400,'invalid_setting');await db.execute('INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',[b.key,C.saneString(b.value,400)]);return {ok:true}}
  if(uri.pathname==='/api/push/key'&&req.method==='GET')return {key:cfg.env.RD_VAPID_PUBLIC||null};
- if(uri.pathname==='/api/push/subscribe'&&req.method==='POST'){
-  const b=await reqBody(req);if(typeof b.endpoint!=='string'||!b.endpoint.startsWith('https://')||b.endpoint.length>2000||typeof b.keys?.p256dh!=='string'||typeof b.keys?.auth!=='string'||b.keys.p256dh.length>256||b.keys.auth.length>256)throw C.err(400,'invalid_subscription');
-  await db.execute('INSERT INTO push_subscriptions(account_id,endpoint_hash,endpoint,p256dh,auth) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE account_id=VALUES(account_id),endpoint=VALUES(endpoint),p256dh=VALUES(p256dh),auth=VALUES(auth),active=1',[u.id,C.sha(b.endpoint),b.endpoint,b.keys.p256dh,b.keys.auth]);return {ok:true};
- }
- if(uri.pathname==='/api/push/unsubscribe'&&req.method==='POST'){const b=await reqBody(req);if(typeof b.endpoint!=='string')throw C.err(400,'invalid_subscription');await db.execute('UPDATE push_subscriptions SET active=0 WHERE account_id=? AND endpoint_hash=?',[u.id,C.sha(b.endpoint)]);return {ok:true}}
+ if(uri.pathname==='/api/push/devices'&&req.method==='GET')return Push.devices(db,u);
+ if(uri.pathname==='/api/admin/push/overview'&&req.method==='GET')return Push.pushOverview(db,u);
+ m=uri.pathname.match(/^\/api\/push\/devices\/(\d+)\/disable$/);
+ if(m&&req.method==='POST')return Push.disableDevice(db,u,m[1]);
+ if(uri.pathname==='/api/push/subscribe'&&req.method==='POST')return Push.subscribe(p,u,await reqBody(req));
+ if(uri.pathname==='/api/push/unsubscribe'&&req.method==='POST')return Push.unsubscribe(db,u,await reqBody(req));
  if(uri.pathname==='/api/notification-preferences'&&req.method==='GET')return {items:await D.rows(db,'SELECT event_key,enabled FROM notification_preferences WHERE account_id=?',[u.id])};
  if(uri.pathname==='/api/notification-preferences'&&req.method==='POST'){const b=await reqBody(req);if(!['attendance_daily','attendance_reminder','truancy','late','behavior','score'].includes(b.event_key)||typeof b.enabled!=='boolean')throw C.err(400,'invalid_notification_preference');await db.execute('INSERT INTO notification_preferences(account_id,event_key,enabled) VALUES(?,?,?) ON DUPLICATE KEY UPDATE enabled=VALUES(enabled)',[u.id,b.event_key,b.enabled?1:0]);return {ok:true}}
- if(uri.pathname==='/api/notifications'&&req.method==='GET')return {items:await D.rows(db,'SELECT id,event_key,title,body,created_at,state FROM notification_outbox WHERE recipient_id=? ORDER BY id DESC LIMIT 50',[u.id])};
+ if(uri.pathname==='/api/notifications'&&req.method==='GET')return Push.inbox(db,u);
  throw C.err(404,'unknown_api');
  }finally{db.release()}}
 async function handle(req,res,{p,cfg}){
@@ -125,6 +126,7 @@ async function start(env=process.env){const cfg=config(env);const p=D.pool(env);
  if(state2?.setting_value!=='complete')throw Error('phase2_migration_required');
  const schema=await require('../scripts/schema.cjs').verify(p);
  if(!schema.phase2_migration)throw Error('phase2_schema_not_verified');
+ if(!schema.phase2d_migration)throw Error('phase2d_push_receipts_required');
  const room=await D.one(p,'SELECT COUNT(*) AS n FROM classrooms');
  if(Number(room?.n)!==48)throw Error('school_catalog_incomplete');
  const server=http.createServer((req,res)=>void handle(req,res,{p,cfg}));const port=Number(env.PORT||3000);if(!Number.isInteger(port)||port<1||port>65535)throw Error('invalid_port');server.listen(port,()=>console.log('RD CONNECT REBUILD LAB SERVER — NOT PRODUCTION RELEASE'));server.on('close',()=>void p.end());return server}catch(e){await p.end();throw e}}

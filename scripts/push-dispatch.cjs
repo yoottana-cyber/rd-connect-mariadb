@@ -1,21 +1,58 @@
 'use strict';
-// Opt-in LAB-only cron. Do not enable with real recipients before acceptance.
-const webpush=require('web-push'),C=require('../src/core.cjs'),D=require('../src/database.cjs');
-async function run(env=process.env){
- if(!env.RD_DB_NAME?.endsWith('_lab')||env.RD_PUSH_DISPATCH_CONFIRM!=='ALLOW_LAB_SYNTHETIC_PUSH_ONLY')throw Error('push_lab_confirmation_required');
- for(const key of ['RD_VAPID_PUBLIC','RD_VAPID_PRIVATE','RD_VAPID_SUBJECT'])if(!env[key])throw Error('push_vapid_missing');
- webpush.setVapidDetails(env.RD_VAPID_SUBJECT,env.RD_VAPID_PUBLIC,env.RD_VAPID_PRIVATE);
- const p=D.pool(env);let worked=0;
- try{
-  for(let attempt=0;attempt<30;attempt++){
-   const job=await D.tx(p,async db=>{const row=await D.one(db,"SELECT id,recipient_id,event_key,title,body,url FROM notification_outbox WHERE state='queued' ORDER BY id LIMIT 1 FOR UPDATE");if(!row)return null;await db.execute("UPDATE notification_outbox SET state='processing',attempts=attempts+1 WHERE id=?",[row.id]);return row});
-   if(!job)break;let delivered=0;
-   const sub=await D.rows(p,`SELECT s.id,s.endpoint,s.p256dh,s.auth FROM push_subscriptions s LEFT JOIN notification_preferences x ON x.account_id=s.account_id AND x.event_key=? WHERE s.account_id=? AND s.active=1 AND COALESCE(x.enabled,1)=1`,[job.event_key,job.recipient_id]);
-   for(const x of sub){try{await webpush.sendNotification({endpoint:x.endpoint,keys:{p256dh:x.p256dh,auth:x.auth}},JSON.stringify({title:job.title,body:job.body,url:job.url}),{TTL:3600});delivered++}catch(e){if([404,410].includes(e?.statusCode))await p.execute('UPDATE push_subscriptions SET active=0 WHERE id=?',[x.id])}}
-   await p.execute('UPDATE notification_outbox SET state=? WHERE id=?',[delivered?'sent':'failed',job.id]);worked++;
-  }
-  console.log('RD_REBUILD_PUSH_LAB_DISPATCH '+JSON.stringify({processed:worked,production:'NO_GO'}));
- }finally{await p.end()}
+// Phase2D: explicit LAB-only, synthetic recipients only. No automatic dispatch on app startup.
+const D=require('../src/database.cjs'),S=require('./schema.cjs'),P=require('../src/push-delivery.cjs');
+const CONFIRM='ALLOW_RATSADAA_REBUILD_LAB_PUSH_PHASE2D_ONLY';
+const LOCK_NAME='rd_rebuild_push_dispatch_phase2d';
+function guard(env=process.env){
+ D.settings(env);
+ if(env.RD_DB_NAME!=='ratsadaa_rebuild_lab')throw Error('push_target_not_exact_lab');
+ if(env.RD_PUSH_DISPATCH_CONFIRM!==CONFIRM)throw Error('push_explicit_confirmation_required');
+ const raw=String(env.RD_PUSH_TEST_ACCOUNT_IDS||'');
+ if(!/^\d+(,\d+){0,9}$/.test(raw))throw Error('synthetic_recipient_allowlist_required');
+ const accounts=[...new Set(raw.split(','))];
+ if(accounts.length>10)throw Error('too_many_push_test_accounts');
+ for(const k of ['RD_VAPID_PUBLIC','RD_VAPID_PRIVATE','RD_VAPID_SUBJECT'])if(!env[k])throw Error('push_vapid_missing');
+ if(!/^mailto:[^\s@]+@[^\s@]+$/.test(env.RD_VAPID_SUBJECT)&&!/^https:\/\//.test(env.RD_VAPID_SUBJECT))throw Error('vapid_subject_invalid');
+ return accounts;
 }
-if(require.main===module)run().catch(e=>{console.error('RD_REBUILD_PUSH_STOPPED '+(/^[a-z_]+$/.test(e.message)?e.message:'push_error'));process.exitCode=1});
-module.exports={run};
+async function run(env=process.env,deps={}){
+ const allowed=guard(env);
+ const webpush=deps.webpush||require('web-push');
+ webpush.setVapidDetails(env.RD_VAPID_SUBJECT,env.RD_VAPID_PUBLIC,env.RD_VAPID_PRIVATE);
+ const pool=(deps.pool||D.pool)(env);
+ let conn,locked=false;
+ const report={mode:'EXPLICIT_SYNTHETIC_LAB_DELIVERY',jobs:0,service_accepted:0,retry:0,invalid:0,failed:0,skipped:0,production:'NO_GO'};
+ try{
+  const schema=await S.verify(pool);
+  if(!schema.phase2d_migration)throw Error('push_receipt_migration_required');
+  conn=await pool.getConnection();
+  const lock=await D.one(conn,'SELECT GET_LOCK(?,0) AS acquired',[LOCK_NAME]);
+  if(Number(lock?.acquired)!==1)return {...report,status:'BUSY_ANOTHER_DISPATCHER'};
+  locked=true;
+  for(let i=0;i<8;i++){
+   const job=await P.dispatchClaim(pool,allowed);
+   if(!job)break;
+   report.jobs++;
+   if(job.skipped){report.skipped++;continue}
+   const due=await P.dueReceipts(pool,job);
+   for(const receipt of due){
+    const state=await P.dispatchOne(pool,job,receipt,webpush);
+    if(state==='accepted')report.service_accepted++;
+    else if(state==='retry')report.retry++;
+    else if(state==='invalid')report.invalid++;
+    else if(state==='failed')report.failed++;
+    else report.skipped++;
+   }
+   await P.finalize(pool,job.id);
+  }
+  return {...report,status:'DONE'};
+ }finally{
+  if(locked)try{await conn.execute('SELECT RELEASE_LOCK(?)',[LOCK_NAME])}catch{}
+  if(conn)conn.release();
+  await pool.end();
+ }
+}
+if(require.main===module)run().then(report=>console.log('RD_PHASE2D_PUSH_REPORT='+JSON.stringify(report))).catch(e=>{
+ console.error('RD_PHASE2D_PUSH_BLOCKED '+(/^[a-z0-9_]+$/.test(e.message)?e.message:'push_or_database_error'));process.exitCode=1;
+});
+module.exports={CONFIRM,LOCK_NAME,guard,run};
