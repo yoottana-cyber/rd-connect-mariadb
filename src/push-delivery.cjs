@@ -52,7 +52,7 @@ async function inbox(db,u){
  COALESCE(SUM(r.state IN ('invalid','failed','skipped')),0) AS unsuccessful
  FROM notification_outbox n LEFT JOIN push_delivery_receipts r ON r.outbox_id=n.id
  WHERE n.recipient_id=?
- GROUP BY n.id ORDER BY n.id DESC LIMIT 50`,[u.id]);
+ GROUP BY n.id,n.event_key,n.title,n.body,n.created_at,n.state ORDER BY n.id DESC LIMIT 50`,[u.id]);
  return {items:list.map(x=>({...x,accepted:Number(x.accepted),retrying:Number(x.retrying),unsuccessful:Number(x.unsuccessful)}))};
 }
 async function pushOverview(db,u){
