@@ -5,6 +5,22 @@ const ui={sidebarCollapsed:false,loginRole:'choose'};
 try{if(localStorage.getItem('rd-rebuild-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
 const parityCtx=()=>({state,API,render,shell,notify,parseCSV});
 const opsCtx=()=>({state,API,render,shell,notify});
+function affairsShell(body){
+ const admin=state.me?.role==='admin';
+ const available=[['affairsMonitor','📋','ติดตามเช็กชื่อ'],
+  ...(admin?[['advisorManagement','👥','หัวหน้าระดับ/ที่ปรึกษา']]:[]),
+  ...(admin?[['criteriaManagement','⭐','เกณฑ์พฤติกรรม']]:[]),
+  ['scoreMonitor','📊','ติดตามคะแนน'],
+  ['adjustment','📈','ติดตามการปรับพฤติกรรม']];
+ const tabs='<nav class="rd-affairs-tabs" aria-label="ส่วนงานฝ่ายกิจการนักเรียน">'+
+  available.map(([id,ico,label])=>'<button type="button" data-page="'+id+'" class="'+(state.page===id?'active':'')+'">'+ico+' '+label+'</button>').join('')+'</nav>';
+ shell('<section class="rd-affairs"><header class="rd-affairs-hero"><div>'+
+  '<span>RD CONNECT • STUDENT AFFAIRS</span><h2>ฝ่ายกิจการนักเรียน</h2>'+
+  '<p>ติดตาม สนับสนุนการทำงานของครู และดูแลข้อมูลนักเรียนตามสิทธิ์</p></div>'+
+  '<span aria-hidden="true" class="rd-affairs-hero-icon">🏫</span></header>'+
+  tabs+'<div class="rd-affairs-content">'+body+'</div></section>');
+}
+const affairsCtx=()=>({state,API,render,shell:affairsShell,notify});
 const advisorCtx=()=>({state,API,render,shell,notify});
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const H=s=>E(s);
@@ -623,7 +639,7 @@ async function notifications(){
  section('จัดการอุปกรณ์ของฉัน','<p class="hint">รหัสบัญชีของฉันสำหรับกำหนดบัญชีทดลอง: #'+H(state.me.id)+'</p><div class="buttons">'+btn('เปิด Push บนอุปกรณ์นี้','enable-push','ghost')+btn('ตรวจสถานะ Push ในเบราว์เซอร์','push-device-status','ghost')+'</div><p class="hint">ใช้งานจริงได้เฉพาะหลังผู้ดูแลเปิดตัวส่ง Push และตรวจสิทธิ์บัญชีทดลองเท่านั้น</p>'+deviceTable)+
  labPanel+section('ตั้งค่าประเภทแจ้งเตือน',preferenceList)+aggregate+autoPanel);
 }
-async function render(){try{switch(state.page){case 'home':return await home();case 'daily':return await daily();case 'period':return await periodCenterPage();case 'periodCheckin':return await periodCheckin();case 'timetable':return await timetable();case 'behavior':return await behavior();case 'merit':return await behavior();case 'scoreMonitor':return await scoreMonitorPage();case 'adjustment':return await adjustmentPage();case 'studentStatistics':return await studentStatisticsPage();case 'adminStudents':return await adminTabPage('students');case 'staffAccounts':return await adminTabPage('accounts');case 'advisorManagement':return await adminTabPage('advisors');case 'portalAccounts':return await adminTabPage('portals');case 'importData':return await adminTabPage('import');case 'criteriaManagement':return await adminTabPage('rules');case 'schoolSettings':return await adminTabPage('settings');case 'report':return await attendanceOverviewPage();case 'advisorReview':return window.RDAdvisorCenter.render(advisorCtx());case 'gradeHead':return window.RDSchoolOps.gradeReport(opsCtx());case 'affairsMonitor':return window.RDSchoolOps.attendanceMonitor(opsCtx());case 'late':return await late();case 'lateSelf':return lateSelf();case 'history':return await history();case 'admin':return await adminPage();case 'notify':return await notifications();default:return await home()}}catch(e){shell(section('ไม่สามารถโหลดข้อมูล',`<div class="empty">${H(e.message)}</div>`));notify(e.message,true)}}
+async function render(){try{switch(state.page){case 'home':return await home();case 'daily':return await daily();case 'period':return await periodCenterPage();case 'periodCheckin':return await periodCheckin();case 'timetable':return await timetable();case 'behavior':return await behavior();case 'merit':return await behavior();case 'scoreMonitor':return await scoreMonitorPage();case 'adjustment':return await adjustmentPage();case 'studentStatistics':return await studentStatisticsPage();case 'adminStudents':return await adminTabPage('students');case 'staffAccounts':return await adminTabPage('accounts');case 'advisorManagement':return await adminTabPage('advisors');case 'portalAccounts':return await adminTabPage('portals');case 'importData':return await adminTabPage('import');case 'criteriaManagement':return await adminTabPage('rules');case 'schoolSettings':return await adminTabPage('settings');case 'report':return await attendanceOverviewPage();case 'advisorReview':return window.RDAdvisorCenter.render(advisorCtx());case 'gradeHead':return window.RDSchoolOps.gradeReport(opsCtx());case 'affairsMonitor':return window.RDSchoolOps.attendanceMonitor(affairsCtx());case 'late':return await late();case 'lateSelf':return lateSelf();case 'history':return await history();case 'admin':return await adminPage();case 'notify':return await notifications();default:return await home()}}catch(e){shell(section('ไม่สามารถโหลดข้อมูล',`<div class="empty">${H(e.message)}</div>`));notify(e.message,true)}}
 const formData=f=>Object.fromEntries(new FormData(f).entries());
 async function submit(f){const type=f.dataset.form;if(type?.startsWith('p:'))return window.RDParity.submit(parityCtx(),f);if(type==='advisor:filter')return window.RDAdvisorCenter.submit(advisorCtx(),f);if(type?.startsWith('ops:'))return window.RDSchoolOps.submit(opsCtx(),f);const x=formData(f);if(type==='login'){const d=await API('/api/auth/login',{method:'POST',body:{username:x.username,password:x.password,remember:Boolean(x.remember)}});state.me=d.account;state.csrf=d.csrf;await initHome();return}
  if(type==='adjustment'){const studentId=Number(x.student_id),points=Number(x.points);if(!Number.isInteger(studentId)||studentId<1||!Number.isSafeInteger(points)||points<1)throw Error('กรุณาเลือกนักเรียนและคะแนน');await API('/api/behavior/score',{method:'POST',body:{student_id:studentId,score_type:'adjustment',points,reason:x.reason}});notify('บันทึกการปรับพฤติกรรมแล้ว');return render()}
