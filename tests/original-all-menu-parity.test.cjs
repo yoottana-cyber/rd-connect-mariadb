@@ -74,7 +74,7 @@ test('portal history uses original green cards, daily and period records with es
   score:{totals:{merit:5,conduct:10,adjustment:2,remaining:8},ledger:[],incidents:[]}},[4]);
  assert.match(c.result.html,/rd-portal-card/);
  assert.match(c.result.html,/rd-original-score-cards/);
- assert.match(c.result.html,/ประวัติการเข้าเรียนรายวัน/);
+ assert.match(c.result.html,/ประวัติการมาเรียนรายวัน/);
  assert.match(c.result.html,/นักเรียน &lt;b&gt;ตัวอย่าง/);
  assert.doesNotMatch(c.result.html,/<b>ตัวอย่าง/);
 });
