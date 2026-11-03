@@ -270,19 +270,51 @@ async function home(){
 }
 function selection(date=true){return `<div class="toolbar">${field('ห้องเรียน',`<select id="room">${roomOptions(state.roomId)}</select>`)}${date?field('วันที่',`<input id="date" type="date" value="${H(state.date)}">`):''}<button class="btn ghost" data-action="reload">แสดงข้อมูล</button></div>`}
 function statusSelect(studentId,value,allowed){return `<select class="status" data-student="${H(studentId)}">${['',...allowed].map(x=>`<option value="${x}" ${x===(value||'')?'selected':''}>${x?statusText[x]:'ยังไม่บันทึก'}</option>`).join('')}</select>`}
-async function daily(){if(!state.roomId)return shell(section('เช็คชื่อ',`<div class="empty">ยังไม่มีห้องเรียนที่ได้รับมอบหมาย</div>`));const q=new URLSearchParams({classroom_id:state.roomId,date:state.date});const {items}=await API('/api/attendance/daily?'+q);shell(section('เช็คชื่อรายวัน',selection()+table(['ลำดับ','เลขประจำตัว','ชื่อ-สกุล','สถานะ'],items.map(x=>`<tr><td>${H(x.roll_no)}</td><td>${H(x.student_no)}</td><td>${H(x.full_name)}</td><td>${statusSelect(x.student_id,x.status,['present','absent','leave','late'])}</td></tr>`))+`<div class="buttons" style="margin-top:16px">${btn('บันทึกการเช็คชื่อ','save-daily')} ${btn('ตั้งทั้งหมดเป็น มา','all-present','ghost')}</div>`))}
-async function period(){const {items}=await API('/api/timetable');const filtered=items.filter(x=>[state.me.id].map(String).includes(String(x.teacher_id))||state.me.role==='admin');if(!state.timetableId&&filtered[0])state.timetableId=filtered[0].id;const selection=`<div class="toolbar">${field('คาบเรียน',`<select id="lesson">${filtered.map(x=>`<option value="${H(x.id)}" ${String(state.timetableId)===String(x.id)?'selected':''}>${H(x.classroom_label)} • ${H(x.subject)} • วัน ${H(x.day_of_week)} คาบ ${H(x.period_start)}-${H(x.period_end)}</option>`).join('')}</select>`)}${field('วันที่',`<input id="date" type="date" value="${H(state.date)}">`)}${btn('แสดงข้อมูล','reload','ghost')}</div>`;
- if(!state.timetableId)return shell(section('เช็คชื่อรายคาบ','<div class="empty">ยังไม่มีตารางสอน กรุณาเพิ่มตารางสอนก่อน</div>'));
- const {items:students}=await API('/api/attendance/period?'+new URLSearchParams({timetable_id:state.timetableId,date:state.date}));shell(section('เช็คชื่อรายคาบ',selection+table(['ลำดับ','ชื่อ-สกุล','รายวัน','รายคาบ'],students.map(x=>`<tr><td>${H(x.roll_no)}</td><td>${H(x.full_name)}</td><td>${H(statusText[x.daily_status]||'ยังไม่บันทึก')}</td><td>${statusSelect(x.student_id,x.status,['present','absent','leave'])}</td></tr>`))+`<div style="margin-top:16px">${btn('บันทึกเช็คชื่อรายคาบ','save-period')}</div><p class="hint">เมื่อบันทึก “ขาด” รายคาบและรายวันไม่ใช่ “ขาด” ระบบจะสร้างรายการหนีเรียน -10 คะแนนตามเงื่อนไข</p>`))}
-async function timetable(){const {items}=await API('/api/timetable');const days=['','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์','อาทิตย์'];shell(section('ตารางสอนของฉัน',table(['วัน','ห้อง','คาบ','วิชา','ครู','จัดการ'],items.map(x=>`<tr><td>${days[Number(x.day_of_week)]||'-'}</td><td>${H(x.classroom_label)}</td><td>${H(x.period_start)}-${H(x.period_end)}</td><td>${H(x.subject)}</td><td>${H(x.teacher_name)}</td><td>${btn('แก้ไข','edit-timetable:'+x.id,'small ghost')} ${btn('ยกเลิก','archive-timetable:'+x.id,'small danger')}</td></tr>`)))+section('เพิ่ม/แก้ไขตารางสอน',`<form data-form="timetable" class="form-grid narrow"><input type="hidden" name="id" value="">${field('ห้องเรียน',`<select name="classroom_id">${roomOptions(state.roomId)}</select>`)}${field('วัน',`<select name="day_of_week">${days.slice(1).map((d,i)=>`<option value="${i+1}">${d}</option>`).join('')}</select>`)}${field('คาบเริ่ม',`<input name="period_start" type="number" min="1" max="10" value="1">`)}${field('คาบสิ้นสุด',`<input name="period_end" type="number" min="1" max="10" value="1">`)}${field('รหัสวิชา',input('subject_code','ว10101'))}${field('ชื่อวิชา',input('subject','วิทยาศาสตร์'))}${state.me.role==='admin'?field('รหัสครู (ID)',input('teacher_id','1','number')):''}<button class="btn full">บันทึกตารางสอน</button></form><p class="hint">ตรวจคาบชนและป้องกันการแก้ไขคาบที่มีประวัติเช็คชื่อแล้ว</p>`))}
-async function behavior(){const meritOnly=state.page==='merit';const rules=await API('/api/behavior/rules');state.rules=rules.items;const room=state.roomId;let list='<div class="empty">เลือกห้องเรียน</div>';if(room){const {items}=await API('/api/behavior/monitor?classroom_id='+encodeURIComponent(room));list=table(['เลขที่','ชื่อ-สกุล','ความดี','ความผิด','ปรับพฤติกรรม','คงเหลือ','ดูประวัติ'],items.map(x=>`<tr><td>${H(x.roll_no)}</td><td>${H(x.full_name)}</td><td>${H(x.merit)}</td><td>${H(x.conduct)}</td><td>${H(x.adjustment)}</td><td>${Math.max(0,Number(x.conduct)-Number(x.adjustment))}</td><td>${btn('เปิด','history:'+x.id,'small ghost')}</td></tr>`))}
- shell(section('ติดตามคะแนนนักเรียน',selection(false)+list)+section(meritOnly?'บันทึกคะแนนความดี':'บันทึกคะแนนพฤติกรรม',`<form data-form="behavior" class="form-grid narrow">${field('รหัสนักเรียนในฐานข้อมูล (ID)',input('student_id','ID ของนักเรียน','number'))}${field('ประเภท',`<select name="kind">${meritOnly?'<option value="merit">คะแนนความดี</option>':`<option value="incident">คะแนนพฤติกรรม</option>${(['admin','affairs'].includes(state.me.role)||state.me.affairs_duty)?'<option value="adjustment">คะแนนปรับพฤติกรรม</option>':''}`}</select>`)}${field('เกณฑ์ความผิด',`<select name="rule_id">${rules.items.map(x=>`<option value="${H(x.id)}">${H(x.title)} • ${H(x.category)} • -${H(x.points)}</option>`).join('')}</select>`)}${field('คะแนน (ความดี/ปรับพฤติกรรม)',input('points','5','number','5'))}${field('วันที่',`<input type="date" name="school_date" value="${H(state.date)}">`)}${field('เหตุผล',input('reason','รายละเอียด'))}<button class="btn full">บันทึกรายการ</button></form>`))}
-async function late(){const {items}=await API('/api/late/queue?date='+encodeURIComponent(state.date));shell(section('รายการมาสาย',`<div class="toolbar">${field('วันที่',`<input id="date" type="date" value="${H(state.date)}">`)}${btn('แสดงข้อมูล','reload','ghost')}</div>`+table(['ชื่อ','ห้อง','เวลาบันทึก'],items.map(x=>`<tr><td>${H(x.full_name)}</td><td>${H(x.classroom_label)}</td><td>${H(x.arrived_at)}</td></tr>`)))+section('QR สำหรับลงชื่อมาสาย',`<div class="check-box"><img src="./api/late/qr.svg" alt="QR ลงชื่อมาสาย" style="width:230px;max-width:100%;display:block;margin-bottom:12px">ลิงก์ถาวรสำหรับนักเรียน: <strong id="late-url">${E(location.origin+ROOT()+'?late=1')}</strong></div><div class="buttons">${btn('คัดลอกลิงก์','copy-late-url','ghost')}</div><p class="hint">นักเรียนต้องเข้าสู่ระบบก่อนลงชื่อมาสาย หลังเวลา 08.00 น. ตามเวลาไทย</p>`))}
+async function daily(){
+ if(!state.roomId)return shell('<section class="stack"><div class="empty">ยังไม่มีห้องเรียนที่ได้รับมอบหมาย</div></section>');
+ const query=new URLSearchParams({classroom_id:state.roomId,date:state.date});
+ const {items}=await API('/api/attendance/daily?'+query);
+ window.RDOriginalMenus.daily({state,shell},items);
+}
+async function period(){
+ const {items}=await API('/api/timetable');
+ const filtered=items.filter(x=>String(x.teacher_id)===String(state.me.id)||state.me.role==='admin');
+ if(!state.timetableId&&filtered.length)state.timetableId=filtered[0].id;
+ if(!filtered.length)return shell('<section class="stack"><div class="card warn">ยังไม่มีตารางสอน กรุณาเพิ่มตารางสอนก่อน</div>'+
+  '<div class="card stack">'+btn('📚 จัดการตารางสอนของฉัน','nav-timetable','ghost')+'</div></section>');
+ const {items:students}=await API('/api/attendance/period?'+new URLSearchParams({timetable_id:state.timetableId,date:state.date}));
+ window.RDOriginalMenus.period({state,shell},students,filtered);
+}
+async function timetable(){
+ const {items}=await API('/api/timetable');
+ window.RDOriginalMenus.timetable({state,shell},items);
+}
+async function behavior(){
+ const meritOnly=state.page==='merit';
+ const {items:rules}=await API('/api/behavior/rules');
+ state.rules=rules;
+ let students=[];
+ if(state.roomId){
+  const d=await API('/api/behavior/monitor?classroom_id='+encodeURIComponent(state.roomId));
+  students=d.items||[];
+ }
+ window.RDOriginalMenus.behavior({state,shell},students,rules,meritOnly);
+}
+async function late(){
+ const {items}=await API('/api/late/queue?date='+encodeURIComponent(state.date));
+ window.RDOriginalMenus.late({state,shell,ROOT},items);
+}
 async function lateSelf(){shell(section('ลงชื่อมาสาย',`<div class="check-box">หลังเวลา <strong>08.00 น.</strong> นักเรียนสามารถลงชื่อมาสายได้ด้วยบัญชีของตนเอง โดยระบบอนุมัติอัตโนมัติ</div>${btn('ยืนยันการมาสายวันนี้','late-self')}<p class="hint">ระบบจะบันทึกเพียงครั้งเดียวต่อวัน ไม่ต้องกรอกข้อมูลนักเรียนคนอื่น</p>`))}
-async function history(studentId){let students;if(studentId){students=[studentId]}else{const x=await API('/api/dashboard');students=x.students||[];}
- if(!students.length)return shell(section('ประวัติของฉัน','<div class="empty">ยังไม่มีนักเรียนที่เชื่อมโยงกับบัญชีนี้</div>'));
- const id=studentId||students[0];state.historyStudent=id;const data=await API(`/api/students/${encodeURIComponent(id)}/records`);const s=data.score.totals;let select='';if(students.length>1)select=`<div class="toolbar">${field('เลือกนักเรียน',`<select id="history-student">${students.map(x=>`<option value="${H(x)}" ${String(x)===String(id)?'selected':''}>นักเรียน ID ${H(x)}</option>`).join('')}</select>`)}${btn('แสดงข้อมูล','history-reload','ghost')}</div>`;
- shell(section('ข้อมูลนักเรียน',select+`<h3>${H(data.student.full_name)} (${H(data.student.student_no)})</h3><div class="cards">${metric('คะแนนความดี',s.merit)}${metric('คะแนนความผิด',s.conduct)}${metric('คะแนนปรับพฤติกรรม',s.adjustment)}${metric('คะแนนผิดคงเหลือ',s.remaining)}</div>`)+section('ประวัติการมาเรียนรายวัน',table(['วันที่','สถานะ'],data.daily.map(x=>`<tr><td>${dateText(x.school_date)}</td><td>${H(statusText[x.status]||x.status)}</td></tr>`)))+section('ประวัติรายคาบ',table(['วันที่','วิชา','คาบ','สถานะ'],data.period.map(x=>`<tr><td>${dateText(x.school_date)}</td><td>${H(x.subject)}</td><td>${H(x.period_start)}</td><td>${H(statusText[x.status]||x.status)}</td></tr>`)))+section('ประวัติคะแนน',table(['วันที่','ประเภท','คะแนน','เหตุผล'],data.score.ledger.map(x=>`<tr><td>${dateText(x.created_at)}</td><td>${H(x.score_type)}</td><td>${H(x.points)}</td><td>${H(x.reason)}${x.is_void?' (ยกเลิก)':''}</td></tr>`)))+section('ประวัติพฤติกรรม',table(['วันที่','เหตุผล','ครั้งที่','คะแนนที่หัก','จัดการ'],data.score.incidents.map(x=>`<tr><td>${dateText(x.school_date)}</td><td>${H(x.reason)}${x.is_void?' (ยกเลิก)':''}</td><td>${H(x.warning_number)}</td><td>${H(x.points_applied)}</td><td>${!x.is_void&&['admin','teacher','affairs'].includes(state.me.role)&&(state.me.role==='admin'||state.me.role==='affairs'||String(x.recorded_by)===String(state.me.id))?btn('ยกเลิก','void-incident:'+x.id,'small danger'):''}</td></tr>`))))}
+async function history(studentId){
+ let ids;
+ if(studentId){ids=[studentId]}
+ else{const x=await API('/api/dashboard');ids=x.students||[]}
+ if(!ids.length)return shell('<section class="rd-portal-card"><div class="empty">ยังไม่มีนักเรียนที่เชื่อมโยงกับบัญชีนี้</div></section>');
+ const id=studentId||state.historyStudent||ids[0];
+ state.historyStudent=id;
+ const data=await API('/api/students/'+encodeURIComponent(id)+'/records');
+ window.RDOriginalMenus.records({state,shell},data,ids);
+}
 async function adminPage(){return window.RDParity.adminPage(parityCtx())}
 async function attendanceOverviewPage(){return window.RDParity.report(parityCtx())}
 async function notifications(){
