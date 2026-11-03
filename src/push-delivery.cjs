@@ -7,7 +7,7 @@ const EVENTS=['attendance_daily','attendance_reminder','truancy','late','behavio
 const AUTO_EVENTS=Object.freeze([...EVENTS]);
 const AUTO_MAX_AGE_MINUTES=120;
 const AUTO_ROLES=Object.freeze({
- attendance_daily:['student','guardian'],
+ attendance_daily:['student','guardian','teacher','affairs','admin'],
  attendance_reminder:['teacher','affairs','admin'],
  truancy:['teacher','affairs','admin','student','guardian'],
  late:['teacher','affairs','admin','student','guardian'],
