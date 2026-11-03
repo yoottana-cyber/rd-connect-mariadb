@@ -78,6 +78,7 @@ async function scheduleWrite(pool,u,input,entryId,archive=false){staff(u);const 
 async function dailyRead(db,u,roomId,date){staff(u);await teacherRoom(db,u,roomId,'read');return rows(db,`SELECT s.id AS student_id,s.full_name,s.student_no,s.roll_no,d.status FROM students s LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=? WHERE s.classroom_id=? AND s.active=1 ORDER BY s.roll_no`,[C.ymd(date),C.id(roomId)])}
 async function dailyWrite(pool,u,data){staff(u);const roomId=C.id(data.classroom_id),date=dateWindow(data.school_date);if(!Array.isArray(data.entries)||data.entries.length<1||data.entries.length>120)throw C.err(400,'invalid_attendance_entries');if(new Set(data.entries.map(x=>String(x.student_id))).size!==data.entries.length)throw C.err(400,'duplicate_student');return tx(pool,async db=>{
  await teacherRoom(db,u,roomId,'daily');await one(db,'SELECT id FROM classrooms WHERE id=? FOR UPDATE',[roomId]);
+ let changedAlertCount=0,advisorSampleStudentId=null;
  for(const e of data.entries){const sid=C.id(e.student_id);if(!C.ATTENDANCE.includes(e.status))throw C.err(400,'invalid_status');const student=await one(db,'SELECT id FROM students WHERE id=? AND classroom_id=? AND active=1',[sid,roomId]);if(!student)throw C.err(403,'student_not_in_room');const priorDaily=await one(db,'SELECT status FROM daily_attendance WHERE student_id=? AND school_date=? FOR UPDATE',[sid,date]);
   await db.execute('INSERT INTO daily_attendance(student_id,school_date,status,recorded_by) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE status=VALUES(status),recorded_by=VALUES(recorded_by)',[sid,date,e.status,u.id]);
   if(e.status==='absent'){
@@ -86,8 +87,10 @@ async function dailyWrite(pool,u,data){staff(u);const roomId=C.id(data.classroom
   }
   if(priorDaily?.status!==e.status&&['absent','late'].includes(e.status)){
    await notifyStudent(db,sid,'attendance_daily','แจ้งการเข้าเรียน',`สถานะรายวัน ${e.status} วันที่ ${date}`);
-   await notifyAdvisors(db,sid,'attendance_daily','แจ้งเช็คชื่อรายวัน',`มีนักเรียนในห้องที่ปรึกษาเปลี่ยนสถานะเป็น ${e.status} วันที่ ${date}`);
+   changedAlertCount++;advisorSampleStudentId=sid;
   }}
+ // One advisor alert per successful room save, not one alert per absent student.
+ if(changedAlertCount>0)await notifyAdvisors(db,advisorSampleStudentId,'attendance_daily','แจ้งเช็คชื่อรายวัน',`มีการเปลี่ยนสถานะขาด/สาย ${changedAlertCount} รายการ วันที่ ${date}`);
  await log(db,u.id,'daily_attendance_saved','classrooms',roomId);return {ok:true,count:data.entries.length};
 })}
 async function periodRead(db,u,id,date){staff(u);const t=await one(db,'SELECT * FROM timetables WHERE id=? AND active=1',[C.id(id)]);if(!t)throw C.err(404,'not_found');if(u.role!=='admin'&&String(t.teacher_id)!==String(u.id))throw C.err(403,'not_owner');return rows(db,`SELECT s.id AS student_id,s.student_no,s.full_name,s.roll_no,p.status,d.status AS daily_status FROM students s LEFT JOIN period_attendance p ON p.student_id=s.id AND p.timetable_id=? AND p.school_date=? LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=? WHERE s.classroom_id=? AND s.active=1 ORDER BY s.roll_no`,[t.id,C.ymd(date),C.ymd(date),t.classroom_id])}
