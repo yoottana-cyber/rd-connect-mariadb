@@ -336,7 +336,62 @@ async function daily(){
    '<button type="button" class="button" data-action="save-daily">บันทึกการเช็กชื่อ</button></div></div></section>';
  shell(body);
 }
-async function period(){
+function mondayOf(s){
+ const d=new Date(String(s).slice(0,10)+'T00:00:00Z');
+ if(Number.isNaN(d.getTime()))return dateNow();
+ const delta=(d.getUTCDay()+6)%7;
+ d.setUTCDate(d.getUTCDate()-delta);
+ return d.toISOString().slice(0,10);
+}
+function schoolDateForDay(day){
+ const start=new Date(mondayOf(state.date||dateNow())+'T00:00:00Z');
+ start.setUTCDate(start.getUTCDate()+Number(day)-1);
+ return start.toISOString().slice(0,10);
+}
+async function periodCenterPage(){
+ const {items}=await API('/api/timetable');
+ const lessons=items.filter(x=>String(x.teacher_id)===String(state.me.id)||state.me.role==='admin');
+ const weekdays=['จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์'];
+ const first=mondayOf(state.date||dateNow());
+ const last=schoolDateForDay(5);
+ const periodRange=Array.from({length:10},(_,i)=>i+1);
+ const rows=weekdays.map((day,j)=>{
+  const number=j+1,selected=lessons.filter(x=>Number(x.day_of_week)===number);
+  const cells=periodRange.map(period=>{
+   const lesson=selected.find(x=>Number(x.period_start)<=period&&Number(x.period_end)>=period);
+   if(!lesson)return '<td class="period-empty"><span>–</span></td>';
+   return '<td class="period-occupied"><button type="button" class="period-slot" data-action="period-open:'+H(lesson.id)+':'+number+'"'+
+    ' title="เช็คชื่อวิชา '+H(lesson.subject)+' ห้อง '+H(lesson.classroom_label)+'">'+
+    '<strong>'+H(lesson.subject)+'</strong><span>'+H(lesson.classroom_label)+'</span>'+
+    '<small>คาบ '+H(lesson.period_start)+'-'+H(lesson.period_end)+'</small></button></td>';
+  }).join('');
+  return '<tr><th scope="row" class="period-day period-day-'+number+'">'+day+
+   '<small>'+H(dateText(schoolDateForDay(number)))+'</small></th>'+cells+'</tr>';
+ }).join('');
+ const week='<div class="period-grid-scroll"><table class="period-week-grid">'+
+  '<thead><tr><th>วัน/คาบ</th>'+periodRange.map(period=>
+   '<th class="period-column-head"><span class="period-column-number">คาบ '+period+'</span></th>').join('')+
+  '</tr></thead><tbody>'+rows+'</tbody></table></div>';
+ const title='<div class="period-top"><div><span class="period-eyebrow">RD CONNECT • PERIOD ATTENDANCE</span>'+
+  '<h2>✅ เช็กชื่อรายคาบ</h2><p>ตารางเรียนรายสัปดาห์ • เลือกวิชาและคาบเพื่อเช็คชื่อได้ทันที</p></div>'+
+  '<button type="button" class="button" data-action="nav-timetable">📚 จัดการตารางสอน</button></div>';
+ const buttons='<div class="period-week-controls">'+
+  '<button type="button" class="button ghost" data-action="period-week-prev">‹</button>'+
+  '<strong>'+H(dateText(first))+' – '+H(dateText(last))+'</strong>'+
+  '<button type="button" class="button ghost" data-action="period-week-next">›</button>'+
+  '<label class="period-jump-label">เลือกวันที่ <input id="date" type="date" value="'+H(state.date)+'"></label>'+
+  '<button type="button" class="button secondary" data-action="reload">แสดง</button></div>';
+ shell('<section class="stack period-center">'+title+
+  '<div class="period-stats"><div class="period-stat"><span>📚</span><div><strong>'+H(lessons.length)+'</strong><small>รายการตารางสอน</small></div></div>'+
+  '<div class="period-stat"><span>🏫</span><div><strong>'+H(new Set(lessons.map(x=>x.classroom_id)).size)+'</strong><small>ห้องเรียนที่สอน</small></div></div>'+
+  '<div class="period-stat"><span>📅</span><div><strong>5</strong><small>วันเรียนในสัปดาห์</small></div></div></div>'+
+  '<div class="period-tabs"><button type="button" class="active">ตารางสอนรายสัปดาห์</button>'+
+  '<button type="button" data-action="nav-timetable">จัดการตารางสอนของฉัน</button></div>'+
+  '<div class="card period-week-panel"><div class="period-panel-title"><div><h3>ตารางสอนประจำสัปดาห์</h3>'+
+   '<p>เลือกคาบเพื่อเข้าสู่หน้าบันทึกการเข้าเรียน</p></div>'+buttons+'</div>'+week+
+   '</div></section>');
+}
+async function periodCheckin(){
  const {items}=await API('/api/timetable');
  const filtered=items.filter(x=>String(x.teacher_id)===String(state.me.id)||state.me.role==='admin');
  if(!state.timetableId&&filtered[0])state.timetableId=filtered[0].id;
@@ -522,7 +577,7 @@ async function notifications(){
  section('จัดการอุปกรณ์ของฉัน','<p class="hint">รหัสบัญชีของฉันสำหรับกำหนดบัญชีทดลอง: #'+H(state.me.id)+'</p><div class="buttons">'+btn('เปิด Push บนอุปกรณ์นี้','enable-push','ghost')+btn('ตรวจสถานะ Push ในเบราว์เซอร์','push-device-status','ghost')+'</div><p class="hint">ใช้งานจริงได้เฉพาะหลังผู้ดูแลเปิดตัวส่ง Push และตรวจสิทธิ์บัญชีทดลองเท่านั้น</p>'+deviceTable)+
  labPanel+section('ตั้งค่าประเภทแจ้งเตือน',preferenceList)+aggregate+autoPanel);
 }
-async function render(){try{switch(state.page){case 'home':return await home();case 'daily':return await daily();case 'period':return await period();case 'timetable':return await timetable();case 'behavior':return await behavior();case 'merit':return await behavior();case 'scoreMonitor':return await scoreMonitorPage();case 'adjustment':return await adjustmentPage();case 'studentStatistics':return await studentStatisticsPage();case 'adminStudents':return await adminTabPage('students');case 'staffAccounts':return await adminTabPage('accounts');case 'advisorManagement':return await adminTabPage('advisors');case 'portalAccounts':return await adminTabPage('portals');case 'importData':return await adminTabPage('import');case 'criteriaManagement':return await adminTabPage('rules');case 'schoolSettings':return await adminTabPage('settings');case 'report':return await attendanceOverviewPage();case 'advisorReview':return window.RDAdvisorCenter.render(advisorCtx());case 'gradeHead':return window.RDSchoolOps.gradeReport(opsCtx());case 'affairsMonitor':return window.RDSchoolOps.attendanceMonitor(opsCtx());case 'late':return await late();case 'lateSelf':return lateSelf();case 'history':return await history();case 'admin':return await adminPage();case 'notify':return await notifications();default:return await home()}}catch(e){shell(section('ไม่สามารถโหลดข้อมูล',`<div class="empty">${H(e.message)}</div>`));notify(e.message,true)}}
+async function render(){try{switch(state.page){case 'home':return await home();case 'daily':return await daily();case 'period':return await periodCenterPage();case 'periodCheckin':return await periodCheckin();case 'timetable':return await timetable();case 'behavior':return await behavior();case 'merit':return await behavior();case 'scoreMonitor':return await scoreMonitorPage();case 'adjustment':return await adjustmentPage();case 'studentStatistics':return await studentStatisticsPage();case 'adminStudents':return await adminTabPage('students');case 'staffAccounts':return await adminTabPage('accounts');case 'advisorManagement':return await adminTabPage('advisors');case 'portalAccounts':return await adminTabPage('portals');case 'importData':return await adminTabPage('import');case 'criteriaManagement':return await adminTabPage('rules');case 'schoolSettings':return await adminTabPage('settings');case 'report':return await attendanceOverviewPage();case 'advisorReview':return window.RDAdvisorCenter.render(advisorCtx());case 'gradeHead':return window.RDSchoolOps.gradeReport(opsCtx());case 'affairsMonitor':return window.RDSchoolOps.attendanceMonitor(opsCtx());case 'late':return await late();case 'lateSelf':return lateSelf();case 'history':return await history();case 'admin':return await adminPage();case 'notify':return await notifications();default:return await home()}}catch(e){shell(section('ไม่สามารถโหลดข้อมูล',`<div class="empty">${H(e.message)}</div>`));notify(e.message,true)}}
 const formData=f=>Object.fromEntries(new FormData(f).entries());
 async function submit(f){const type=f.dataset.form;if(type?.startsWith('p:'))return window.RDParity.submit(parityCtx(),f);if(type==='advisor:filter')return window.RDAdvisorCenter.submit(advisorCtx(),f);if(type?.startsWith('ops:'))return window.RDSchoolOps.submit(opsCtx(),f);const x=formData(f);if(type==='login'){const d=await API('/api/auth/login',{method:'POST',body:{username:x.username,password:x.password,remember:Boolean(x.remember)}});state.me=d.account;state.csrf=d.csrf;await initHome();return}
  if(type==='adjustment'){const studentId=Number(x.student_id),points=Number(x.points);if(!Number.isInteger(studentId)||studentId<1||!Number.isSafeInteger(points)||points<1)throw Error('กรุณาเลือกนักเรียนและคะแนน');await API('/api/behavior/score',{method:'POST',body:{student_id:studentId,score_type:'adjustment',points,reason:x.reason}});notify('บันทึกการปรับพฤติกรรมแล้ว');return render()}
@@ -549,6 +604,8 @@ async function action(k){
  if(k==='password'){const a=prompt('รหัสผ่านปัจจุบัน');if(a===null)return;const b=prompt('รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)');if(b===null)return;await API('/api/auth/change-password',{method:'POST',body:{current_password:a,new_password:b}});state.me=null;state.csrf=null;notify('เปลี่ยนรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบใหม่');return loginView()}
  if(k==='reload-dashboard'){state.date=dateNow();return home()}
  if(k==='reload'){state.date=document.getElementById('date')?.value||state.date;state.roomId=document.getElementById('room')?.value||state.roomId;state.timetableId=document.getElementById('lesson')?.value||state.timetableId;return render()}
+ if(k.startsWith('period-open:')){const [,id,day]=k.split(':');state.timetableId=id;state.date=schoolDateForDay(day);state.page='periodCheckin';return periodCheckin()}
+ if(k==='period-week-prev'||k==='period-week-next'){const date=new Date((state.date||dateNow())+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+(k==='period-week-prev'?-7:7));state.date=date.toISOString().slice(0,10);return periodCenterPage()}
  if(k.startsWith('score-student:')){state.selectedStudentId=k.split(':')[1];return behavior()}
  if(k.startsWith('adjust-student:')){state.adjustStudentId=k.split(':')[1];return adjustmentPage()}
  if(k.startsWith('admin-room:')){state.roomId=k.split(':')[1];state.page='adminStudents';return adminTabPage('students',state.roomId)}
