@@ -47,6 +47,20 @@
   not_owner:'แก้ไขและลบได้เฉพาะตารางสอนที่ครูสร้างเป็นเจ้าของเท่านั้น',
   invalid_lab_timetable_input:'ข้อมูลตารางสอนไม่ถูกต้อง กรุณาตรวจสอบห้อง วัน คาบ และชื่อวิชา',
   lab_admin_write_disabled:'ยังไม่ได้เปิดการแก้ไขข้อมูลผู้ดูแลระบบใน MariaDB กรุณาเปิด RD_LEGACY_ADMIN_WRITE_LAB=1 หลังสำรองข้อมูลแล้ว',
+  lab_score_write_disabled:'การบันทึกคะแนนพฤติกรรมและคะแนนความดีใน LAB ยังปิดอยู่ กรุณาเปิด RD_LEGACY_SCORE_WRITE_LAB=1 หลังสำรองข้อมูลแล้ว',
+  score_schema_not_installed:'ยังไม่ได้ติดตั้งตารางเสริมคะแนนใน MariaDB กรุณาสำรองฐานและติดตั้ง db/003_score_bulk_lab.sql ก่อน',
+  score_request_id_conflict:'รหัสคำขอเคยถูกใช้บันทึกข้อมูลที่ต่างกันแล้ว กรุณาโหลดหน้าใหม่ก่อนส่งรายการ',
+  score_rule_not_found:'ไม่พบเกณฑ์คะแนนที่เปิดใช้งาน กรุณาให้ฝ่ายกิจการตรวจสอบเกณฑ์',
+  student_not_authorized:'ไม่สามารถบันทึกคะแนนให้นักเรียนที่อยู่นอกห้องที่ได้รับสิทธิ์',
+  invalid_score_bulk:'ข้อมูลบันทึกคะแนนไม่ครบ กรุณาตรวจสอบรายชื่อและเกณฑ์',
+  invalid_score_bulk_students:'เลือกนักเรียนสำหรับบันทึกได้สูงสุด 200 คนต่อครั้ง',
+  duplicate_score_student:'มีรายชื่อนักเรียนซ้ำ กรุณาเลือกใหม่',
+  invalid_score_request_id:'รหัสคำขอไม่ถูกต้อง กรุณาโหลดหน้าใหม่',
+  invalid_score_rule:'รหัสเกณฑ์คะแนนไม่ถูกต้อง',
+  invalid_score_reason:'รายละเอียดคะแนนต้องไม่เกิน 255 ตัวอักษร และต้องไม่มีเครื่องหมายพิเศษหรือขึ้นบรรทัดใหม่',
+  affairs_only:'ความผิดร้ายแรง/ร้ายแรงมากสามารถบันทึกได้เฉพาะฝ่ายกิจการหรือผู้ดูแลระบบ',
+  invalid_rule_or_warning_policy:'เกณฑ์เตือนไม่ตรงกับนโยบายโรงเรียน กรุณาให้ฝ่ายกิจการตรวจสอบ',
+  score_bulk_cancelled:'ยกเลิกการบันทึกคะแนนใน LAB',
   confirmation_username_mismatch:'Username ที่พิมพ์ยืนยันไม่ถูกต้อง',
   password_minimum_8:'รหัสผ่านสำหรับบัญชีใหม่ใน MariaDB ต้องมีอย่างน้อย 8 ตัวอักษร',
   invalid_timetable:'เลือกวัน คาบเดี่ยวหรือคาบคู่ที่ต่อเนื่องกัน คาบ 1–10 ให้ถูกต้อง',
@@ -226,7 +240,42 @@
   if(method==='GET'&&route==='affairs/behavior/students')
    return upstream('legacy-preview/student-search'+url.search);
   if(method==='GET'&&route==='affairs/behavior/rules')
-   return upstream('legacy-preview/conduct-rules');
+   return upstream('legacy-preview/score/rules');
+  if(method==='POST'&&route==='affairs/behavior/record/bulk'){
+   let body;
+   try{
+    body=JSON.parse(init.body||'{}');
+    if(!body||typeof body!=='object'||Array.isArray(body))throw Error('bad');
+   }catch{return problem('invalid_score_bulk',400)}
+   if(!csrf||!staffRole){
+    const check=await upstream('me');
+    if(!check.ok)return check;
+    const data=await check.json(),user=asStaff(data.account);
+    if(!user)return problem('staff_role_required',403);
+    csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
+   }
+   if(!['admin','teacher','staff'].includes(staffRole))return problem('staff_role_required',403);
+   if(!csrf)return problem('csrf_required',403);
+   const isMerit=Number(body.rule_id)<0;
+   if(typeof window.confirm==='function'&&!window.confirm(
+    'LAB: ยืนยันบันทึก'+(isMerit?'คะแนนความดี':'คะแนนพฤติกรรม')+
+    ' นักเรียน '+(Array.isArray(body.student_ids)?body.student_ids.length:0)+' คนหรือไม่?'+
+    '\nไม่มีการส่ง Push ในระบบทดสอบ และการบันทึกซ้ำด้วยรหัสคำขอเดิมจะไม่เพิ่มคะแนนซ้ำ'
+   ))return problem('score_bulk_cancelled',409);
+   const response=await upstream('legacy-preview/score/bulk','POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
+   if(!response.ok){
+    const error=await response.clone().json().catch(()=>({}));
+    if(['lab_score_write_disabled','score_schema_not_installed','score_request_id_conflict',
+      'score_rule_not_found','student_not_authorized','invalid_score_bulk',
+      'invalid_score_bulk_students','duplicate_score_student','invalid_score_request_id',
+      'invalid_score_rule','invalid_score_reason','affairs_only','invalid_rule_or_warning_policy',
+      'date_out_of_write_window'].includes(error.error))
+     return problem(error.error,response.status);
+   }
+   return response;
+  }
   if(method==='GET'&&route==='behavior')
    return upstream('legacy-preview/score-history'+url.search);
   if(method==='GET'&&route==='admin/users')
