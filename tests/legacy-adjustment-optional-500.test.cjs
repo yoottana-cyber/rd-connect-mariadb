@@ -35,7 +35,7 @@ test('original adjustment script is patched fully with stable UUID, no changes o
 test('unknown variant of the original JS never throws and cannot half-patch a module',()=>{
  for(const changed of [
   original.replace("rules:[],picked:new Map(),reason:'',ruleId:'',preview:null",
-   "rules:[],picked:new Map(),reason:'',ruleId:'',preview:null,chosen:[]"),
+   "rules:[],picked:new Map(),reason:'',ruleId:'',preview:new Map()"),
   original.replace(missingToken,missingToken.replace('timeoutMs:30000','timeoutMs:20000')),
   original.replace(missingToken,missingToken.replace('    const result','    let result')),
  ]){
@@ -55,6 +55,6 @@ test('Windows line endings normalize and still allow a complete adjustment patch
  assert.doesNotMatch(result.text,/\r\n/);
 });
 test('served original adjustment JS remains syntactically valid in LAB',()=>{
- const source=serve().body.replace(/^export function createBehaviorAdjustment/,'function createBehaviorAdjustment');
+ const source=serve().body.replace(/^export function createBehaviorAdjustment/m,'function createBehaviorAdjustment');
  assert.doesNotThrow(()=>new Function(source));
 });
