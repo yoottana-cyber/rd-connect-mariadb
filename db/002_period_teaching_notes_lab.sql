@@ -2,6 +2,8 @@
 -- Apply ONCE in phpMyAdmin after verifying database is ratsadaa_rebuild_lab
 -- and taking a verified backup. Do NOT execute against rd-connect-fast or production.
 -- Non-destructive: adds one table; does not change 001_schema.sql or its checksum.
+-- Always select the intended LAB schema, even if phpMyAdmin opens a different one.
+USE ratsadaa_rebuild_lab;
 CREATE TABLE period_teaching_notes (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  timetable_id BIGINT UNSIGNED NOT NULL,
