@@ -15,6 +15,11 @@ function setup(role='teacher',labOptions={}){
   else if(route==='dashboard')result={students:3,day:'2026-11-04',attendance:{present:2,absent:1}};
   else if(route==='classrooms')result={items:[{id:1,label:'ม.1/1'}]};
   else if(route==='timetable')result={items:[{id:55,teacher_id:3,classroom_id:1,day_of_week:3,period_start:2,period_end:3,subject_code:'T101',subject:'Computer',classroom_label:'ม.1/1'}]};
+  else if(route==='legacy-preview/classrooms/catalog')result={items:[{id:1,label:'ม.1/1'},{id:2,label:'ม.1/2'}]};
+  else if(route.startsWith('legacy-preview/my-timetable')){
+   const status=labOptions.timetableEnabled?200:403;
+   return new Response(JSON.stringify(labOptions.timetableEnabled?{ok:true,id:76}: {ok:false,error:'lab_timetable_write_disabled'}),{status,headers:{'Content-Type':'application/json'}});
+  }
   else if(route.startsWith('legacy-preview/period-week-status'))result={items:[{timetable_id:55,school_date:'2026-11-04',recorded:2,absent:1}]};
   else if(route==='legacy-preview/period-clock')result={first_period_start_time:'08:30',period_duration_minutes:50,lunch_after_period:0,lunch_break_minutes:0,between_period_break_minutes:0,lab_clock_defaults_used:false};
   else if(route.startsWith('attendance/period?timetable_id=55&date='))result={items:[{student_id:11,status:'present',daily_status:'late'},{student_id:12,status:'absent',daily_status:'absent'}]};
@@ -297,4 +302,69 @@ test('original UI logout is unchanged on disk and patched only for opt-in LAB',(
  };
  assert.equal(read(false).includes("try{await pwaTools.disable({silent:true})}catch{}"),true);
  assert.equal(read(true).includes("try{await pwaTools.disable({silent:true})}catch{}"),false);
+});
+
+test('teacher timetable editor gets every LAB classroom, maps create, update and archive with authenticated CSRF',async()=>{
+ const {fetch,calls,csrf}=setup('teacher',{timetableEnabled:true});
+ const catalog=await fetch(old+'classrooms/catalog');
+ assert.equal(catalog.status,200);
+ assert.equal((await catalog.json()).items.length,2);
+ const input={classroom_id:2,day_of_week:4,period:3,end_period:4,
+  subject_code:'ว23181',subject:'วิทยาการคำนวณ'};
+ const added=await fetch(old+'my-timetable',{method:'POST',headers:{Authorization:'Bearer old-token'},body:JSON.stringify(input)});
+ assert.equal(added.status,200);assert.equal((await added.json()).id,76);
+ const revised=await fetch(old+'my-timetable/76/update',{method:'POST',body:JSON.stringify({...input,subject:'วิทยาการคำนวณ 2'})});
+ assert.equal(revised.status,200);
+ const deleted=await fetch(old+'my-timetable/76/archive',{method:'POST',body:'{}'});
+ assert.equal(deleted.status,200);
+ assert.deepEqual(calls.map(c=>c.url),[
+  base+'api/legacy-preview/classrooms/catalog',base+'api/me',
+  base+'api/legacy-preview/my-timetable',
+  base+'api/legacy-preview/my-timetable/76/update',
+  base+'api/legacy-preview/my-timetable/76/archive'
+ ]);
+ const writes=calls.filter(c=>c.method==='POST');
+ assert.equal(writes.length,3);
+ for(const c of writes){
+  assert.equal(c.credentials,'same-origin');
+  assert.equal(c.headers.get('X-RD-CSRF'),csrf);
+  assert.equal(c.headers.has('authorization'),false);
+  assert.equal(JSON.parse(c.body).teacher_id,undefined,'owner must come from secure server session');
+ }
+ assert.deepEqual(JSON.parse(writes[0].body),{
+  classroom_id:2,day_of_week:4,period_start:3,period_end:4,
+  subject_code:'ว23181',subject:'วิทยาการคำนวณ'
+ });
+ assert.deepEqual(JSON.parse(writes[2].body),{});
+});
+test('timetable editor is OFF by default and reports a Thai enable instruction',async()=>{
+ const {fetch,calls}=setup('teacher');
+ const r=await fetch(old+'my-timetable',{method:'POST',body:JSON.stringify({
+  classroom_id:1,day_of_week:2,period:1,end_period:2,subject_code:'V101',subject:'Computing'
+ })});
+ assert.equal(r.status,403);
+ const e=await r.json();
+ assert.equal(e.error_code,'lab_timetable_write_disabled');
+ assert.match(e.error,/RD_LEGACY_TIMETABLE_WRITE_LAB=1/);
+ assert.equal(calls[1].url,base+'api/legacy-preview/my-timetable');
+});
+test('admin cannot claim to be a timetable teacher through the old form',async()=>{
+ const {fetch,calls}=setup('admin',{timetableEnabled:true});
+ const r=await fetch(old+'my-timetable',{method:'POST',body:JSON.stringify({
+  classroom_id:1,day_of_week:2,period:1,end_period:2,subject_code:'V101',subject:'Computing'
+ })});
+ assert.equal(r.status,403);
+ assert.equal((await r.json()).error_code,'teacher_account_required');
+ assert.deepEqual(calls.map(c=>c.url),[base+'api/me']);
+});
+test('timetable editor rejects malformed IDs and periods before any MariaDB write request',async()=>{
+ const {fetch,calls}=setup('teacher',{timetableEnabled:true});
+ await fetch(old+'auth/me');
+ const bad=await fetch(old+'my-timetable',{method:'POST',body:JSON.stringify({
+  classroom_id:1,day_of_week:2,period:1.2,end_period:2,subject_code:'V101',subject:'Computing'
+ })});
+ assert.equal(bad.status,400);
+ const action=await fetch(old+'my-timetable/76%2F1/archive',{method:'POST',body:'{}'});
+ assert.equal(action.status,501);
+ assert.deepEqual(calls.map(c=>c.url),[base+'api/me']);
 });
