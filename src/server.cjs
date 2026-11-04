@@ -50,6 +50,18 @@ async function api(req,uri,p,res,cfg){
  if(uri.pathname==='/api/me'&&req.method==='GET')return {ok:true,account:{id:u.id,username:u.username,display_name:u.display_name,role:u.role},csrf:crypto.createHmac('sha256',cfg.env.RD_APP_SECRET).update(cookie(req)).digest('hex')};
  if(uri.pathname==='/api/auth/logout'&&req.method==='POST'){await db.execute('DELETE FROM sessions WHERE token_hash=?',[C.sha(cookie(req))]);res.setHeader('Set-Cookie',`rd_session=; HttpOnly; Secure; SameSite=Lax; Path=${cookiePath(cfg)}; Max-Age=0`);return {ok:true}}
  if(uri.pathname==='/api/auth/change-password'&&req.method==='POST'){const b=await reqBody(req);if(typeof b.new_password!=='string'||b.new_password.length<8||b.new_password.length>128)throw C.err(400,'password_minimum_8');const a=await D.one(db,'SELECT password_salt,password_hash FROM accounts WHERE id=?',[u.id]);if(!C.verifyPassword(b.current_password,a.password_salt,a.password_hash))throw C.err(403,'incorrect_password');const h=C.freshPassword(b.new_password);await db.execute('UPDATE accounts SET password_salt=?,password_hash=? WHERE id=?',[h.salt,h.hash,u.id]);await db.execute('DELETE FROM sessions WHERE account_id=?',[u.id]);res.setHeader('Set-Cookie',`rd_session=; HttpOnly; Secure; SameSite=Lax; Path=${cookiePath(cfg)}; Max-Age=0`);return {ok:true}}
+ if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&uri.pathname==='/api/legacy-preview/advisor-rooms'&&req.method==='GET'){
+  // LAB-only, authenticated read query. Never expose unassigned homerooms to teachers/affairs.
+  S.staff(u);
+  const selectedDate=C.ymd(uri.searchParams.get('date')||C.bkkNow().day);
+  return {items:await D.rows(db,`SELECT c.id,c.label,COUNT(s.id) AS students,COUNT(d.id) AS checked
+   FROM classroom_advisors a
+   JOIN classrooms c ON c.id=a.classroom_id AND c.active=1
+   LEFT JOIN students s ON s.classroom_id=c.id AND s.active=1
+   LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=?
+   WHERE a.teacher_id=?
+   GROUP BY c.id,c.label,c.grade,c.room ORDER BY c.grade,c.room`,[selectedDate,u.id])};
+ }
  if(uri.pathname==='/api/dashboard'&&req.method==='GET')return S.dashboard(db,u);
  if(uri.pathname==='/api/attendance/overview'&&req.method==='GET')return O.attendanceOverview(db,u,uri.searchParams.get('date'));
  if(uri.pathname==='/api/advisor/period-cases'&&req.method==='GET')return V.periodCases(db,u,Object.fromEntries(uri.searchParams));
