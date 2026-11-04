@@ -26,8 +26,8 @@ async function rooms(db,u){
  return rows(db,`SELECT DISTINCT c.id,c.grade,c.room,c.label FROM classrooms c JOIN students s ON s.classroom_id=c.id WHERE s.id IN (${marks}) ORDER BY c.grade,c.room`,studentIds);
 }
 async function visibleStudents(db,u){
- if(u.role==='student'){const v=await one(db,'SELECT student_id FROM student_account_links WHERE account_id=?',[u.id]);return v?[String(v.student_id)]:[]}
- if(u.role==='guardian'){const v=await rows(db,'SELECT student_id FROM guardian_student_links WHERE guardian_id=?',[u.id]);return v.map(x=>String(x.student_id))}
+ if(u.role==='student'){const v=await one(db,'SELECT sl.student_id FROM student_account_links sl JOIN students s ON s.id=sl.student_id AND s.active=1 WHERE sl.account_id=?',[u.id]);return v?[String(v.student_id)]:[]}
+ if(u.role==='guardian'){const v=await rows(db,'SELECT gl.student_id FROM guardian_student_links gl JOIN students s ON s.id=gl.student_id AND s.active=1 WHERE gl.guardian_id=?',[u.id]);return v.map(x=>String(x.student_id))}
  return [];
 }
 async function studentAllowed(db,u,studentId){
