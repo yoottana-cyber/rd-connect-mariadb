@@ -367,6 +367,22 @@
   }
   if(method==='GET'&&route==='behavior')
    return upstream('legacy-preview/score-history'+url.search);
+  // Original all-room XLSX/CSV importer: the old Worker endpoints now talk
+  // to MariaDB, with existing admin session/CSRF and 20-row transactions.
+  if(['admin/unified-import/health','admin/unified-import/preview','admin/unified-import/commit'].includes(route)){
+   const expected=route.endsWith('/health')?'GET':'POST';
+   if(method!==expected)return problem('method_not_allowed',405);
+   if(!csrf||!staffRole){
+    const check=await upstream('me');if(!check.ok)return check;
+    const data=await check.json(),user=asStaff(data.account);
+    if(!user)return problem('admin_required',403);
+    csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
+   }
+   if(staffRole!=='admin')return problem('admin_required',403);
+   if(method==='POST'&&!csrf)return problem('csrf_required',403);
+   return upstream('legacy-import/'+route.split('/').at(-1),method,
+    method==='POST'?{headers:{'Content-Type':'application/json'},body:init.body||'{}'}:{});
+  }
   if(method==='GET'&&route==='admin/users')
    return upstream('legacy-preview/admin/users');
   if(method==='GET'&&route==='admin/students')
