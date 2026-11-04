@@ -21,8 +21,10 @@ test('optional score menu installs atomically on exact original UI and preserves
  const p=patchScorePolicyApp(original,true);
  assert.equal(p.enabled,true);
  assert.equal(p.reason,'installed');
- assert.match(p.text,/import \{createLabScorePolicy\} from '\.\/score-policy-lab\.js'/);
- assert.match(p.text,/scorePolicyLab=createLabScorePolicy/);
+ assert.doesNotMatch(p.text,/^import \{createLabScorePolicy\}/m);
+ assert.match(p.text,/await import\('\.\/score-policy-lab\.js'\)/);
+ assert.match(p.text,/async function loadScorePolicyLab/);
+ assert.match(p.text,/scorePolicyLab=module\.createLabScorePolicy/);
  assert.match(p.text,/if\(tab==='scorePolicyLab'\)/);
  const r=serve();
  assert.equal(r.status,200);
@@ -47,12 +49,23 @@ test('if new policy UI file was not uploaded, app.js stays usable and avoids bro
  const result=patchScorePolicyApp(original,false);
  assert.equal(result.enabled,false);
  assert.equal(result.reason,'module_missing');
- assert.doesNotMatch(result.text,/scorePolicyLab=createLabScorePolicy/);
+ assert.doesNotMatch(result.text,/loadScorePolicyLab/);
 });
-test('Windows CRLF original UI variant still patches all four anchors without a server error',()=>{
+test('Windows CRLF original UI variant still patches all three menu anchors without a server error',()=>{
  const variant=original.replace(/\n/g,'\r\n');
  const result=patchScorePolicyApp(variant,true);
  assert.equal(result.enabled,true);
- assert.match(result.text,/scorePolicyLab=createLabScorePolicy/);
+ assert.match(result.text,/scorePolicyLab=module\.createLabScorePolicy/);
  assert.doesNotMatch(result.text,/\r\n/);
+});
+
+test('optional score policy is never a startup import; served app remains syntactically valid',()=>{
+ const r=serve();
+ assert.equal(r.status,200);
+ assert.doesNotMatch(r.body,/^import \{createLabScorePolicy\}/m);
+ assert.match(r.body,/await import\('\.\/score-policy-lab\.js'\)/);
+ assert.match(r.body,/return loadScorePolicyLab\(\)/);
+ assert.match(r.body,/ยังไม่สามารถเปิดจัดการเกณฑ์คะแนน/);
+ const withoutImports=r.body.replace(/^import .*?;\s*$/gm,'');
+ assert.doesNotThrow(()=>new Function(withoutImports),'served app.js must parse without external module');
 });
