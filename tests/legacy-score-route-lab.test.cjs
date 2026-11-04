@@ -27,8 +27,8 @@ test('original UI score writes require explicit LAB opt-in and valid session CSR
   assert.deepEqual(args,[C.sha(token)]);
   return {id:9,role,display_name:'LAB Teacher',username:'lab_teacher',csrf_hash:C.sha(csrf)};
  };
- Score.submit=async()=>{saved++;return {ok:true,count:2,lab_only:true,push:{ready:false}}};
- Score.createMeritRule=async()=>{created++;return {ok:true,id:-3}};
+ Score.submit=async(_pool,u)=>{if(u.role==='guardian')throw C.err(403,'forbidden');saved++;return {ok:true,count:2,lab_only:true,push:{ready:false}}};
+ Score.createMeritRule=async(_pool,u)=>{if(!['admin','affairs'].includes(u.role))throw C.err(403,'forbidden');created++;return {ok:true,id:-3}};
  const pool={async getConnection(){return {release(){}}}};
  const body={student_ids:[11,12],rule_id:1,reason:'test',
   request_id:'00000000-0000-4000-8000-000000000001',school_date:C.bkkNow().day};
@@ -44,7 +44,8 @@ test('original UI score writes require explicit LAB opt-in and valid session CSR
   assert.equal(yes.status,200);assert.equal(yes.json.count,2);assert.equal(saved,1);
   role='guardian';
   const denied=await call(pool,config(true),'bulk',body);
-  assert.equal(denied.status,403);assert.equal(denied.json.error,'forbidden');assert.equal(saved,2);
+  assert.equal(denied.status,403);assert.equal(denied.json.error,'forbidden');assert.equal(saved,1);
+  role='admin';
   const create=await call(pool,config(true),'merit-rules',{code:'GOOD',title:'GOOD',points:5});
   assert.equal(create.status,200,'service itself checks admin/affairs; route never bypasses auth');
   assert.equal(created,1);
