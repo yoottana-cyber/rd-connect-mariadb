@@ -41,6 +41,30 @@ function patchPortalUi(input){
 // the one-time code injection cannot find the expected source anchors.
 // Crucially, the MariaDB API still REQUIRES a UUID for writes, so a skipped
 // adaptation fails closed rather than creating duplicate adjustment credits.
+
+function patchScoreRecordingUi(source){
+ const js=String(source).replace(/\r\n?/g,'\n');
+ const old="getUser()?.role==='teacher'&&Number(getUser()?.student_affairs)===1";
+ const fixed="['teacher','staff'].includes(getUser()?.role)&&Number(getUser()?.student_affairs)===1";
+ if(!js.includes(old))return {text:js,enabled:false,reason:'original_ui_variant'};
+ return {text:js.replace(old,()=>fixed),enabled:true,reason:'installed'};
+}
+function patchScoreHistoryUi(source){
+ const js=String(source).replace(/\r\n?/g,'\n');
+ const old='scoreDate(row.created_at)';
+ const warningMarker='Number(row.warning_no)>0';
+ if(!js.includes(old)||!js.includes(warningMarker))
+  return {text:js,enabled:false,reason:'original_ui_variant'};
+ // Keep date conversion and warnings as a paired optional change.
+ const fixed='row.record_date?scoreSchoolDate(row.record_date):scoreDate(row.created_at)';
+ const format="const scoreSchoolDate=value=>{const d=String(value||'').slice(0,10);"+
+  "if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(d))return scoreDate(value);"+
+  "return new Intl.DateTimeFormat('th-TH',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}).format(new Date(d+'T00:00:00.000Z'))};\n";
+ const text=format+js.replaceAll(warningMarker,'(Number(row.warning_no)>0&&Number(row.points)===0)')
+  .replace(old,()=>fixed);
+ return {text,enabled:true,reason:'installed'};
+}
+
 function patchAdjustmentUi(source){
  const js=String(source).replace(/\r\n?/g,'\n');
  const oldState="rules:[],picked:new Map(),reason:'',ruleId:'',preview:null";
@@ -137,31 +161,13 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    .replace(entry,shim+'\n'+entry)
    .replace('<body>','<body><aside class="rd-compat-banner" role="status">'+label+'</aside>'));
  }
- if(compat&&name==='score-recording.js'){
-  // Student-affairs teachers log in as role=staff in the original UI adapter.
-  // Keep serious/very-serious controls visible to this role (server checks
-  // permissions independently).
-  let js=data.toString('utf8');
-  const old="getUser()?.role==='teacher'&&Number(getUser()?.student_affairs)===1";
-  const fixed="['teacher','staff'].includes(getUser()?.role)&&Number(getUser()?.student_affairs)===1";
-  if(!js.includes(old))throw Error('legacy_score_role_anchor_changed');
-  js=js.replace(old,()=>fixed);
-  data=Buffer.from(js);
- }
- if(compat&&name==='score-history.js'){
-  // Date of the merit event is not necessarily the day it was entered.
-  // Show its school date without inventing an hour of the day.
-  let js=data.toString('utf8');
-  const old='scoreDate(row.created_at)';
-  if(!js.includes(old))throw Error('legacy_score_date_anchor_changed');
-  // The legacy template labeled every warning_number>0 as zero points, even
-  // the third minor/second moderate offense that actually deducts points.
-  const warningMarker='Number(row.warning_no)>0';
-  if(!js.includes(warningMarker))throw Error('legacy_score_warning_anchor_changed');
-  js=js.replaceAll(warningMarker,'(Number(row.warning_no)>0&&Number(row.points)===0)');
-  const fixed='row.record_date?scoreSchoolDate(row.record_date):scoreDate(row.created_at)';
-  js="const scoreSchoolDate=value=>{const d=String(value||'').slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(d))return scoreDate(value);return new Intl.DateTimeFormat('th-TH',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}).format(new Date(d+'T00:00:00.000Z'))};\n"+js.replace(old,()=>fixed);
-  data=Buffer.from(js);
+ let scoreCompatStatus='not_applicable';
+ if(compat&&(name==='score-recording.js'||name==='score-history.js')){
+  const result=name==='score-recording.js'?patchScoreRecordingUi(data.toString('utf8')):
+   patchScoreHistoryUi(data.toString('utf8'));
+  scoreCompatStatus=result.reason;
+  if(!result.enabled)console.warn('[RD_CONNECT_LAB] optional '+name+' patch skipped: '+result.reason);
+  data=Buffer.from(result.text);
  }
  let adjustmentCompatStatus='not_applicable';
  if(compat&&name==='behavior-adjustment.js'){
@@ -262,8 +268,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // The exact old login points to the school crest on the school's separate WWW host.
  // Restrict the exception to this read-only LAB preview; do not loosen the main app CSP.
  headers['Content-Security-Policy']=headers['Content-Security-Policy'].replace("img-src 'self' data:","img-src 'self' data: https://www.ratsada.ac.th");
- res.writeHead(200,{...headers,...(name==='portal-ui.js'?{'X-RD-Portal-Compat':portalCompat}:{}),...(name==='app.js'?{'X-RD-App-Policy':appPolicyStatus}:{}),...(name==='behavior-adjustment.js'?{'X-RD-Adjustment-Compat':adjustmentCompatStatus}:{}),'Content-Type':types[path.extname(file).toLowerCase()],'Cache-Control':'no-store','Content-Length':data.length});
+ res.writeHead(200,{...headers,...(name==='portal-ui.js'?{'X-RD-Portal-Compat':portalCompat}:{}),...(name==='app.js'?{'X-RD-App-Policy':appPolicyStatus}:{}),...(name==='behavior-adjustment.js'?{'X-RD-Adjustment-Compat':adjustmentCompatStatus}:{}),...(['score-recording.js','score-history.js'].includes(name)?{'X-RD-Score-Compat':scoreCompatStatus}:{}),'Content-Type':types[path.extname(file).toLowerCase()],'Cache-Control':'no-store','Content-Length':data.length});
  res.end(req.method==='HEAD'?undefined:data);
  return true;
 }
-module.exports={preview,patchPortalUi,patchScorePolicyApp,patchAdjustmentUi};
+module.exports={preview,patchPortalUi,patchScorePolicyApp,patchAdjustmentUi,patchScoreRecordingUi,patchScoreHistoryUi};
