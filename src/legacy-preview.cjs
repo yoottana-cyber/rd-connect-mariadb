@@ -31,6 +31,32 @@ function patchPortalUi(input){
  return {text:js,complete:fixes.includes('logout-error')&&fixes.includes('messages-graceful')&&fixes.includes('message-notice')&&fixes.filter(x=>x==='disable-push').length>=2};
 }
 
+
+// Optional scoring menu is an additive UI enhancement. Older RAR versions
+// and partially uploaded LAB releases must keep login/attendance working.
+// Apply all four insertions atomically, or none; never throw HTTP 500.
+function patchScorePolicyApp(source,available=true){
+ const js=String(source).replace(/\r\n?/g,'\n');
+ const anchors=[
+  "import {createBehaviorAdjustment} from './behavior-adjustment.js';\n",
+  "const adminStudentState={",
+  "['adjustment','บันทึกการปรับพฤติกรรม','🌱'],['good','คะแนนความดี','⭐']",
+  " if(tab==='adjustment')return behaviorAdjustment.load();"
+ ];
+ if(!available)return {text:js,enabled:false,reason:'module_missing'};
+ if(!anchors.every(value=>js.includes(value)))
+  return {text:js,enabled:false,reason:'original_ui_variant'};
+ const [importAnchor,instanceAnchor,navAnchor,showAnchor]=anchors;
+ let out=js;
+ out=out.replace(importAnchor,value=>value+"import {createLabScorePolicy} from './score-policy-lab.js';\n");
+ out=out.replace(instanceAnchor,value=>
+  "const scorePolicyLab=createLabScorePolicy({api,mount,safeRun,toast,getTab:()=>state.tab});\n"+value);
+ out=out.replace(navAnchor,()=> "['adjustment','บันทึกการปรับพฤติกรรม','🌱'],...((state.user?.role==='admin'||Number(state.user?.student_affairs)===1)?[['scorePolicyLab','จัดการเกณฑ์คะแนน (LAB)','⚙️']]:[]),['good','คะแนนความดี','⭐']");
+ out=out.replace(showAnchor,value=>value+
+  "\n if(tab==='scorePolicyLab'){\n  if(state.user?.role!=='admin'&&Number(state.user?.student_affairs)!==1){state.tab='dashboard';toast('เฉพาะฝ่ายกิจการและผู้ดูแลระบบ',true);return loadDashboard()}\n  return scorePolicyLab.load();\n }");
+ return {text:out,enabled:true,reason:'installed'};
+}
+
 function preview(req,res,uri,cfg,baseHeaders,answer){
  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1')return answer(res,404,{ok:false,error:'not_found'});
  if(req.method!=='GET'&&req.method!=='HEAD')return answer(res,405,{ok:false,error:'method_not_allowed'});
@@ -44,7 +70,9 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  const compat=cfg.env.RD_LEGACY_AUTH_PREVIEW==='1';
  if(name==='score-policy-lab.js'){
   if(!compat)return answer(res,404,{ok:false,error:'not_found'});
-  const data=fs.readFileSync(path.resolve(__dirname,'legacy-score-policy-ui.js'));
+  const policyFile=path.resolve(__dirname,'legacy-score-policy-ui.js');
+  if(!fs.existsSync(policyFile))return answer(res,404,{ok:false,error:'lab_score_policy_module_not_uploaded'});
+  const data=fs.readFileSync(policyFile);
   res.writeHead(200,{...baseHeaders(),'Content-Type':types['.js'],'Cache-Control':'no-store','Content-Length':data.length});
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
@@ -118,24 +146,15 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   js=js.replace(callOld,()=>callNew);
   data=Buffer.from(js);
  }
+ let appPolicyStatus='not_applicable';
  if(compat&&name==='app.js'){
   // Only the LAB-served copy changes. Keep original-web/app.js immutable.
   // Period reading is available, but legacy save has not passed behavior/push parity.
   let js=data.toString('utf8');
-  const policyImport="import {createLabScorePolicy} from './score-policy-lab.js';\n";
-  const importAnchor="import {createBehaviorAdjustment} from './behavior-adjustment.js';\n";
-  if(!js.includes(importAnchor))throw Error('score_policy_import_anchor_changed');
-  js=js.replace(importAnchor,match=>match+policyImport);
-  const instanceAnchor="const adminStudentState={";
-  if(!js.includes(instanceAnchor))throw Error('score_policy_instance_anchor_changed');
-  js=js.replace(instanceAnchor,"const scorePolicyLab=createLabScorePolicy({api,mount,safeRun,toast,getTab:()=>state.tab});\n"+instanceAnchor);
-  const navAnchor="['adjustment','บันทึกการปรับพฤติกรรม','🌱'],['good','คะแนนความดี','⭐']";
-  const navValue="['adjustment','บันทึกการปรับพฤติกรรม','🌱'],...((state.user?.role==='admin'||Number(state.user?.student_affairs)===1)?[['scorePolicyLab','จัดการเกณฑ์คะแนน (LAB)','⚙️']]:[]),['good','คะแนนความดี','⭐']";
-  if(!js.includes(navAnchor))throw Error('score_policy_navigation_anchor_changed');
-  js=js.replace(navAnchor,()=>navValue);
-  const showAnchor=" if(tab==='adjustment')return behaviorAdjustment.load();";
-  if(!js.includes(showAnchor))throw Error('score_policy_tab_anchor_changed');
-  js=js.replace(showAnchor,showAnchor+"\n if(tab==='scorePolicyLab'){\n  if(state.user?.role!=='admin'&&Number(state.user?.student_affairs)!==1){state.tab='dashboard';toast('เฉพาะฝ่ายกิจการและผู้ดูแลระบบ',true);return loadDashboard()}\n  return scorePolicyLab.load();\n }");
+  const policy=patchScorePolicyApp(js,fs.existsSync(path.resolve(__dirname,'legacy-score-policy-ui.js')));
+  js=policy.text;
+  appPolicyStatus=policy.reason;
+  if(!policy.enabled)console.warn('[RD_CONNECT_LAB] optional score policy menu skipped: '+policy.reason);
   // RAR app.js uses $=querySelector (one element), while the save handler
   // iterates all inputs. The original typo throws before entering try/finally:
   // no POST is sent and the Save button stays disabled. Patch served LAB JS
@@ -217,8 +236,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // The exact old login points to the school crest on the school's separate WWW host.
  // Restrict the exception to this read-only LAB preview; do not loosen the main app CSP.
  headers['Content-Security-Policy']=headers['Content-Security-Policy'].replace("img-src 'self' data:","img-src 'self' data: https://www.ratsada.ac.th");
- res.writeHead(200,{...headers,...(name==='portal-ui.js'?{'X-RD-Portal-Compat':portalCompat}:{}),'Content-Type':types[path.extname(file).toLowerCase()],'Cache-Control':'no-store','Content-Length':data.length});
+ res.writeHead(200,{...headers,...(name==='portal-ui.js'?{'X-RD-Portal-Compat':portalCompat}:{}),...(name==='app.js'?{'X-RD-App-Policy':appPolicyStatus}:{}),'Content-Type':types[path.extname(file).toLowerCase()],'Cache-Control':'no-store','Content-Length':data.length});
  res.end(req.method==='HEAD'?undefined:data);
  return true;
 }
-module.exports={preview,patchPortalUi};
+module.exports={preview,patchPortalUi,patchScorePolicyApp};
