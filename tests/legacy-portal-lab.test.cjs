@@ -35,7 +35,7 @@ test('guardian must have student link before reading any student history',async(
   assert.equal(queryCount,0);
   allowed=true;
   const result=await P.records({},guardian,17,today,today);
-  assert.equal(result.read_only,true);assert.equal(queryCount,5);
+  assert.equal(result.read_only,true);assert.equal(queryCount,6);
   assert.equal(result.behavior_remaining,0);
   assert.deepEqual(result.daily,[]);
   assert.deepEqual(result.period,[]);
@@ -50,6 +50,8 @@ test('record adapter separates daily, period, late, true truancy and scores with
   if(sql.includes('FROM period_attendance'))return [{school_date:'2026-11-04',status:'absent',period:2,subject:'Science'}];
   if(sql.includes('FROM late_records'))return [];
   if(sql.includes('FROM behavior_incidents'))return [{school_date:'2026-11-04',period:2,subject:'Science'}];
+  if(sql.includes('GROUP BY score_type'))return [
+   {score_type:'merit',amount:20},{score_type:'conduct',amount:10},{score_type:'adjustment',amount:5}];
   if(sql.includes('FROM score_entries'))return [
    {score_type:'merit',points:20,reason:'ดี',created_at:'2026-11-04'},
    {score_type:'conduct',points:10,reason:'หนีเรียน',created_at:'2026-11-04'},
