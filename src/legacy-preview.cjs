@@ -38,7 +38,6 @@ function patchPortalUi(input){
 function patchScorePolicyApp(source,available=true){
  const js=String(source).replace(/\r\n?/g,'\n');
  const anchors=[
-  "import {createBehaviorAdjustment} from './behavior-adjustment.js';\n",
   "const adminStudentState={",
   "['adjustment','บันทึกการปรับพฤติกรรม','🌱'],['good','คะแนนความดี','⭐']",
   " if(tab==='adjustment')return behaviorAdjustment.load();"
@@ -46,14 +45,26 @@ function patchScorePolicyApp(source,available=true){
  if(!available)return {text:js,enabled:false,reason:'module_missing'};
  if(!anchors.every(value=>js.includes(value)))
   return {text:js,enabled:false,reason:'original_ui_variant'};
- const [importAnchor,instanceAnchor,navAnchor,showAnchor]=anchors;
+ const [instanceAnchor,navAnchor,showAnchor]=anchors;
  let out=js;
- out=out.replace(importAnchor,value=>value+"import {createLabScorePolicy} from './score-policy-lab.js';\n");
+ // Never add a static ESM import or execute optional policy UI during app.js
+ // startup: a missing/incomplete upload must NOT strand the login screen.
+ // Load the module only when an authorized user opens its menu.
  out=out.replace(instanceAnchor,value=>
-  "const scorePolicyLab=createLabScorePolicy({api,mount,safeRun,toast,getTab:()=>state.tab});\n"+value);
+  "let scorePolicyLab=null;\n"+
+  "async function loadScorePolicyLab(){\n"+
+  " try{\n"+
+  "  if(!scorePolicyLab){const module=await import('./score-policy-lab.js');\n"+
+  "   scorePolicyLab=module.createLabScorePolicy({api,mount,safeRun,toast,getTab:()=>state.tab});}\n"+
+  "  return await scorePolicyLab.load();\n"+
+  " }catch(error){\n"+
+  "  mount('<section class=\"card stack\"><h2>ยังไม่สามารถเปิดจัดการเกณฑ์คะแนน (LAB)</h2><p>โมดูลเสริมนี้ยังโหลดไม่สำเร็จ โปรดตรวจสอบไฟล์ score-policy-lab.js แล้วลองอีกครั้ง</p></section>');\n"+
+  "  console.error('[RD_CONNECT_LAB] score policy lazy load failed',error);\n"+
+  " }\n"+
+  "}\n"+value);
  out=out.replace(navAnchor,()=> "['adjustment','บันทึกการปรับพฤติกรรม','🌱'],...((state.user?.role==='admin'||Number(state.user?.student_affairs)===1)?[['scorePolicyLab','จัดการเกณฑ์คะแนน (LAB)','⚙️']]:[]),['good','คะแนนความดี','⭐']");
  out=out.replace(showAnchor,value=>value+
-  "\n if(tab==='scorePolicyLab'){\n  if(state.user?.role!=='admin'&&Number(state.user?.student_affairs)!==1){state.tab='dashboard';toast('เฉพาะฝ่ายกิจการและผู้ดูแลระบบ',true);return loadDashboard()}\n  return scorePolicyLab.load();\n }");
+  "\n if(tab==='scorePolicyLab'){\n  if(state.user?.role!=='admin'&&Number(state.user?.student_affairs)!==1){state.tab='dashboard';toast('เฉพาะฝ่ายกิจการและผู้ดูแลระบบ',true);return loadDashboard()}\n  return loadScorePolicyLab();\n }");
  return {text:out,enabled:true,reason:'installed'};
 }
 
