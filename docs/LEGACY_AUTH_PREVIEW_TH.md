@@ -87,3 +87,27 @@ Restart **เฉพาะ Node.js Application ของ LAB**; ไม่แต�
 - ปฏิเสธห้องข้ามสิทธิ์, วันที่ไม่ใช่วันนี้, รายชื่อไม่ครบ, เลขประจำตัวซ้ำ, สถานะผิด และการบันทึกที่เกิน 120 รายการ
 - ไม่แสดงผลว่า Push ถึงมือถือแล้ว และไม่ใช้ข้อมูล SQLite หรือ MariaDB production
 - GitHub Actions ครอบคลุมการปฏิเสธคำขอ, request mapping และข้อมูลจำลองเท่านั้น **ยังไม่ใช่การทดสอบเขียนอ่านข้อมูล LAB จริงบนเซิร์ฟเวอร์**
+
+## ระยะถัดไป: เช็กชื่อรายคาบ — เปิดอ่านข้อมูลใน UI เดิม (LAB)
+
+- `/api/my-timetable` ใช้ `/api/timetable` ที่ตรวจสิทธิ์ครูเจ้าของตารางสอน แล้วปรับแค่ชื่อฟิลด์เพื่อให้หน้าเก่าแสดงรายวิชา คาบคู่ และห้องได้
+- `/api/my-timetable/week-status?start=YYYY-MM-DD` ใช้ `/api/legacy-preview/period-week-status` (GET) ตรวจวันเริ่มสัปดาห์เป็นจันทร์ และนับข้อมูล `period_attendance` ของครูเจ้าของตารางสอนเท่านั้น ไม่เดาว่าคาบที่ยังไม่บันทึกเป็นขาดเรียน
+- `/api/school/period-clock` ใช้ `/api/legacy-preview/period-clock` (GET) อ่านจาก `app_settings` ของ LAB; หากยังไม่มีการกำหนดครบ ระบบใช้ค่าเริ่มต้น 08:30 / 50 นาที (แสดงคำเตือนบนแถบ LAB) ไม่ควรตีความว่าเป็นตารางเวลาทางการของโรงเรียน
+- `/api/timetable?date=...` และ `/api/attendance?kind=period` อ่านเฉพาะ **วันที่ปัจจุบัน**, คืนผลรายคาบและสถานะรายวันที่แยกกัน ไม่แก้ผลเช็กชื่อ
+- **ห้ามบันทึกรายคาบ:** ในโหมด preview ปุ่ม `saveAttendance` ของรายคาบถูกปิดเฉพาะตอนให้บริการไฟล์ `app.js` จาก LAB โดยต้นฉบับบนดิสก์ยังคงเดิม; POST period/behavior/merit/notifications จาก frontend เดิมยังถูกบล็อก
+- เมนูจัดการตารางสอนและรายงานเช็กชื่อรายวิชา **ยังไม่ครบ**; การคลิกอาจแสดงข้อความว่ากำลังเชื่อม API — ไม่ควรใช้ในการทำงานจริง
+
+### อัปเดตใน WinSCP สำหรับการแสดงข้อมูลรายคาบ
+
+1. GitHub Desktop เลือก `feature/exact-original-ui-rar-20261104`, Fetch origin → Pull origin
+2. ใน WinSCP อัปโหลดจาก `H:\\RD-CARE-MARIADB\\rd-connect-mariadb\\src\\` ไปยัง `/rd-connect-rebuild-lab/src/` **สี่ไฟล์เท่านั้น**:
+   - `server.cjs` (อัปเดต)
+   - `legacy-compat-preview.js` (อัปเดต)
+   - `legacy-preview.cjs` (อัปเดต)
+   - `legacy-period-lab.cjs` (**ไฟล์ใหม่**)
+3. ไม่ต้องเพิ่ม Env ใหม่: คง `RD_LEGACY_UI_PREVIEW=1` และ `RD_LEGACY_AUTH_PREVIEW=1`. Flag `RD_LEGACY_DAILY_WRITE_LAB` ยังควบคุมเฉพาะการบันทึกรายวันตามเดิม
+4. Restart Node.js **LAB เท่านั้น** จาก DirectAdmin; Ctrl+Shift+R หน้า `/original-ui/?login=staff` แล้วกด **เช็กชื่อรายคาบ**
+5. ใช้บัญชีทดสอบครูที่มีตารางสอนในฐาน LAB ถ้าไม่พบตารางสอน ให้ตรวจว่าฐาน LAB มีรายการ `timetables` อยู่จริง ไม่ใช่เติมข้อมูลหรือปรับสิทธิ์โดยคาดเดา
+6. ตรวจตารางสอน, ช่องคาบ, จำนวนรายการที่เคยบันทึก, สถานะรายวัน และปุ่มบันทึกรายคาบต้องถูกปิด
+
+**การคืนค่าด่วน**: หากหน้ารายคาบผิดปกติ ให้อัปโหลดไฟล์สี่รายการจาก Git Commit ก่อนหน้าที่ทราบว่าผ่านการทดสอบ หรือปิด `RD_LEGACY_AUTH_PREVIEW=0` แล้ว Restart LAB. ห้ามแก้ live `rd-connect-fast`.
