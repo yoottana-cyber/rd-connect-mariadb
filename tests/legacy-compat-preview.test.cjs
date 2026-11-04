@@ -406,15 +406,19 @@ test('opt-in period save forwards original 4-status full-room register and retai
  assert.equal(calls.at(-1).credentials,'same-origin');
  assert.deepEqual(JSON.parse(calls.at(-1).body),payload);
 });
-test('period save rejects unsupported teaching note and invalid date before a network write',async()=>{
+test('period save forwards a teaching note, but blocks invalid date and oversized content before network',async()=>{
  const {fetch,calls}=setup('teacher',{periodWriteEnabled:true});
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const basePayload={kind:'period',date:day,classroom_id:1,timetable_id:55,
   entries:[{student_id:11,status:'present'}]};
- const note=await fetch(old+'attendance',{method:'POST',body:JSON.stringify({...basePayload,teaching_note:'Math'})});
- assert.equal(note.status,409);
- assert.equal((await note.json()).error_code,'teaching_note_not_supported_in_lab');
+ const note=await fetch(old+'attendance',{method:'POST',body:JSON.stringify({...basePayload,teaching_note:'เรื่อง การเขียนโปรแกรม'})});
+ assert.equal(note.status,200);
+ assert.equal(calls.at(-1).url,base+'api/legacy-preview/attendance/period');
+ assert.equal(JSON.parse(calls.at(-1).body).teaching_note,'เรื่อง การเขียนโปรแกรม');
  const wrongDate=await fetch(old+'attendance',{method:'POST',body:JSON.stringify({...basePayload,date:'2020-01-01'})});
  assert.equal(wrongDate.status,400);
- assert.equal(calls.length,0);
+ const tooLong=await fetch(old+'attendance',{method:'POST',body:JSON.stringify({...basePayload,teaching_note:'x'.repeat(2001)})});
+ assert.equal(tooLong.status,400);
+ assert.equal((await tooLong.json()).error_code,'invalid_teaching_note');
+ assert.equal(calls.filter(x=>x.method==='POST').length,1);
 });
