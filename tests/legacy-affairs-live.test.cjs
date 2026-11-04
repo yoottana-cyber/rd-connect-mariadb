@@ -114,7 +114,9 @@ test('live student affairs uses actual attendance without fake Push/Cron control
  assert.doesNotMatch(affairsJs,/data-affairs-remind="/);
  assert.doesNotMatch(roomsJs,/<th scope="col">การแจ้งเตือน<\/th>/);
  assert.doesNotMatch(roomsJs,/<td class="rd-att-action-cell">/);
- assert.match(roomsJs,/colspan="7" class="rd-att-empty"/);
+ assert.match(roomsJs,/colspan="8" class="rd-att-empty"/);
+ assert.match(roomsJs,/สถานะรายวัน/);
+ assert.match(roomsJs,/safeCount\(row.absent\)/);
  assert.match(roomsJs,/function attendanceRoomTable/);
  assert.match(fs.readFileSync(path.join(__dirname,'../legacy-original-web/student-affairs.js'),'utf8'),
   /<h3>ตั้งค่าเตือนอัตโนมัติ/,'original source reference remains immutable');
