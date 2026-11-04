@@ -42,7 +42,7 @@ test('original UI score tracking/search/history and admin list use cookie-scoped
 });
 test('historically unsafe score mutations remain unmapped and are not sent to MariaDB',async()=>{
  const {fetch,calls}=browser();
- for(const route of ['affairs/behavior/record/bulk','behavior/records/1/delete','admin/users/3/delete']){
+ for(const route of ['affairs/behavior/record/bulk','behavior/records/1/delete','admin/students/3/delete']){
   const r=await fetch(api+route,{method:'POST',body:'{}'});
   assert.equal(r.status,501);
   const message=await r.json();
