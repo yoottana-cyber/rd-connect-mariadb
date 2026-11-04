@@ -35,6 +35,30 @@ function patchPortalUi(input){
 // Optional scoring menu is an additive UI enhancement. Older RAR versions
 // and partially uploaded LAB releases must keep login/attendance working.
 // Apply all four insertions atomically, or none; never throw HTTP 500.
+
+// Adjustment is an optional LAB UI adaptation. The school may be running a
+// slightly different original RAR copy; never take down all ESM imports when
+// the one-time code injection cannot find the expected source anchors.
+// Crucially, the MariaDB API still REQUIRES a UUID for writes, so a skipped
+// adaptation fails closed rather than creating duplicate adjustment credits.
+function patchAdjustmentUi(source){
+ const js=String(source).replace(/\r\n?/g,'\n');
+ const oldState="rules:[],picked:new Map(),reason:'',ruleId:'',preview:null";
+ const newState="rules:[],picked:new Map(),reason:'',ruleId:'',preview:null,pendingFingerprint:'',pendingRequestId:null";
+ const oldSubmit="    const result=await api('/api/affairs/behavior/adjust/bulk',{method:'POST',\n     body:{student_ids:ids,adjustment_rule_id:ruleId,reason:state.reason},timeoutMs:30000});";
+ const newSubmit="    const fingerprint=JSON.stringify([ids.slice().sort((a,b)=>a-b),ruleId,state.reason]);\n"+
+  "    if(state.pendingFingerprint!==fingerprint||!state.pendingRequestId){state.pendingFingerprint=fingerprint;state.pendingRequestId=crypto.randomUUID()}\n"+
+  "    const result=await api('/api/affairs/behavior/adjust/bulk',{method:'POST',\n"+
+  "     body:{student_ids:ids,adjustment_rule_id:ruleId,reason:state.reason,request_id:state.pendingRequestId},timeoutMs:30000});\n"+
+  "    state.pendingFingerprint='';state.pendingRequestId=null;";
+ if(!js.includes(oldState)||!js.includes(oldSubmit)){
+  return {text:js,enabled:false,reason:'original_ui_variant'};
+ }
+ // Apply BOTH changes or NEITHER, so no unpaired UI edit breaks startup.
+ const text=js.replace(oldState,()=>newState).replace(oldSubmit,()=>newSubmit);
+ return {text,enabled:true,reason:'installed'};
+}
+
 function patchScorePolicyApp(source,available=true){
  const js=String(source).replace(/\r\n?/g,'\n');
  const anchors=[
@@ -139,24 +163,15 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   js="const scoreSchoolDate=value=>{const d=String(value||'').slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(d))return scoreDate(value);return new Intl.DateTimeFormat('th-TH',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}).format(new Date(d+'T00:00:00.000Z'))};\n"+js.replace(old,()=>fixed);
   data=Buffer.from(js);
  }
+ let adjustmentCompatStatus='not_applicable';
  if(compat&&name==='behavior-adjustment.js'){
-  // The original adjustment form lacks a stable retry ID. Keep one UUID per
-  // unchanged selection+rule+reason, retaining it after network failures.
-  let js=data.toString('utf8');
-  const stateOld="rules:[],picked:new Map(),reason:'',ruleId:'',preview:null";
-  const stateNew="rules:[],picked:new Map(),reason:'',ruleId:'',preview:null,pendingFingerprint:'',pendingRequestId:null";
-  if(!js.includes(stateOld))throw Error('legacy_adjustment_state_anchor_changed');
-  js=js.replace(stateOld,()=>stateNew);
-  const callOld="    const result=await api('/api/affairs/behavior/adjust/bulk',{method:'POST',\n     body:{student_ids:ids,adjustment_rule_id:ruleId,reason:state.reason},timeoutMs:30000});";
-  const callNew="    const fingerprint=JSON.stringify([ids.slice().sort((a,b)=>a-b),ruleId,state.reason]);\n"+
-   "    if(state.pendingFingerprint!==fingerprint||!state.pendingRequestId){state.pendingFingerprint=fingerprint;state.pendingRequestId=crypto.randomUUID()}\n"+
-   "    const result=await api('/api/affairs/behavior/adjust/bulk',{method:'POST',\n"+
-   "     body:{student_ids:ids,adjustment_rule_id:ruleId,reason:state.reason,request_id:state.pendingRequestId},timeoutMs:30000});\n"+
-   "    state.pendingFingerprint='';state.pendingRequestId=null;";
-  if(!js.includes(callOld))throw Error('legacy_adjustment_submit_anchor_changed');
-  js=js.replace(callOld,()=>callNew);
-  data=Buffer.from(js);
+  const result=patchAdjustmentUi(data.toString('utf8'));
+  adjustmentCompatStatus=result.reason;
+  if(!result.enabled)
+   console.warn('[RD_CONNECT_LAB] optional adjustment UI adapter skipped: '+result.reason);
+  data=Buffer.from(result.text);
  }
+
  let appPolicyStatus='not_applicable';
  if(compat&&name==='app.js'){
   // Only the LAB-served copy changes. Keep original-web/app.js immutable.
@@ -247,8 +262,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // The exact old login points to the school crest on the school's separate WWW host.
  // Restrict the exception to this read-only LAB preview; do not loosen the main app CSP.
  headers['Content-Security-Policy']=headers['Content-Security-Policy'].replace("img-src 'self' data:","img-src 'self' data: https://www.ratsada.ac.th");
- res.writeHead(200,{...headers,...(name==='portal-ui.js'?{'X-RD-Portal-Compat':portalCompat}:{}),...(name==='app.js'?{'X-RD-App-Policy':appPolicyStatus}:{}),'Content-Type':types[path.extname(file).toLowerCase()],'Cache-Control':'no-store','Content-Length':data.length});
+ res.writeHead(200,{...headers,...(name==='portal-ui.js'?{'X-RD-Portal-Compat':portalCompat}:{}),...(name==='app.js'?{'X-RD-App-Policy':appPolicyStatus}:{}),...(name==='behavior-adjustment.js'?{'X-RD-Adjustment-Compat':adjustmentCompatStatus}:{}),'Content-Type':types[path.extname(file).toLowerCase()],'Cache-Control':'no-store','Content-Length':data.length});
  res.end(req.method==='HEAD'?undefined:data);
  return true;
 }
-module.exports={preview,patchPortalUi,patchScorePolicyApp};
+module.exports={preview,patchPortalUi,patchScorePolicyApp,patchAdjustmentUi};
