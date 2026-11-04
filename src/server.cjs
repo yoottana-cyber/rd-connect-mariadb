@@ -12,6 +12,7 @@ const LegacyAdjust=require('./legacy-adjustment-lab.cjs');
 const LegacyPolicy=require('./legacy-score-policy-lab.cjs');
 const LegacyPortal=require('./legacy-portal-lab.cjs');
 const LegacyAdmin=require('./legacy-admin-lab.cjs');
+const LegacyImport=require('./legacy-unified-import-live.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 const operationMode=env=>env.RD_OPERATION_MODE==='live'?'live':'lab';
@@ -294,6 +295,18 @@ async function api(req,uri,p,res,cfg){
      !writeEnabled(cfg,'period'))throw C.err(403,'lab_period_write_disabled');
   S.staff(u);
   return LegacyPeriodAttendance.write(p,u,await reqBody(req));
+ }
+ // Original Excel/CSV student import now writes to the same persistent MariaDB.
+ // Read/preview: authorized school admins only. Commit: additional write gate.
+ if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'){
+  if(req.method==='GET'&&uri.pathname==='/api/legacy-import/health')
+   return LegacyImport.health(db,u);
+  if(req.method==='POST'&&uri.pathname==='/api/legacy-import/preview')
+   return LegacyImport.preview(db,u,await reqBody(req));
+  if(req.method==='POST'&&uri.pathname==='/api/legacy-import/commit'){
+   if(!writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
+   return LegacyImport.commit(p,u,await reqBody(req));
+  }
  }
  if(uri.pathname==='/api/dashboard'&&req.method==='GET')return S.dashboard(db,u);
  if(uri.pathname==='/api/attendance/overview'&&req.method==='GET')return O.attendanceOverview(db,u,uri.searchParams.get('date'));
