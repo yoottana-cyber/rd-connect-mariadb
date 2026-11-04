@@ -17,14 +17,15 @@ const ADDON='period_teaching_notes';
 async function verify(p){
  const actual=await count(p);
  const optional=actual.tables.includes(ADDON);
- const meritRules=actual.tables.includes('merit_rules');
- const scoreRequests=actual.tables.includes('score_bulk_requests');
- // Both tables are required for durable UUID retry protection. A partial
- // manual phpMyAdmin import must fail startup rather than silently write scores.
- if(meritRules!==scoreRequests)throw Error('score_bulk_partial_install');
- const scoreInstalled=meritRules&&scoreRequests;
- const expected=TABLES.length+(optional?1:0)+(scoreInstalled?2:0);
- const expectedFk=FK+(optional?2:0)+(scoreInstalled?1:0);
+ const scoreNames=['merit_rules','score_bulk_requests','merit_awards'];
+ const foundScore=scoreNames.filter(name=>actual.tables.includes(name));
+ // All three optional tables are required: request uniqueness, rules, and the
+ // immutable merit award dates. A half-imported 003 must STOP startup.
+ if(foundScore.length!==0&&foundScore.length!==scoreNames.length)
+  throw Error('score_bulk_partial_install');
+ const scoreInstalled=foundScore.length===scoreNames.length;
+ const expected=TABLES.length+(optional?1:0)+(scoreInstalled?3:0);
+ const expectedFk=FK+(optional?2:0)+(scoreInstalled?3:0);
  if(actual.tables.length!==expected||TABLES.some(x=>!actual.tables.includes(x))||actual.fks!==expectedFk)
   throw Error('schema_inventory_mismatch');
  const state=await one(p,"SELECT setting_value FROM app_settings WHERE setting_key='schema_sha256'");
@@ -48,6 +49,9 @@ async function verify(p){
   const merit=await rows(p,"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? ORDER BY ORDINAL_POSITION",['merit_rules']);
   if(['id','code','title','points','active'].some(x=>!merit.some(c=>c.COLUMN_NAME===x)))
    throw Error('merit_rules_schema_mismatch');
+  const awards=await rows(p,"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? ORDER BY ORDINAL_POSITION",['merit_awards']);
+  if(['score_entry_id','merit_rule_id','school_date'].some(x=>!awards.some(c=>c.COLUMN_NAME===x)))
+   throw Error('merit_awards_schema_mismatch');
  }
  return {tables:actual.tables.length,fks:actual.fks,checksum_valid:true,
   teaching_notes_installed:optional,score_bulk_installed:scoreInstalled};
