@@ -72,6 +72,14 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   // Only the LAB-served copy changes. Keep original-web/app.js immutable.
   // Period reading is available, but legacy save has not passed behavior/push parity.
   let js=data.toString('utf8');
+  // RAR app.js uses $=querySelector (one element), while the save handler
+  // iterates all inputs. The original typo throws before entering try/finally:
+  // no POST is sent and the Save button stays disabled. Patch served LAB JS
+  // only, using the existing $=querySelectorAll helper.
+  const controlsSource="const controls=$('#room,#day,#periodDay,#slot,#markAll,#teachingNote,[data-student]');";
+  const controlsFixed="const controls=$('#room,#day,#periodDay,#slot,#markAll,#teachingNote,[data-student]');";
+  if(!js.includes(controlsSource))throw Error('legacy_attendance_controls_anchor_changed');
+  js=js.replace(controlsSource,controlsFixed);
   const attach=" $('#saveAttendance')?.addEventListener('click',()=>safeRun(saveAttendance));";
   if(!js.includes(attach))throw Error('legacy_period_save_anchor_changed');
   const periodWriteEnabled=cfg.env.RD_LEGACY_PERIOD_WRITE_LAB==='1';
