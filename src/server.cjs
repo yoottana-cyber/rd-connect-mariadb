@@ -8,6 +8,8 @@ const LegacyPeriod=require('./legacy-period-lab.cjs');
 const LegacyPeriodAttendance=require('./legacy-period-attendance.cjs');
 const LegacyRead=require('./legacy-read-features.cjs');
 const LegacyScore=require('./legacy-score-bulk.cjs');
+const LegacyAdjust=require('./legacy-adjustment-lab.cjs');
+const LegacyPolicy=require('./legacy-score-policy-lab.cjs');
 const LegacyPortal=require('./legacy-portal-lab.cjs');
 const LegacyAdmin=require('./legacy-admin-lab.cjs');
 const ROOT=path.resolve(__dirname,'../public');
@@ -174,6 +176,10 @@ async function api(req,uri,p,res,cfg){
    return LegacyRead.monitoringSummary(db,u);
   if(uri.pathname==='/api/legacy-preview/score/rules')
    return LegacyScore.rules(db,u);
+  if(uri.pathname==='/api/legacy-preview/adjust/rules')
+   return LegacyAdjust.rules(db,u);
+  if(uri.pathname==='/api/legacy-preview/score/policy')
+   return LegacyPolicy.catalog(db,u);
   if(uri.pathname==='/api/legacy-preview/score-history')
    return LegacyRead.scoreHistory(db,u,uri.searchParams.get('student_id'),uri.searchParams.get('offset'));
   if(uri.pathname==='/api/legacy-preview/conduct-rules'){
@@ -202,6 +208,30 @@ async function api(req,uri,p,res,cfg){
   if(uri.pathname==='/api/legacy-preview/score/merit-rules')
    return LegacyScore.createMeritRule(p,u,await reqBody(req));
   return LegacyScore.submit(p,u,await reqBody(req));
+ }
+ // Behavior-adjustment preview uses read-only SQL and never triggers scores.
+ // The commit uses the independently gated, audit-logged LAB path only.
+ if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/adjust/preview'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1')
+   throw C.err(403,'legacy_preview_disabled');
+  return LegacyAdjust.preview(db,u,await reqBody(req));
+ }
+ if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/adjust/bulk'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     cfg.env.RD_LEGACY_ADJUST_WRITE_LAB!=='1')throw C.err(403,'lab_adjust_write_disabled');
+  return LegacyAdjust.submit(p,u,await reqBody(req));
+ }
+ const policyState=uri.pathname.match(/^\/api\/legacy-preview\/score\/policy\/(merit|adjustment)\/([1-9]\d*)\/state$/);
+ if(req.method==='POST'&&policyState){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||(
+   policyState[1]==='merit'?cfg.env.RD_LEGACY_SCORE_WRITE_LAB!=='1':
+    cfg.env.RD_LEGACY_ADJUST_WRITE_LAB!=='1'))throw C.err(403,'lab_policy_write_disabled');
+  return LegacyPolicy.setActive(p,u,policyState[1],policyState[2],await reqBody(req));
+ }
+ if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/adjust/rules'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     cfg.env.RD_LEGACY_ADJUST_WRITE_LAB!=='1')throw C.err(403,'lab_adjust_write_disabled');
+  return LegacyAdjust.createRule(p,u,await reqBody(req));
  }
  // Original administrator forms: explicit opt-in. All writes retain historical
  // records and use existing MariaDB transactions/ownership checks.
