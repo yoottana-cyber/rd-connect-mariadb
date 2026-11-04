@@ -178,8 +178,12 @@ async function api(req,uri,p,res,cfg){
    return LegacyScore.rules(db,u);
   if(uri.pathname==='/api/legacy-preview/adjust/rules')
    return LegacyAdjust.rules(db,u);
-  if(uri.pathname==='/api/legacy-preview/score/policy')
-   return LegacyPolicy.catalog(db,u);
+  if(uri.pathname==='/api/legacy-preview/score/policy'){
+   const result=await LegacyPolicy.catalog(db,u);
+   return {...result,
+    merit_write_enabled:cfg.env.RD_LEGACY_SCORE_WRITE_LAB==='1',
+    adjustment_write_enabled:cfg.env.RD_LEGACY_ADJUST_WRITE_LAB==='1'};
+  }
   if(uri.pathname==='/api/legacy-preview/score-history')
    return LegacyRead.scoreHistory(db,u,uri.searchParams.get('student_id'),uri.searchParams.get('offset'));
   if(uri.pathname==='/api/legacy-preview/conduct-rules'){
