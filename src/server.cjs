@@ -5,6 +5,7 @@ const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.c
 const V=require('./advisor-center.cjs');
 const LegacyPreview=require('./legacy-preview.cjs');
 const LegacyPeriod=require('./legacy-period-lab.cjs');
+const LegacyRead=require('./legacy-read-features.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 function config(env=process.env){
@@ -139,6 +140,19 @@ async function api(req,uri,p,res,cfg){
    throw C.err(400,'invalid_lab_timetable_input');
   const input=C.schedule({...body,teacher_id:u.id});
   return S.scheduleWrite(p,u,input,legacyEdit?C.id(legacyEdit[1]):undefined,false);
+ }
+
+ // Feature coverage for exact original UI. All endpoints below are read-only
+ // and still pass the existing MariaDB cookie/session/CSRF gate above.
+ if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&req.method==='GET'){
+  if(uri.pathname==='/api/legacy-preview/score-monitor')
+   return LegacyRead.monitoringSummary(db,u);
+  if(uri.pathname==='/api/legacy-preview/student-search')
+   return LegacyRead.searchStudents(db,u,uri.searchParams.get('query'));
+  if(uri.pathname==='/api/legacy-preview/admin/users')
+   return LegacyRead.legacyAdminUsers(db,u);
+  if(uri.pathname==='/api/legacy-preview/admin/students')
+   return LegacyRead.legacyAdminRoomStudents(db,u,uri.searchParams.get('classroom_id'));
  }
  if(uri.pathname==='/api/dashboard'&&req.method==='GET')return S.dashboard(db,u);
  if(uri.pathname==='/api/attendance/overview'&&req.method==='GET')return O.attendanceOverview(db,u,uri.searchParams.get('date'));
