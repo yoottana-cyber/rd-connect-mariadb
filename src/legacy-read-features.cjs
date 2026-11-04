@@ -117,6 +117,9 @@ async function scoreHistory(db,u,studentId,start=0){
  return {student_id:Number(sid),
   items:items.slice(0,40).map(x=>({
    ...x,score_type:x.score_type==='merit'?'good':x.score_type,
+   // Conduct scores are stored as positive deductions in MariaDB. Display
+   // individual deductions as negative values; do not alter ledger totals.
+   points:x.score_type==='conduct'&&Number(x.points)>0?-Math.abs(Number(x.points)):Number(x.points)||0,
    warning_no:Number(x.warning_number)||0,
    can_delete:0
   })),has_more:items.length>40,next_offset:items.length>40?skip+40:0,
