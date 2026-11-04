@@ -3,6 +3,7 @@
 // This does NOT make the old Worker/SQLite API compatible with MariaDB.
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'../legacy-original-web');
+const LEGACY_RECOVERY_VERSION='20261104-adjustment-lazy-v1';
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.csv':'text/csv; charset=utf-8','.txt':'text/plain; charset=utf-8','.ico':'image/x-icon','.woff2':'font/woff2','.woff':'font/woff'};
 
 function patchPortalUi(input){
@@ -83,6 +84,35 @@ function patchAdjustmentUi(source){
  return {text,enabled:true,reason:'installed'};
 }
 
+
+function patchAdjustmentLoaderApp(source){
+ // A static ES import is part of the browser's startup dependency graph.
+ // It must not block Login/Daily/Period when the optional adjustment module
+ // fails with 500 or was not uploaded. Load only after opening its menu.
+ const js=String(source).replace(/\r\n?/g,'\n');
+ const importAnchor="import {createBehaviorAdjustment} from './behavior-adjustment.js';";
+ const instanceAnchor="const behaviorAdjustment=createBehaviorAdjustment({api,mount,safeRun,toast,rooms:()=>state.rooms,\n getRoomId:()=>state.roomId,setRoomId:id=>{state.roomId=id},getTab:()=>state.tab,escapeHtml:esc,scorePopup});";
+ if(!js.includes(importAnchor)||!js.includes(instanceAnchor))
+  return {text:js,enabled:false,reason:'original_ui_variant'};
+ const safeInstance=[
+  'let adjustmentInstance=null;',
+  'const behaviorAdjustment={async load(){',
+  ' try{',
+  "  if(!adjustmentInstance){const module=await import('./behavior-adjustment.js');",
+  '   adjustmentInstance=module.createBehaviorAdjustment({api,mount,safeRun,toast,rooms:()=>state.rooms,',
+  '    getRoomId:()=>state.roomId,setRoomId:id=>{state.roomId=id},getTab:()=>state.tab,escapeHtml:esc,scorePopup});}',
+  '  return await adjustmentInstance.load();',
+  ' }catch(error){',
+  "  console.error('[RD_CONNECT_LAB] adjustment module lazy load failed',error);",
+  "  mount('<section class=\"card stack\"><h2>ยังไม่สามารถเปิดเมนูปรับพฤติกรรม (LAB)</h2><p>โมดูลปรับพฤติกรรมโหลดไม่สำเร็จ แต่เมนูเช็กชื่อและระบบอื่นยังใช้งานได้</p></section>');",
+  "  toast('ยังไม่สามารถเปิดเมนูปรับพฤติกรรมได้ กรุณาตรวจสอบไฟล์บนเซิร์ฟเวอร์',true);",
+  ' }',
+  '}};'
+ ].join('\n');
+ return {text:js.replace(importAnchor,'').replace(instanceAnchor,()=>safeInstance),
+  enabled:true,reason:'lazy'};
+}
+
 function patchScorePolicyApp(source,available=true){
  const js=String(source).replace(/\r\n?/g,'\n');
  const anchors=[
@@ -127,6 +157,23 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  if(pathname==='/original-ui'||pathname==='/original-ui/'||name==='')name='index.html';
  if(!/^[a-zA-Z0-9_./-]+$/.test(name)||name.split('/').some(s=>s===''||s==='.'||s==='..'||s.startsWith('.')))return answer(res,404,{ok:false,error:'not_found'});
  const compat=cfg.env.RD_LEGACY_AUTH_PREVIEW==='1';
+ if(name==='compat-status.json'){
+  // Public LAB-only operational probe: no credentials, environment values,
+  // student data, database information or paths are disclosed.
+  let source='missing',adapter='unknown';
+  try{
+   const raw=fs.readFileSync(path.resolve(root,'behavior-adjustment.js'),'utf8');
+   source='present';
+   adapter=patchAdjustmentUi(raw).reason;
+  }catch{adapter='unavailable'}
+  const data=Buffer.from(JSON.stringify({ok:true,version:LEGACY_RECOVERY_VERSION,
+   adjustment_source:source,adjustment_adapter:adapter,
+   adjustment_app_dependency:'lazy'}));
+  res.writeHead(200,{...baseHeaders(),'Content-Type':'application/json; charset=utf-8',
+   'X-RD-Legacy-Recovery':LEGACY_RECOVERY_VERSION,
+   'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
  if(name==='score-policy-lab.js'){
   if(!compat)return answer(res,404,{ok:false,error:'not_found'});
   const policyFile=path.resolve(__dirname,'legacy-score-policy-ui.js');
@@ -178,11 +225,17 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(result.text);
  }
 
+ let appAdjustmentLoaderStatus='not_applicable';
  let appPolicyStatus='not_applicable';
  if(compat&&name==='app.js'){
   // Only the LAB-served copy changes. Keep original-web/app.js immutable.
   // Period reading is available, but legacy save has not passed behavior/push parity.
   let js=data.toString('utf8');
+  const adjustmentLoader=patchAdjustmentLoaderApp(js);
+  js=adjustmentLoader.text;
+  appAdjustmentLoaderStatus=adjustmentLoader.reason;
+  if(!adjustmentLoader.enabled)
+   console.warn('[RD_CONNECT_LAB] adjustment lazy loader skipped: '+adjustmentLoader.reason);
   const policy=patchScorePolicyApp(js,fs.existsSync(path.resolve(__dirname,'legacy-score-policy-ui.js')));
   js=policy.text;
   appPolicyStatus=policy.reason;
@@ -268,8 +321,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // The exact old login points to the school crest on the school's separate WWW host.
  // Restrict the exception to this read-only LAB preview; do not loosen the main app CSP.
  headers['Content-Security-Policy']=headers['Content-Security-Policy'].replace("img-src 'self' data:","img-src 'self' data: https://www.ratsada.ac.th");
- res.writeHead(200,{...headers,...(name==='portal-ui.js'?{'X-RD-Portal-Compat':portalCompat}:{}),...(name==='app.js'?{'X-RD-App-Policy':appPolicyStatus}:{}),...(name==='behavior-adjustment.js'?{'X-RD-Adjustment-Compat':adjustmentCompatStatus}:{}),...(['score-recording.js','score-history.js'].includes(name)?{'X-RD-Score-Compat':scoreCompatStatus}:{}),'Content-Type':types[path.extname(file).toLowerCase()],'Cache-Control':'no-store','Content-Length':data.length});
+ res.writeHead(200,{...headers,...(name==='portal-ui.js'?{'X-RD-Portal-Compat':portalCompat}:{}),...(name==='app.js'?{'X-RD-App-Policy':appPolicyStatus}:{}),...(name==='app.js'?{'X-RD-Adjustment-Loader':appAdjustmentLoaderStatus}:{}),...(name==='behavior-adjustment.js'?{'X-RD-Adjustment-Compat':adjustmentCompatStatus}:{}),...(['score-recording.js','score-history.js'].includes(name)?{'X-RD-Score-Compat':scoreCompatStatus}:{}),'X-RD-Legacy-Recovery':LEGACY_RECOVERY_VERSION,'Content-Type':types[path.extname(file).toLowerCase()],'Cache-Control':'no-store','Content-Length':data.length});
  res.end(req.method==='HEAD'?undefined:data);
  return true;
 }
-module.exports={preview,patchPortalUi,patchScorePolicyApp,patchAdjustmentUi,patchScoreRecordingUi,patchScoreHistoryUi};
+module.exports={preview,patchPortalUi,patchScorePolicyApp,patchAdjustmentUi,patchAdjustmentLoaderApp,patchScoreRecordingUi,patchScoreHistoryUi,LEGACY_RECOVERY_VERSION};
