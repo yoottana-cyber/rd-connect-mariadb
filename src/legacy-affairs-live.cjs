@@ -36,10 +36,14 @@ function advisorMap(items){
 async function attendance(db,u,day){
  affairs(u);
  const overview=await O.attendanceOverview(db,u,day||C.bkkNow().day);
- const assigned=advisorMap(await advisors(db));
+ const [assignedRows,roomRows]=await Promise.all([
+  advisors(db),rows(db,'SELECT id,grade FROM classrooms WHERE active=1')
+ ]);
+ const assigned=advisorMap(assignedRows);
+ const grades=new Map(roomRows.map(x=>[String(x.id),Number(x.grade)]));
  const data=overview.items.map(row=>{
   const a=assigned.get(String(row.id))||[];
-  return {id:row.id,label:row.label,grade:Number(row.grade||0),
+  return {id:row.id,label:row.label,grade:grades.get(String(row.id))||0,
    students:row.total,checked:row.checked,
    present:row.present,absent:row.absent,leave:row.leave,late:row.late,
    advisor_user_id:a[0]?.teacher_id||null,
