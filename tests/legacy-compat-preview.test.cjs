@@ -4,7 +4,7 @@ const source=fs.readFileSync(path.resolve(__dirname,'../src/legacy-compat-previe
 const {preview}=require('../src/legacy-preview.cjs');
 const base='/web/rd-connect-rebuild-lab/';
 const old=base+'original-ui/api/';
-function setup(role='teacher',options={}){
+function setup(role='teacher',labOptions={}){
  const calls=[],csrf='c'.repeat(64);
  const raw=async(url,options={})=>{
   calls.push({url:String(url),method:options.method||'GET',headers:new Headers(options.headers||{}),body:options.body,credentials:options.credentials});
@@ -18,12 +18,12 @@ function setup(role='teacher',options={}){
   else if(route==='students?classroom_id=1')result={items:[{id:11,full_name:'LAB A',student_no:'1',roll_no:1,classroom_id:1},{id:12,full_name:'LAB B',student_no:'2',roll_no:2,classroom_id:1}]};
   else if(route.startsWith('attendance/daily?classroom_id=1&date='))result={items:[{student_id:11,status:'present'},{student_id:12,status:null}]};
   else if(route==='legacy-preview/attendance/daily'){
-   const status=options.writeEnabled?200:403;
-   return new Response(JSON.stringify(options.writeEnabled?{ok:true,saved:2,lab_only:true}:{ok:false,error:'lab_daily_write_disabled'}),{status,headers:{'Content-Type':'application/json'}});
+   const status=labOptions.writeEnabled?200:403;
+   return new Response(JSON.stringify(labOptions.writeEnabled?{ok:true,saved:2,lab_only:true}:{ok:false,error:'lab_daily_write_disabled'}),{status,headers:{'Content-Type':'application/json'}});
   }
   return new Response(JSON.stringify(result),{status:200,headers:{'Content-Type':'application/json'}});
  };
- const win={fetch:raw,confirm:()=>options.confirm!==false},doc={currentScript:{src:'https://ratsada.ac.th'+base+'original-ui/compat-preview.js'}};
+ const win={fetch:raw,confirm:()=>labOptions.confirm!==false},doc={currentScript:{src:'https://ratsada.ac.th'+base+'original-ui/compat-preview.js'}};
  const ctx={window:win,document:doc,location:{href:'https://ratsada.ac.th'+base+'original-ui/',origin:'https://ratsada.ac.th'},URL,Headers,Response,console};
  vm.runInNewContext(source,ctx,{filename:'legacy-compat-preview.js'});
  return {fetch:win.fetch,calls,csrf};
