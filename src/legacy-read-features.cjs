@@ -1,6 +1,7 @@
 'use strict';
 // Authenticated read-only adapters for exact original RD CONNECT UI on MariaDB.
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs'),O=require('./operations.cjs');
+const LegacyScore=require('./legacy-score-bulk.cjs');
 const staff=u=>{S.staff(u);return u};
 function validSearch(v){
  const query=String(v||'').trim();
@@ -61,26 +62,51 @@ function offset(v){
 async function scoreHistory(db,u,studentId,start=0){
  staff(u);
  const sid=C.id(studentId),skip=offset(start);
- // Only fields already shown in the staff score monitor. Verify an active
- // student row exists before returning a score ledger.
  const student=await D.one(db,'SELECT id FROM students WHERE id=? AND active=1',[sid]);
  if(!student)throw C.err(404,'student_not_found');
- const query="SELECT x.id,x.score_type,x.points,x.reason,x.created_at,x.actor_id,"+
-  "b.warning_number,b.source,c.category AS affairs_category,c.title AS action_name "+
-  "FROM score_entries x LEFT JOIN behavior_incidents b ON b.id=x.incident_id "+
-  "LEFT JOIN conduct_rules c ON c.id=b.rule_id "+
-  "WHERE x.student_id=? AND x.is_void=0 ORDER BY x.created_at DESC,x.id DESC LIMIT 41 OFFSET ?";
- const [rows,summary]=await Promise.all([
-  D.rows(db,query,[sid,skip]),
+ // Optional merit_awards is guarded by the complete 003 migration. For old
+ // databases, never refer to a table that does not exist.
+ const merit=await LegacyScore.extensionReady(db);
+ const meritJoin=merit?
+  'LEFT JOIN merit_awards m ON m.score_entry_id=x.id LEFT JOIN merit_rules mr ON mr.id=m.merit_rule_id':
+  '';
+ const eventDate=merit?'COALESCE(m.school_date,b.school_date,DATE(x.created_at))':
+  'COALESCE(b.school_date,DATE(x.created_at))';
+ const action=merit?'COALESCE(mr.title,c.title)':'c.title';
+ // Warning-only incidents (0 point) have NO score_entry row. Include them
+ // exactly once alongside score rows so teachers see warnings 1/2, not just
+ // deductions. They remain read-only in this compatibility UI.
+ const historySql=
+  'SELECT h.* FROM ('+
+  'SELECT CAST(x.id AS CHAR) AS id,x.score_type,x.points,x.reason,x.created_at,x.actor_id,'+
+  'b.warning_number,b.source,c.category AS affairs_category,'+action+' AS action_name,'+
+  'a.display_name AS teacher_name,'+eventDate+' AS record_date,0 AS warning_only '+
+  'FROM score_entries x '+
+  'LEFT JOIN behavior_incidents b ON b.id=x.incident_id '+
+  'LEFT JOIN conduct_rules c ON c.id=b.rule_id '+
+  'LEFT JOIN accounts a ON a.id=x.actor_id '+meritJoin+' '+
+  'WHERE x.student_id=? AND x.is_void=0 '+
+  'UNION ALL '+
+  "SELECT CONCAT('warning-',b.id) AS id,'conduct' AS score_type,0 AS points,"+
+  'b.reason,b.created_at,b.recorded_by AS actor_id,b.warning_number,b.source,'+
+  'c.category AS affairs_category,c.title AS action_name,a.display_name AS teacher_name,'+
+  'b.school_date AS record_date,1 AS warning_only '+
+  'FROM behavior_incidents b '+
+  'LEFT JOIN conduct_rules c ON c.id=b.rule_id '+
+  'LEFT JOIN accounts a ON a.id=b.recorded_by '+
+  'WHERE b.student_id=? AND b.points_applied=0 AND b.is_void=0'+
+  ') h ORDER BY h.created_at DESC,h.id DESC LIMIT 41 OFFSET ?';
+ const [items,summary]=await Promise.all([
+  D.rows(db,historySql,[sid,sid,skip]),
   D.rows(db,"SELECT score_type,SUM(points) AS points FROM score_entries WHERE student_id=? AND is_void=0 GROUP BY score_type",[sid])
  ]);
  const totals=Object.fromEntries(summary.map(r=>[r.score_type,Number(r.points)||0]));
  return {student_id:Number(sid),
-  items:rows.slice(0,40).map(x=>({
+  items:items.slice(0,40).map(x=>({
    ...x,score_type:x.score_type==='merit'?'good':x.score_type,
    warning_no:Number(x.warning_number)||0,
    can_delete:0
-  })),has_more:rows.length>40,next_offset:rows.length>40?skip+40:0,
+  })),has_more:items.length>40,next_offset:items.length>40?skip+40:0,
   good_total:totals.merit||0,behavior_deducted:totals.conduct||0,
   behavior_adjusted:totals.adjustment||0,
   behavior_remaining:Math.max(0,(totals.conduct||0)-(totals.adjustment||0)),
