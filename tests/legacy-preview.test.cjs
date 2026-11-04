@@ -42,3 +42,10 @@ test('LAB preview serves original login shell and local stylesheet without DB',{
  assert.match(css.headers['Content-Type'],/text\/css/);
  assert.equal(response('/original-ui/.htaccess').status,404);
 });
+
+test('legacy preview canonical URL keeps relative scripts within preview mount',()=>{
+ const out={};const res={writeHead(n,h){out.status=n;out.headers=h},end(){}};
+ preview({method:'GET'},res,{pathname:'/original-ui'},{env:{RD_LEGACY_UI_PREVIEW:'1'},mount:'/web/rd-connect-rebuild-lab'},()=>({'Content-Security-Policy':"default-src 'self'"}),()=>{throw Error('unexpected JSON')});
+ assert.equal(out.status,308);
+ assert.equal(out.headers.Location,'/web/rd-connect-rebuild-lab/original-ui/');
+});
