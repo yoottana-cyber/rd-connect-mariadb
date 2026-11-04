@@ -27,7 +27,7 @@ function loginView(){
   const types=[['staff','บุคลากร'],['student','นักเรียน'],['guardian','ผู้ปกครอง']];
   const caption={staff:'ผู้บริหาร ครู และฝ่ายกิจการนักเรียน',student:'สำหรับบัญชีนักเรียนที่โรงเรียนจัดให้',guardian:'สำหรับบัญชีผู้ปกครองที่โรงเรียนจัดให้'};
   app.innerHTML=`<div class="login-wrap"><div class="login-card">
-    <div class="login-brand"><img src="./brand.png" alt="ตรา RD CONNECT"><div class="school-name">ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน</div><h1>RD CONNECT</h1><p>เชื่อมทุกความห่วงใย ดูแลทุกก้าวของนักเรียน</p><p>โรงเรียนรัษฎา</p></div>
+    <div class="login-brand"><img src="./rd-connect.svg" alt="ตรา RD CONNECT"><div class="school-name">ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน</div><h1>RD CONNECT</h1><p>เชื่อมทุกความห่วงใย ดูแลทุกก้าวของนักเรียน</p><p>โรงเรียนรัษฎา</p></div>
     <div class="login-panel"><h2>เข้าสู่ระบบ</h2><p class="login-desc">เลือกประเภทบัญชีของคุณ</p>
       <div class="login-roles" role="group" aria-label="ประเภทบัญชี">${types.map(([key,text])=>`<button type="button" class="login-role ${selected===key?'active':''}" data-action="login-role:${key}" aria-pressed="${selected===key}">${text}</button>`).join('')}</div>
       <form data-form="login" class="form-grid">${field('ชื่อผู้ใช้',input('username','กรอกชื่อผู้ใช้'))}${field('รหัสผ่าน',input('password','กรอกรหัสผ่าน','password'))}<label class="check-row full"><input type="checkbox" name="remember" checked> จดจำการเข้าสู่ระบบ 30 วันบนอุปกรณ์นี้</label><button type="submit" class="btn full">เข้าสู่ระบบ RD CONNECT</button></form>
@@ -48,13 +48,13 @@ function shell(body){
  const moreActive=!pinned.some(x=>x[0]===state.page);
  const themeDark=document.documentElement.dataset.theme==='dark';
  app.innerHTML=`<div class="shell ${ui.sidebarCollapsed?'sidebar-collapsed':''}">
-  <aside class="sidebar"><div class="side-brand"><img src="./brand.png" alt="RD CONNECT"><div><strong>RD CONNECT</strong><small>โรงเรียนรัษฎา</small></div></div>
+  <aside class="sidebar"><div class="side-brand"><img src="./rd-connect.svg" alt="RD CONNECT"><div><strong>RD CONNECT</strong><small>โรงเรียนรัษฎา</small></div></div>
   <p class="side-info">ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน</p>
   <div class="sidebar-search"><span aria-hidden="true">⌕</span><input type="search" data-nav-search aria-label="ค้นหาเมนู" placeholder="ค้นหาเมนู..."></div>
   <nav class="nav" aria-label="เมนูระบบ">${groups.map(([name,items])=>`<div class="nav-group"><div class="nav-group-label">${name}</div>${items.map(x=>navButton(x,'sidebar')).join('')}</div>`).join('')}</nav>
   <div class="side-user"><div class="avatar" aria-hidden="true">${E(String(u.display_name||'R').slice(0,1))}</div><div><strong>${E(u.display_name)}</strong><small>${H(roles[u.role]||u.role)}</small></div></div>
   <button type="button" class="sidebar-collapse" data-action="sidebar-collapse" title="ย่อ/ขยายเมนู" aria-label="ย่อหรือขยายเมนู">☰</button></aside>
-  <div class="main"><header class="topbar"><div class="topbar-left"><img class="topbar-logo" src="./brand.png" alt="RD CONNECT"><div><h1>RD CONNECT</h1><p>โรงเรียนรัษฎา • ระบบดูแลช่วยเหลือนักเรียน</p></div></div>
+  <div class="main"><header class="topbar"><div class="topbar-left"><img class="topbar-logo" src="./rd-connect.svg" alt="RD CONNECT"><div><h1>RD CONNECT</h1><p>โรงเรียนรัษฎา • ระบบดูแลช่วยเหลือนักเรียน</p></div></div>
   <div class="topbar-actions"><button type="button" class="icon-btn" data-action="theme-toggle" title="สลับโหมดสี" aria-label="สลับโหมดสี">${themeDark?'☀':'☾'}</button>
   <div class="user-chip"><div class="avatar">${E(String(u.display_name||'R').slice(0,1))}</div><div><strong>${E(u.display_name)}</strong><small>${H(roles[u.role]||u.role)}</small></div></div>
   <button type="button" class="btn small ghost" data-action="password">เปลี่ยนรหัสผ่าน</button><button type="button" class="btn small danger" data-action="logout">ออกจากระบบ</button><button type="button" class="icon-btn mobile-header-menu" data-action="mobile-more" aria-label="เปิดเมนูเพิ่มเติม">☰</button></div></header>
