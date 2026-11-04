@@ -26,7 +26,7 @@ test('original UI score tracking/search/history and admin list use cookie-scoped
   ['affairs/behavior/monitor/summary','legacy-preview/score-monitor'],
   ['affairs/behavior/monitor/history?student_id=7&offset=0','legacy-preview/score-history?student_id=7&offset=0'],
   ['affairs/behavior/students?query=%E0%B8%AA%E0%B8%A1','legacy-preview/student-search?query=%E0%B8%AA%E0%B8%A1'],
-  ['affairs/behavior/rules','legacy-preview/conduct-rules'],
+  ['affairs/behavior/rules','legacy-preview/score/rules'],
   ['admin/users','legacy-preview/admin/users'],
   ['admin/students?classroom_id=1','legacy-preview/admin/students?classroom_id=1'],
   ['admin/student-search?q=LAB','legacy-preview/student-search?query=LAB'],
@@ -42,7 +42,7 @@ test('original UI score tracking/search/history and admin list use cookie-scoped
 });
 test('historically unsafe score mutations remain unmapped and are not sent to MariaDB',async()=>{
  const {fetch,calls}=browser();
- for(const route of ['affairs/behavior/record/bulk','behavior/records/1/delete','admin/students/3/delete']){
+ for(const route of ['affairs/behavior/adjust/bulk','behavior/records/1/delete','admin/students/3/delete']){
   const r=await fetch(api+route,{method:'POST',body:'{}'});
   assert.equal(r.status,501);
   const message=await r.json();
