@@ -72,7 +72,7 @@ test('admin student view includes suspended records and never performs mutations
   assert.match(sql,/WHERE classroom_id=\?/);
   assert.doesNotMatch(sql,/AND active=1/);
   assert.deepEqual(args,['1']);
-  await assert.rejects(()=>F.legacyAdminRoomStudents({},teacher,1),{code:'admin_required'});
+  await assert.rejects(()=>F.legacyAdminRoomStudents({},teacher,1),{code:'forbidden'});
  }finally{D.rows=original}
 });
 test('admin user account projection is non-secret, protected by admin role',async()=>{
@@ -84,6 +84,6 @@ test('admin user account projection is non-secret, protected by admin role',asyn
   assert.equal(result.items[1].role,'staff');
   assert.equal(result.items[1].student_affairs,1);
   assert.equal(result.items[0].password_hash,undefined);
-  await assert.rejects(()=>F.legacyAdminUsers({},teacher),{code:'admin_required'});
+  await assert.rejects(()=>F.legacyAdminUsers({},teacher),{code:'forbidden'});
  }finally{D.rows=original}
 });
