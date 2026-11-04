@@ -158,7 +158,7 @@
      return problem('invalid_lab_period_attendance',400);
     if(Object.hasOwn(body,'teaching_note')&&
        (typeof body.teaching_note!=='string'||body.teaching_note.length>2000||
-        body.teaching_note.includes('\\0')))
+        body.teaching_note.includes('\0')))
      return problem('invalid_teaching_note',400);
     if(!csrf){
      const check=await upstream('me');
