@@ -53,7 +53,7 @@ test('admin module rejects teacher, self-change, admin target, extra fields and 
 test('server keeps every legacy admin write disabled by default, behind authenticated CSRF',()=>{
  const fs=require('node:fs'),path=require('node:path');
  const source=fs.readFileSync(path.resolve(__dirname,'../src/server.cjs'),'utf8');
- const route=source.indexOf("if(req.method==='POST'&&(uri.pathname==='/api/legacy-preview/admin/users'");
+ const route=source.indexOf("if(req.method==='POST'&&(uri.pathname==='/api/legacy-preview/admin/students'");
  const auth=source.indexOf("const u=await activeAccount(db,req)");
  assert.ok(route>auth);
  assert.match(source.slice(route,route+900),/!writeEnabled\(cfg,'admin'\)/);
