@@ -113,6 +113,42 @@
    }
    return r;
   }
+  if(method==='GET'&&route==='my-timetable'){
+   const r=await upstream('timetable');
+   if(!r.ok)return r;
+   const d=await r.json();
+   return make(200,{items:(d.items||[]).map(x=>({
+    ...x,period:Number(x.period_start),end_period:Number(x.period_end),
+    active:1,approval_status:'approved'
+   }))});
+  }
+  if(method==='GET'&&route==='my-timetable/week-status'){
+   return upstream('legacy-preview/period-week-status'+url.search);
+  }
+  if(method==='GET'&&route==='school/period-clock'){
+   const r=await upstream('legacy-preview/period-clock');
+   if(!r.ok)return r;
+   const data=await r.json();
+   if(data.lab_clock_defaults_used){
+    const banner=document.querySelector?.('.rd-compat-banner');
+    if(banner&&!banner.dataset.clockWarned){
+     banner.dataset.clockWarned='1';
+     banner.textContent+=' • เวลาคาบใช้ค่าเริ่มต้น โปรดตั้งค่าก่อนใช้งาน';
+    }
+   }
+   return make(200,data);
+  }
+  if(method==='GET'&&route==='timetable'){
+   const selected=url.searchParams.get('date')||'';
+   if(selected!==todayBkk())return problem('historical_roster_not_supported_in_lab',409);
+   const day=(new Date(selected+'T00:00:00.000Z').getUTCDay()+6)%7+1;
+   const r=await upstream('timetable');
+   if(!r.ok)return r;
+   const d=await r.json();
+   return make(200,{items:(d.items||[]).filter(x=>Number(x.day_of_week)===day).map(x=>({
+    ...x,period:Number(x.period_start),end_period:Number(x.period_end)
+   }))});
+  }
   if(method==='GET'&&route==='classrooms'){
    const r=await upstream('classrooms');
    if(!r.ok||!staffId)return r;
@@ -138,11 +174,26 @@
    return make(200,{items:d.items||[]});
   }
   if(method==='GET'&&route==='attendance'){
-   if(url.searchParams.get('kind')!=='daily')return problem('period_attendance_not_yet_mapped');
+   const kind=url.searchParams.get('kind');
+   if(!['daily','period'].includes(kind))return problem('period_attendance_not_yet_mapped');
    const date=url.searchParams.get('date')||'';
    if(date!==todayBkk())return problem('historical_roster_not_supported_in_lab',409);
    const classroomId=url.searchParams.get('classroom_id')||'';
    if(!/^[1-9]\d{0,9}$/.test(classroomId))return problem('invalid_classroom_id',400);
+   if(kind==='period'){
+    const slot=url.searchParams.get('timetable_id')||'';
+    if(!/^[1-9]\d{0,9}$/.test(slot))return problem('invalid_timetable_id',400);
+    const r=await upstream('attendance/period?timetable_id='+encodeURIComponent(slot)+'&date='+encodeURIComponent(date));
+    if(!r.ok)return r;
+    const d=await r.json();
+    const statuses=new Set(['present','absent','leave']);
+    const daily=new Set(['present','absent','leave','late']);
+    return make(200,{items:(d.items||[]).filter(x=>statuses.has(x.status)).map(x=>({
+     student_id:x.student_id,status:x.status
+    })),daily_items:(d.items||[]).filter(x=>daily.has(x.daily_status)).map(x=>({
+     student_id:x.student_id,status:x.daily_status
+    })),teaching_note:''});
+   }
    const r=await upstream('attendance/daily?classroom_id='+encodeURIComponent(classroomId)+'&date='+encodeURIComponent(date));
    if(!r.ok)return r;
    const d=await r.json();
