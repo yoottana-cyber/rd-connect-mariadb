@@ -179,6 +179,8 @@ async function api(req,uri,p,res,cfg){
    return LegacyRead.searchStudents(db,u,uri.searchParams.get('query'));
   if(uri.pathname==='/api/legacy-preview/admin/users')
    return LegacyRead.legacyAdminUsers(db,u);
+  if(uri.pathname==='/api/legacy-preview/admin/rooms')
+   return O.advisorOverview(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/students')
    return LegacyRead.legacyAdminRoomStudents(db,u,uri.searchParams.get('classroom_id'));
  }
