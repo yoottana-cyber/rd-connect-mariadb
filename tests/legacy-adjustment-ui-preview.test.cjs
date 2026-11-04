@@ -55,3 +55,31 @@ test('policy editor javascript served on original UI route parses and exports a 
  // Inactive tab makes DOM unnecessary while still proving the route.
  return o.load().then(()=>assert.deepEqual(calls,['/api/affairs/behavior/policy']));
 });
+
+test('policy page displays read-only disabled controls until authorized LAB flags are enabled',async()=>{
+ const source=served('score-policy-lab.js');
+ const vm=require('node:vm');
+ const context={document:{querySelector:()=>null,querySelectorAll:()=>[]},window:{confirm:()=>true}};
+ const factory=vm.runInNewContext(source.replace('export function createLabScorePolicy','function createLabScorePolicy')+
+  '\ncreateLabScorePolicy',context);
+ const base={
+  merit:[{id:1,code:'G',title:'ความดี',points:5,active:1}],
+  adjustment:[{id:2,code:'A',title:'ปรับพฤติกรรม',points:5,active:1}],
+  conduct:[],merit_available:true,adjustment_available:true
+ };
+ async function display(merit,adjustment){
+  let markup='';
+  const component=factory({api:async()=>({...base,merit_write_enabled:merit,adjustment_write_enabled:adjustment}),
+   mount:x=>{markup=x},safeRun:async x=>x(),toast:()=>{},getTab:()=> 'scorePolicyLab'});
+  await component.load();return markup;
+ }
+ const off=await display(false,false);
+ assert.match(off,/โหมดอ่านอย่างเดียว/);
+ assert.doesNotMatch(off,/data-policy-create='merit'/);
+ assert.doesNotMatch(off,/data-policy-create='adjustment'/);
+ assert.match(off,/disabled>ระงับเกณฑ์/);
+ const on=await display(true,true);
+ assert.match(on,/data-policy-create='merit'/);
+ assert.match(on,/data-policy-create='adjustment'/);
+ assert.doesNotMatch(on,/โหมดอ่านอย่างเดียว/);
+});
