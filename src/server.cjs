@@ -4,6 +4,7 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs'),A=require('./admin.cjs'),O=require('./operations.cjs');
 const V=require('./advisor-center.cjs');
 const LegacyPreview=require('./legacy-preview.cjs');
+const LegacyPeriod=require('./legacy-period-lab.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 function config(env=process.env){
@@ -90,6 +91,12 @@ async function api(req,uri,p,res,cfg){
   });
   return {ok:true,saved:result.count,lab_only:true};
  }
+ if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
+     uri.pathname==='/api/legacy-preview/period-week-status'&&req.method==='GET')
+  return LegacyPeriod.weekStatus(db,u,uri.searchParams.get('start'));
+ if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
+     uri.pathname==='/api/legacy-preview/period-clock'&&req.method==='GET')
+  return LegacyPeriod.clock(db,u);
  if(uri.pathname==='/api/dashboard'&&req.method==='GET')return S.dashboard(db,u);
  if(uri.pathname==='/api/attendance/overview'&&req.method==='GET')return O.attendanceOverview(db,u,uri.searchParams.get('date'));
  if(uri.pathname==='/api/advisor/period-cases'&&req.method==='GET')return V.periodCases(db,u,Object.fromEntries(uri.searchParams));
