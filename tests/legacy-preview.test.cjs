@@ -26,3 +26,19 @@ test('original UI manifest verifies every asset when imported',{skip:!fs.existsS
   assert.equal(sourceMatches(fs.readFileSync(name),m[1]),true,m[2]);
  }
 });
+
+test('LAB preview serves original login shell and local stylesheet without DB',{skip:!fs.existsSync(path.join(root,'index.html'))},()=>{
+ const baseHeaders=()=>({'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; script-src 'self'; object-src 'none'"});
+ const response=(pathname)=>{
+  const result={};const res={writeHead(status,headers){result.status=status;result.headers=headers},end(data){result.content=data}};
+  const answer=(_res,status,obj)=>{result.status=status;result.obj=obj};
+  preview({method:'GET'},res,{pathname},{env:{RD_LEGACY_UI_PREVIEW:'1'}},baseHeaders,answer);
+  return result;
+ };
+ const page=response('/original-ui/'),css=response('/original-ui/app.css');
+ assert.equal(page.status,200);assert.equal(css.status,200);
+ assert.match(page.content.toString('utf8'),/<script type="module" src="\.\/app\.js"><\/script>/);
+ assert.match(page.headers['Content-Security-Policy'],/img-src 'self' data: https:\/\/www\.ratsada\.ac\.th/);
+ assert.match(css.headers['Content-Type'],/text\/css/);
+ assert.equal(response('/original-ui/.htaccess').status,404);
+});
