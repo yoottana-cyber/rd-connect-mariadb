@@ -8,6 +8,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1')return answer(res,404,{ok:false,error:'not_found'});
  if(req.method!=='GET'&&req.method!=='HEAD')return answer(res,405,{ok:false,error:'method_not_allowed'});
  const pathname=uri.pathname;
+ // A trailing slash is needed so original relative CSS and ES module URLs stay under the preview route.
+ if(pathname==='/original-ui'){res.writeHead(308,{...baseHeaders(),Location:(cfg.mount==='/'?'':cfg.mount)+'/original-ui/','Cache-Control':'no-store'});res.end();return true}
  if(pathname!=='/original-ui'&&pathname!=='/original-ui/'&&!pathname.startsWith('/original-ui/'))return false;
  let name=pathname.slice('/original-ui/'.length);
  if(pathname==='/original-ui'||pathname==='/original-ui/'||name==='')name='index.html';
