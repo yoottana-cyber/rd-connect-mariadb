@@ -50,9 +50,8 @@ async function legacyAdminUsers(db,u){
 async function legacyAdminRoomStudents(db,u,room){
  S.admin(u);
  const id=C.id(room);
- const result=await O.roster(db,u,{classroom_id:id,page:1,page_size:200});
- // Active-only: never imply archived students have been deleted.
- return {...result,items:result.items.map(x=>({...x,active:1})),active_only:true,read_only:true};
+ const list=await D.rows(db,'SELECT id,student_no,full_name,classroom_id,roll_no,active FROM students WHERE classroom_id=? ORDER BY roll_no,student_no,id LIMIT 200',[id]);
+ return {items:list.map(x=>({...x,active:Number(x.active)})),read_only:true};
 }
 function offset(v){
  const n=v==null||v===''?0:Number(v);
