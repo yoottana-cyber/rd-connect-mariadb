@@ -147,6 +147,12 @@ async function api(req,uri,p,res,cfg){
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&req.method==='GET'){
   if(uri.pathname==='/api/legacy-preview/score-monitor')
    return LegacyRead.monitoringSummary(db,u);
+  if(uri.pathname==='/api/legacy-preview/score-history')
+   return LegacyRead.scoreHistory(db,u,uri.searchParams.get('student_id'),uri.searchParams.get('offset'));
+  if(uri.pathname==='/api/legacy-preview/conduct-rules'){
+   const result=await A.rules(db,u);
+   return {items:result.map(x=>({...x,name:x.title,active:1,automatic:0}))};
+  }
   if(uri.pathname==='/api/legacy-preview/student-search')
    return LegacyRead.searchStudents(db,u,uri.searchParams.get('query'));
   if(uri.pathname==='/api/legacy-preview/admin/users')
