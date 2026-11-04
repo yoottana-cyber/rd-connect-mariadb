@@ -130,6 +130,12 @@ function cleanLiveUi(name,source){
   return text;
  }
  if(name==='student-affairs.js'){
+  // Avoid re-applying inline markup substitutions when a server-side
+  // deployment already carries the adapted UI. Rewriting a second time can
+  // duplicate template fragments; it must never break the JS response.
+  if(text.includes('กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง')&&
+     text.includes("api('/api/affairs/behavior/monitor/summary')"))
+   return patchAffairsMonitorUi(text);
   // The first live release enables real attendance monitoring and
   // advisor/grade-head maintenance. Do not pretend that Push/Cron/holidays
   // are active: remove their controls until that module has a real backend.
