@@ -39,6 +39,16 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    .replace(entry,shim+'\n'+entry)
    .replace('<body>','<body><aside class="rd-compat-banner" role="status">'+label+'</aside>'));
  }
+ if(compat&&name==='app.js'){
+  // Only the LAB-served copy changes. Keep original-web/app.js immutable.
+  // Period reading is available, but legacy save has not passed behavior/push parity.
+  let js=data.toString('utf8');
+  const attach=" $('#saveAttendance')?.addEventListener('click',()=>safeRun(saveAttendance));";
+  if(!js.includes(attach))throw Error('legacy_period_save_anchor_changed');
+  js=js.replace(attach,
+   " if(state.kind==='period'){const btn=$('#saveAttendance');if(btn){btn.disabled=true;btn.textContent='LAB • รายคาบดูข้อมูลอย่างเดียว';}}else $('#saveAttendance')?.addEventListener('click',()=>safeRun(saveAttendance));");
+  data=Buffer.from(js);
+ }
  if(compat&&name==='auth-session.js'){
   let js=data.toString('utf8');
   // Critical isolation: never overwrite/restore original rd-connect-fast auth tokens in this origin.
