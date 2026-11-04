@@ -92,14 +92,14 @@ async function commit(p,u,b){
   // One conflicting row rolls back the *entire* 20-row transaction.
   // Retry only this known conflict class one row per transaction, so
   // successful classmates remain saved and conflicts are visible individually.
-  if(D.sqlError(e).status!==409)throw e;
+  if(D.sqlError(e).code!=='duplicate_record')throw e;
   const items=[];let count=0;
   for(const row of prepared){
    try{
     const result=await A.unifiedImport(p,u,{items:[row],update:true});
     items.push(...savedRows(result));count+=result.count;
    }catch(rowError){
-    if(D.sqlError(rowError).status!==409)throw rowError;
+    if(D.sqlError(rowError).code!=='duplicate_record')throw rowError;
     items.push({source_row:row.source_row,status:'error',
      message:await conflictMessage(p,row)});
    }
