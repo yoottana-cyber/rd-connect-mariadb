@@ -119,8 +119,7 @@ function cleanLiveUi(name,source){
    ['<th scope="col">ทั้งหมด</th><th scope="col">เช็กแล้ว</th>',
     '<th scope="col">ทั้งหมด</th><th scope="col">เช็กแล้ว</th><th scope="col">สถานะรายวัน</th>'],
    ['   <td class="rd-att-num">${checked}</td>',
-    '   <td class="rd-att-num">${checked}</td>\n   <td class="rd-att-status-counts">มา ${safeCount(row.present)} · ขาด ${safeCount(row.absent)} · ลา ${safeCount(row.leave)} · สาย ${safeCount(row.late)}</td>'],
-   ['colspan="8" class="rd-att-empty"','colspan="8" class="rd-att-empty"']
+    '   <td class="rd-att-num">${checked}</td>\n   <td class="rd-att-status-counts">มา ${safeCount(row.present)} · ขาด ${safeCount(row.absent)} · ลา ${safeCount(row.leave)} · สาย ${safeCount(row.late)}</td>']
   ]);
  }
  if(name==='portal-ui.js'){
