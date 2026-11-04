@@ -14,11 +14,50 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  let name=pathname.slice('/original-ui/'.length);
  if(pathname==='/original-ui'||pathname==='/original-ui/'||name==='')name='index.html';
  if(!/^[a-zA-Z0-9_./-]+$/.test(name)||name.split('/').some(s=>s===''||s==='.'||s==='..'||s.startsWith('.')))return answer(res,404,{ok:false,error:'not_found'});
+ const compat=cfg.env.RD_LEGACY_AUTH_PREVIEW==='1';
+ if(name==='compat-preview.js'||name==='compat-preview.css'){
+  if(!compat)return answer(res,404,{ok:false,error:'not_found'});
+  const ext=path.extname(name),data=fs.readFileSync(path.resolve(__dirname,'legacy-'+name));
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types[ext],'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
  const file=path.resolve(root,name);
  if(!file.startsWith(root+path.sep)||!Object.hasOwn(types,path.extname(file).toLowerCase()))return answer(res,404,{ok:false,error:'not_found'});
  let st,real;try{st=fs.statSync(file);real=fs.realpathSync(file)}catch{return answer(res,404,{ok:false,error:'legacy_source_not_imported'})}
  if(!st.isFile()||(!real.startsWith(root+path.sep)))return answer(res,404,{ok:false,error:'not_found'});
- const data=fs.readFileSync(real);
+ let data=fs.readFileSync(real);
+ if(compat&&name==='index.html'){
+  const html=data.toString('utf8');
+  const entry='<script type="module" src="./app.js"></script>';
+  if(!html.includes(entry))throw Error('legacy_html_entry_changed');
+  const overlay='<link rel="stylesheet" href="./compat-preview.css">';
+  const shim='<script src="./compat-preview.js"></script>';
+  data=Buffer.from(html.replace('</head>',overlay+'\n</head>')
+   .replace(entry,shim+'\n'+entry)
+   .replace('<body>','<body><aside class="rd-compat-banner" role="status">LAB • UI ต้นฉบับ • อ่านข้อมูลเท่านั้น • ฟังก์ชันยังไม่ครบ</aside>'));
+ }
+ if(compat&&name==='auth-session.js'){
+  let js=data.toString('utf8');
+  // Critical isolation: never overwrite/restore original rd-connect-fast auth tokens in this origin.
+  js=js.replace("const persistentKey=name=>name+'_remember_v1';",
+   "const previewKey=name=>'rd_preview_'+name;\nconst persistentKey=name=>previewKey(name)+'_remember_v1';")
+   .replace(/sessionStorage\.(getItem|setItem|removeItem)\(name\b/g,'sessionStorage.$1(previewKey(name)')
+   .replaceAll("'rd_last_login_area'","'rd_preview_last_login_area'");
+  data=Buffer.from(js);
+ }
+ if(compat&&name==='pwa-role.js'){
+  data=Buffer.from(data.toString('utf8').replace("'rd_connect_last_app_role'","'rd_preview_last_app_role'"));
+ }
+ if(compat&&name==='pwa-updates.js'){
+  data=Buffer.from(data.toString('utf8').replace(
+   "if(!navigatorRef?.serviceWorker||!windowRef||!documentRef)return null;",
+   "return null; // Disable service-worker installation inside the read-only LAB preview."));
+ }
+ if(compat&&name==='push-intro.js'){
+  data=Buffer.from(data.toString('utf8').replace(
+   "export async function offerPushIntro({role,id,check,enable,isCurrent=()=>true}){",
+   "export async function offerPushIntro({role,id,check,enable,isCurrent=()=>true}){ return false; // No push prompts in LAB preview."));
+ }
  const headers=baseHeaders();
  // The exact old login points to the school crest on the school's separate WWW host.
  // Restrict the exception to this read-only LAB preview; do not loosen the main app CSP.
