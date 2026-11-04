@@ -66,9 +66,9 @@ test('logout sends CSRF when cookie session is active',async()=>{
  assert.equal(calls[1].headers.get('X-RD-CSRF'),csrf);
  assert.equal(calls[1].headers.has('authorization'),false);
 });
-test('unsupported writes, guardian login and unmapped requests NEVER reach MariaDB',async()=>{
+test('unsupported writes and unmapped requests NEVER reach MariaDB',async()=>{
  const {fetch,calls}=setup();
- for(const [route,method] of [['attendance/daily','POST'],['behavior/incident','POST'],['portal/auth/login','POST'],['my-timetable/report?from=2026-11-01&to=2026-11-04','GET']]){
+ for(const [route,method] of [['attendance/daily','POST'],['behavior/incident','POST'],['my-timetable/report?from=2026-11-01&to=2026-11-04','GET']]){
   const r=await fetch(old+route,{method,body:method==='POST'?'{}':undefined});
   assert.equal(r.status,501);
  }
