@@ -12,11 +12,18 @@
  const oldApi=prefix+'api/';
  const newApi=appPrefix+'api/';
  const dummyToken='0'.repeat(64);
- let csrf=null;
+ let csrf=null,staffId=null;
+ const todayBkk=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const make=(status,data)=>new Response(JSON.stringify(data),{
   status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}
  });
- const problem=(code,status=501)=>make(status,{ok:false,error:code});
+ const reasons={
+  legacy_api_not_yet_mapped:'เมนูนี้อยู่ระหว่างเชื่อมต่อกับ MariaDB ในระบบทดสอบ จึงยังไม่สามารถบันทึกหรือโหลดข้อมูลส่วนนี้ได้',
+  historical_roster_not_supported_in_lab:'ระบบทดสอบยังไม่รองรับทะเบียนนักเรียนย้อนหลัง กรุณาเลือกวันที่ปัจจุบัน',
+  historical_dashboard_not_supported_in_lab:'ข้อมูลภาพรวมย้อนหลังยังไม่พร้อมในระบบทดสอบ',
+  staff_role_required:'หน้านี้สำหรับครูและบุคลากรเท่านั้น'
+ };
+ const problem=(code,status=501)=>make(status,{ok:false,error:reasons[code]||code,error_code:code});
  const asStaff=(record)=>{
   const role=record?.role;
   if(!['admin','teacher','affairs'].includes(role))return null;
@@ -46,6 +53,7 @@
     csrf=null;
     return problem('staff_role_required',403);
    }
+   staffId=user.id;
    // Marker cannot authenticate to any endpoint, and carries no real secret.
    const remember=(()=>{try{return JSON.parse(init.body||'{}').remember===true}catch{return false}})();
    return make(200,{user,token:dummyToken,expires_in:remember?2592000:28800});
@@ -56,7 +64,7 @@
    const v=await r.json();
    const user=asStaff(v.account);
    if(!user)return problem('staff_role_required',403);
-   csrf=v.csrf||null;
+   csrf=v.csrf||null;staffId=user.id;
    return make(200,{user});
   }
   if(method==='POST'&&route==='auth/logout'){
@@ -67,10 +75,47 @@
    }
    if(!csrf)return problem('csrf_required',403);
    const r=await upstream('auth/logout','POST',{body:'{}',headers:{'Content-Type':'application/json'}});
-   if(r.ok)csrf=null;
+   if(r.ok){csrf=null;staffId=null}
    return r;
   }
-  if(method==='GET'&&route==='classrooms')return upstream('classrooms');
+  if(method==='GET'&&route==='classrooms'){
+   const r=await upstream('classrooms');
+   if(!r.ok||!staffId)return r;
+   const d=await r.json();
+   const advisors=await upstream('legacy-preview/advisor-rooms');
+   if(!advisors.ok)return advisors;
+   const rooms=new Set(((await advisors.json()).items||[]).map(x=>String(x.id)));
+   return make(200,{...d,items:(d.items||[]).map(x=>({
+    ...x,advisor_user_id:rooms.has(String(x.id))?staffId:null,advisor2_user_id:null
+   }))});
+  }
+  if(method==='GET'&&route==='dashboard/advisor-rooms'){
+   return upstream('legacy-preview/advisor-rooms'+url.search);
+  }
+  if(method==='GET'&&route==='students'){
+   if(url.searchParams.has('date')&&url.searchParams.get('date')!==todayBkk())
+    return problem('historical_roster_not_supported_in_lab',409);
+   const classroomId=url.searchParams.get('classroom_id')||'';
+   if(!/^[1-9]\\d{0,9}$/.test(classroomId))return problem('invalid_classroom_id',400);
+   const r=await upstream('students?classroom_id='+encodeURIComponent(classroomId));
+   if(!r.ok)return r;
+   const d=await r.json();
+   return make(200,{items:d.items||[]});
+  }
+  if(method==='GET'&&route==='attendance'){
+   if(url.searchParams.get('kind')!=='daily')return problem('period_attendance_not_yet_mapped');
+   const date=url.searchParams.get('date')||'';
+   if(date!==todayBkk())return problem('historical_roster_not_supported_in_lab',409);
+   const classroomId=url.searchParams.get('classroom_id')||'';
+   if(!/^[1-9]\\d{0,9}$/.test(classroomId))return problem('invalid_classroom_id',400);
+   const r=await upstream('attendance/daily?classroom_id='+encodeURIComponent(classroomId)+'&date='+encodeURIComponent(date));
+   if(!r.ok)return r;
+   const d=await r.json();
+   const statuses=new Set(['present','absent','leave','late']);
+   return make(200,{items:(d.items||[]).filter(x=>statuses.has(x.status)).map(x=>({
+    student_id:x.student_id,status:x.status
+   }))});
+  }
   if(method==='GET'&&route==='dashboard'){
    // Never claim a historical dashboard is "today". Only the supported date is allowed.
    const r=await upstream('dashboard');
