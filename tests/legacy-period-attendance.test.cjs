@@ -42,7 +42,7 @@ function rig(){
     const id=++state.nextId;state.incidents.set(String(args[0]),{id,is_void:0});return [{insertId:id}];
    }
    if(sql.startsWith('INSERT INTO score_entries')){
-    state.scores.set(String(args[0]),{incident_id:args[1],is_void:0,points:10});return [{}];
+    state.scores.set(String(args[0]),{incident_id:args[2],is_void:0,points:10});return [{}];
    }
    if(sql.startsWith('UPDATE behavior_incidents SET is_void=')){
     const x=[...state.incidents.values()].find(x=>x.id===args[0]);
