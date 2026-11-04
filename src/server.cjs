@@ -6,6 +6,7 @@ const V=require('./advisor-center.cjs');
 const LegacyPreview=require('./legacy-preview.cjs');
 const LegacyPeriod=require('./legacy-period-lab.cjs');
 const LegacyRead=require('./legacy-read-features.cjs');
+const LegacyPortal=require('./legacy-portal-lab.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 function config(env=process.env){
@@ -52,7 +53,7 @@ async function staticFile(req,res,uri,cfg){
  const filename=path.join(ROOT,name);const data=fs.readFileSync(filename);res.writeHead(200,{...baseHeaders(),'Content-Type':MIMES[path.extname(filename)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);
 }
 async function activeAccount(db,req){const raw=cookie(req);if(!raw||!/^[0-9a-f]{64}$/.test(raw))throw C.err(401,'login_required');const current=await D.one(db,`SELECT a.id,a.username,a.display_name,a.role,s.csrf_hash FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP() AND a.active=1`,[C.sha(raw)]);if(!current)throw C.err(401,'session_expired');return current}
-async function signIn(p,req,res,cfg,body){
+async function signIn(p,req,res,cfg,body,requiredRole=null){
  const uname=String(body.username||'').trim().toLowerCase();if(!/^[a-z0-9._-]{3,80}$/.test(uname)||typeof body.password!=='string'||body.password.length>128)throw C.err(400,'invalid_login');
  const db=await p.getConnection();try{
  const attempt=await D.one(db,'SELECT failures,locked_until FROM login_attempts WHERE username=?',[uname]);if(attempt?.locked_until&&new Date(attempt.locked_until).getTime()>Date.now())throw C.err(429,'login_temporarily_locked');
@@ -60,6 +61,7 @@ async function signIn(p,req,res,cfg,body){
  // Timing equalization for absent accounts; no difference visible to requester.
  const scrypt=crypto.scrypt;const salt=a?.password_salt||crypto.randomBytes(16).toString('hex');const computed=await new Promise((resolve,reject)=>scrypt(body.password,Buffer.from(salt,'hex'),64,{N:16384,r:8,p:1},(e,x)=>e?reject(e):resolve(x)));
  const expected=a?Buffer.from(a.password_hash,'hex'):Buffer.alloc(64);const valid=!!a&&expected.length===computed.length&&crypto.timingSafeEqual(computed,expected);
+ if(valid&&requiredRole&&a.role!==requiredRole)throw C.err(401,'invalid_credentials');
  if(!valid){await db.execute('INSERT INTO login_attempts(username,failures,locked_until) VALUES(?,1,NULL) ON DUPLICATE KEY UPDATE failures=failures+1,locked_until=IF(failures>=4,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 15 MINUTE),locked_until)',[uname]);throw C.err(401,'invalid_credentials')}
  await db.execute('DELETE FROM login_attempts WHERE username=?',[uname]);const raw=C.token(),csrf=crypto.createHmac('sha256',cfg.env.RD_APP_SECRET).update(raw).digest('hex');const remember=body.remember===true;const duration=remember?30*86400:8*3600;
  await db.execute('INSERT INTO sessions(token_hash,account_id,csrf_hash,expires_at) VALUES(?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL ? SECOND))',[C.sha(raw),a.id,C.sha(csrf),duration]);
@@ -70,10 +72,30 @@ function csrf(req,u){const provided=req.headers['x-rd-csrf'];if(typeof provided!
 async function api(req,uri,p,res,cfg){
  if(uri.pathname==='/api/health'&&req.method==='GET')return {ok:true,service:'RD CONNECT REBUILD',production_ready:false};
  if(uri.pathname==='/api/auth/login'&&req.method==='POST')return signIn(p,req,res,cfg,await reqBody(req));
+ if(uri.pathname==='/api/portal/auth/login'&&req.method==='POST'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1')throw C.err(404,'unknown_api');
+  const b=await reqBody(req);
+  if(!['student','guardian'].includes(b.role))throw C.err(400,'invalid_portal_role');
+  return signIn(p,req,res,cfg,b,b.role);
+ }
  const db=await p.getConnection();try{
  const u=await activeAccount(db,req);if(req.method==='POST')csrf(req,u);
  if(uri.pathname==='/api/me'&&req.method==='GET')return {ok:true,account:{id:u.id,username:u.username,display_name:u.display_name,role:u.role},csrf:crypto.createHmac('sha256',cfg.env.RD_APP_SECRET).update(cookie(req)).digest('hex')};
- if(uri.pathname==='/api/auth/logout'&&req.method==='POST'){await db.execute('DELETE FROM sessions WHERE token_hash=?',[C.sha(cookie(req))]);res.setHeader('Set-Cookie',`rd_session=; HttpOnly; Secure; SameSite=Lax; Path=${cookiePath(cfg)}; Max-Age=0`);return {ok:true}}
+ if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'){
+  if(uri.pathname==='/api/portal/auth/me'&&req.method==='GET'){
+   LegacyPortal.portal(u);
+   return {ok:true,account:{id:u.id,username:u.username,display_name:u.display_name,role:u.role,must_change_password:false},
+    csrf:crypto.createHmac('sha256',cfg.env.RD_APP_SECRET).update(cookie(req)).digest('hex')};
+  }
+  if(uri.pathname==='/api/portal/children'&&req.method==='GET')return LegacyPortal.children(db,u);
+  if(uri.pathname==='/api/portal/records'&&req.method==='GET')
+   return LegacyPortal.records(db,u,uri.searchParams.get('student_id'),uri.searchParams.get('from'),uri.searchParams.get('to'));
+  if(uri.pathname==='/api/portal/truancy'&&req.method==='GET')
+   return LegacyPortal.guardianTruancy(db,u,uri.searchParams.get('from'),uri.searchParams.get('to'));
+ }
+
+ if((uri.pathname==='/api/auth/logout'||(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&uri.pathname==='/api/portal/auth/logout'))&&req.method==='POST'){
+  if(uri.pathname.startsWith('/api/portal/'))LegacyPortal.portal(u);await db.execute('DELETE FROM sessions WHERE token_hash=?',[C.sha(cookie(req))]);res.setHeader('Set-Cookie',`rd_session=; HttpOnly; Secure; SameSite=Lax; Path=${cookiePath(cfg)}; Max-Age=0`);return {ok:true}}
  if(uri.pathname==='/api/auth/change-password'&&req.method==='POST'){const b=await reqBody(req);if(typeof b.new_password!=='string'||b.new_password.length<8||b.new_password.length>128)throw C.err(400,'password_minimum_8');const a=await D.one(db,'SELECT password_salt,password_hash FROM accounts WHERE id=?',[u.id]);if(!C.verifyPassword(b.current_password,a.password_salt,a.password_hash))throw C.err(403,'incorrect_password');const h=C.freshPassword(b.new_password);await db.execute('UPDATE accounts SET password_salt=?,password_hash=? WHERE id=?',[h.salt,h.hash,u.id]);await db.execute('DELETE FROM sessions WHERE account_id=?',[u.id]);res.setHeader('Set-Cookie',`rd_session=; HttpOnly; Secure; SameSite=Lax; Path=${cookiePath(cfg)}; Max-Age=0`);return {ok:true}}
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&uri.pathname==='/api/legacy-preview/advisor-rooms'&&req.method==='GET'){
   // LAB-only, authenticated read query. Never expose unassigned homerooms to teachers/affairs.
