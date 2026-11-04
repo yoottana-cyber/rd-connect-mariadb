@@ -113,7 +113,7 @@ function patchAdjustmentLoaderApp(source){
   enabled:true,reason:'lazy'};
 }
 
-function patchScorePolicyApp(source,available=true){
+function patchScorePolicyApp(source,available=true,live=false){
  const js=String(source).replace(/\r\n?/g,'\n');
  const anchors=[
   "const adminStudentState={",
@@ -140,7 +140,7 @@ function patchScorePolicyApp(source,available=true){
   "  console.error('[RD_CONNECT_LAB] score policy lazy load failed',error);\n"+
   " }\n"+
   "}\n"+value);
- out=out.replace(navAnchor,()=> "['adjustment','บันทึกการปรับพฤติกรรม','🌱'],...((state.user?.role==='admin'||Number(state.user?.student_affairs)===1)?[['scorePolicyLab','จัดการเกณฑ์คะแนน (LAB)','⚙️']]:[]),['good','คะแนนความดี','⭐']");
+ out=out.replace(navAnchor,()=> "['adjustment','บันทึกการปรับพฤติกรรม','🌱'],...((state.user?.role==='admin'||Number(state.user?.student_affairs)===1)?[['scorePolicyLab','จัดการเกณฑ์คะแนน"+(live?'':' (LAB)')+"','⚙️']]:[]),['good','คะแนนความดี','⭐']");
  out=out.replace(showAnchor,value=>value+
   "\n if(tab==='scorePolicyLab'){\n  if(state.user?.role!=='admin'&&Number(state.user?.student_affairs)!==1){state.tab='dashboard';toast('เฉพาะฝ่ายกิจการและผู้ดูแลระบบ',true);return loadDashboard()}\n  return loadScorePolicyLab();\n }");
  return {text:out,enabled:true,reason:'installed'};
@@ -199,9 +199,12 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   if(!html.includes(entry))throw Error('legacy_html_entry_changed');
   const overlay='<link rel="stylesheet" href="./compat-preview.css">';
   const shim='<script src="./compat-preview.js"></script>';
-  const dailyWrite=cfg.env.RD_LEGACY_DAILY_WRITE_LAB==='1';
-  const periodWrite=cfg.env.RD_LEGACY_PERIOD_WRITE_LAB==='1';
-  const label=periodWrite?'LAB • รายวัน/รายคาบบันทึกลงฐานทดสอบได้ • รายคาบยังไม่ส่ง Push':
+  const live=cfg.env.RD_OPERATION_MODE==='live';
+  const dailyWrite=live||cfg.env.RD_LEGACY_DAILY_WRITE_LAB==='1';
+  const periodWrite=live||cfg.env.RD_LEGACY_PERIOD_WRITE_LAB==='1';
+  const label=live?
+   'RD CONNECT • จัดเก็บข้อมูลจริงใน MariaDB • ฟังก์ชัน Push บางส่วนยังไม่พร้อม':
+   periodWrite?'LAB • รายวัน/รายคาบบันทึกลงฐานทดสอบได้ • รายคาบยังไม่ส่ง Push':
    dailyWrite?'LAB • เช็กชื่อรายวันบันทึกลงฐานทดสอบได้ • เมนูอื่นยังไม่ครบ':
    'LAB • UI ต้นฉบับ • อ่านข้อมูลเท่านั้น • ฟังก์ชันยังไม่ครบ';
   data=Buffer.from(html.replace('</head>',overlay+'\n<meta name="mobile-web-app-capable" content="yes">\n</head>')
@@ -236,7 +239,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   appAdjustmentLoaderStatus=adjustmentLoader.reason;
   if(!adjustmentLoader.enabled)
    console.warn('[RD_CONNECT_LAB] adjustment lazy loader skipped: '+adjustmentLoader.reason);
-  const policy=patchScorePolicyApp(js,fs.existsSync(path.resolve(__dirname,'legacy-score-policy-ui.js')));
+  const policy=patchScorePolicyApp(js,fs.existsSync(path.resolve(__dirname,'legacy-score-policy-ui.js')),cfg.env.RD_OPERATION_MODE==='live');
   js=policy.text;
   appPolicyStatus=policy.reason;
   if(!policy.enabled)console.warn('[RD_CONNECT_LAB] optional score policy menu skipped: '+policy.reason);
@@ -250,15 +253,15 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   js=js.replace(controlsSource,()=>controlsFixed); // Literal double-dollar must not be interpreted as JS replace token.
   const attach=" $('#saveAttendance')?.addEventListener('click',()=>safeRun(saveAttendance));";
   if(!js.includes(attach))throw Error('legacy_period_save_anchor_changed');
-  const periodWriteEnabled=cfg.env.RD_LEGACY_PERIOD_WRITE_LAB==='1';
+  const periodWriteEnabled=cfg.env.RD_OPERATION_MODE==='live'||cfg.env.RD_LEGACY_PERIOD_WRITE_LAB==='1';
   if(!periodWriteEnabled)js=js.replace(attach,
    " if(state.kind==='period'){const btn=$('#saveAttendance');if(btn){btn.disabled=true;btn.textContent='LAB • รายคาบดูข้อมูลอย่างเดียว';}}else $('#saveAttendance')?.addEventListener('click',()=>safeRun(saveAttendance));");
   else{
    // Keep original click behavior only for today's validated and opt-in LAB API.
    js=js.replace('และระบบจะตรวจอุปกรณ์ของครูที่ปรึกษาและผู้ปกครองที่เปิดรับ Push แล้ว และแสดงผลตรวจสอบหลังบันทึก',
-    'ส่วน LAB ยังไม่ส่ง Push ไปยังผู้ปกครองหรือครูที่ปรึกษา');
+    'ยังไม่ส่ง Push ไปยังผู้ปกครองหรือครูที่ปรึกษา');
    js=js.replace('พร้อมแจ้ง Push ไปยังอุปกรณ์ที่เปิดรับ',
-    'แต่ LAB ยังไม่ส่ง Push ไปยังอุปกรณ์');
+    'แต่ยังไม่ส่ง Push ไปยังอุปกรณ์');
    js=js.replace("state.pushFeedback=state.kind==='period'?result.push||null:null;",
     "state.pushFeedback=state.kind==='period'&&result.push?.reason!=='lab_push_disabled'?result.push||null:null;");
   }
