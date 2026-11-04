@@ -2,13 +2,14 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const C=require('../src/core.cjs'),P=require('../src/legacy-period-attendance.cjs');
 const today=C.bkkNow().day,weekday=C.weekday(today);
-function rig(){
+function rig(notesInstalled=false){
  const state={roster:[11,12],period:new Map(),daily:new Map(),incidents:new Map(),
-  scores:new Map(),logs:[],outbox:[],rollback:0,commit:0,nextId:90,fail:false};
+  scores:new Map(),notes:new Map(),notesInstalled,logs:[],outbox:[],rollback:0,commit:0,nextId:90,fail:false};
  const clone=()=>({
   period:new Map(state.period),daily:new Map(state.daily),
   incidents:new Map([...state.incidents].map(([k,v])=>[k,{...v}])),
-  scores:new Map([...state.scores].map(([k,v])=>[k,{...v}]))
+  scores:new Map([...state.scores].map(([k,v])=>[k,{...v}])),
+  notes:new Map([...state.notes].map(([k,v])=>[k,{...v}]))
  });
  const db={
   async beginTransaction(){state.snapshot=clone()},
@@ -16,6 +17,17 @@ function rig(){
   async rollback(){state.rollback++;if(!state.snapshot)return;Object.assign(state,state.snapshot);state.snapshot=null},
   release(){},
   async execute(sql,args=[]){
+   if(sql.startsWith('SELECT TABLE_NAME AS name FROM information_schema.TABLES'))
+    return [state.notesInstalled?[{name:'period_teaching_notes'}]:[]];
+   if(sql.startsWith('SELECT note_text FROM period_teaching_notes')||
+      sql.startsWith('SELECT note_text,updated_at FROM period_teaching_notes')){
+    const record=state.notes.get(args[0]+':'+args[1]);
+    return [record?[{note_text:record.note_text,updated_at:'2026-11-04 09:00:00'}]:[]];
+   }
+   if(sql.startsWith('INSERT INTO period_teaching_notes')){
+    state.notes.set(args[0]+':'+args[1],{note_text:args[2],updated_by:args[3]});
+    return [{}];
+   }
    if(sql.startsWith('SELECT * FROM timetables WHERE id='))return [[{id:55,teacher_id:7,classroom_id:3,day_of_week:weekday,active:1}]];
    if(sql.startsWith('SELECT id FROM students WHERE classroom_id='))
     return [state.roster.map(id=>({id}))];
@@ -107,13 +119,64 @@ test('LAB period rejects stale rosters, other rooms, daily-absent truancy and ro
  assert.equal(r.state.commit,0);
  assert.ok(r.state.rollback>=3);
 });
-test('LAB period requires teaching owner, correct date, exact statuses and empty teaching note',async()=>{
+test('LAB period requires teaching owner, correct date, valid statuses and installed notes table',async()=>{
  const r=rig(),base=r.body(['present','absent']);
  await assert.rejects(()=>P.write(r.p,{id:8,role:'teacher'},base),{code:'not_owner'});
  await assert.rejects(()=>P.write(r.p,{id:2,role:'admin'},base),{code:'teacher_account_required'});
  await assert.rejects(()=>P.write(r.p,r.teacher,{...base,date:'2020-01-01'}),{code:'invalid_lab_period_attendance'});
- await assert.rejects(()=>P.write(r.p,r.teacher,{...base,teaching_note:'สอนเรื่อง 1'}),{code:'teaching_note_not_supported_in_lab'});
+ await assert.rejects(()=>P.write(r.p,r.teacher,{...base,teaching_note:'สอนเรื่อง 1'}),{code:'teaching_note_schema_not_installed'});
  await assert.rejects(()=>P.write(r.p,r.teacher,{...base,entries:[{student_id:11,status:'late'}]}),{code:'invalid_lab_period_status'});
  await assert.rejects(()=>P.write(r.p,r.teacher,{...base,entries:[{student_id:11,status:'present'},{student_id:11,status:'present'}]}),{code:'stale_lab_period_roster'});
  assert.equal(r.state.commit,0);assert.equal(r.state.outbox.length,0);
+});
+
+test('teaching note is inserted, read back, edited, cleared and never duplicated on repeated save',async()=>{
+ const r=rig(true);
+ let body={...r.body(['present','absent']),teaching_note:'สอนเรื่องเงื่อนไขและทบทวนแบบฝึก'};
+ let result=await P.write(r.p,r.teacher,body);
+ assert.equal(result.teaching_note_saved,true);
+ assert.equal(r.state.notes.size,1);
+ assert.equal(r.state.notes.get('55:'+today).note_text,body.teaching_note);
+ let stored=await P.read(r.db,r.teacher,'55',today);
+ assert.equal(stored.teaching_note,body.teaching_note);
+ assert.equal(stored.teaching_note_available,true);
+ assert.ok(stored.teaching_note_updated_at);
+ result=await P.write(r.p,r.teacher,body);
+ assert.equal(result.teaching_note_saved,false,'idempotent repeated write');
+ body={...body,teaching_note:'ปรับกิจกรรมเป็นกลุ่ม'};
+ result=await P.write(r.p,r.teacher,body);
+ assert.equal(result.teaching_note_saved,true);
+ assert.equal(r.state.notes.size,1);
+ stored=await P.read(r.db,r.teacher,'55',today);
+ assert.equal(stored.teaching_note,'ปรับกิจกรรมเป็นกลุ่ม');
+ result=await P.write(r.p,r.teacher,{...body,teaching_note:''});
+ assert.equal(result.teaching_note_saved,true);
+ stored=await P.read(r.db,r.teacher,'55',today);
+ assert.equal(stored.teaching_note,'');
+ assert.equal(r.state.notes.size,1);
+ assert.equal(r.state.outbox.length,0,'notes never create Push notifications');
+});
+test('without migration, nonempty note rejects and rolls back any attendance edits in the same request',async()=>{
+ const r=rig(false);
+ const payload={...r.body(['present','truancy']),teaching_note:'สาระสำคัญที่สอน'};
+ await assert.rejects(()=>P.write(r.p,r.teacher,payload),{code:'teaching_note_schema_not_installed'});
+ assert.equal(r.state.period.size,0);
+ assert.equal(r.state.incidents.size,0);
+ assert.equal(r.state.notes.size,0);
+ assert.equal(r.state.commit,0);
+ assert.equal(r.state.rollback,1);
+ const old=await P.read(r.db,r.teacher,'55',today);
+ assert.equal(old.teaching_note_available,false);
+ assert.equal(old.teaching_note,'');
+ const noNote=await P.write(r.p,r.teacher,{...payload,teaching_note:''});
+ assert.equal(noNote.saved,2,'attendance remains writable until optional notes migration');
+});
+test('note validation enforces at most 2000 characters without affecting existing records',async()=>{
+ const r=rig(true);
+ await assert.rejects(()=>P.write(r.p,r.teacher,{...r.body(['present','absent']),teaching_note:'x'.repeat(2001)}),
+  {code:'invalid_teaching_note'});
+ await assert.rejects(()=>P.write(r.p,r.teacher,{...r.body(['present','absent']),teaching_note:null}),
+  {code:'invalid_teaching_note'});
+ assert.equal(r.state.notes.size,0);
+ assert.equal(r.state.period.size,0);
 });
