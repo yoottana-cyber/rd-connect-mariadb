@@ -84,8 +84,9 @@
    const tally=Object.values(d.attendance||{}).reduce((a,b)=>a+Number(b||0),0);
    // Unsupported metrics are never treated as real data. Avoid data writes.
    return make(200,{rooms:rooms.length,students:Number(d.students||0),daily:tally,
-    period:0,absent_period:0,alerts:0,late:0,graph_unavailable:true,
-    lab_partial_metrics:true});
+    period:0,absent_period:0,alerts:0,late:0,daily_statuses:d.attendance||{},
+    graph_unavailable:true,lab_partial_metrics:true,
+    unsupported_metrics:['period','absent_period','alerts','late','daily_trend']});
   }
   // Hard deny all other routes, especially any write/action. No DB mutation.
   return problem('legacy_api_not_yet_mapped');
