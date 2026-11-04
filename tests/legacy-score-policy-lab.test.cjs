@@ -23,9 +23,9 @@ function setup(){
    if(sql.startsWith('SELECT id,code,title,points,active FROM adjustment_rules'))
     return [state.adjust];
    if(sql.startsWith('SELECT id,active FROM merit_rules'))
-    return [state.merit.filter(x=>String(x.id)===String(args[0]))];
+    return [state.merit.filter(x=>String(x.id)===String(args[0])).map(x=>({...x}))];
    if(sql.startsWith('SELECT id,active FROM adjustment_rules'))
-    return [state.adjust.filter(x=>String(x.id)===String(args[0]))];
+    return [state.adjust.filter(x=>String(x.id)===String(args[0])).map(x=>({...x}))];
    if(sql.startsWith('UPDATE merit_rules SET active=')){
     state.updates++;state.merit[0].active=args[0];return [{}];
    }
