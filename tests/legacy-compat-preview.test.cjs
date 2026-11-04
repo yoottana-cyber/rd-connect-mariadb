@@ -1,0 +1,93 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const source=fs.readFileSync(path.resolve(__dirname,'../src/legacy-compat-preview.js'),'utf8');
+const {preview}=require('../src/legacy-preview.cjs');
+const base='/web/rd-connect-rebuild-lab/';
+const old=base+'original-ui/api/';
+function setup(role='teacher'){
+ const calls=[],csrf='c'.repeat(64);
+ const raw=async(url,options={})=>{
+  calls.push({url:String(url),method:options.method||'GET',headers:new Headers(options.headers||{}),body:options.body,credentials:options.credentials});
+  const route=String(url).slice((base+'api/').length);
+  let result={ok:true};
+  if(route==='auth/login')result={ok:true,account:{id:3,username:'lab_teacher',display_name:'LAB TEST',role},csrf};
+  else if(route==='me')result={ok:true,account:{id:3,username:'lab_teacher',display_name:'LAB TEST',role},csrf};
+  else if(route==='dashboard')result={students:3,day:'2026-11-04',attendance:{present:2,absent:1}};
+  else if(route==='classrooms')result={items:[{id:1,label:'ม.1/1'}]};
+  return new Response(JSON.stringify(result),{status:200,headers:{'Content-Type':'application/json'}});
+ };
+ const win={fetch:raw},doc={currentScript:{src:'https://ratsada.ac.th'+base+'original-ui/compat-preview.js'}};
+ const ctx={window:win,document:doc,location:{href:'https://ratsada.ac.th'+base+'original-ui/',origin:'https://ratsada.ac.th'},URL,Headers,Response,console};
+ vm.runInNewContext(source,ctx,{filename:'legacy-compat-preview.js'});
+ return {fetch:win.fetch,calls,csrf};
+}
+test('LAB compatibility login returns NON-SECRET placeholder but uses only HttpOnly session cookie',async()=>{
+ const {fetch,calls}=setup();
+ const response=await fetch(old+'auth/login',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer secret-from-old-site'},body:JSON.stringify({username:'lab_teacher',password:'test1234',remember:true})});
+ const data=await response.json();
+ assert.equal(response.status,200);assert.equal(data.user.role,'teacher');
+ assert.equal(data.token,'0'.repeat(64));assert.equal(data.expires_in,2592000);
+ assert.equal(calls.length,1);assert.equal(calls[0].url,base+'api/auth/login');
+ assert.equal(calls[0].credentials,'same-origin');
+ assert.equal(calls[0].headers.has('authorization'),false);
+ assert.equal(calls[0].body,JSON.stringify({username:'lab_teacher',password:'test1234',remember:true}));
+});
+test('legacy /auth/me obtains session from cookie and adapts user role',async()=>{
+ const {fetch,calls}=setup('affairs');
+ const response=await fetch(old+'auth/me',{headers:{Authorization:'Bearer real-old-token'}});
+ const d=await response.json();
+ assert.equal(d.user.role,'staff');assert.equal(d.user.student_affairs,1);
+ assert.equal(calls[0].url,base+'api/me');assert.equal(calls[0].headers.has('authorization'),false);
+});
+test('logout sends CSRF when cookie session is active',async()=>{
+ const {fetch,calls,csrf}=setup();
+ const response=await fetch(old+'auth/logout',{method:'POST',headers:{Authorization:'Bearer legacy-token'}});
+ assert.equal(response.status,200);
+ assert.deepEqual(calls.map(c=>c.url),[base+'api/me',base+'api/auth/logout']);
+ assert.equal(calls[1].headers.get('X-RD-CSRF'),csrf);
+ assert.equal(calls[1].headers.has('authorization'),false);
+});
+test('unsupported writes, guardian login and unmapped requests NEVER reach MariaDB',async()=>{
+ const {fetch,calls}=setup();
+ for(const [route,method] of [['attendance/daily','POST'],['behavior/incident','POST'],['portal/auth/login','POST'],['dashboard/advisor-rooms','GET']]){
+  const r=await fetch(old+route,{method,body:method==='POST'?'{}':undefined});
+  assert.equal(r.status,501);
+ }
+ assert.equal(calls.length,0);
+});
+test('student must not gain staff preview access even with successful session creation',async()=>{
+ const {fetch,calls}=setup('student');
+ const r=await fetch(old+'auth/login',{method:'POST',body:'{"username":"student","password":"1234"}'});
+ assert.equal(r.status,403);
+ assert.equal(calls.length,2);assert.equal(calls[1].url,base+'api/auth/logout');
+});
+test('dashboard allows only actual LAB date and flags partial counters',async()=>{
+ const {fetch,calls}=setup();
+ const yes=await fetch(old+'dashboard?date=2026-11-04'),data=await yes.json();
+ assert.equal(yes.status,200);assert.equal(data.students,3);
+ assert.equal(data.rooms,1);assert.equal(data.daily,3);
+ assert.equal(data.lab_partial_metrics,true);
+ const no=await fetch(old+'dashboard?date=2026-11-03');
+ assert.equal(no.status,409);
+ assert.equal(calls.length,3);
+});
+test('preview login shim is opt-in, source file stays unchanged',()=>{
+ const response=(name,auth)=>{
+  const d={};const res={writeHead(status,headers){d.status=status;d.headers=headers},end(bytes){d.bytes=bytes}};
+  const cfg={mount:'/web/rd-connect-rebuild-lab',env:{RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:auth?'1':'0'}};
+  preview({method:'GET'},res,{pathname:'/original-ui/'+name},cfg,()=>({'Content-Security-Policy':"default-src 'self'; img-src 'self' data:"}),()=>{throw Error('unexpected JSON response')});
+  return d.bytes.toString('utf8');
+ };
+ const plain=response('index.html',false);
+ assert.equal(plain.includes('compat-preview.js'),false);
+ const html=response('index.html',true);
+ assert.ok(html.includes('./compat-preview.js'));
+ assert.ok(html.includes('LAB • UI ต้นฉบับ'));
+ const auth=response('auth-session.js',true);
+ assert.ok(auth.includes("'rd_preview_'"));
+ assert.equal(auth.includes('sessionStorage.getItem(name)'),false);
+ assert.ok(response('pwa-role.js',true).includes('rd_preview_last_app_role'));
+ assert.ok(response('pwa-updates.js',true).includes('Disable service-worker installation'));
+ assert.ok(response('push-intro.js',true).includes('No push prompts in LAB preview'));
+ assert.equal(fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/index.html'),'utf8').includes('compat-preview.js'),false);
+});
