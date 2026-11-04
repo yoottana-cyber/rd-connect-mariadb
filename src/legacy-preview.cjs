@@ -47,6 +47,31 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   if(!js.includes(attach))throw Error('legacy_period_save_anchor_changed');
   js=js.replace(attach,
    " if(state.kind==='period'){const btn=$('#saveAttendance');if(btn){btn.disabled=true;btn.textContent='LAB • รายคาบดูข้อมูลอย่างเดียว';}}else $('#saveAttendance')?.addEventListener('click',()=>safeRun(saveAttendance));");
+  const oldLogout="async function logout(){if(!confirmAttendanceExit())return;try{await pwaTools.disable({silent:true})}catch{}try{await api('/api/auth/logout',{method:'POST'})}catch{}unifiedImport.clear();advisorImporter.clear();referenceCache.clear();state.token='';state.user=null;clearAuthSession('rd_token');renderLogin();}";
+  const labLogout=[
+   'async function logout(){',
+   ' if(!confirmAttendanceExit())return;',
+   ' const button=$(\'#logout\');',
+   " if(button){button.disabled=true;button.textContent='กำลังออกจากระบบ...'}",
+   ' try{',
+   "  await api('/api/auth/logout',{method:'POST'});",
+   ' }catch(error){',
+   '  if(error?.httpStatus===401){',
+   "   clearAuthSession('rd_token');state.token='';state.user=null;renderLogin();return;",
+   '  }',
+   "  toast('ยังออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง: '+String(error?.message||error),true);",
+   '  return;',
+   ' }finally{',
+   "  if(button?.isConnected){button.disabled=false;button.textContent='ออกจากระบบ'}",
+   ' }',
+   " unifiedImport.clear();advisorImporter.clear();referenceCache.clear();",
+   " state.token='';state.user=null;clearAuthSession('rd_token');renderLogin();",
+   '}'
+  ].join('\n');
+  // In preview Push is never registered. Awaiting navigator.serviceWorker.ready
+  // in the old logout can hang indefinitely before the session is revoked.
+  if(!js.includes(oldLogout))throw Error('legacy_logout_anchor_changed');
+  js=js.replace(oldLogout,labLogout);
   data=Buffer.from(js);
  }
  if(compat&&name==='auth-session.js'){
