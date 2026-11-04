@@ -15,7 +15,10 @@ function setup(role='teacher',labOptions={}){
   else if(route==='dashboard')result={students:3,day:'2026-11-04',attendance:{present:2,absent:1}};
   else if(route==='classrooms')result={items:[{id:1,label:'ม.1/1'}]};
   else if(route==='timetable')result={items:[{id:55,teacher_id:3,classroom_id:1,day_of_week:3,period_start:2,period_end:3,subject_code:'T101',subject:'Computer',classroom_label:'ม.1/1'}]};
-  else if(route==='legacy-preview/classrooms/catalog')result={items:[{id:1,label:'ม.1/1'},{id:2,label:'ม.1/2'}]};
+  else if(route==='legacy-preview/classrooms/catalog'){
+   if(role==='admin')return new Response(JSON.stringify({ok:false,error:'teacher_account_required'}),{status:403,headers:{'Content-Type':'application/json'}});
+   result={items:[{id:1,label:'ม.1/1'},{id:2,label:'ม.1/2'}]};
+  }
   else if(route.startsWith('legacy-preview/my-timetable')){
    const status=labOptions.timetableEnabled?200:403;
    return new Response(JSON.stringify(labOptions.timetableEnabled?{ok:true,id:76}: {ok:false,error:'lab_timetable_write_disabled'}),{status,headers:{'Content-Type':'application/json'}});
@@ -367,4 +370,15 @@ test('timetable editor rejects malformed IDs and periods before any MariaDB writ
  const action=await fetch(old+'my-timetable/76%2F1/archive',{method:'POST',body:'{}'});
  assert.equal(action.status,501);
  assert.deepEqual(calls.map(c=>c.url),[base+'api/me']);
+});
+
+test('admin sees a clear Thai message instead of a misleading timetable catalog',async()=>{
+ const {fetch,calls}=setup('admin',{timetableEnabled:true});
+ const r=await fetch(old+'classrooms/catalog');
+ assert.equal(r.status,403);
+ const v=await r.json();
+ assert.equal(v.error_code,'teacher_account_required');
+ assert.match(v.error,/บัญชีครู/);
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].url,base+'api/legacy-preview/classrooms/catalog');
 });
