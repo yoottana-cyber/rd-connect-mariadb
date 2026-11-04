@@ -126,6 +126,24 @@
    }
    return r;
   }
+
+  // Read-only parity for original staff modules: never route write requests.
+  if(method==='GET'&&route==='affairs/behavior/monitor/summary')
+   return upstream('legacy-preview/score-monitor');
+  if(method==='GET'&&route==='affairs/behavior/monitor/history')
+   return upstream('legacy-preview/score-history'+url.search);
+  if(method==='GET'&&route==='affairs/behavior/students')
+   return upstream('legacy-preview/student-search'+url.search);
+  if(method==='GET'&&route==='affairs/behavior/rules')
+   return upstream('legacy-preview/conduct-rules');
+  if(method==='GET'&&route==='behavior')
+   return upstream('legacy-preview/score-history'+url.search);
+  if(method==='GET'&&route==='admin/users')
+   return upstream('legacy-preview/admin/users');
+  if(method==='GET'&&route==='admin/students')
+   return upstream('legacy-preview/admin/students'+url.search);
+  if(method==='GET'&&route==='admin/student-search')
+   return upstream('legacy-preview/student-search?query='+encodeURIComponent(url.searchParams.get('q')||''));
   if(method==='GET'&&route==='classrooms/catalog'){
    const r=await upstream('legacy-preview/classrooms/catalog');
    if(!r.ok){
