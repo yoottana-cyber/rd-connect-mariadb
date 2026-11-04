@@ -31,7 +31,10 @@
   timetable_conflict:'ตารางสอนซ้ำกับคาบที่มีอยู่แล้ว กรุณาเปลี่ยนวัน คาบ หรือห้องเรียน',
   timetable_has_attendance_history:'ไม่สามารถแก้ไขหรือลบตารางสอนที่เคยมีประวัติเช็กชื่อแล้วได้',
   not_owner:'แก้ไขและลบได้เฉพาะตารางสอนที่ครูสร้างเป็นเจ้าของเท่านั้น',
-  invalid_lab_timetable_input:'ข้อมูลตารางสอนไม่ถูกต้อง กรุณาตรวจสอบห้อง วัน คาบ และชื่อวิชา'
+  invalid_lab_timetable_input:'ข้อมูลตารางสอนไม่ถูกต้อง กรุณาตรวจสอบห้อง วัน คาบ และชื่อวิชา',
+  invalid_timetable:'เลือกวัน คาบเดี่ยวหรือคาบคู่ที่ต่อเนื่องกัน คาบ 1–10 ให้ถูกต้อง',
+  invalid_classroom:'ไม่พบห้องเรียนที่เปิดใช้งาน โปรดเลือกห้องเรียนใหม่',
+  timetable_not_found:'ไม่พบตารางสอนที่ต้องการแก้ไขหรือรายการถูกลบไปแล้ว'
  };
  const problem=(code,status=501)=>make(status,{ok:false,error:reasons[code]||code,error_code:code});
  const asStaff=(record)=>{
@@ -120,7 +123,12 @@
    return r;
   }
   if(method==='GET'&&route==='classrooms/catalog'){
-   return upstream('legacy-preview/classrooms/catalog');
+   const r=await upstream('legacy-preview/classrooms/catalog');
+   if(!r.ok){
+    const error=await r.clone().json().catch(()=>({}));
+    if(error.error==='teacher_account_required')return problem('teacher_account_required',r.status);
+   }
+   return r;
   }
   const lessonAction=route.match(/^my-timetable\/([1-9]\d{0,9})\/(update|archive)$/);
   if(method==='POST'&&(route==='my-timetable'||lessonAction)){
