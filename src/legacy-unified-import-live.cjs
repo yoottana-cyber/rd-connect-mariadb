@@ -58,15 +58,53 @@ async function preview(db,u,b){
   message:existing.has(x.data.student_no)?'พบข้อมูลเดิม จะอัปเดตตามเลขประจำตัวนักเรียน':'พร้อมนำเข้า MariaDB'});
  return {items};
 }
+function savedRows(result){
+ return (result.entries||[]).map(x=>({
+  source_row:x.source_row,status:x.created?'imported':'updated',
+  message:x.created?'เพิ่มข้อมูลใน MariaDB แล้ว':'อัปเดตข้อมูลใน MariaDB แล้ว'
+ }));
+}
+async function conflictMessage(p,row){
+ let db;
+ try{
+  db=await p.getConnection();
+  // Query only the unique classroom/roll slot; never include a student's identity in error text.
+  const held=await D.one(db,`SELECT s.id FROM students s
+   JOIN classrooms c ON c.id=s.classroom_id
+   WHERE c.grade=? AND c.room=? AND s.roll_no=? AND s.active=1
+     AND s.student_no<>? LIMIT 1`,
+   [row.grade,row.room,row.roll_no,row.student_no]);
+  return held?'เลขที่นี้มีนักเรียนรายอื่นใช้อยู่ในห้องเดียวกัน กรุณาตรวจสอบห้องเรียนและเลขที่':
+   'ข้อมูลซ้ำกับรายการในฐานข้อมูล กรุณาตรวจสอบเลขประจำตัวและบัญชีที่เชื่อมโยง';
+ }catch{
+  return 'ข้อมูลซ้ำในฐานข้อมูล กรุณาตรวจสอบทะเบียนนักเรียน';
+ }finally{db?.release()}
+}
 async function commit(p,u,b){
  S.admin(u);
  const raw=validate(b,20);
  const prepared=raw.map(x=>convert(x,b.account_mode));
- const result=await A.unifiedImport(p,u,{items:prepared,update:true});
- const rows=result.entries||[];
- return {ok:true,count:result.count,items:rows.map(x=>({
-  source_row:x.source_row,status:x.created?'imported':'updated',
-  message:x.created?'เพิ่มข้อมูลใน MariaDB แล้ว':'อัปเดตข้อมูลใน MariaDB แล้ว'
- }))};
+ try{
+  const result=await A.unifiedImport(p,u,{items:prepared,update:true});
+  return {ok:true,count:result.count,items:savedRows(result)};
+ }catch(e){
+  // MariaDB uniquely indexes (classroom_id, roll_no, active).
+  // One conflicting row rolls back the *entire* 20-row transaction.
+  // Retry only this known conflict class one row per transaction, so
+  // successful classmates remain saved and conflicts are visible individually.
+  if(D.sqlError(e).code!=='duplicate_record')throw e;
+  const items=[];let count=0;
+  for(const row of prepared){
+   try{
+    const result=await A.unifiedImport(p,u,{items:[row],update:true});
+    items.push(...savedRows(result));count+=result.count;
+   }catch(rowError){
+    if(D.sqlError(rowError).code!=='duplicate_record')throw rowError;
+    items.push({source_row:row.source_row,status:'error',
+     message:await conflictMessage(p,row)});
+   }
+  }
+  return {ok:true,count,items};
+ }
 }
 module.exports={convert,validate,lookup,health,preview,commit};

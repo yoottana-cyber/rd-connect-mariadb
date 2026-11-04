@@ -57,6 +57,48 @@ test('commits at most 20 students per transaction, maps per-row outcomes, no cre
    students:Array.from({length:21},(_,i)=>row(20000+i))}),{code:'invalid_import_batch'});
  }finally{Admin.unifiedImport=prior}
 });
+test('duplicate classroom/roll key affects only the conflicting roster row',async()=>{
+ const prev=Admin.unifiedImport,attempts=[];
+ Admin.unifiedImport=async(_p,_u,opts)=>{
+  attempts.push(opts.items.map(x=>x.student_no));
+  if(opts.items.some(x=>x.student_no==='19461')){
+   const e=new Error('key conflict');e.code='ER_DUP_ENTRY';throw e;
+  }
+  return {ok:true,count:opts.items.length,entries:opts.items.map(x=>({
+   source_row:x.source_row,updated:true,created:false
+  }))};
+ };
+ const connection={async execute(sql,args){
+  assert.match(sql,/JOIN classrooms/);
+  assert.deepEqual(args,[3,8,2,'19461']);
+  return [[{id:99}]];
+ },release(){}};
+ const pool={async getConnection(){return connection}};
+ try{
+  const first=row(),second={...row(19461),source_row:13,roll_no:2};
+  const result=await Import.commit(pool,admin,{account_mode:'roster_only',students:[first,second]});
+  assert.equal(result.ok,true);
+  assert.equal(result.count,1);
+  assert.deepEqual(result.items.map(x=>x.status),['updated','error']);
+  assert.match(result.items[1].message,/เลขที่นี้มีนักเรียนรายอื่น/);
+  assert.deepEqual(attempts,[['19460','19461'],['19460'],['19461']]);
+  assert.ok(!JSON.stringify(result).includes('abcdefgh'));
+  const single=await Import.commit(pool,admin,{account_mode:'roster_only',students:[second]});
+  assert.equal(single.count,0);
+  assert.equal(single.items[0].status,'error');
+ }finally{Admin.unifiedImport=prev}
+});
+test('unrelated 409 is not masked as a duplicate slot',async()=>{
+ const prev=Admin.unifiedImport;
+ Admin.unifiedImport=async()=>{throw Object.assign(new Error('conflict'),{
+  code:'student_link_conflict',status:409
+ })};
+ try{
+  await assert.rejects(()=>Import.commit({},admin,{
+   account_mode:'roster_only',students:[row()]
+  }),{code:'student_link_conflict'});
+ }finally{Admin.unifiedImport=prev}
+});
 test('original XLSX/CSV UI serves efficient 200-preview / 20-commit under live mode, without modifying source',()=>{
  const output={};
  preview({method:'GET'},{
