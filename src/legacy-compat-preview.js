@@ -21,7 +21,11 @@
   legacy_api_not_yet_mapped:'เมนูนี้อยู่ระหว่างเชื่อมต่อกับ MariaDB ในระบบทดสอบ จึงยังไม่สามารถบันทึกหรือโหลดข้อมูลส่วนนี้ได้',
   historical_roster_not_supported_in_lab:'ระบบทดสอบยังไม่รองรับทะเบียนนักเรียนย้อนหลัง กรุณาเลือกวันที่ปัจจุบัน',
   historical_dashboard_not_supported_in_lab:'ข้อมูลภาพรวมย้อนหลังยังไม่พร้อมในระบบทดสอบ',
-  staff_role_required:'หน้านี้สำหรับครูและบุคลากรเท่านั้น'
+  staff_role_required:'หน้านี้สำหรับครูและบุคลากรเท่านั้น',
+  lab_daily_write_disabled:'ระบบทดสอบยังไม่ได้เปิดการบันทึกเช็กชื่อรายวัน ให้ผู้ดูแลเปิด RD_LEGACY_DAILY_WRITE_LAB=1 ก่อน',
+  invalid_lab_daily_attendance:'ข้อมูลเช็กชื่อไม่ถูกต้อง กรุณาโหลดรายชื่อใหม่ก่อนบันทึก',
+  stale_lab_daily_roster:'รายชื่อนักเรียนมีการเปลี่ยนแปลง กรุณาโหลดหน้าเช็กชื่อใหม่แล้วบันทึกอีกครั้ง',
+  lab_daily_save_cancelled:'ยกเลิกการบันทึกเช็กชื่อในระบบทดสอบ'
  };
  const problem=(code,status=501)=>make(status,{ok:false,error:reasons[code]||code,error_code:code});
  const asStaff=(record)=>{
@@ -76,6 +80,37 @@
    if(!csrf)return problem('csrf_required',403);
    const r=await upstream('auth/logout','POST',{body:'{}',headers:{'Content-Type':'application/json'}});
    if(r.ok){csrf=null;staffId=null}
+   return r;
+  }
+  if(method==='POST'&&route==='attendance'){
+   let body;
+   try{body=JSON.parse(init.body)}catch{return problem('invalid_lab_daily_attendance',400)}
+   // Only the daily register is mapped. Period/incident/other writes remain blocked.
+   if(body?.kind!=='daily'||body?.timetable_id!=null||
+      body.date!==todayBkk()||!Array.isArray(body.entries)||
+      !/^[1-9]\d{0,9}$/.test(String(body.classroom_id)))
+    return problem('invalid_lab_daily_attendance',400);
+   if(!csrf){
+    const check=await upstream('me');
+    if(!check.ok)return check;
+    const account=await check.json();
+    if(!asStaff(account.account))return problem('staff_role_required',403);
+    csrf=account.csrf||null;
+   }
+   if(!csrf)return problem('csrf_required',403);
+   // Explicit click confirmation; never send a write for other legacy modules.
+   if(typeof window.confirm==='function'&&!window.confirm('LAB เท่านั้น: ยืนยันบันทึกเช็กชื่อรายวัน '+body.entries.length+' คน ลงฐานข้อมูลทดสอบ MariaDB?'))
+    return problem('lab_daily_save_cancelled',409);
+   const r=await upstream('legacy-preview/attendance/daily','POST',{
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({kind:'daily',date:body.date,classroom_id:body.classroom_id,
+     timetable_id:null,entries:body.entries})
+   });
+   if(!r.ok){
+    const e=await r.clone().json().catch(()=>({}));
+    if(['lab_daily_write_disabled','invalid_lab_daily_attendance','stale_lab_daily_roster'].includes(e.error))
+     return problem(e.error,r.status);
+   }
    return r;
   }
   if(method==='GET'&&route==='classrooms'){
