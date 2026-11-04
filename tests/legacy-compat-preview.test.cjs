@@ -81,9 +81,9 @@ test('dashboard allows only actual LAB date and flags partial counters',async()=
  assert.equal(calls.length,3);
 });
 test('preview login shim is opt-in, source file stays unchanged',()=>{
- const response=(name,auth)=>{
+ const response=(name,auth,dailySave=false)=>{
   const d={};const res={writeHead(status,headers){d.status=status;d.headers=headers},end(bytes){d.bytes=bytes}};
-  const cfg={mount:'/web/rd-connect-rebuild-lab',env:{RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:auth?'1':'0'}};
+  const cfg={mount:'/web/rd-connect-rebuild-lab',env:{RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:auth?'1':'0',RD_LEGACY_DAILY_WRITE_LAB:dailySave?'1':'0'}};
   preview({method:'GET'},res,{pathname:'/original-ui/'+name},cfg,()=>({'Content-Security-Policy':"default-src 'self'; img-src 'self' data:"}),()=>{throw Error('unexpected JSON response')});
   return d.bytes.toString('utf8');
  };
@@ -92,6 +92,8 @@ test('preview login shim is opt-in, source file stays unchanged',()=>{
  const html=response('index.html',true);
  assert.ok(html.includes('./compat-preview.js'));
  assert.ok(html.includes('LAB • UI ต้นฉบับ'));
+ const writable=response('index.html',true,true);
+ assert.ok(writable.includes('LAB • เช็กชื่อรายวันบันทึกลงฐานทดสอบได้'));
  const auth=response('auth-session.js',true);
  assert.ok(auth.includes("'rd_preview_'"));
  assert.equal(auth.includes('sessionStorage.getItem(name)'),false);
