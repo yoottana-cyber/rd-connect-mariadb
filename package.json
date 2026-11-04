@@ -20,7 +20,8 @@
     "db:diagnose-offline": "node --test tests/rd-db-diagnose.test.cjs",
     "db:diagnose": "node scripts/rd-db-diagnose.cjs",
     "live:check-offline": "node --test tests/rd-live-check.test.cjs",
-    "live:check": "node scripts/rd-live-check.cjs"
+    "live:check": "node scripts/rd-live-check.cjs",
+    "ui:parity-audit": "node scripts/legacy-ui-contract-audit.cjs"
   },
   "dependencies": {
     "mysql2": "^3.15.3",
