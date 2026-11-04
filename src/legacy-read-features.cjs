@@ -2,6 +2,7 @@
 // Authenticated read-only adapters for exact original RD CONNECT UI on MariaDB.
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs'),O=require('./operations.cjs');
 const LegacyScore=require('./legacy-score-bulk.cjs');
+const LegacyAdjust=require('./legacy-adjustment-lab.cjs');
 const staff=u=>{S.staff(u);return u};
 function validSearch(v){
  const query=String(v||'').trim();
@@ -80,12 +81,20 @@ async function scoreHistory(db,u,studentId,start=0){
  // Optional merit_awards is guarded by the complete 003 migration. For old
  // databases, never refer to a table that does not exist.
  const merit=await LegacyScore.extensionReady(db);
+ // Adjustment metadata is available only when the existing optional 004
+ // schema is installed. Older schools still get valid read-only history.
+ const adjustment=merit&&await LegacyAdjust.ready(db);
  const meritJoin=merit?
   'LEFT JOIN merit_awards m ON m.score_entry_id=x.id LEFT JOIN merit_rules mr ON mr.id=m.merit_rule_id':
   '';
- const eventDate=merit?'COALESCE(m.school_date,b.school_date,DATE(x.created_at))':
+ const adjustmentJoin=adjustment?
+  'LEFT JOIN adjustment_awards aw ON aw.score_entry_id=x.id LEFT JOIN adjustment_rules ar ON ar.id=aw.adjustment_rule_id':
+  '';
+ const eventDate=adjustment?'COALESCE(aw.school_date,m.school_date,b.school_date,DATE(x.created_at))':
+  merit?'COALESCE(m.school_date,b.school_date,DATE(x.created_at))':
   'COALESCE(b.school_date,DATE(x.created_at))';
- const action=merit?'COALESCE(mr.title,c.title)':'c.title';
+ const action=adjustment?'COALESCE(ar.title,mr.title,c.title)':
+  merit?'COALESCE(mr.title,c.title)':'c.title';
  // Warning-only incidents (0 point) have NO score_entry row. Include them
  // exactly once alongside score rows so teachers see warnings 1/2, not just
  // deductions. They remain read-only in this compatibility UI.
@@ -97,7 +106,7 @@ async function scoreHistory(db,u,studentId,start=0){
   'FROM score_entries x '+
   'LEFT JOIN behavior_incidents b ON b.id=x.incident_id '+
   'LEFT JOIN conduct_rules c ON c.id=b.rule_id '+
-  'LEFT JOIN accounts a ON a.id=x.actor_id '+meritJoin+' '+
+  'LEFT JOIN accounts a ON a.id=x.actor_id '+meritJoin+' '+adjustmentJoin+' '+
   'WHERE x.student_id=? AND x.is_void=0 '+
   'UNION ALL '+
   "SELECT CONCAT('warning-',b.id) AS id,'conduct' AS score_type,0 AS points,"+
