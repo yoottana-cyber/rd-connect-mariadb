@@ -1,3 +1,21 @@
+## 4 พฤศจิกายน 2569 — ใช้ UI ต้นฉบับเป็นหน้าเริ่มต้น URL หลักของ MariaDB LAB
+
+**ทำต่อจากสาขาเดิม** \`feature/exact-original-ui-rar-20261104\` โดยไม่สร้างโปรเจกต์ใหม่:
+
+- หน้าเริ่มต้น: \`https://ratsada.ac.th/web/rd-connect-rebuild-lab/\` แสดงหน้า UI เดิม 108 ไฟล์แบบตรงต้นฉบับ พร้อม API compatibility เดิม แทนหน้า placeholder ของ MariaDB rebuild
+- ระบบยังใช้ฐาน \`ratsadaa_rebuild_lab\`, Login แบบ HttpOnly Cookie + CSRF, และตัวเลือกสิทธิ์เดิม; **ไม่ได้ย้าย SQLite หรือเปิด Production** ผ่านการเปลี่ยน URL
+- ผู้ใช้สามารถใช้ลิงก์ที่ **ไม่ลงท้ายด้วย slash**: ระบบตอบ redirect 308 ไปยัง URL ที่ลงท้าย \`/\` เพื่อให้ CSS, JavaScript, ไอคอน และหน้าเมนูโหลดถูกต้อง
+- ไม่ต้องพิมพ์ \`/original-ui/\` อีก; เส้นทางเดิมยังคงรองรับชั่วคราวสำหรับแท็บ/ลิงก์เก่า
+- เมื่อ \`RD_LEGACY_UI_PREVIEW=1\` และ \`RD_LEGACY_AUTH_PREVIEW=1\` ซึ่งมีใน DirectAdmin LAB อยู่แล้ว ระบบจะแสดง UI เดิมเป็นค่าเริ่มต้นโดยอัตโนมัติ ไม่มี Environment Variable ใหม่
+- เส้นทาง \`/api/*\` ยังใช้ API MariaDB เดิม ไม่วิ่งผ่านตัวให้บริการไฟล์; ตัวเชื่อมฝั่ง Browser ใช้ native fetch เพื่อไม่วนลูปเมื่อเส้นทาง frontend/backend เหมือนกัน
+- \`/sw.js\` บน URL หลักคงเป็นเวอร์ชันที่ **ไม่ cache ข้อมูลนักเรียน**; ระหว่างแปลง UI ยังปิดการติดตั้ง PWA/แจ้งเตือนใหม่ในโหมด compatibility
+- **ยังต้องพัฒนาต่อ:** Student/Guardian portal, คะแนน, หนีเรียน -10 และ Push parity, admin บางเมนู; ห้ามถือว่าการสลับหน้าเริ่มต้นทำให้ API ครบ
+
+**อัปเดต WinSCP เฉพาะสองไฟล์:** หลัง GitHub Desktop Fetch origin → Pull origin บน branch นี้ ให้อัปโหลด
+\`src/server.cjs\` และ \`src/legacy-compat-preview.js\` ไปที่ \`/rd-connect-rebuild-lab/src/\` (เขียนทับเฉพาะ LAB) แล้ว Restart Node.js LAB ใน DirectAdmin และ Ctrl+Shift+R
+
+**ย้อนกลับหน้าเริ่มต้น:** เปลี่ยน \`RD_LEGACY_AUTH_PREVIEW=0\` แล้ว Restart แอป LAB เพื่อให้กลับไปแสดง frontend ใหม่เดิมบน URL หลัก โดยไม่ลบฐานข้อมูลและไม่เปลี่ยนไฟล์; ตัวเลือกนี้ปิด compatibility login ด้วย
+
 # RD CONNECT UI เดิม — แผนทดลองล็อกอินกับ MariaDB (4 พ.ย. 2569)
 
 **สถานะ: LAB ONLY / PRODUCTION NO_GO / READ-ONLY BY DEFAULT / DAILY WRITE OPT-IN**
