@@ -111,3 +111,15 @@ Restart **เฉพาะ Node.js Application ของ LAB**; ไม่แต�
 6. ตรวจตารางสอน, ช่องคาบ, จำนวนรายการที่เคยบันทึก, สถานะรายวัน และปุ่มบันทึกรายคาบต้องถูกปิด
 
 **การคืนค่าด่วน**: หากหน้ารายคาบผิดปกติ ให้อัปโหลดไฟล์สี่รายการจาก Git Commit ก่อนหน้าที่ทราบว่าผ่านการทดสอบ หรือปิด `RD_LEGACY_AUTH_PREVIEW=0` แล้ว Restart LAB. ห้ามแก้ live `rd-connect-fast`.
+
+## แก้ปุ่มออกจากระบบของ UI เดิม (LAB)
+
+**สาเหตุ:** UI เดิมเรียก `await pwaTools.disable({silent:true})` ก่อนยิง Logout ซึ่งภายในรอ `navigator.serviceWorker.ready` ได้ไม่สิ้นสุดใน LAB ที่ปิดการลงทะเบียน Service Worker เพื่อกันการแจ้งเตือนจริง
+
+**แก้ไข:** ตัวแสดงผล `src/legacy-preview.cjs` แปลง `logout()` เฉพาะ `app.js` ที่ส่งจาก LAB ให้ข้ามการปิด Push และเรียก `POST /api/auth/logout` ก่อน จากนั้นล้างสถานะเบราว์เซอร์เฉพาะเมื่อเซิร์ฟเวอร์ยืนยันสำเร็จ (หรือ cookie หมดอายุแล้ว 401) หากเครือข่าย/เซิร์ฟเวอร์มีปัญหา จะไม่แสร้งว่า Logout สำเร็จและจะแสดงข้อผิดพลาดภาษาไทย
+
+**อัปเดตเพียงไฟล์เดียว:** GitHub Desktop → Fetch/Pull สาขา `feature/exact-original-ui-rar-20261104`; WinSCP FTP อัปโหลด `src/legacy-preview.cjs` ไปยัง `/rd-connect-rebuild-lab/src/legacy-preview.cjs` แล้ว Restart แอป LAB ใน DirectAdmin และ Ctrl+Shift+R หน้าเว็บเดิม
+
+**ผลทดสอบ:** CI ตรวจว่าข้อมูลเช็กชื่อที่ยังไม่ได้บันทึกจะต้องได้รับการยืนยันก่อนออก, ไม่รอ Service Worker, เรียก Logout ไปเซิร์ฟเวอร์จริง, ไม่ลบสถานะในกรณี HTTP 503 และยืนยันว่าไฟล์ `legacy-original-web/app.js` ต้นฉบับไม่ได้ถูกแก้ไข
+
+**ข้อจำกัด:** ยังต้องตรวจการออกจากระบบใน Browser และการตัด Cookie บน LAB จริงอีกครั้ง; ชุดทดสอบอัตโนมัติเป็น mock และการตรวจ static routing ไม่ใช่การทดสอบ LIVE. 
