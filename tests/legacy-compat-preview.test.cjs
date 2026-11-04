@@ -14,6 +14,9 @@ function setup(role='teacher'){
   else if(route==='me')result={ok:true,account:{id:3,username:'lab_teacher',display_name:'LAB TEST',role},csrf};
   else if(route==='dashboard')result={students:3,day:'2026-11-04',attendance:{present:2,absent:1}};
   else if(route==='classrooms')result={items:[{id:1,label:'ม.1/1'}]};
+  else if(route.startsWith('legacy-preview/advisor-rooms'))result={items:[{id:1,label:'ม.1/1',students:3,checked:2}]};
+  else if(route==='students?classroom_id=1')result={items:[{id:11,full_name:'LAB A',student_no:'1',roll_no:1,classroom_id:1},{id:12,full_name:'LAB B',student_no:'2',roll_no:2,classroom_id:1}]};
+  else if(route.startsWith('attendance/daily?classroom_id=1&date='))result={items:[{student_id:11,status:'present'},{student_id:12,status:null}]};
   return new Response(JSON.stringify(result),{status:200,headers:{'Content-Type':'application/json'}});
  };
  const win={fetch:raw},doc={currentScript:{src:'https://ratsada.ac.th'+base+'original-ui/compat-preview.js'}};
@@ -49,7 +52,7 @@ test('logout sends CSRF when cookie session is active',async()=>{
 });
 test('unsupported writes, guardian login and unmapped requests NEVER reach MariaDB',async()=>{
  const {fetch,calls}=setup();
- for(const [route,method] of [['attendance/daily','POST'],['behavior/incident','POST'],['portal/auth/login','POST'],['dashboard/advisor-rooms','GET']]){
+ for(const [route,method] of [['attendance/daily','POST'],['behavior/incident','POST'],['portal/auth/login','POST'],['attendance?kind=period&classroom_id=1','GET']]){
   const r=await fetch(old+route,{method,body:method==='POST'?'{}':undefined});
   assert.equal(r.status,501);
  }
@@ -92,4 +95,52 @@ test('preview login shim is opt-in, source file stays unchanged',()=>{
  assert.ok(response('pwa-updates.js',true).includes('Disable service-worker installation'));
  assert.ok(response('push-intro.js',true).includes('No push prompts in LAB preview'));
  assert.equal(fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/index.html'),'utf8').includes('compat-preview.js'),false);
+});
+
+test('LAB advisor rooms: query is read only, server still checks cookie and user scope',async()=>{
+ const {fetch,calls}=setup();
+ const r=await fetch(old+'dashboard/advisor-rooms?date=2026-11-04');
+ assert.equal(r.status,200);
+ const v=await r.json();
+ assert.equal(v.items[0].checked,2);
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].url,base+'api/legacy-preview/advisor-rooms?date=2026-11-04');
+ assert.equal(calls[0].credentials,'same-origin');
+});
+test('classroom flags use authenticated assigned advisor list, not all teaching rooms',async()=>{
+ const {fetch,calls}=setup('teacher');
+ await fetch(old+'auth/me');
+ const r=await fetch(old+'classrooms'),v=await r.json();
+ assert.equal(r.status,200);
+ assert.equal(v.items[0].advisor_user_id,3);
+ assert.equal(v.items[0].advisor2_user_id,null);
+ assert.deepEqual(calls.map(c=>c.url),[base+'api/me',base+'api/classrooms',base+'api/legacy-preview/advisor-rooms']);
+});
+test('daily attendance and roster are read-only, preserve only recorded statuses',async()=>{
+ const {fetch,calls}=setup('teacher');
+ const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const students=await fetch(old+'students?classroom_id=1&date='+date);
+ assert.equal(students.status,200);
+ assert.equal((await students.json()).items.length,2);
+ const register=await fetch(old+'attendance?kind=daily&classroom_id=1&date='+date);
+ assert.equal(register.status,200);
+ assert.deepEqual(await register.json(),{items:[{student_id:11,status:'present'}]});
+ assert.equal(calls.length,2);
+ assert.equal(calls[0].url,base+'api/students?classroom_id=1');
+ assert.equal(calls[1].url,base+'api/attendance/daily?classroom_id=1&date='+date);
+ assert.ok(calls.every(c=>c.method==='GET'));
+});
+test('historical rosters and attendance writes remain denied, with Thai-facing error',async()=>{
+ const {fetch,calls}=setup('teacher');
+ const oldRoster=await fetch(old+'students?classroom_id=1&date=2020-01-01');
+ assert.equal(oldRoster.status,409);
+ assert.match((await oldRoster.json()).error,/ระบบทดสอบ/);
+ const blocked=await fetch(old+'attendance',{method:'POST',body:'{}'});
+ assert.equal(blocked.status,501);
+ const msg=await blocked.json();
+ assert.equal(msg.error_code,'legacy_api_not_yet_mapped');
+ assert.match(msg.error,/เมนูนี้อยู่ระหว่างเชื่อมต่อ/);
+ const q=await fetch(old+'students?classroom_id=1%20OR%201%3D1');
+ assert.equal(q.status,400);
+ assert.equal(calls.length,0);
 });
