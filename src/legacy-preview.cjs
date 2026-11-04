@@ -17,7 +17,11 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  let st,real;try{st=fs.statSync(file);real=fs.realpathSync(file)}catch{return answer(res,404,{ok:false,error:'legacy_source_not_imported'})}
  if(!st.isFile()||(!real.startsWith(root+path.sep)))return answer(res,404,{ok:false,error:'not_found'});
  const data=fs.readFileSync(real);
- res.writeHead(200,{...baseHeaders(),'Content-Type':types[path.extname(file).toLowerCase()],'Cache-Control':'no-store','Content-Length':data.length});
+ const headers=baseHeaders();
+ // The exact old login points to the school crest on the school's separate WWW host.
+ // Restrict the exception to this read-only LAB preview; do not loosen the main app CSP.
+ headers['Content-Security-Policy']=headers['Content-Security-Policy'].replace("img-src 'self' data:","img-src 'self' data: https://www.ratsada.ac.th");
+ res.writeHead(200,{...headers,'Content-Type':types[path.extname(file).toLowerCase()],'Cache-Control':'no-store','Content-Length':data.length});
  res.end(req.method==='HEAD'?undefined:data);
  return true;
 }
