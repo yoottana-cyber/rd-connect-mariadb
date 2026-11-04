@@ -5,6 +5,7 @@ const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.c
 const V=require('./advisor-center.cjs');
 const LegacyPreview=require('./legacy-preview.cjs');
 const LegacyPeriod=require('./legacy-period-lab.cjs');
+const LegacyPeriodAttendance=require('./legacy-period-attendance.cjs');
 const LegacyRead=require('./legacy-read-features.cjs');
 const LegacyPortal=require('./legacy-portal-lab.cjs');
 const LegacyAdmin=require('./legacy-admin-lab.cjs');
@@ -221,6 +222,17 @@ async function api(req,uri,p,res,cfg){
     subject_code:b.subject_code,subject:b.subject
    });
   }
+ }
+ // Original teacher period register: read today's true truancy flags separately
+ // from plain absence, and write only with an explicit LAB flag.
+ if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
+    uri.pathname==='/api/legacy-preview/attendance/period'&&req.method==='GET')
+  return LegacyPeriodAttendance.read(db,u,uri.searchParams.get('timetable_id'),uri.searchParams.get('date'));
+ if(uri.pathname==='/api/legacy-preview/attendance/period'&&req.method==='POST'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     cfg.env.RD_LEGACY_PERIOD_WRITE_LAB!=='1')throw C.err(403,'lab_period_write_disabled');
+  S.staff(u);
+  return LegacyPeriodAttendance.write(p,u,await reqBody(req));
  }
  if(uri.pathname==='/api/dashboard'&&req.method==='GET')return S.dashboard(db,u);
  if(uri.pathname==='/api/attendance/overview'&&req.method==='GET')return O.attendanceOverview(db,u,uri.searchParams.get('date'));
