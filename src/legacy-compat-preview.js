@@ -12,7 +12,7 @@
  const oldApi=prefix+'api/';
  const newApi=appPrefix+'api/';
  const dummyToken='0'.repeat(64);
- let csrf=null,staffId=null;
+ let csrf=null,staffId=null,staffRole=null;
  const todayBkk=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const make=(status,data)=>new Response(JSON.stringify(data),{
   status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}
@@ -25,7 +25,13 @@
   lab_daily_write_disabled:'ระบบทดสอบยังไม่ได้เปิดการบันทึกเช็กชื่อรายวัน ให้ผู้ดูแลเปิด RD_LEGACY_DAILY_WRITE_LAB=1 ก่อน',
   invalid_lab_daily_attendance:'ข้อมูลเช็กชื่อไม่ถูกต้อง กรุณาโหลดรายชื่อใหม่ก่อนบันทึก',
   stale_lab_daily_roster:'รายชื่อนักเรียนมีการเปลี่ยนแปลง กรุณาโหลดหน้าเช็กชื่อใหม่แล้วบันทึกอีกครั้ง',
-  lab_daily_save_cancelled:'ยกเลิกการบันทึกเช็กชื่อในระบบทดสอบ'
+  lab_daily_save_cancelled:'ยกเลิกการบันทึกเช็กชื่อในระบบทดสอบ',
+  teacher_account_required:'เมนูจัดการตารางสอนสำหรับบัญชีครูผู้สอนหรือครูฝ่ายกิจการเท่านั้น กรุณาเข้าสู่ระบบด้วยบัญชีครูใน LAB',
+  lab_timetable_write_disabled:'ยังไม่ได้เปิดให้เพิ่มตารางสอนใน LAB กรุณาตั้ง RD_LEGACY_TIMETABLE_WRITE_LAB=1 แล้ว Restart แอป LAB',
+  timetable_conflict:'ตารางสอนซ้ำกับคาบที่มีอยู่แล้ว กรุณาเปลี่ยนวัน คาบ หรือห้องเรียน',
+  timetable_has_attendance_history:'ไม่สามารถแก้ไขหรือลบตารางสอนที่เคยมีประวัติเช็กชื่อแล้วได้',
+  not_owner:'แก้ไขและลบได้เฉพาะตารางสอนที่ครูสร้างเป็นเจ้าของเท่านั้น',
+  invalid_lab_timetable_input:'ข้อมูลตารางสอนไม่ถูกต้อง กรุณาตรวจสอบห้อง วัน คาบ และชื่อวิชา'
  };
  const problem=(code,status=501)=>make(status,{ok:false,error:reasons[code]||code,error_code:code});
  const asStaff=(record)=>{
@@ -57,7 +63,7 @@
     csrf=null;
     return problem('staff_role_required',403);
    }
-   staffId=user.id;
+   staffId=user.id;staffRole=user.role;
    // Marker cannot authenticate to any endpoint, and carries no real secret.
    const remember=(()=>{try{return JSON.parse(init.body||'{}').remember===true}catch{return false}})();
    return make(200,{user,token:dummyToken,expires_in:remember?2592000:28800});
@@ -68,7 +74,7 @@
    const v=await r.json();
    const user=asStaff(v.account);
    if(!user)return problem('staff_role_required',403);
-   csrf=v.csrf||null;staffId=user.id;
+   csrf=v.csrf||null;staffId=user.id;staffRole=user.role;
    return make(200,{user});
   }
   if(method==='POST'&&route==='auth/logout'){
@@ -79,7 +85,7 @@
    }
    if(!csrf)return problem('csrf_required',403);
    const r=await upstream('auth/logout','POST',{body:'{}',headers:{'Content-Type':'application/json'}});
-   if(r.ok){csrf=null;staffId=null}
+   if(r.ok){csrf=null;staffId=null;staffRole=null}
    return r;
   }
   if(method==='POST'&&route==='attendance'){
@@ -110,6 +116,45 @@
     const e=await r.clone().json().catch(()=>({}));
     if(['lab_daily_write_disabled','invalid_lab_daily_attendance','stale_lab_daily_roster'].includes(e.error))
      return problem(e.error,r.status);
+   }
+   return r;
+  }
+  if(method==='GET'&&route==='classrooms/catalog'){
+   return upstream('legacy-preview/classrooms/catalog');
+  }
+  const lessonAction=route.match(/^my-timetable\/([1-9]\d{0,9})\/(update|archive)$/);
+  if(method==='POST'&&(route==='my-timetable'||lessonAction)){
+   if(!csrf||!staffRole){
+    const check=await upstream('me');
+    if(!check.ok)return check;
+    const account=await check.json(),user=asStaff(account.account);
+    if(!user)return problem('teacher_account_required',403);
+    csrf=account.csrf||null;staffId=user.id;staffRole=user.role;
+   }
+   if(!['teacher','staff'].includes(staffRole))return problem('teacher_account_required',403);
+   if(!csrf)return problem('csrf_required',403);
+   const archive=lessonAction?.[2]==='archive';
+   let payload={};
+   if(!archive){
+    try{
+     const body=JSON.parse(init.body||'{}');
+     if(!body||typeof body!=='object'||Array.isArray(body))throw Error('invalid');
+     const first=Number(body.period),last=Number(body.end_period);
+     if(!Number.isInteger(first)||!Number.isInteger(last))throw Error('invalid periods');
+     payload={classroom_id:body.classroom_id,day_of_week:body.day_of_week,
+      period_start:first,period_end:last,subject_code:body.subject_code,subject:body.subject};
+    }catch{return problem('invalid_lab_timetable_input',400)}
+   }
+   // Never accept user-submitted teacher_id; MariaDB binds owner to authenticated cookie.
+   const path='legacy-preview/my-timetable'+(lessonAction?'/'+lessonAction[1]+'/'+lessonAction[2]:'');
+   const r=await upstream(path,'POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
+   });
+   if(!r.ok){
+    const err=await r.clone().json().catch(()=>({}));
+    if(['lab_timetable_write_disabled','teacher_account_required','timetable_conflict',
+      'timetable_has_attendance_history','not_owner','invalid_timetable','invalid_lab_timetable_input'].includes(err.error))
+     return problem(err.error,r.status);
    }
    return r;
   }
