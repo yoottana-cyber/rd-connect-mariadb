@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm');
 const fs=require('node:fs'),path=require('node:path');
-const S=require('../src/server.cjs');
+const S=require('../src/server.cjs'),TODAY=require('../src/core.cjs').bkkNow().day;
 const base='/web/rd-connect-rebuild-lab',secret='x'.repeat(64);
 const env=(enabled=true)=>({
  RD_PUBLIC_ORIGIN:'https://ratsada.ac.th',
