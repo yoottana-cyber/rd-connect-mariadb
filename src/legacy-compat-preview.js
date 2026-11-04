@@ -288,6 +288,8 @@
   if(method==='GET'&&route==='affairs/behavior/students')
    return upstream('legacy-preview/student-search'+url.search);
   if(method==='GET'&&route==='affairs/behavior/rules')
+   return upstream('legacy-preview/score/rules');
+  if(method==='GET'&&route==='affairs/behavior/conduct-policy')
    return upstream('legacy-preview/score/conduct-policy');
   if(method==='GET'&&route==='affairs/behavior/adjustment-rules')
    return upstream('legacy-preview/adjust/rules');
