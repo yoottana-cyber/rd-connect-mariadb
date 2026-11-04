@@ -65,17 +65,28 @@ const policyMessages=[
 function patchAffairsMonitorUi(source){
  const pairs=[["grade:0,monitorQuery:'',monitorLimit:100,","grade:0,monitorRoomId:0,monitorQuery:'',monitorLimit:100,"],["api('/api/affairs/behavior/summary?date='+encodeURIComponent(bangkokToday()))","api('/api/affairs/behavior/monitor/summary')"],["scoreHistoryTables({items:state.monitorScore?.items||[],mode:'all',esc})","scoreHistoryTables({items:state.monitorScore?.items||[],mode:'all',esc,readOnly:true})"],["const [score,cases]=await Promise.all([\n   api('/api/behavior?student_id='+id+'&offset='+offset),\n   more?Promise.resolve(null):api('/api/affairs/cases?student_id='+id)\n  ]);","const score=await api('/api/affairs/behavior/monitor/history?student_id='+id+'&offset='+offset);"],["if(cases)state.monitorCases=cases.items||[];",""],["const byGrade=state.grade?all.filter(x=>Number(x.grade)===state.grade):all;\n  const query=state.monitorQuery.trim().toLocaleLowerCase('th-TH');\n  const visible=byGrade.filter(x=>!query||String(x.full_name||'').toLocaleLowerCase('th-TH').includes(query)||\n    String(x.student_no||'').toLocaleLowerCase('th-TH').includes(query)||\n    String(x.classroom_label||'').toLocaleLowerCase('th-TH').includes(query));\n  const sum=key=>byGrade.reduce((n,x)=>n+Number(x[key]||0),0);","const byGrade=state.grade?all.filter(x=>Number(x.grade)===state.grade):all;\n  const roomOptions=[...new Map(byGrade.map(x=>[Number(x.classroom_id),{id:Number(x.classroom_id),label:String(x.classroom_label||'')}])).values()];\n  if(state.monitorRoomId&&!roomOptions.some(x=>x.id===state.monitorRoomId))state.monitorRoomId=0;\n  const byRoom=state.monitorRoomId?byGrade.filter(x=>Number(x.classroom_id)===state.monitorRoomId):byGrade;\n  const query=state.monitorQuery.trim().toLocaleLowerCase('th-TH');\n  const visible=byRoom.filter(x=>!query||String(x.full_name||'').toLocaleLowerCase('th-TH').includes(query)||\n    String(x.student_no||'').toLocaleLowerCase('th-TH').includes(query)||\n    String(x.classroom_label||'').toLocaleLowerCase('th-TH').includes(query));\n  const sum=key=>visible.reduce((n,x)=>n+Number(x[key]||0),0);"],["<div class=\"field smallbox\"><label for=\"affairsMonitorQuery\">ค้นหานักเรียน / รหัส / ห้อง</label>","<div class=\"field smallbox\"><label for=\"affairsMonitorRoom\">เลือกห้องเรียน</label>\n     <select id=\"affairsMonitorRoom\"><option value=\"0\">ทุกห้องเรียน</option>\n      ${roomOptions.map(room=>`<option value=\"${room.id}\" ${room.id===state.monitorRoomId?'selected':''}>${esc(room.label)}</option>`).join('')}\n     </select></div>\n    <div class=\"field smallbox\"><label for=\"affairsMonitorQuery\">ค้นหานักเรียน / รหัส / ห้อง</label>"],["<span>นักเรียนในระดับที่เลือก</span><strong>${byGrade.length}</strong>","<span>นักเรียนที่พบ</span><strong>${visible.length}</strong>"],["<th>ความดี</th><th>ความผิด</th><th>ปรับแล้ว</th><th>ความผิดคงเหลือ</th><th>รายละเอียด</th>","<th>ความดี</th><th>ความผิด</th><th>ปรับแล้ว</th><th>ความผิดคงเหลือ</th><th>รายการ</th><th>รายละเอียด</th>"],["<td>${Number(row.behavior_adjusted)||0}</td><td><strong>${Number(row.behavior_remaining)||0}</strong></td>","<td>${Number(row.behavior_adjusted)||0}</td><td><strong>${Number(row.behavior_remaining)||0}</strong></td><td>${Number(row.events)||0}</td>"],["<tr><td colspan=\"7\">ยังไม่มีนักเรียนที่ตรงกับตัวกรอง</td></tr>","<tr><td colspan=\"8\">ยังไม่มีนักเรียนที่ตรงกับตัวกรอง</td></tr>"],["bind('#affairsGradeSelect','change',(_,el)=>{state.grade=Number(el.value);return monitor(false)});","bind('#affairsGradeSelect','change',(_,el)=>{state.grade=Number(el.value);state.monitorRoomId=0;return monitor(false)});\n  bind('#affairsMonitorRoom','change',(_,el)=>{state.monitorRoomId=Number(el.value);return monitor(false)});"]];
  let text=source;
- let skipped=0;
- for(const [before,after] of pairs){
-  // The school may have an earlier or locally customized original UI file.
-  // Optional presentation changes must never make the whole JS response HTTP 500.
-  if(!text.includes(before)){
-   if(!text.includes(after))skipped++;
-   continue;
+ // Apply optional UI layout changes as a complete set only. Otherwise a
+ // customized original script could reference a variable added by just one
+ // half of the patch, breaking the browser even though the server responded.
+ const compatible=pairs.every(([before,after])=>
+  text.includes(before)||text.includes(after));
+ if(compatible){
+  for(const [before,after] of pairs)if(text.includes(before))
+   text=text.replace(before,after);
+ }else{
+  console.warn('RD_AFFAIRS_UI_LAYOUT_VARIANT_USING_SAFE_CORE');
+  // Preserve the original layout; only make independent API/read-only fixes.
+  for(const index of [1,2,3]){
+   const [before,after]=pairs[index];
+   if(text.includes(before))text=text.replace(before,after);
   }
-  text=text.replace(before,after);
+  // The old cases variable is removed only when the preceding history
+  // request has been converted, otherwise preserve the old code unchanged.
+  if(text.includes("const score=await api('/api/affairs/behavior/monitor/history")){
+   const [before,after]=pairs[4];
+   if(text.includes(before))text=text.replace(before,after);
+  }
  }
- if(skipped)console.warn('RD_AFFAIRS_UI_OPTIONAL_PATCH_SKIPPED',skipped);
  // Cases/guardian acknowledgments have no MariaDB API yet. Do not show a
  // misleading empty history in the otherwise live, read-only score modal.
  const start=text.indexOf('   <h4>มาตรการภาคทัณฑ์และทัณฑ์บน</h4>');
