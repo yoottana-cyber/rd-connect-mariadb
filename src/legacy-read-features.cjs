@@ -54,4 +54,37 @@ async function legacyAdminRoomStudents(db,u,room){
  // Active-only: never imply archived students have been deleted.
  return {...result,items:result.items.map(x=>({...x,active:1})),active_only:true,read_only:true};
 }
-module.exports={validSearch,searchStudents,monitoringSummary,legacyAdminUsers,legacyAdminRoomStudents};
+function offset(v){
+ const n=v==null||v===''?0:Number(v);
+ if(!Number.isSafeInteger(n)||n<0||n>100000)throw C.err(400,'invalid_offset');
+ return n;
+}
+async function scoreHistory(db,u,studentId,start=0){
+ staff(u);
+ const sid=C.id(studentId),skip=offset(start);
+ // Only fields already shown in the staff score monitor. Verify an active
+ // student row exists before returning a score ledger.
+ const student=await D.one(db,'SELECT id FROM students WHERE id=? AND active=1',[sid]);
+ if(!student)throw C.err(404,'student_not_found');
+ const query="SELECT x.id,x.score_type,x.points,x.reason,x.created_at,x.actor_id,"+
+  "b.warning_number,b.source,c.category AS affairs_category,c.title AS action_name "+
+  "FROM score_entries x LEFT JOIN behavior_incidents b ON b.id=x.incident_id "+
+  "LEFT JOIN conduct_rules c ON c.id=b.rule_id "+
+  "WHERE x.student_id=? AND x.is_void=0 ORDER BY x.created_at DESC,x.id DESC LIMIT 41 OFFSET ?";
+ const [rows,summary]=await Promise.all([
+  D.rows(db,query,[sid,skip]),
+  D.rows(db,"SELECT score_type,SUM(points) AS points FROM score_entries WHERE student_id=? AND is_void=0 GROUP BY score_type",[sid])
+ ]);
+ const totals=Object.fromEntries(summary.map(r=>[r.score_type,Number(r.points)||0]));
+ return {student_id:Number(sid),
+  items:rows.slice(0,40).map(x=>({
+   ...x,score_type:x.score_type==='merit'?'good':x.score_type,
+   warning_no:Number(x.warning_number)||0,
+   can_delete:0
+  })),has_more:rows.length>40,next_offset:rows.length>40?skip+40:0,
+  good_total:totals.merit||0,behavior_deducted:totals.conduct||0,
+  behavior_adjusted:totals.adjustment||0,
+  behavior_remaining:Math.max(0,(totals.conduct||0)-(totals.adjustment||0)),
+  read_only:true};
+}
+module.exports={validSearch,searchStudents,monitoringSummary,scoreHistory,legacyAdminUsers,legacyAdminRoomStudents};
