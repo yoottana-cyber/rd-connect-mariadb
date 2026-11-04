@@ -29,7 +29,7 @@ async function rules(db,u){
  const enabled=await extensionReady(db);
  if(enabled)merit=await D.rows(db,"SELECT id,code,title,points FROM merit_rules WHERE active=1 ORDER BY id");
  return {items:[
-  ...conduct.map(x=>({...x,name:x.title,active:1,automatic:0,points:Number(x.points),
+  ...conduct.map(x=>({...x,name:x.title,active:1,automatic:0,points:-Number(x.points),
    warnings_free:Number(x.warnings_free)})),
   ...merit.map(x=>({...x,id:-Number(x.id),name:x.title,category:'good',active:1,automatic:0,
    points:Number(x.points),warnings_free:0}))
