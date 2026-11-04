@@ -25,7 +25,13 @@ function setup(role='teacher',labOptions={}){
   }
   else if(route.startsWith('legacy-preview/period-week-status'))result={items:[{timetable_id:55,school_date:'2026-11-04',recorded:2,absent:1}]};
   else if(route==='legacy-preview/period-clock')result={first_period_start_time:'08:30',period_duration_minutes:50,lunch_after_period:0,lunch_break_minutes:0,between_period_break_minutes:0,lab_clock_defaults_used:false};
-  else if(route.startsWith('attendance/period?timetable_id=55&date='))result={items:[{student_id:11,status:'present',daily_status:'late'},{student_id:12,status:'absent',daily_status:'absent'}]};
+  else if(route.startsWith('legacy-preview/attendance/period?timetable_id=55&date='))result={items:[{student_id:11,status:'present',daily_status:'late'},{student_id:12,status:'absent',daily_status:'absent'}]};
+  else if(route==='legacy-preview/attendance/period'){
+   const status=labOptions.periodWriteEnabled?200:403;
+   return new Response(JSON.stringify(labOptions.periodWriteEnabled?
+    {ok:true,saved:2,lab_only:true,push:{ready:false,reason:'lab_push_disabled',events:0}}:
+    {ok:false,error:'lab_period_write_disabled'}),{status,headers:{'Content-Type':'application/json'}});
+  }
   else if(route.startsWith('legacy-preview/advisor-rooms'))result={items:[{id:1,label:'ม.1/1',students:3,checked:2}]};
   else if(route==='students?classroom_id=1')result={items:[{id:11,full_name:'LAB A',student_no:'1',roll_no:1,classroom_id:1},{id:12,full_name:'LAB B',student_no:'2',roll_no:2,classroom_id:1}]};
   else if(route.startsWith('attendance/daily?classroom_id=1&date='))result={items:[{student_id:11,status:'present'},{student_id:12,status:null}]};
@@ -227,7 +233,7 @@ test('legacy period calendar uses only owned timetable and authenticated status 
  ]);
  assert.ok(calls.every(x=>x.method==='GET'&&x.credentials==='same-origin'));
 });
-test('period register today reads recorded period and independent daily statuses, no writes',async()=>{
+test('period register today reads recorded statuses; write is disabled by default at the server',async()=>{
  const {fetch,calls}=setup();
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const timetable=await fetch(old+'timetable?date='+day+'&scope=mine');
@@ -240,9 +246,11 @@ test('period register today reads recorded period and independent daily statuses
  const saved=await fetch(old+'attendance',{method:'POST',body:JSON.stringify({
   kind:'period',date:day,classroom_id:1,timetable_id:55,
   entries:[{student_id:11,status:'truancy'}]})});
- assert.equal(saved.status,400);
- assert.equal(calls.filter(x=>x.method==='POST').length,0);
- assert.equal(calls[1].url,base+'api/attendance/period?timetable_id=55&date='+day);
+ assert.equal(saved.status,403);
+ assert.equal((await saved.json()).error_code,'lab_period_write_disabled');
+ assert.equal(calls.filter(x=>x.method==='POST').length,1);
+ assert.equal(calls[1].url,base+'api/legacy-preview/attendance/period?timetable_id=55&date='+day);
+ assert.equal(calls.at(-1).url,base+'api/legacy-preview/attendance/period');
 });
 
 test('LAB logout revokes server cookie without waiting for absent service worker',async()=>{
@@ -381,4 +389,32 @@ test('admin sees a clear Thai message instead of a misleading timetable catalog'
  assert.match(v.error,/บัญชีครู/);
  assert.equal(calls.length,1);
  assert.equal(calls[0].url,base+'api/legacy-preview/classrooms/catalog');
+});
+
+test('opt-in period save forwards original 4-status full-room register and retains no-Push result',async()=>{
+ const {fetch,calls,csrf}=setup('teacher',{periodWriteEnabled:true});
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const payload={kind:'period',date:today,classroom_id:1,timetable_id:55,teaching_note:'',
+  entries:[{student_id:11,status:'truancy'},{student_id:12,status:'absent'}]};
+ const r=await fetch(old+'attendance',{method:'POST',body:JSON.stringify(payload)});
+ assert.equal(r.status,200);
+ const result=await r.json();
+ assert.equal(result.push.reason,'lab_push_disabled');
+ assert.equal(result.saved,2);
+ assert.deepEqual(calls.map(x=>x.url),[base+'api/me',base+'api/legacy-preview/attendance/period']);
+ assert.equal(calls.at(-1).headers.get('X-RD-CSRF'),csrf);
+ assert.equal(calls.at(-1).credentials,'same-origin');
+ assert.deepEqual(JSON.parse(calls.at(-1).body),payload);
+});
+test('period save rejects unsupported teaching note and invalid date before a network write',async()=>{
+ const {fetch,calls}=setup('teacher',{periodWriteEnabled:true});
+ const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const basePayload={kind:'period',date:day,classroom_id:1,timetable_id:55,
+  entries:[{student_id:11,status:'present'}]};
+ const note=await fetch(old+'attendance',{method:'POST',body:JSON.stringify({...basePayload,teaching_note:'Math'})});
+ assert.equal(note.status,409);
+ assert.equal((await note.json()).error_code,'teaching_note_not_supported_in_lab');
+ const wrongDate=await fetch(old+'attendance',{method:'POST',body:JSON.stringify({...basePayload,date:'2020-01-01'})});
+ assert.equal(wrongDate.status,400);
+ assert.equal(calls.length,0);
 });
