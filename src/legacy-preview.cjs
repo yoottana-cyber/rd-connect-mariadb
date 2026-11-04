@@ -86,6 +86,12 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   const logout="try{if(state.token)await call('/api/portal/auth/logout',{method:'POST',body:{}})}catch{}";
   if(!js.includes(logout))throw Error('legacy_portal_logout_anchor_changed');
   js=js.replace(logout,"try{if(state.token)await call('/api/portal/auth/logout',{method:'POST',body:{}})}catch(error){if(!state.token){showLogin(state.role);return}message('ออกจากระบบยังไม่สำเร็จ: '+error.message,true);return}");
+  const inbox="state.account?.role==='student'?call('/api/portal/messages'):Promise.resolve({items:[],unread:0})";
+  if(!js.includes(inbox))throw Error('legacy_portal_messages_anchor_changed');
+  js=js.replace(inbox,"state.account?.role==='student'?call('/api/portal/messages').catch(()=>({items:[],unread:0,not_supported:true})):Promise.resolve({items:[],unread:0})");
+  const original="state.messages=inbox.items||[];state.messageUnread=Number(inbox.unread)||0;\n   renderDashboard();";
+  if(!js.includes(original))throw Error('legacy_portal_message_status_anchor_changed');
+  js=js.replace(original,original+"\n   if(inbox.not_supported)message('ระบบข้อความนักเรียนยังไม่รองรับใน MariaDB รุ่นนี้',true);");
   data=Buffer.from(js);
  }
  if(compat&&name==='auth-session.js'){
