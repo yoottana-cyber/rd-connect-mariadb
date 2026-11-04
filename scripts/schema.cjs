@@ -12,7 +12,28 @@ function guard(env,mode){const cfg=settings(env);if(!/_lab$/.test(cfg.database))
 async function count(p){const [a,b]=await Promise.all([
  rows(p,"SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME"),
  rows(p,"SELECT COUNT(*) AS n FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND CONSTRAINT_TYPE='FOREIGN KEY'")]);return {tables:a.map(x=>x.TABLE_NAME),fks:Number(b[0]?.n||0)}}
-async function verify(p){const actual=await count(p);if(actual.tables.length!==TABLES.length||TABLES.some(x=>!actual.tables.includes(x))||actual.fks!==FK)throw Error('schema_inventory_mismatch');const state=await one(p,"SELECT setting_value FROM app_settings WHERE setting_key='schema_sha256'");if(state?.setting_value!==SHA)throw Error('schema_checksum_mismatch');return {tables:actual.tables.length,fks:actual.fks,checksum_valid:true}}
+// Additive, reviewed LAB extension: the original 21-table schema checksum stays unchanged.
+const ADDON='period_teaching_notes';
+async function verify(p){
+ const actual=await count(p);
+ const optional=actual.tables.includes(ADDON);
+ const expected=TABLES.length+(optional?1:0);
+ const expectedFk=FK+(optional?2:0);
+ if(actual.tables.length!==expected||TABLES.some(x=>!actual.tables.includes(x))||actual.fks!==expectedFk)
+  throw Error('schema_inventory_mismatch');
+ const state=await one(p,"SELECT setting_value FROM app_settings WHERE setting_key='schema_sha256'");
+ if(state?.setting_value!==SHA)throw Error('schema_checksum_mismatch');
+ if(optional){
+  const columns=await rows(p,"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?",[ADDON]);
+  const names=new Set(columns.map(x=>x.COLUMN_NAME));
+  if(['id','timetable_id','school_date','note_text','updated_by','created_at','updated_at'].some(x=>!names.has(x)))
+   throw Error('teaching_notes_schema_mismatch');
+  const unique=await rows(p,"SELECT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND INDEX_NAME='uq_period_note' ORDER BY SEQ_IN_INDEX",[ADDON]);
+  if(unique.map(x=>x.COLUMN_NAME).join(',')!=='timetable_id,school_date')
+   throw Error('teaching_notes_unique_key_missing');
+ }
+ return {tables:actual.tables.length,fks:actual.fks,checksum_valid:true,teaching_notes_installed:optional};
+}
 async function run(mode,env=process.env){guard(env,mode);const p=pool(env);const db=await p.getConnection();let gotLock=false;try{
  const a=await one(db,"SELECT GET_LOCK(CONCAT('rd_rebuild_schema_',DATABASE()),5) AS acquired");if(Number(a?.acquired)!==1)throw Error('schema_install_lock_busy');gotLock=true;
  if(mode==='--verify'){const r=await verify(db);console.log('RD_REBUILD_SCHEMA_VERIFY_PASS '+JSON.stringify({...r,production:'NO_GO'}));return}
