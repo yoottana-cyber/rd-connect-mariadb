@@ -1,5 +1,6 @@
 'use strict';
 const C=require('./core.cjs');
+const TeachingNotes=require('./period-teaching-notes.cjs');
 const D=require('./database.cjs');
 const {tx,one,rows,log}=D;
 const deny=(roles,user)=>{if(!roles.includes(user?.role))throw C.err(403,'forbidden')};
@@ -107,7 +108,13 @@ async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.
  else if(shouldTruant){let incidentId=prior?.id;if(prior&&prior.is_void){truancyNew++;await db.execute('UPDATE behavior_incidents SET is_void=0 WHERE id=?',[prior.id]);await db.execute('UPDATE score_entries SET is_void=0 WHERE incident_id=?',[prior.id])}
  else if(!prior){truancyNew++;const [ins]=await db.execute("INSERT INTO behavior_incidents(student_id,rule_id,recorded_by,reason,school_date,warning_number,points_applied,source,timetable_id) VALUES(?,NULL,?,'หนีเรียนรายคาบ',?,0,10,'truancy',?)",[sid,u.id,date,tid]);incidentId=ins.insertId;await db.execute("INSERT INTO score_entries(student_id,actor_id,score_type,points,reason,incident_id) VALUES(?,?,'conduct',10,'หนีเรียนรายคาบ',?)",[sid,u.id,incidentId]);if(!opts.suppressNotifications){await notifyStudent(db,sid,'truancy','แจ้งหนีเรียน',`หนีเรียนรายคาบ วันที่ ${date}`);await notifyAdvisors(db,sid,'truancy','แจ้งหนีเรียนรายคาบ',`นักเรียนในห้องที่ปรึกษามีรายการหนีเรียนวันที่ ${date}`)}}}
  }
- await log(db,u.id,'period_attendance_saved','timetables',tid);return {ok:true,count:data.entries.length,truancyNew,truancyReversed};
+ let teachingNoteSaved=false;
+ if(Object.hasOwn(opts,'teachingNote')){
+  const result=await TeachingNotes.write(db,u.id,tid,date,opts.teachingNote);
+  teachingNoteSaved=result.saved;
+ }
+ await log(db,u.id,'period_attendance_saved','timetables',tid);
+ return {ok:true,count:data.entries.length,truancyNew,truancyReversed,teachingNoteSaved};
 })}
 async function scores(db,u,studentId){const sid=C.id(studentId);if(!await studentAllowed(db,u,sid))throw C.err(403,'forbidden');const [ledger,incidents,allSums]=await Promise.all([rows(db,'SELECT score_type,points,is_void,reason,created_at FROM score_entries WHERE student_id=? ORDER BY id DESC LIMIT 300',[sid]),rows(db,'SELECT id,reason,warning_number,points_applied,school_date,is_void,recorded_by,source FROM behavior_incidents WHERE student_id=? ORDER BY id DESC LIMIT 150',[sid]),rows(db,`SELECT score_type,SUM(points) AS n FROM score_entries WHERE student_id=? AND is_void=0 GROUP BY score_type`,[sid])]);const sums=Object.fromEntries(allSums.map(x=>[x.score_type,Number(x.n)]));return {totals:{merit:sums.merit||0,conduct:sums.conduct||0,adjustment:sums.adjustment||0,remaining:Math.max(0,(sums.conduct||0)-(sums.adjustment||0))},ledger,incidents}}
 async function addIncident(pool,u,data){staff(u);const sid=C.id(data.student_id),rid=C.id(data.rule_id),date=dateWindow(data.school_date);return tx(pool,async db=>{
