@@ -57,7 +57,11 @@ test('score history is paginated and read-only, includes only non-voided score e
   assert.equal(h.behavior_remaining,10);
   assert.equal(h.items[0].score_type,'good');
   assert.equal(h.items[0].can_delete,0);
-  assert.match(calls[1].sql,/x.is_void=0/);
+  const history=calls.find(x=>/UNION ALL/.test(x.sql));
+  assert.ok(history,'score rows and warning-only incidents share the paginated view');
+  assert.match(history.sql,/x.is_void=0/);
+  assert.match(history.sql,/b.points_applied=0 AND b.is_void=0/);
+  assert.deepEqual(history.args,['2','2',0]);
   await assert.rejects(()=>F.scoreHistory({},guardian,2),{code:'forbidden'});
   await assert.rejects(()=>F.scoreHistory({},teacher,2,-1),{code:'invalid_offset'});
  }finally{D.one=oldOne;D.rows=oldRows}
