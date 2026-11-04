@@ -77,7 +77,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   // no POST is sent and the Save button stays disabled. Patch served LAB JS
   // only, using the existing $=querySelectorAll helper.
   const controlsSource="const controls=$('#room,#day,#periodDay,#slot,#markAll,#teachingNote,[data-student]');";
-  const controlsFixed="const controls=$('#room,#day,#periodDay,#slot,#markAll,#teachingNote,[data-student]');";
+  const controlsFixed="const controls="+ '$'+'$'+"('#room,#day,#periodDay,#slot,#markAll,#teachingNote,[data-student]');";
   if(!js.includes(controlsSource))throw Error('legacy_attendance_controls_anchor_changed');
   js=js.replace(controlsSource,controlsFixed);
   const attach=" $('#saveAttendance')?.addEventListener('click',()=>safeRun(saveAttendance));";
