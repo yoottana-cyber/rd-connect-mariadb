@@ -24,8 +24,14 @@ async function verify(p){
  if(foundScore.length!==0&&foundScore.length!==scoreNames.length)
   throw Error('score_bulk_partial_install');
  const scoreInstalled=foundScore.length===scoreNames.length;
- const expected=TABLES.length+(optional?1:0)+(scoreInstalled?3:0);
- const expectedFk=FK+(optional?2:0)+(scoreInstalled?3:0);
+ const adjustmentNames=['adjustment_rules','adjustment_awards'];
+ const foundAdjust=adjustmentNames.filter(name=>actual.tables.includes(name));
+ if(foundAdjust.length!==0&&foundAdjust.length!==adjustmentNames.length)
+  throw Error('adjustment_partial_install');
+ const adjustmentInstalled=foundAdjust.length===adjustmentNames.length;
+ if(adjustmentInstalled&&!scoreInstalled)throw Error('adjustment_requires_score_schema');
+ const expected=TABLES.length+(optional?1:0)+(scoreInstalled?3:0)+(adjustmentInstalled?2:0);
+ const expectedFk=FK+(optional?2:0)+(scoreInstalled?3:0)+(adjustmentInstalled?2:0);
  if(actual.tables.length!==expected||TABLES.some(x=>!actual.tables.includes(x))||actual.fks!==expectedFk)
   throw Error('schema_inventory_mismatch');
  const state=await one(p,"SELECT setting_value FROM app_settings WHERE setting_key='schema_sha256'");
@@ -53,8 +59,17 @@ async function verify(p){
   if(['score_entry_id','merit_rule_id','school_date'].some(x=>!awards.some(c=>c.COLUMN_NAME===x)))
    throw Error('merit_awards_schema_mismatch');
  }
+ if(adjustmentInstalled){
+  const ruleCols=await rows(p,"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? ORDER BY ORDINAL_POSITION",['adjustment_rules']);
+  if(['id','code','title','points','active'].some(x=>!ruleCols.some(c=>c.COLUMN_NAME===x)))
+   throw Error('adjustment_rules_schema_mismatch');
+  const awardCols=await rows(p,"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? ORDER BY ORDINAL_POSITION",['adjustment_awards']);
+  if(['score_entry_id','adjustment_rule_id','school_date'].some(x=>!awardCols.some(c=>c.COLUMN_NAME===x)))
+   throw Error('adjustment_awards_schema_mismatch');
+ }
  return {tables:actual.tables.length,fks:actual.fks,checksum_valid:true,
-  teaching_notes_installed:optional,score_bulk_installed:scoreInstalled};
+  teaching_notes_installed:optional,score_bulk_installed:scoreInstalled,
+  adjustment_installed:adjustmentInstalled};
 }
 async function run(mode,env=process.env){guard(env,mode);const p=pool(env);const db=await p.getConnection();let gotLock=false;try{
  const a=await one(db,"SELECT GET_LOCK(CONCAT('rd_rebuild_schema_',DATABASE()),5) AS acquired");if(Number(a?.acquired)!==1)throw Error('schema_install_lock_busy');gotLock=true;
