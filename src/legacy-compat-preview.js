@@ -36,7 +36,8 @@
   invalid_lab_period_status:'สถานะรายคาบไม่ถูกต้อง',
   stale_lab_period_roster:'รายชื่อนักเรียนเปลี่ยนแล้ว กรุณาโหลดรายชื่อใหม่ก่อนบันทึกอีกครั้ง',
   daily_absent_truancy_conflict:'นักเรียนรายนี้บันทึกขาดเรียนรายวันแล้ว จึงไม่สามารถหักคะแนนหนีเรียนซ้ำในวันเดียวกัน',
-  teaching_note_not_supported_in_lab:'ยังบันทึกข้อความบันทึกการสอนลง MariaDB ไม่ได้ กรุณาล้างช่องบันทึกการสอนก่อนบันทึกเช็กชื่อ',
+  teaching_note_schema_not_installed:'ยังไม่ได้ติดตั้งตารางบันทึกการสอนใน MariaDB กรุณาให้ผู้ดูแลสำรองข้อมูลและติดตั้ง db/002_period_teaching_notes_lab.sql ก่อน',
+  invalid_teaching_note:'บันทึกการสอนต้องเป็นข้อความไม่เกิน 2,000 ตัวอักษร',
   period_room_mismatch:'ห้องที่เลือกไม่ตรงกับห้องของวิชาในตารางสอน',
   lab_period_save_cancelled:'ยกเลิกการบันทึกเช็กชื่อรายคาบใน LAB',
   teacher_account_required:'เมนูจัดการตารางสอนสำหรับบัญชีครูผู้สอนหรือครูฝ่ายกิจการเท่านั้น กรุณาเข้าสู่ระบบด้วยบัญชีครูใน LAB',
@@ -155,8 +156,10 @@
        !/^[1-9]\d{0,9}$/.test(slot)||!Array.isArray(body.entries)||
        body.entries.length<1||body.entries.length>120)
      return problem('invalid_lab_period_attendance',400);
-    if(typeof body.teaching_note==='string'&&body.teaching_note.trim())
-     return problem('teaching_note_not_supported_in_lab',409);
+    if(Object.hasOwn(body,'teaching_note')&&
+       (typeof body.teaching_note!=='string'||body.teaching_note.length>2000||
+        body.teaching_note.includes('\\0')))
+     return problem('invalid_teaching_note',400);
     if(!csrf){
      const check=await upstream('me');
      if(!check.ok)return check;
@@ -180,7 +183,7 @@
     if(!r.ok){
      const e=await r.clone().json().catch(()=>({}));
      if(['lab_period_write_disabled','invalid_lab_period_attendance','invalid_lab_period_status',
-       'stale_lab_period_roster','daily_absent_truancy_conflict','teaching_note_not_supported_in_lab',
+       'stale_lab_period_roster','daily_absent_truancy_conflict','teaching_note_schema_not_installed','invalid_teaching_note',
        'period_room_mismatch','wrong_weekday'].includes(e.error))
       return problem(e.error,r.status);
     }
@@ -392,7 +395,9 @@
      student_id:x.student_id,status:x.status
     })),daily_items:(d.items||[]).filter(x=>daily.has(x.daily_status)).map(x=>({
      student_id:x.student_id,status:x.daily_status
-    })),teaching_note:''});
+    })),teaching_note:d.teaching_note||'',
+     teaching_note_updated_at:d.teaching_note_updated_at||null,
+     teaching_note_available:d.teaching_note_available===true});
    }
    const r=await upstream('attendance/daily?classroom_id='+encodeURIComponent(classroomId)+'&date='+encodeURIComponent(date));
    if(!r.ok)return r;
