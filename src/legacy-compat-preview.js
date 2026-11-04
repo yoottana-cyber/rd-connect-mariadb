@@ -268,6 +268,15 @@
    const r=await upstream('classrooms');
    if(!r.ok||!staffId)return r;
    const d=await r.json();
+   if(staffRole==='admin'){
+    const advisorResponse=await upstream('legacy-preview/admin/rooms');
+    if(!advisorResponse.ok)return advisorResponse;
+    const all=new Map(((await advisorResponse.json()).items||[]).map(x=>[String(x.classroom_id),x.advisors||[]]));
+    return make(200,{...d,items:(d.items||[]).map(x=>({
+     ...x,advisor_user_id:all.get(String(x.id))?.[0]?.id||null,
+     advisor2_user_id:all.get(String(x.id))?.[1]?.id||null
+    }))});
+   }
    const advisors=await upstream('legacy-preview/advisor-rooms');
    if(!advisors.ok)return advisors;
    const rooms=new Set(((await advisors.json()).items||[]).map(x=>String(x.id)));
