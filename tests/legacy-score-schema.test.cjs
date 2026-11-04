@@ -25,7 +25,7 @@ function mock({notes=true,scores=true,partial=false,extra=false,wrongForeignKey=
    return [values.map(COLUMN_NAME=>({COLUMN_NAME}))];
   }
   if(q.includes('FROM information_schema.STATISTICS')){
-   const names=params[1]==='uq_period_note'?['timetable_id','school_date']:
+   const names=q.includes("INDEX_NAME='uq_period_note'")?['timetable_id','school_date']:
      wrongUnique?['request_id']:['actor_id','request_id'];
    return [names.map(COLUMN_NAME=>({COLUMN_NAME}))];
   }
@@ -41,7 +41,8 @@ test('score migration is additive, FK-backed, and never inserts school policy de
  assert.match(sql,/FOREIGN KEY\(score_entry_id\) REFERENCES score_entries\(id\) ON DELETE RESTRICT/);
  assert.match(sql,/FOREIGN KEY\(merit_rule_id\) REFERENCES merit_rules\(id\) ON DELETE RESTRICT/);
  assert.match(sql,/school_date DATE NOT NULL/);
- assert.doesNotMatch(sql,/\bDROP\b|\bTRUNCATE\b|\bALTER TABLE\b|\bDELETE FROM\b|\bINSERT INTO merit_rules\b/i);
+ const statements=sql.split('\n').filter(line=>!line.trim().startsWith('--')).join('\n');
+ assert.doesNotMatch(statements,/\bDROP\b|\bTRUNCATE\b|\bALTER TABLE\b|\bDELETE FROM\b|\bINSERT INTO merit_rules\b/i);
 });
 test('schema verification permits all combinations of complete additive migrations',async()=>{
  for(const [notes,scores,tables,fks] of [
