@@ -94,7 +94,16 @@ function cleanLiveUi(name,source){
   ]);
  }
  if(name==='unified-import.js'){
+  // Keep the RAR source intact. Patch only the served live import interface:
+  // student_no is the student identity; roll_no is not a uniqueness key.
   return replaceAll(text,[
+   ["const labels=new Set(rooms.map(r=>r.label)),ids=new Set(),names=new Set(),rolls=new Set();",
+    "const labels=new Set(rooms.map(r=>r.label)),ids=new Set(),names=new Set();"],
+   ["   const rollkey=values.classroom+':'+values.roll_no;",""],
+   ["else if(ids.has(key)||(!rosterOnly&&names.has(uname))||rolls.has(rollkey))message='ข้อมูลซ้ำในไฟล์ (รหัสนักเรียน / Username / เลขที่ในห้อง)';",
+    "else if(ids.has(key)||(!rosterOnly&&names.has(uname)))message='ข้อมูลซ้ำในไฟล์ (เลขประจำตัวนักเรียน / Username)';"],
+   ["if(!message){ids.add(key);if(uname&&!rosterOnly)names.add(uname);rolls.add(rollkey)}",
+    "if(!message){ids.add(key);if(uname&&!rosterOnly)names.add(uname)}"],
    ["ตรวจสอบการเชื่อมต่อ Worker/D1","ตรวจสอบการเชื่อมต่อฐานข้อมูล"],
    ["Worker/D1 พร้อมนำเข้า • จำกัดการบันทึกทีละ 1 คน",
     "ฐานข้อมูลพร้อมนำเข้า"],
