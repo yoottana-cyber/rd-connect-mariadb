@@ -123,3 +123,25 @@ Restart **เฉพาะ Node.js Application ของ LAB**; ไม่แต�
 **ผลทดสอบ:** CI ตรวจว่าข้อมูลเช็กชื่อที่ยังไม่ได้บันทึกจะต้องได้รับการยืนยันก่อนออก, ไม่รอ Service Worker, เรียก Logout ไปเซิร์ฟเวอร์จริง, ไม่ลบสถานะในกรณี HTTP 503 และยืนยันว่าไฟล์ `legacy-original-web/app.js` ต้นฉบับไม่ได้ถูกแก้ไข
 
 **ข้อจำกัด:** ยังต้องตรวจการออกจากระบบใน Browser และการตัด Cookie บน LAB จริงอีกครั้ง; ชุดทดสอบอัตโนมัติเป็น mock และการตรวจ static routing ไม่ใช่การทดสอบ LIVE. 
+
+## ครูเพิ่มและจัดการตารางสอนด้วยตัวเอง — รุ่น UI เดิม (LAB)
+
+สถานะ **LAB ONLY / NO_PRODUCTION_RELEASE**; เปิดเฉพาะฐาน `ratsadaa_rebuild_lab`, ไม่ใช่ SQLite production
+
+- `/api/classrooms/catalog` ในหน้าเว็บเดิม map เป็น `GET /api/legacy-preview/classrooms/catalog`, แสดงห้องเรียนที่เปิดใช้งานทั้งหมดเพื่อให้ครูที่ยังไม่เคยสอนเลือกห้องได้ (ต้องมีเซสชันบัญชีครูหรือฝ่ายกิจการ)
+- `POST /api/my-timetable` ของหน้าเดิม map เป็น `POST /api/legacy-preview/my-timetable`; `POST /api/my-timetable/:id/update` และ `.../:id/archive` map ไปเส้นทางทดสอบที่ตรงกัน
+- แปลง `period` และ `end_period` จาก UI เดิมเป็น `period_start` และ `period_end` ของ MariaDB
+- ไม่รับ `teacher_id` จาก browser: เซิร์ฟเวอร์ใช้เจ้าของจาก HttpOnly cookie, ตรวจ CSRF, ตรวจบทบาท `teacher` หรือ `affairs`, วัน/คาบเดี่ยว/คาบคู่, ห้องเรียนเปิดใช้งาน และตารางสอนคาบซ้อนด้วย `S.scheduleWrite` ที่มี transaction
+- ครูแก้ไขหรือลบได้เฉพาะรายการของตน และห้ามแก้ไข/ลบเมื่อมีประวัติการเช็กชื่อแล้ว; ไม่ให้บัญชี admin สร้างรายการโดยแอบอ้างว่าเป็นครู
+- **ค่าเริ่มต้นปิดการเขียน:** เปิด `RD_LEGACY_TIMETABLE_WRITE_LAB=1` เพิ่มใน DirectAdmin เฉพาะแอป `rd-connect-rebuild-lab` แล้ว Restart; หากถอด/ตั้งเป็น `0` การเพิ่ม แก้ไข ลบ จากหน้าเดิมจะถูกปฏิเสธ HTTP 403 ทันที
+- ปุ่มรายคาบยังอ่านอย่างเดียว (ยังไม่มี behavior+push parity), สวิตช์ `RD_LEGACY_DAILY_WRITE_LAB` ควบคุมเฉพาะเช็กชื่อรายวันตามเดิม
+
+### อัปเดตไฟล์
+
+1. GitHub Desktop: `feature/exact-original-ui-rar-20261104` → Fetch origin → Pull origin
+2. WinSCP FTP: จาก `H:\RD-CARE-MARIADB\rd-connect-mariadb\src\` ไป `/rd-connect-rebuild-lab/src/` เขียนทับ **2 ไฟล์** คือ `server.cjs` และ `legacy-compat-preview.js`
+3. DirectAdmin: คง `RD_LEGACY_UI_PREVIEW=1`, `RD_LEGACY_AUTH_PREVIEW=1`; เพิ่ม `RD_LEGACY_TIMETABLE_WRITE_LAB=1`; Restart Node.js Application เฉพาะ LAB
+4. เปิด `https://ratsada.ac.th/web/rd-connect-rebuild-lab/original-ui/?login=staff`; **ออกจาก admin แล้วเข้าสู่ระบบด้วยบัญชีครู LAB** ไปที่ **ตารางสอนของฉัน** → เพิ่มรายการ → เลือกห้อง วัน วิชา และคาบ → บันทึก → กลับหน้าตารางสอนรายสัปดาห์
+5. การทดสอบกับข้อมูลจริงของครู/นักเรียนยังไม่อนุญาตใน LAB; ใช้บัญชีและห้องทดสอบเท่านั้น กฎหักคะแนนหนีเรียน/แจ้งเตือนยังไม่เปิดผ่านหน้า UI เดิม
+
+**ผลทดสอบ:** GitHub Actions ตรวจ flag, role/ownership, CSRF, การแปลงข้อมูล UI, การแก้/ลบ และการตอบปฏิเสธการแอบอ้างผ่าน mock API; ไม่ใช่การยืนยันการเขียน MariaDB จริงจากเบราว์เซอร์
