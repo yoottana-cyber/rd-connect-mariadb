@@ -14,9 +14,20 @@ const LegacyPortal=require('./legacy-portal-lab.cjs');
 const LegacyAdmin=require('./legacy-admin-lab.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
+const operationMode=env=>env.RD_OPERATION_MODE==='live'?'live':'lab';
+function writeEnabled(cfg,feature){
+ if(operationMode(cfg.env)==='live')return true;
+ const flags={daily:'RD_LEGACY_DAILY_WRITE_LAB',period:'RD_LEGACY_PERIOD_WRITE_LAB',
+  timetable:'RD_LEGACY_TIMETABLE_WRITE_LAB',admin:'RD_LEGACY_ADMIN_WRITE_LAB',
+  score:'RD_LEGACY_SCORE_WRITE_LAB',adjust:'RD_LEGACY_ADJUST_WRITE_LAB'};
+ if(!Object.hasOwn(flags,feature))throw Error('unknown_write_feature');
+ return cfg.env[flags[feature]]==='1';
+}
 function config(env=process.env){
  const url=new URL(env.RD_PUBLIC_ORIGIN||'');if(url.protocol!=='https:'||url.pathname!=='/'||url.username||url.password||url.search||url.hash)throw Error('https_origin_required');
  if(!env.RD_APP_SECRET||env.RD_APP_SECRET.length<48)throw Error('long_app_secret_required');
+ if(!['lab','live'].includes(env.RD_OPERATION_MODE||'lab'))throw Error('invalid_operation_mode');
+ // Use the existing dedicated rebuild MariaDB database; never point at the incompatible 63-table schema.
  if(!env.RD_DB_NAME?.endsWith('_lab')||env.RD_DB_NAME==='ratsadaa_connect_lab')throw Error('new_lab_database_required');
  const mount=env.RD_APP_MOUNT||'/';if(!/^\/[a-z0-9/-]*$/.test(mount)||mount.includes('..')||mount.includes('//')||(mount!=='/'&&mount.endsWith('/')))throw Error('invalid_app_mount');
  return {origin:url.origin,mount,publicUrl:url.origin+(mount==='/'?'':mount),env};
@@ -75,7 +86,7 @@ async function signIn(p,req,res,cfg,body,requiredRole=null){
  }finally{db.release()}}
 function csrf(req,u){const provided=req.headers['x-rd-csrf'];if(typeof provided!=='string'||!(/^[0-9a-f]{64}$/.test(provided))||C.sha(provided)!==u.csrf_hash)throw C.err(403,'csrf_required')}
 async function api(req,uri,p,res,cfg){
- if(uri.pathname==='/api/health'&&req.method==='GET')return {ok:true,service:'RD CONNECT REBUILD',production_ready:false};
+ if(uri.pathname==='/api/health'&&req.method==='GET')return {ok:true,service:'RD CONNECT REBUILD',operational_mode:operationMode(cfg.env),production_ready:false};
  if(uri.pathname==='/api/auth/login'&&req.method==='POST')return signIn(p,req,res,cfg,await reqBody(req));
  if(uri.pathname==='/api/portal/auth/login'&&req.method==='POST'){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1')throw C.err(404,'unknown_api');
@@ -117,7 +128,7 @@ async function api(req,uri,p,res,cfg){
  // Explicit LAB-only legacy daily attendance bridge. Default DENY; no effect on other routes.
  if(uri.pathname==='/api/legacy-preview/attendance/daily'&&req.method==='POST'){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
-     cfg.env.RD_LEGACY_DAILY_WRITE_LAB!=='1')throw C.err(403,'lab_daily_write_disabled');
+     !writeEnabled(cfg,'daily'))throw C.err(403,'lab_daily_write_disabled');
   S.staff(u);
   const body=await reqBody(req);
   if(body.kind!=='daily'||body.timetable_id!=null||
@@ -157,7 +168,7 @@ async function api(req,uri,p,res,cfg){
  const legacyEdit=uri.pathname.match(/^\/api\/legacy-preview\/my-timetable\/(\d+)\/(update|archive)$/);
  if(req.method==='POST'&&(uri.pathname==='/api/legacy-preview/my-timetable'||legacyEdit)){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
-     cfg.env.RD_LEGACY_TIMETABLE_WRITE_LAB!=='1')throw C.err(403,'lab_timetable_write_disabled');
+     !writeEnabled(cfg,'timetable'))throw C.err(403,'lab_timetable_write_disabled');
   if(!['teacher','affairs'].includes(u.role))throw C.err(403,'teacher_account_required');
   // The existing schedule service enforces teacher ownership, conflicts and history.
   if(legacyEdit&&legacyEdit[2]==='archive')
@@ -181,8 +192,8 @@ async function api(req,uri,p,res,cfg){
   if(uri.pathname==='/api/legacy-preview/score/policy'){
    const result=await LegacyPolicy.catalog(db,u);
    return {...result,
-    merit_write_enabled:cfg.env.RD_LEGACY_SCORE_WRITE_LAB==='1',
-    adjustment_write_enabled:cfg.env.RD_LEGACY_ADJUST_WRITE_LAB==='1'};
+    merit_write_enabled:writeEnabled(cfg,'score'),
+    adjustment_write_enabled:writeEnabled(cfg,'adjust')};
   }
   if(uri.pathname==='/api/legacy-preview/score-history')
    return LegacyRead.scoreHistory(db,u,uri.searchParams.get('student_id'),uri.searchParams.get('offset'));
@@ -208,7 +219,7 @@ async function api(req,uri,p,res,cfg){
   '/api/legacy-preview/score/merit-rules'
  ].includes(uri.pathname)){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
-     cfg.env.RD_LEGACY_SCORE_WRITE_LAB!=='1')throw C.err(403,'lab_score_write_disabled');
+     !writeEnabled(cfg,'score'))throw C.err(403,'lab_score_write_disabled');
   if(uri.pathname==='/api/legacy-preview/score/merit-rules')
    return LegacyScore.createMeritRule(p,u,await reqBody(req));
   return LegacyScore.submit(p,u,await reqBody(req));
@@ -222,19 +233,19 @@ async function api(req,uri,p,res,cfg){
  }
  if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/adjust/bulk'){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
-     cfg.env.RD_LEGACY_ADJUST_WRITE_LAB!=='1')throw C.err(403,'lab_adjust_write_disabled');
+     !writeEnabled(cfg,'adjust'))throw C.err(403,'lab_adjust_write_disabled');
   return LegacyAdjust.submit(p,u,await reqBody(req));
  }
  const policyState=uri.pathname.match(/^\/api\/legacy-preview\/score\/policy\/(merit|adjustment)\/([1-9]\d*)\/state$/);
  if(req.method==='POST'&&policyState){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||(
-   policyState[1]==='merit'?cfg.env.RD_LEGACY_SCORE_WRITE_LAB!=='1':
-    cfg.env.RD_LEGACY_ADJUST_WRITE_LAB!=='1'))throw C.err(403,'lab_policy_write_disabled');
+   policyState[1]==='merit'?!writeEnabled(cfg,'score'):
+    !writeEnabled(cfg,'adjust')))throw C.err(403,'lab_policy_write_disabled');
   return LegacyPolicy.setActive(p,u,policyState[1],policyState[2],await reqBody(req));
  }
  if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/adjust/rules'){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
-     cfg.env.RD_LEGACY_ADJUST_WRITE_LAB!=='1')throw C.err(403,'lab_adjust_write_disabled');
+     !writeEnabled(cfg,'adjust'))throw C.err(403,'lab_adjust_write_disabled');
   return LegacyAdjust.createRule(p,u,await reqBody(req));
  }
  // Original administrator forms: explicit opt-in. All writes retain historical
@@ -243,7 +254,7 @@ async function api(req,uri,p,res,cfg){
      /^\/api\/legacy-preview\/admin\/users\/\d+(?:\/delete)?$/.test(uri.pathname)||
      uri.pathname==='/api/legacy-preview/admin/advisor'||uri.pathname==='/api/legacy-preview/admin/timetable')){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
-     cfg.env.RD_LEGACY_ADMIN_WRITE_LAB!=='1')throw C.err(403,'lab_admin_write_disabled');
+     !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
   S.admin(u);
   const b=await reqBody(req);
   const person=uri.pathname.match(/^\/api\/legacy-preview\/admin\/users\/(\d+)(\/delete)?$/);
@@ -280,7 +291,7 @@ async function api(req,uri,p,res,cfg){
   return LegacyPeriodAttendance.read(db,u,uri.searchParams.get('timetable_id'),uri.searchParams.get('date'));
  if(uri.pathname==='/api/legacy-preview/attendance/period'&&req.method==='POST'){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
-     cfg.env.RD_LEGACY_PERIOD_WRITE_LAB!=='1')throw C.err(403,'lab_period_write_disabled');
+     !writeEnabled(cfg,'period'))throw C.err(403,'lab_period_write_disabled');
   S.staff(u);
   return LegacyPeriodAttendance.write(p,u,await reqBody(req));
  }
@@ -349,6 +360,6 @@ async function start(env=process.env){const cfg=config(env);const p=D.pool(env);
  if(state?.setting_value!==SHA)throw Error('schema_not_verified');
  const room=await D.one(p,'SELECT COUNT(*) AS n FROM classrooms');
  if(Number(room?.n)!==48)throw Error('school_catalog_incomplete');
- const server=http.createServer((req,res)=>void handle(req,res,{p,cfg}));const port=Number(env.PORT||3000);if(!Number.isInteger(port)||port<1||port>65535)throw Error('invalid_port');server.listen(port,()=>console.log('RD CONNECT REBUILD LAB SERVER — NOT PRODUCTION RELEASE'));server.on('close',()=>void p.end());return server}catch(e){await p.end();throw e}}
+ const server=http.createServer((req,res)=>void handle(req,res,{p,cfg}));const port=Number(env.PORT||3000);if(!Number.isInteger(port)||port<1||port>65535)throw Error('invalid_port');server.listen(port,()=>console.log('RD CONNECT REBUILD '+operationMode(env).toUpperCase()+' SERVER — PARTIAL FEATURES'));server.on('close',()=>void p.end());return server}catch(e){await p.end();throw e}}
 if(require.main===module)start().catch(e=>{console.error('RD_REBUILD_START_STOPPED',/^[a-z_]+$/.test(e.message)?e.message:'configuration_or_database');process.exitCode=1});
-module.exports={config,answer,reqBody,cookie,normalized,activeAccount,csrf,handle,start};
+module.exports={operationMode,writeEnabled,config,answer,reqBody,cookie,normalized,activeAccount,csrf,handle,start};
