@@ -1,0 +1,87 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+const src=fs.readFileSync(path.resolve(__dirname,'../src/legacy-compat-preview.js'),'utf8');
+const base='/web/rd-connect-rebuild-lab/',url='https://ratsada.ac.th'+base;
+const marker='0'.repeat(64);
+function setup(role='student'){
+ const calls=[],csrf='f'.repeat(64);
+ const native=async(target,init={})=>{
+  const apiRoute=String(target).slice((base+'api/').length);
+  calls.push({route:apiRoute,method:init.method||'GET',headers:new Headers(init.headers||{}),credentials:init.credentials,body:init.body});
+  let data={ok:true};
+  if(apiRoute==='portal/auth/login'||apiRoute==='portal/auth/me')
+   data={ok:true,account:{id:8,username:'demo-student',display_name:'LAB STUDENT',role},csrf};
+  if(apiRoute==='portal/children')data={items:[{id:15,student_no:'1234',full_name:'LAB child'}]};
+  if(apiRoute.startsWith('portal/records'))data={daily:[{school_date:'2026-11-04',status:'present'}],period:[],late:[],good_total:0};
+  if(apiRoute.startsWith('portal/truancy'))data={items:[]};
+  return new Response(JSON.stringify(data),{status:200,headers:{'Content-Type':'application/json'}});
+ };
+ const w={fetch:native};
+ const ctx={window:w,document:{currentScript:{src:url+'compat-preview.js'}},
+  location:{href:url+'?login='+role,origin:'https://ratsada.ac.th'},URL,Headers,Response,console};
+ vm.runInNewContext(src,ctx,{filename:'legacy-compat-preview.js'});
+ return {fetch:w.fetch,calls,csrf};
+}
+test('guardian/student portal uses HttpOnly cookie, nonsecret placeholder and role-specific endpoints',async()=>{
+ const {fetch,calls}=setup('guardian');
+ const signed=await fetch(base+'api/portal/auth/login',{method:'POST',body:JSON.stringify({
+  username:'demo-guardian',password:'demo-password',role:'guardian',remember:true
+ })});
+ assert.equal(signed.status,200);
+ const json=await signed.json();
+ assert.equal(json.account.role,'guardian');
+ assert.equal(json.token,marker);
+ assert.equal(json.expires_in,2592000);
+ const children=await fetch(base+'api/portal/children',{headers:{Authorization:'Bearer old-secret'}});
+ assert.equal(children.status,200);
+ assert.equal((await children.json()).items.length,1);
+ const records=await fetch(base+'api/portal/records?student_id=15&from=2026-11-04&to=2026-11-04');
+ assert.equal(records.status,200);
+ assert.equal((await records.json()).daily[0].status,'present');
+ const notices=await fetch(base+'api/portal/truancy?from=2026-11-04&to=2026-11-04');
+ assert.equal(notices.status,200);
+ assert.deepEqual(calls.map(x=>x.route),[
+  'portal/auth/login','portal/children','portal/records?student_id=15&from=2026-11-04&to=2026-11-04',
+  'portal/truancy?from=2026-11-04&to=2026-11-04'
+ ]);
+ assert.ok(calls.every(x=>x.credentials==='same-origin'&&!x.headers.has('authorization')));
+});
+test('portal login must specify the correct role and protected logout sends CSRF',async()=>{
+ const {fetch,calls,csrf}=setup('student');
+ const bad=await fetch(base+'api/portal/auth/login',{method:'POST',body:'{"role":"admin"}'});
+ assert.equal(bad.status,400);assert.equal(calls.length,0);
+ const login=await fetch(base+'api/portal/auth/login',{method:'POST',body:'{"role":"student","username":"x","password":"y"}'});
+ assert.equal(login.status,200);
+ const info=await fetch(base+'api/portal/auth/me');
+ assert.equal((await info.json()).account.role,'student');
+ const logout=await fetch(base+'api/portal/auth/logout',{method:'POST',body:'{}'});
+ assert.equal(logout.status,200);
+ assert.equal(calls.at(-1).route,'portal/auth/logout');
+ assert.equal(calls.at(-1).headers.get('X-RD-CSRF'),csrf);
+ assert.equal(calls.length,3);
+});
+test('old portal UI keeps original 108-file source and bypasses disabled Push logout safely',()=>{
+ const root=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
+ assert.ok(root.includes("await guardianPush.disable({silent:true})"));
+ let sent='',status;
+ const preview=require('../src/legacy-preview.cjs').preview;
+ const res={writeHead(n){status=n},end(body){sent=String(body)}};
+ preview({method:'GET'},res,{pathname:'/original-ui/portal-ui.js'},
+  {mount:'/web/rd-connect-rebuild-lab',env:{RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1'}},
+  ()=>({'Content-Security-Policy':"default-src 'self'; img-src 'self' data:"}),
+  ()=>{throw Error('unexpected error')});
+ assert.equal(status,200);
+ assert.equal(sent.includes("await guardianPush.disable({silent:true})"),false);
+ assert.equal(sent.includes("await studentPush.disable({silent:true})"),false);
+ assert.ok(sent.includes('not_supported:true'));
+ assert.ok(sent.includes('ออกจากระบบยังไม่สำเร็จ'));
+ assert.ok(sent.includes('ระบบข้อความนักเรียนยังไม่รองรับ'));
+});
+test('student messaging, pushes and score mutations are still blocked, not represented as complete',async()=>{
+ const {fetch,calls}=setup('student');
+ for(const [route,method] of [['portal/messages','GET'],['portal/messages','POST'],['portal/late/qr','POST'],['affairs/behavior/record/bulk','POST']]){
+  const r=await fetch(base+'api/'+route,{method,body:method==='POST'?'{}':undefined});
+  assert.equal(r.status,501,route);
+ }
+ assert.equal(calls.length,0);
+});
