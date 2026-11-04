@@ -10,7 +10,7 @@ const MAX_POINTS=4294967295; // MariaDB INT UNSIGNED, not a policy cap.
 function authorize(user){S.deny(['admin','affairs'],user)}
 const automatic=code=>/^(?:TRUANCY|AUTO_TRUANCY|SYSTEM_TRUANCY)$/i.test(String(code||''));
 function project(rule){
- return {...rule,name:rule.title,points:-Number(rule.points),
+ return {...rule,id:Number(rule.id),name:rule.title,points:-Number(rule.points),
   warnings_free:Number(rule.warnings_free),
   active:Number(rule.active),automatic:Number(automatic(rule.code))};
 }
