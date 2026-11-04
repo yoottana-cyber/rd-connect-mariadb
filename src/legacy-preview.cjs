@@ -2,6 +2,7 @@
 // Optional LAB-only static reference viewer for the exact UI from rd-care.rar.
 // This does NOT make the old Worker/SQLite API compatible with MariaDB.
 const fs=require('node:fs'),path=require('node:path');
+const LiveUI=require('./legacy-live-ui.cjs');
 const root=path.resolve(__dirname,'../legacy-original-web');
 const LEGACY_RECOVERY_VERSION='20261104-adjustment-lazy-v1';
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.csv':'text/csv; charset=utf-8','.txt':'text/plain; charset=utf-8','.ico':'image/x-icon','.woff2':'font/woff2','.woff':'font/woff'};
@@ -158,6 +159,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  if(!/^[a-zA-Z0-9_./-]+$/.test(name)||name.split('/').some(s=>s===''||s==='.'||s==='..'||s.startsWith('.')))return answer(res,404,{ok:false,error:'not_found'});
  const compat=cfg.env.RD_LEGACY_AUTH_PREVIEW==='1';
  if(name==='compat-status.json'){
+  if(cfg.env.RD_OPERATION_MODE==='live')return answer(res,404,{ok:false,error:'not_found'});
   // Public LAB-only operational probe: no credentials, environment values,
   // student data, database information or paths are disclosed.
   let source='missing',adapter='unknown';
@@ -179,18 +181,18 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   const policyFile=path.resolve(__dirname,'legacy-score-policy-ui.js');
   if(!fs.existsSync(policyFile))return answer(res,404,{ok:false,error:'lab_score_policy_module_not_uploaded'});
   let data=fs.readFileSync(policyFile);
-  if(cfg.env.RD_OPERATION_MODE==='live'){
-   data=Buffer.from(data.toString('utf8')
-    .replaceAll('MariaDB LAB','MariaDB')
-    .replaceAll('ใน LAB','ในระบบ')
-    .replaceAll('LAB ไม่ส่ง Push','ขณะนี้ยังไม่ส่ง Push'));
-  }
+  if(cfg.env.RD_OPERATION_MODE==='live')
+   data=Buffer.from(LiveUI.cleanLiveUi('score-policy-lab.js',data.toString('utf8')));
   res.writeHead(200,{...baseHeaders(),'Content-Type':types['.js'],'Cache-Control':'no-store','Content-Length':data.length});
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
  if(name==='compat-preview.js'||name==='compat-preview.css'){
   if(!compat)return answer(res,404,{ok:false,error:'not_found'});
-  const ext=path.extname(name),data=fs.readFileSync(path.resolve(__dirname,'legacy-'+name));
+  const ext=path.extname(name);
+  let data=fs.readFileSync(path.resolve(__dirname,'legacy-'+name));
+  if(cfg.env.RD_OPERATION_MODE==='live')
+   data=Buffer.from(name.endsWith('.css')?LiveUI.liveCss(data.toString('utf8')):
+    LiveUI.cleanLiveUi(name,data.toString('utf8')));
   res.writeHead(200,{...baseHeaders(),'Content-Type':types[ext],'Cache-Control':'no-store','Content-Length':data.length});
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
@@ -213,9 +215,11 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    periodWrite?'LAB • รายวัน/รายคาบบันทึกลงฐานทดสอบได้ • รายคาบยังไม่ส่ง Push':
    dailyWrite?'LAB • เช็กชื่อรายวันบันทึกลงฐานทดสอบได้ • เมนูอื่นยังไม่ครบ':
    'LAB • UI ต้นฉบับ • อ่านข้อมูลเท่านั้น • ฟังก์ชันยังไม่ครบ';
-  data=Buffer.from(html.replace('</head>',overlay+'\n<meta name="mobile-web-app-capable" content="yes">\n</head>')
-   .replace(entry,shim+'\n'+entry)
-   .replace('<body>','<body><aside class="rd-compat-banner" role="status">'+label+'</aside>'));
+  let output=html.replace('</head>',overlay+'\n<meta name="mobile-web-app-capable" content="yes">\n</head>')
+   .replace(entry,shim+'\n'+entry);
+  // No development banner or synthetic readiness label in the live app.
+  if(!live)output=output.replace('<body>','<body><aside class="rd-compat-banner" role="status">'+label+'</aside>');
+  data=Buffer.from(output);
  }
  // The school's original XLSX/CSV import page is kept intact on disk.
  // For live MariaDB, batch efficiently and show the real backend labels.
@@ -342,11 +346,20 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    "export async function offerPushIntro({role,id,check,enable,isCurrent=()=>true}){",
    "export async function offerPushIntro({role,id,check,enable,isCurrent=()=>true}){ return false; // No push prompts in LAB preview."));
  }
+ if(cfg.env.RD_OPERATION_MODE==='live'&&path.extname(file).toLowerCase()==='.js')
+  data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
  const headers=baseHeaders();
  // The exact old login points to the school crest on the school's separate WWW host.
  // Restrict the exception to this read-only LAB preview; do not loosen the main app CSP.
  headers['Content-Security-Policy']=headers['Content-Security-Policy'].replace("img-src 'self' data:","img-src 'self' data: https://www.ratsada.ac.th");
- res.writeHead(200,{...headers,...(name==='portal-ui.js'?{'X-RD-Portal-Compat':portalCompat}:{}),...(name==='app.js'?{'X-RD-App-Policy':appPolicyStatus}:{}),...(name==='app.js'?{'X-RD-Adjustment-Loader':appAdjustmentLoaderStatus}:{}),...(name==='behavior-adjustment.js'?{'X-RD-Adjustment-Compat':adjustmentCompatStatus}:{}),...(['score-recording.js','score-history.js'].includes(name)?{'X-RD-Score-Compat':scoreCompatStatus}:{}),'X-RD-Legacy-Recovery':LEGACY_RECOVERY_VERSION,'Content-Type':types[path.extname(file).toLowerCase()],'Cache-Control':'no-store','Content-Length':data.length});
+ const diagnostics=cfg.env.RD_OPERATION_MODE==='live'?{}:{
+  ...(name==='portal-ui.js'?{'X-RD-Portal-Compat':portalCompat}:{}),
+  ...(name==='app.js'?{'X-RD-App-Policy':appPolicyStatus,'X-RD-Adjustment-Loader':appAdjustmentLoaderStatus}:{}),
+  ...(name==='behavior-adjustment.js'?{'X-RD-Adjustment-Compat':adjustmentCompatStatus}:{}),
+  ...(['score-recording.js','score-history.js'].includes(name)?{'X-RD-Score-Compat':scoreCompatStatus}:{}),
+  'X-RD-Legacy-Recovery':LEGACY_RECOVERY_VERSION};
+ res.writeHead(200,{...headers,...diagnostics,'Content-Type':types[path.extname(file).toLowerCase()],
+  'Cache-Control':'no-store','Content-Length':data.length});
  res.end(req.method==='HEAD'?undefined:data);
  return true;
 }
