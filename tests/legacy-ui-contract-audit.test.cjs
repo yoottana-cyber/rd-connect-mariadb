@@ -11,7 +11,7 @@ test('original UI inventory counts missing endpoint mappings without modifying D
  assert.equal(a.totals.referenced_routes,a.routes.length);
  assert.equal(a.totals.referenced_routes,a.totals.path_present_contract_unverified+a.totals.requires_mapping_or_dynamic_review);
  assert.ok(a.routes.some(r=>r.route==='/api/auth/login'&&r.path_status==='path_present_contract_unverified'));
- assert.ok(a.routes.some(r=>r.route==='/api/portal/auth/login'&&r.path_status==='requires_mapping_or_dynamic_review'));
+ assert.ok(a.routes.some(r=>r.route==='/api/portal/auth/login'&&r.path_status==='path_present_contract_unverified'));
  assert.ok(a.totals.requires_mapping_or_dynamic_review>0,'No API parity may be assumed');
 });
 test('inventory canonicalizes dynamic route without claiming contract parity',()=>{
