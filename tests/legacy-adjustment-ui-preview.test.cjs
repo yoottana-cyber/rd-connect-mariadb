@@ -20,8 +20,9 @@ function served(name){
 test('original app UI exposes approved policy menu for affairs/admin while keeping original assets byte exact',()=>{
  const old=fs.readFileSync(path.join(root,'app.js'),'utf8');
  const js=served('app.js');
- assert.match(js,/import \{createLabScorePolicy\} from '\.\/score-policy-lab\.js'/);
- assert.match(js,/scorePolicyLab=createLabScorePolicy/);
+ assert.doesNotMatch(js,/^import \{createLabScorePolicy\}/m);
+ assert.match(js,/await import\('\.\/score-policy-lab\.js'\)/);
+ assert.match(js,/scorePolicyLab=module\.createLabScorePolicy/);
  assert.match(js,/จัดการเกณฑ์คะแนน \(LAB\)/);
  assert.match(js,/if\(tab==='scorePolicyLab'\)/);
  assert.match(js,/student_affairs/);
