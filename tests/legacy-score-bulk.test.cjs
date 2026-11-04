@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const Score=require('../src/legacy-score-bulk.cjs'),C=require('../src/core.cjs');
 function uuid(i){return '00000000-0000-4000-8000-'+String(i).padStart(12,'0')}
 function mock(){
- const state={requests:new Map(),incidents:[],scores:[],audits:[],saves:0,rollbacks:0,commits:0,
+ const state={requests:new Map(),incidents:[],scores:[],meritAwards:[],audits:[],saves:0,rollbacks:0,commits:0,
   allowed:new Set(['11','12','13']),nextId:100};
  const rules=new Map([
   ['1',{id:1,title:'ความผิดเล็กน้อย',category:'minor',points:5,warnings_free:2}],
@@ -11,7 +11,7 @@ function mock(){
   ['3',{id:3,title:'ความผิดร้ายแรง',category:'serious',points:20,warnings_free:0}]
  ]);
  const snap=()=>({requests:structuredClone(state.requests),incidents:structuredClone(state.incidents),
-  scores:structuredClone(state.scores),audits:structuredClone(state.audits),nextId:state.nextId});
+  scores:structuredClone(state.scores),meritAwards:structuredClone(state.meritAwards),audits:structuredClone(state.audits),nextId:state.nextId});
  const db={
   async beginTransaction(){state.before=snap()},
   async commit(){state.commits++;delete state.before},
@@ -19,7 +19,7 @@ function mock(){
   release(){},
   async execute(sql,args=[]){
    if(sql.startsWith('SELECT TABLE_NAME FROM information_schema.TABLES'))
-    return [[{TABLE_NAME:'merit_rules'},{TABLE_NAME:'score_bulk_requests'}]];
+    return [[{TABLE_NAME:'merit_rules'},{TABLE_NAME:'score_bulk_requests'},{TABLE_NAME:'merit_awards'}]];
    if(sql.startsWith('SELECT id,code,title,category,points,warnings_free FROM conduct_rules'))
     return [[...rules.values()]];
    if(sql.startsWith('SELECT id,code,title,points FROM merit_rules'))
@@ -41,6 +41,9 @@ function mock(){
     return [[{n:state.incidents.filter(x=>x.sid===String(args[0])&&x.rule===String(args[1])).length}]];
    if(sql.startsWith('INSERT INTO behavior_incidents')){
     const id=++state.nextId;state.incidents.push({id,sid:String(args[0]),rule:String(args[1]),warn:args[5],points:args[6]});return [{insertId:id}];
+   }
+   if(sql.startsWith('INSERT INTO merit_awards')){
+    state.meritAwards.push({entryId:args[0],ruleId:String(args[1]),date:args[2]});return [{}];
    }
    if(sql.startsWith('INSERT INTO score_entries')){
     const id=++state.nextId;state.scores.push({id,sid:String(args[0]),type:sql.includes("'merit'")?'merit':'conduct',points:Number(args[2])});return [{insertId:id}];
@@ -98,6 +101,8 @@ test('negative ID means school merit rule, records positive goodness only, no Pu
  assert.equal(r.state.scores.filter(x=>x.type==='merit').length,2);
  assert.equal(r.state.incidents.length,0);
  assert.equal(r.state.scores[0].points,8);
+ assert.equal(r.state.meritAwards.length,2);
+ assert.deepEqual(r.state.meritAwards.map(x=>x.date),[C.bkkNow().day,C.bkkNow().day]);
  assert.equal((await Score.submit(r.p,teacher,payload(-7,19,[12,11],'ช่วยจัดห้อง'))).replayed,true,
   'student IDs sorted for fingerprint replay');
  assert.equal(r.state.scores.length,2);
