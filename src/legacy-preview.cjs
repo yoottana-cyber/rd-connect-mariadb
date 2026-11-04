@@ -32,9 +32,12 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   if(!html.includes(entry))throw Error('legacy_html_entry_changed');
   const overlay='<link rel="stylesheet" href="./compat-preview.css">';
   const shim='<script src="./compat-preview.js"></script>';
+  const dailyWrite=cfg.env.RD_LEGACY_DAILY_WRITE_LAB==='1';
+  const label=dailyWrite?'LAB • เช็กชื่อรายวันบันทึกลงฐานทดสอบได้ • เมนูอื่นยังไม่ครบ':
+   'LAB • UI ต้นฉบับ • อ่านข้อมูลเท่านั้น • ฟังก์ชันยังไม่ครบ';
   data=Buffer.from(html.replace('</head>',overlay+'\n</head>')
    .replace(entry,shim+'\n'+entry)
-   .replace('<body>','<body><aside class="rd-compat-banner" role="status">LAB • UI ต้นฉบับ • อ่านข้อมูลเท่านั้น • ฟังก์ชันยังไม่ครบ</aside>'));
+   .replace('<body>','<body><aside class="rd-compat-banner" role="status">'+label+'</aside>'));
  }
  if(compat&&name==='auth-session.js'){
   let js=data.toString('utf8');
