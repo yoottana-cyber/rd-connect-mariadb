@@ -7,6 +7,7 @@ const LegacyPreview=require('./legacy-preview.cjs');
 const LegacyPeriod=require('./legacy-period-lab.cjs');
 const LegacyRead=require('./legacy-read-features.cjs');
 const LegacyPortal=require('./legacy-portal-lab.cjs');
+const LegacyAdmin=require('./legacy-admin-lab.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 function config(env=process.env){
@@ -183,6 +184,43 @@ async function api(req,uri,p,res,cfg){
    return O.advisorOverview(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/students')
    return LegacyRead.legacyAdminRoomStudents(db,u,uri.searchParams.get('classroom_id'));
+ }
+
+ // Original administrator forms: explicit opt-in. All writes retain historical
+ // records and use existing MariaDB transactions/ownership checks.
+ if(req.method==='POST'&&(uri.pathname==='/api/legacy-preview/admin/users'||
+     /^\/api\/legacy-preview\/admin\/users\/\d+(?:\/delete)?$/.test(uri.pathname)||
+     uri.pathname==='/api/legacy-preview/admin/advisor'||uri.pathname==='/api/legacy-preview/admin/timetable')){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     cfg.env.RD_LEGACY_ADMIN_WRITE_LAB!=='1')throw C.err(403,'lab_admin_write_disabled');
+  S.admin(u);
+  const b=await reqBody(req);
+  const person=uri.pathname.match(/^\/api\/legacy-preview\/admin\/users\/(\d+)(\/delete)?$/);
+  if(person){
+   if(person[2])return LegacyAdmin.disableUser(p,u,person[1],b.confirm);
+   return LegacyAdmin.updateUser(p,u,person[1],b);
+  }
+  if(uri.pathname==='/api/legacy-preview/admin/users'){
+   if(Object.keys(b).some(k=>!['username','display_name','password','role'].includes(k)))
+    throw C.err(400,'invalid_account');
+   return A.accountWrite(p,u,{...b,role:b.role==='staff'?'affairs':b.role,update:false});
+  }
+  if(uri.pathname==='/api/legacy-preview/admin/advisor'){
+   if(Object.keys(b).some(k=>!['classroom_id','teacher_user_id','teacher2_user_id'].includes(k)))
+    throw C.err(400,'invalid_advisor_request');
+   const ids=[b.teacher_user_id,b.teacher2_user_id].filter(x=>x!=null&&x!==0&&x!=='');
+   if(ids.length<1)throw C.err(400,'invalid_advisor_request');
+   return S.setAdvisors(p,u,b.classroom_id,ids);
+  }
+  if(uri.pathname==='/api/legacy-preview/admin/timetable'){
+   if(Object.keys(b).some(k=>!['classroom_id','teacher_user_id','day_of_week','period','end_period','subject_code','subject'].includes(k)))
+    throw C.err(400,'invalid_timetable');
+   return S.scheduleWrite(p,u,{
+    teacher_id:b.teacher_user_id,classroom_id:b.classroom_id,
+    day_of_week:b.day_of_week,period_start:b.period,period_end:b.end_period,
+    subject_code:b.subject_code,subject:b.subject
+   });
+  }
  }
  if(uri.pathname==='/api/dashboard'&&req.method==='GET')return S.dashboard(db,u);
  if(uri.pathname==='/api/attendance/overview'&&req.method==='GET')return O.attendanceOverview(db,u,uri.searchParams.get('date'));
