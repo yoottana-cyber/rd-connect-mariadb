@@ -5,11 +5,12 @@ export function createLabScorePolicy({api,mount,safeRun,toast,getTab}){
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const valid=n=>Number.isSafeInteger(Number(n))&&Number(n)>0;
  function rows(items,kind){
+  const writable=kind==="merit"?latest?.merit_write_enabled:latest?.adjustment_write_enabled;
   if(!items?.length)return "<p class='empty'>ยังไม่มีเกณฑ์ที่กำหนดไว้</p>";
   return "<div class='table-wrap'><table class='table'><thead><tr><th>รหัส</th><th>ชื่อเกณฑ์</th><th>คะแนน</th><th>สถานะ</th><th>ดำเนินการ</th></tr></thead><tbody>"+
    items.map(x=>"<tr><td>"+esc(x.code)+"</td><td>"+esc(x.title)+"</td><td>"+Number(x.points)+
    "</td><td>"+(Number(x.active)===1?"เปิดใช้งาน":"ระงับแล้ว")+"</td><td><button class='button ghost' type='button' data-policy-kind='"+kind+
-   "' data-policy-id='"+Number(x.id)+"' data-policy-active='"+(Number(x.active)===1?"0":"1")+"'>"+
+   "' data-policy-id='"+Number(x.id)+"' data-policy-active='"+(Number(x.active)===1?"0":"1")+"'"+(writable?"":" disabled")+">"+
    (Number(x.active)===1?"ระงับเกณฑ์":"เปิดใช้งานอีกครั้ง")+"</button></td></tr>").join("")+"</tbody></table></div>";
  }
  function section(kind,title,available){
@@ -18,8 +19,10 @@ export function createLabScorePolicy({api,mount,safeRun,toast,getTab}){
    "<div class='field'><label>ชื่อเกณฑ์ที่โรงเรียนอนุมัติ</label><input name='title' type='text' required maxlength='180'></div>"+
    "<div class='field'><label>คะแนนต่อครั้ง</label><input name='points' type='number' min='1' max='100000' step='1' required></div>"+
    "<button class='button' type='submit'>+ เพิ่มเกณฑ์"+title+"</button></form>";
+  const writable=kind==="merit"?latest?.merit_write_enabled:latest?.adjustment_write_enabled;
   return "<section class='card stack'><h3>"+title+"</h3>"+
-   (available?form:"<p class='warn'>ยังไม่ติดตั้งตารางเสริม กรุณาสำรองข้อมูลแล้วติดตั้ง SQL ตามคู่มือ</p>")+
+   (!available?"<p class='warn'>ยังไม่ติดตั้งตารางเสริม กรุณาสำรองข้อมูลแล้วติดตั้ง SQL ตามคู่มือ</p>":
+    !writable?"<p class='warn'>ระบบอยู่ในโหมดอ่านอย่างเดียว กรุณาให้ผู้ดูแลเปิดสวิตช์การบันทึกใน LAB เมื่อพร้อมทดสอบ</p>":form)+
    rows(latest[kind],kind)+"</section>";
  }
  function render(){
