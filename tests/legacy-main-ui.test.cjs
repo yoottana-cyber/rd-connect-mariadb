@@ -93,7 +93,7 @@ test('main UI compatibility intercepts legacy requests using cookie session (no 
  assert.equal(calls[0].options.credentials,'same-origin');
  assert.equal(calls[0].options.headers.has('authorization'),false);
  const blocked=await win.fetch(base+'/api/attendance',{method:'POST',
-  body:JSON.stringify({kind:'period',date:'2026-11-04',classroom_id:1,timetable_id:2,entries:[{student_id:11,status:'truancy'}]})});
+  body:JSON.stringify({kind:'period',date:TODAY,classroom_id:1,timetable_id:2,entries:[{student_id:11,status:'truancy'}]})});
  assert.equal(blocked.status,403,'period writes remain server-denied until LAB flag is enabled');
  assert.equal((await blocked.json()).error_code,'lab_period_write_disabled');
  assert.equal(calls.length,2);
