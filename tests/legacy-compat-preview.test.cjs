@@ -236,3 +236,65 @@ test('period register today reads recorded period and independent daily statuses
  assert.equal(calls.filter(x=>x.method==='POST').length,0);
  assert.equal(calls[1].url,base+'api/attendance/period?timetable_id=55&date='+day);
 });
+
+test('LAB logout revokes server cookie without waiting for absent service worker',async()=>{
+ const output={};const res={
+  writeHead(status,headers){output.status=status;output.headers=headers},
+  end(bytes){output.bytes=bytes}
+ };
+ preview({method:'GET'},res,{pathname:'/original-ui/app.js'},
+  {mount:'/web/rd-connect-rebuild-lab',env:{RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1'}},
+  ()=>({'Content-Security-Policy':"default-src 'self'; img-src 'self' data:"}),()=>{throw Error('unexpected response')});
+ assert.equal(output.status,200);
+ const app=output.bytes.toString('utf8');
+ assert.equal(app.includes("try{await pwaTools.disable({silent:true})}catch{}"),false);
+ const start=app.indexOf('async function logout(){');
+ const end=app.indexOf('\nfunction roomOptions(',start);
+ assert.ok(start>0&&end>start,'exact original logout function was patched for LAB');
+ const fnText=app.slice(start,end);
+ const calls=[],button={disabled:false,textContent:'ออกจากระบบ',isConnected:true};
+ const state={token:'lab-marker',user:{id:7}};
+ let login=0,cleared=0,canExit=true,networkFailure=null;
+ const ctx={
+  confirmAttendanceExit:()=>canExit,
+  $:()=>button,
+  api:async(path,opts)=>{calls.push({path,opts});if(networkFailure)throw networkFailure;return {ok:true}},
+  unifiedImport:{clear(){}},advisorImporter:{clear(){}},referenceCache:{clear(){}},
+  state,clearAuthSession:()=>{cleared++},renderLogin:()=>{login++},
+  toast:(msg,bad)=>calls.push({toast:msg,bad}),
+ };
+ const logout=vm.runInNewContext('('+fnText+')',ctx,{filename:'lab-logout.js'});
+ canExit=false;
+ await logout();
+ assert.equal(calls.length,0,'do not discard unsubmitted attendance without confirmation');
+ canExit=true;networkFailure=Object.assign(new Error('Temporary network error'),{httpStatus:503});
+ await logout();
+ assert.equal(state.token,'lab-marker','failure must not claim server logout succeeded');
+ assert.equal(login,0);
+ assert.equal(cleared,0);
+ assert.equal(button.disabled,false);
+ assert.equal(calls.filter(c=>c.path==='/api/auth/logout').length,1);
+ networkFailure=null;
+ await logout();
+ assert.equal(state.token,'');
+ assert.equal(state.user,null);
+ assert.equal(cleared,1);
+ assert.equal(login,1);
+ assert.equal(calls.filter(c=>c.path==='/api/auth/logout').length,2);
+ assert.equal(button.disabled,false);
+});
+test('original UI logout is unchanged on disk and patched only for opt-in LAB',()=>{
+ const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8');
+ assert.ok(original.includes("try{await pwaTools.disable({silent:true})}catch{}"));
+ const read=enabled=>{
+  const out={};
+  preview({method:'GET'},{
+   writeHead(code){out.code=code},end(bytes){out.js=String(bytes)}
+  },{pathname:'/original-ui/app.js'},
+  {mount:'/web/rd-connect-rebuild-lab',env:{RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:enabled?'1':'0'}},
+  ()=>({'Content-Security-Policy':"default-src 'self'; img-src 'self' data:"}),()=>{throw Error('unexpected response')});
+  return out.js;
+ };
+ assert.equal(read(false).includes("try{await pwaTools.disable({silent:true})}catch{}"),true);
+ assert.equal(read(true).includes("try{await pwaTools.disable({silent:true})}catch{}"),false);
+});
