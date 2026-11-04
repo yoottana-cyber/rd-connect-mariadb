@@ -66,6 +66,8 @@ test('dashboard allows only actual LAB date and flags partial counters',async()=
  const yes=await fetch(old+'dashboard?date=2026-11-04'),data=await yes.json();
  assert.equal(yes.status,200);assert.equal(data.students,3);
  assert.equal(data.rooms,1);assert.equal(data.daily,3);
+ assert.equal(data.daily_statuses.present,2);
+ assert.ok(data.unsupported_metrics.includes('late'));
  assert.equal(data.lab_partial_metrics,true);
  const no=await fetch(old+'dashboard?date=2026-11-03');
  assert.equal(no.status,409);
