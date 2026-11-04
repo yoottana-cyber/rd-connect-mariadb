@@ -178,7 +178,13 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   if(!compat)return answer(res,404,{ok:false,error:'not_found'});
   const policyFile=path.resolve(__dirname,'legacy-score-policy-ui.js');
   if(!fs.existsSync(policyFile))return answer(res,404,{ok:false,error:'lab_score_policy_module_not_uploaded'});
-  const data=fs.readFileSync(policyFile);
+  let data=fs.readFileSync(policyFile);
+  if(cfg.env.RD_OPERATION_MODE==='live'){
+   data=Buffer.from(data.toString('utf8')
+    .replaceAll('MariaDB LAB','MariaDB')
+    .replaceAll('ใน LAB','ในระบบ')
+    .replaceAll('LAB ไม่ส่ง Push','ขณะนี้ยังไม่ส่ง Push'));
+  }
   res.writeHead(200,{...baseHeaders(),'Content-Type':types['.js'],'Cache-Control':'no-store','Content-Length':data.length});
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
@@ -210,6 +216,22 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(html.replace('</head>',overlay+'\n<meta name="mobile-web-app-capable" content="yes">\n</head>')
    .replace(entry,shim+'\n'+entry)
    .replace('<body>','<body><aside class="rd-compat-banner" role="status">'+label+'</aside>'));
+ }
+ // The school's original XLSX/CSV import page is kept intact on disk.
+ // For live MariaDB, batch efficiently and show the real backend labels.
+ if(compat&&name==='unified-import.js'&&cfg.env.RD_OPERATION_MODE==='live'){
+  let js=data.toString('utf8');
+  js=js.replace('export const ROSTER_PREVIEW_CHUNK=25;','export const ROSTER_PREVIEW_CHUNK=200;')
+       .replace('export const ROSTER_COMMIT_CHUNK=1;','export const ROSTER_COMMIT_CHUNK=20;')
+       .replace('values.password.length<4','values.password.length<8')
+       .replace('Password ต้องยาว 4–128 ตัว','Password ต้องยาว 8–128 ตัว')
+       .replaceAll('Worker/D1','MariaDB')
+       .replaceAll('Worker Free','MariaDB')
+       .replaceAll('Cloudflare Worker Logs / Service Binding','DirectAdmin Node.js Logs')
+       .replaceAll('Worker และโครงสร้างฐานข้อมูล','MariaDB และโครงสร้างฐานข้อมูล')
+       .replaceAll('Worker/Pages','MariaDB')
+       .replaceAll('Worker Logs','Node.js Logs');
+  data=Buffer.from(js);
  }
  let scoreCompatStatus='not_applicable';
  if(compat&&(name==='score-recording.js'||name==='score-history.js')){
