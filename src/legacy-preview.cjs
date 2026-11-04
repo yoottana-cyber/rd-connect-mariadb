@@ -79,7 +79,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   const controlsSource="const controls=$('#room,#day,#periodDay,#slot,#markAll,#teachingNote,[data-student]');";
   const controlsFixed="const controls="+ '$'+'$'+"('#room,#day,#periodDay,#slot,#markAll,#teachingNote,[data-student]');";
   if(!js.includes(controlsSource))throw Error('legacy_attendance_controls_anchor_changed');
-  js=js.replace(controlsSource,controlsFixed);
+  js=js.replace(controlsSource,()=>controlsFixed); // Literal double-dollar must not be interpreted as JS replace token.
   const attach=" $('#saveAttendance')?.addEventListener('click',()=>safeRun(saveAttendance));";
   if(!js.includes(attach))throw Error('legacy_period_save_anchor_changed');
   const periodWriteEnabled=cfg.env.RD_LEGACY_PERIOD_WRITE_LAB==='1';
