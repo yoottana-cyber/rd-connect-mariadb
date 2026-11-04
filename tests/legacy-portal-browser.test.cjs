@@ -85,3 +85,40 @@ test('student messaging, pushes and score mutations are still blocked, not repre
  }
  assert.equal(calls.length,0);
 });
+
+test('older portal-ui.js variants never trigger an HTTP 500 in static module loader',()=>{
+ const {patchPortalUi}=require('../src/legacy-preview.cjs');
+ const older=[
+  "export const olderPortal = true;",
+  "if(state.account?.role==='guardian') try { await guardianPush.disable({silent:true}) } catch {}",
+  "state.account?.role==='student' ? call('/api/portal/messages') : Promise.resolve({ items: [], unread: 0 })"
+ ].join('\n');
+ const p=patchPortalUi(older);
+ assert.equal(p.complete,false);
+ assert.ok(p.text.includes('export const olderPortal = true'));
+ assert.doesNotMatch(p.text,/await guardianPush\.disable/);
+ const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
+ const current=patchPortalUi(original);
+ assert.equal(current.complete,true);
+ assert.match(current.text,/ออกจากระบบยังไม่สำเร็จ/);
+ assert.match(current.text,/not_supported:true/);
+ assert.match(current.text,/ระบบข้อความนักเรียนยังไม่รองรับ/);
+ assert.doesNotMatch(current.text,/await guardianPush\.disable/);
+ assert.doesNotMatch(current.text,/await studentPush\.disable/);
+});
+test('portal-ui.js served at main URL carries compatibility diagnostic and never alters original disk file',()=>{
+ const src=require('../src/legacy-preview.cjs');
+ let status,headers,body;
+ src.preview({method:'GET'},{
+  writeHead(code,h){status=code;headers=h},
+  end(data){body=String(data)}
+ },{pathname:'/original-ui/portal-ui.js'},
+ {mount:'/web/rd-connect-rebuild-lab',env:{RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1'}},
+ ()=>({'Content-Security-Policy':"default-src 'self'; img-src 'self' data:"}),
+ ()=>{throw Error('unexpected response')});
+ assert.equal(status,200);
+ assert.equal(headers['X-RD-Portal-Compat'],'complete');
+ assert.equal(headers['Content-Type'],'application/javascript; charset=utf-8');
+ assert.ok(body.length>200);
+ assert.ok(fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8').includes('await guardianPush.disable({silent:true})'));
+});
