@@ -72,7 +72,7 @@ function patchAffairsMonitorUi(source){
  // Cases/guardian acknowledgments have no MariaDB API yet. Do not show a
  // misleading empty history in the otherwise live, read-only score modal.
  const start=text.indexOf('   <h4>มาตรการภาคทัณฑ์และทัณฑ์บน</h4>');
- const end=text.indexOf('  </section></div>`:\'\';',start);
+ const end=text.indexOf('  </section></div>',start);
  if(start<0||end<=start)throw Error('affairs_monitor_cases_source_changed');
  return text.slice(0,start)+text.slice(end);
 }
