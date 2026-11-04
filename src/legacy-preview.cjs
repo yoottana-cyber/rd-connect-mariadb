@@ -85,6 +85,11 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   let js=data.toString('utf8');
   const old='scoreDate(row.created_at)';
   if(!js.includes(old))throw Error('legacy_score_date_anchor_changed');
+  // The legacy template labeled every warning_number>0 as zero points, even
+  // the third minor/second moderate offense that actually deducts points.
+  const warningMarker='Number(row.warning_no)>0';
+  if(!js.includes(warningMarker))throw Error('legacy_score_warning_anchor_changed');
+  js=js.replaceAll(warningMarker,'(Number(row.warning_no)>0&&Number(row.points)===0)');
   const fixed='row.record_date?scoreSchoolDate(row.record_date):scoreDate(row.created_at)';
   js="const scoreSchoolDate=value=>{const d=String(value||'').slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(d))return scoreDate(value);return new Intl.DateTimeFormat('th-TH',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}).format(new Date(d+'T00:00:00.000Z'))};\n"+js.replace(old,()=>fixed);
   data=Buffer.from(js);
