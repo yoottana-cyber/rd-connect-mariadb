@@ -1,16 +1,16 @@
 # RD CONNECT UI เดิม — แผนทดลองล็อกอินกับ MariaDB (4 พ.ย. 2569)
 
-**สถานะ: LAB ONLY / PRODUCTION NO_GO / READ-ONLY PREVIEW**
+**สถานะ: LAB ONLY / PRODUCTION NO_GO / READ-ONLY BY DEFAULT / DAILY WRITE OPT-IN**
 
 ## เป้าหมายและสิ่งที่เสร็จ
 
 - นำ `legacy-original-web/` จาก `rd-care.rar` 108 ไฟล์จริงมาแสดง ไม่เขียน UI เลียนแบบ
 - ตัวเลือก `RD_LEGACY_UI_PREVIEW=1` เปิดหน้าเดิม `/original-ui/` แบบสาธิต UI เฉพาะ LAB
-- ตัวเลือก **เพิ่มใหม่** `RD_LEGACY_AUTH_PREVIEW=1` (ต้องเปิดพร้อม flag ข้างต้น) เปิด read-only cookie-auth adapter สำหรับบุคลากรบน LAB เท่านั้น
+- ตัวเลือก **เพิ่มใหม่** `RD_LEGACY_AUTH_PREVIEW=1` (ต้องเปิดพร้อม flag ข้างต้น) เปิด cookie-auth adapter สำหรับบุคลากรบน LAB เท่านั้น (ค่าเริ่มต้นอ่านอย่างเดียว)
 - รองรับฝั่งบุคลากร: `/api/auth/login`, `/api/auth/me`, `/api/auth/logout`, `/api/classrooms`, `/api/dashboard` (ภาพรวมบางตัวเลข/กราฟยังไม่ครบและแสดงป้ายเตือน)
 - Legacy browser จะได้เพียง **non-secret UI marker** ไม่ใช่ bearer session token จริง; สิทธิ์ยังตรวจจาก `rd_session` HttpOnly Cookie + CSRF ฝั่ง Node/MariaDB
 - เซสชันที่เก็บในเบราว์เซอร์ของหน้า preview ใช้คีย์ขึ้นต้น `rd_preview_` ไม่ทับ `rd_token` ของระบบเดิม; ปิด PWA auto-registration และ push intro ใน LAB preview
-- POST/GET endpoints ที่ยังไม่แมปทั้งหมดคืน HTTP 501 `legacy_api_not_yet_mapped` และไม่เขียนตารางของโรงเรียน
+- POST/GET endpoints ที่ยังไม่แมปคืน HTTP 501 พร้อมคำอธิบายภาษาไทย ยกเว้นการบันทึกเช็กชื่อรายวันของ LAB ซึ่งต้องเปิด flag แยกต่างหาก
 - ไฟล์ source ต้นฉบับ `legacy-original-web/*` **ไม่ถูกแก้ไข** ตัวปรับแปลงทำเฉพาะตอนให้บริการ preview เมื่อ flag เปิด
 
 ## ตรวจบน GitHub / ห้อง LAB
@@ -48,7 +48,7 @@ Restart **เฉพาะ Node.js Application ของ LAB**; ไม่แต�
 - `/api/dashboard/advisor-rooms`: อ่านสถานะห้องที่ปรึกษาที่ได้รับมอบหมายจริง โดยเซิร์ฟเวอร์เช็กสิทธิ์ครู/ฝ่ายกิจการ/ผู้ดูแลระบบ และบังคับ `teacher_id` จากคุกกี้ ไม่รับจากผู้ใช้
 - `/api/classrooms`: ปรับข้อมูลห้องให้ตรงกับการกรองครูที่ปรึกษาของหน้าเดิม; ไม่มอบสิทธิ์ห้องที่ไม่มีการมอบหมาย
 - `/api/students`, `/api/attendance` (GET, `kind=daily`): อนุญาตอ่านรายชื่อนักเรียนและข้อมูลที่มีการบันทึกจริงเฉพาะ **วันที่ปัจจุบัน** จาก MariaDB ผ่าน API ที่ตรวจสิทธิ์เดิม หากยังไม่มีบันทึกจะไม่ปลอมว่าได้เช็กชื่อแล้ว
-- `/api/attendance` (POST) **ยังบล็อก 501** เพื่อไม่ให้การกดบันทึกจาก UI เดิมเปลี่ยนฐานข้อมูลที่ยังไม่มีการตรวจ parity
+- `/api/attendance` (POST) ปิดการบันทึกตามค่าเริ่มต้น; เปิดเฉพาะการเช็กชื่อ **รายวันและวันที่ปัจจุบัน** ผ่าน flag `RD_LEGACY_DAILY_WRITE_LAB=1` และ route `/api/legacy-preview/attendance/daily` ของ LAB โดยตรวจ CSRF, ห้องที่รับผิดชอบ, รายชื่อครบทั้งห้อง และสถานะที่ถูกต้อง; `S.dailyWrite()` บันทึกแบบ transaction และ audit
 - คำขออื่นที่ยังไม่รองรับแสดงข้อความภาษาไทยแทนรหัส `legacy_api_not_yet_mapped`
 - GitHub CI ทดสอบทั้ง adapter read-only และว่าคำขอที่ถูกบล็อกไม่ถึง API จริง
 - **WinSCP (FTP)** ไม่ใช่ SSH Terminal; ไม่ใช้ช่อง Console ของ WinSCP เพื่อรัน `git fetch`. หากต้องอัปเดตจาก Windows ไป LAB ผ่าน WinSCP ให้ดึงโค้ด GitHub Desktop ก่อน และอัปโหลดเฉพาะ `src/server.cjs`, `src/legacy-compat-preview.js` ของรอบนี้ (ไม่ Sync ทั้งโครงการ) หลังจากตรวจ Commit ที่ตรงกัน
@@ -57,6 +57,33 @@ Restart **เฉพาะ Node.js Application ของ LAB**; ไม่แต�
 
 - บัญชีนักเรียน/ผู้ปกครองและ API portal ยังไม่แมป; ห้ามให้ประชาชนล็อกอินบนหน้า preview
 - Dashboard: ตัวเลข/กราฟบางชนิดจาก rebuild ยังไม่มีข้อมูล parity; ตัวเลข 0 ใน preview ที่ขึ้นป้ายเตือน **ไม่ยืนยันว่าเป็นศูนย์จริง**
-- เมนูบันทึกเช็กชื่อ รายคาบ คะแนน และการจัดการทั้งหมดถูกบล็อก HTTP 501 บน legacy preview
+- เมนูบันทึกเช็กชื่อรายคาบ คะแนน การจัดการ และ Portal ยังบล็อก HTTP 501; รายวันบันทึกได้เฉพาะเมื่อเปิด flag ทดสอบ
 - ระบบไม่ได้ถูกเปลี่ยนหน้าเริ่มต้น; Main app ยังเป็น `public/` รุ่น rebuild เดิม
 - ต้องทำ permission + data-contract + error handling + Push parity พร้อม offline/live test ก่อนเปิดใช้งานจริง
+
+## เปิดทดสอบการบันทึกเช็กชื่อรายวันจริงใน MariaDB LAB
+
+**ต้องใช้นักเรียน/ครูทดสอบของ LAB เท่านั้น** ห้ามนำข้อมูลบุคคลจริงมาทดลอง หรือใช้บัญชีของฐาน production
+
+1. ใน GitHub Desktop ใช้สาขา `feature/exact-original-ui-rar-20261104` แล้ว Fetch origin → Pull origin
+2. WinSCP (FTP) อัปโหลด **เฉพาะไฟล์ที่เปลี่ยน** จาก `H:\\RD-CARE-MARIADB\\rd-connect-mariadb\\src\\` ไป `/rd-connect-rebuild-lab/src/` ได้แก่
+   - `server.cjs`
+   - `legacy-compat-preview.js`
+   - `legacy-preview.cjs`
+   ไม่ต้อง Sync ทั้งโครงการ / ไม่แตะ `rd-connect-fast` และ `node_modules`
+3. ตรวจ Node.js LAB ต้องยังมี `RD_LEGACY_UI_PREVIEW=1` และ `RD_LEGACY_AUTH_PREVIEW=1`; เพิ่ม `RD_LEGACY_DAILY_WRITE_LAB=1` **เฉพาะเมื่อพร้อมทดลองบันทึกลงฐาน LAB**
+4. Restart แอป `rd-connect-rebuild-lab` ใน DirectAdmin; เปิด `/original-ui/?login=staff` ใหม่
+5. หน้าเว็บต้องแสดงป้าย **LAB • เช็กชื่อรายวันบันทึกลงฐานทดสอบได้ • เมนูอื่นยังไม่ครบ**
+6. เข้าด้วยบัญชีครูที่ปรึกษาทดสอบที่ได้รับสิทธิ์ห้อง LAB; เลือกวันที่ปัจจุบัน; ตรวจรายชื่อให้ครบและเลือกสถานะ ก่อนกด `ยืนยันและบันทึกทั้งห้อง` แล้วตอบยืนยันเพิ่มเติมเมื่อระบบถาม
+7. ระบบจะเรียก `/api/legacy-preview/attendance/daily` เท่านั้น และส่งผล `saved` กลับให้ UI เดิม; ตรวจรายการที่โหลดกลับหลังบันทึก
+8. เมื่อเลิกทดลอง เปลี่ยน `RD_LEGACY_DAILY_WRITE_LAB=0` หรือเอาตัวแปรนี้ออก แล้ว Restart LAB เพื่อกลับเป็น read-only ในทันที
+
+**ข้อควรระวัง**: หน้าเก่าแสดงสถานะเริ่มต้น 'มา' หากยังไม่มีรายการบันทึก — ต้องตรวจสอบก่อนยืนยัน เพราะการกดบันทึกทั้งห้องจะเขียนผลจริงในฐานทดสอบ การบันทึก `ขาด`/`สาย` อาจสร้างรายการแจ้งเตือนในฐาน LAB แต่ไม่ควรเปิดตัว dispatch push กับผู้รับจริง
+
+### ขอบเขตความปลอดภัย
+
+- Flag `RD_LEGACY_DAILY_WRITE_LAB` เป็น **off by default**
+- การเรียกตรงต้องผ่านการล็อกอิน HttpOnly cookie + CSRF header ก่อน; ตรวจสิทธิ์ครูประจำห้องบนเซิร์ฟเวอร์
+- ปฏิเสธห้องข้ามสิทธิ์, วันที่ไม่ใช่วันนี้, รายชื่อไม่ครบ, เลขประจำตัวซ้ำ, สถานะผิด และการบันทึกที่เกิน 120 รายการ
+- ไม่แสดงผลว่า Push ถึงมือถือแล้ว และไม่ใช้ข้อมูล SQLite หรือ MariaDB production
+- GitHub Actions ครอบคลุมการปฏิเสธคำขอ, request mapping และข้อมูลจำลองเท่านั้น **ยังไม่ใช่การทดสอบเขียนอ่านข้อมูล LAB จริงบนเซิร์ฟเวอร์**
