@@ -22,7 +22,8 @@ function livePrepare(js){
  const a=js.indexOf('export function prepareRows(');
  const b=js.indexOf('const chunks=',a);
  assert.ok(a>=0&&b>a);
- return new Function(js.slice(a,b).replace('export function prepareRows','function prepareRows')+
+ return new Function('const HEADER="classroom,roll_no,student_no,full_name,username,password";\n'+
+  js.slice(a,b).replace('export function prepareRows','function prepareRows')+
   '\nreturn prepareRows;')();
 }
 const headers=['classroom','roll_no','student_no','full_name','username','password'];
