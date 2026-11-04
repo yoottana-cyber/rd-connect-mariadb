@@ -42,6 +42,12 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  if(pathname==='/original-ui'||pathname==='/original-ui/'||name==='')name='index.html';
  if(!/^[a-zA-Z0-9_./-]+$/.test(name)||name.split('/').some(s=>s===''||s==='.'||s==='..'||s.startsWith('.')))return answer(res,404,{ok:false,error:'not_found'});
  const compat=cfg.env.RD_LEGACY_AUTH_PREVIEW==='1';
+ if(name==='score-policy-lab.js'){
+  if(!compat)return answer(res,404,{ok:false,error:'not_found'});
+  const data=fs.readFileSync(path.resolve(__dirname,'legacy-score-policy-ui.js'));
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types['.js'],'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
  if(name==='compat-preview.js'||name==='compat-preview.css'){
   if(!compat)return answer(res,404,{ok:false,error:'not_found'});
   const ext=path.extname(name),data=fs.readFileSync(path.resolve(__dirname,'legacy-'+name));
@@ -94,10 +100,42 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   js="const scoreSchoolDate=value=>{const d=String(value||'').slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(d))return scoreDate(value);return new Intl.DateTimeFormat('th-TH',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}).format(new Date(d+'T00:00:00.000Z'))};\n"+js.replace(old,()=>fixed);
   data=Buffer.from(js);
  }
+ if(compat&&name==='behavior-adjustment.js'){
+  // The original adjustment form lacks a stable retry ID. Keep one UUID per
+  // unchanged selection+rule+reason, retaining it after network failures.
+  let js=data.toString('utf8');
+  const stateOld="rules:[],picked:new Map(),reason:'',ruleId:'',preview:null";
+  const stateNew="rules:[],picked:new Map(),reason:'',ruleId:'',preview:null,pendingFingerprint:'',pendingRequestId:null";
+  if(!js.includes(stateOld))throw Error('legacy_adjustment_state_anchor_changed');
+  js=js.replace(stateOld,()=>stateNew);
+  const callOld="    const result=await api('/api/affairs/behavior/adjust/bulk',{method:'POST',\n     body:{student_ids:ids,adjustment_rule_id:ruleId,reason:state.reason},timeoutMs:30000});";
+  const callNew="    const fingerprint=JSON.stringify([ids.slice().sort((a,b)=>a-b),ruleId,state.reason]);\n"+
+   "    if(state.pendingFingerprint!==fingerprint||!state.pendingRequestId){state.pendingFingerprint=fingerprint;state.pendingRequestId=crypto.randomUUID()}\n"+
+   "    const result=await api('/api/affairs/behavior/adjust/bulk',{method:'POST',\n"+
+   "     body:{student_ids:ids,adjustment_rule_id:ruleId,reason:state.reason,request_id:state.pendingRequestId},timeoutMs:30000});\n"+
+   "    state.pendingFingerprint='';state.pendingRequestId=null;";
+  if(!js.includes(callOld))throw Error('legacy_adjustment_submit_anchor_changed');
+  js=js.replace(callOld,()=>callNew);
+  data=Buffer.from(js);
+ }
  if(compat&&name==='app.js'){
   // Only the LAB-served copy changes. Keep original-web/app.js immutable.
   // Period reading is available, but legacy save has not passed behavior/push parity.
   let js=data.toString('utf8');
+  const policyImport="import {createLabScorePolicy} from './score-policy-lab.js';\n";
+  const importAnchor="import {createBehaviorAdjustment} from './behavior-adjustment.js';\n";
+  if(!js.includes(importAnchor))throw Error('score_policy_import_anchor_changed');
+  js=js.replace(importAnchor,match=>match+policyImport);
+  const instanceAnchor="const adminStudentState={";
+  if(!js.includes(instanceAnchor))throw Error('score_policy_instance_anchor_changed');
+  js=js.replace(instanceAnchor,"const scorePolicyLab=createLabScorePolicy({api,mount,safeRun,toast,getTab:()=>state.tab});\n"+instanceAnchor);
+  const navAnchor="['adjustment','บันทึกการปรับพฤติกรรม','🌱'],['good','คะแนนความดี','⭐']";
+  const navValue="['adjustment','บันทึกการปรับพฤติกรรม','🌱'],...((state.user?.role==='admin'||Number(state.user?.student_affairs)===1)?[['scorePolicyLab','จัดการเกณฑ์คะแนน (LAB)','⚙️']]:[]),['good','คะแนนความดี','⭐']";
+  if(!js.includes(navAnchor))throw Error('score_policy_navigation_anchor_changed');
+  js=js.replace(navAnchor,()=>navValue);
+  const showAnchor=" if(tab==='adjustment')return behaviorAdjustment.load();";
+  if(!js.includes(showAnchor))throw Error('score_policy_tab_anchor_changed');
+  js=js.replace(showAnchor,showAnchor+"\n if(tab==='scorePolicyLab'){\n  if(state.user?.role!=='admin'&&Number(state.user?.student_affairs)!==1){state.tab='dashboard';toast('เฉพาะฝ่ายกิจการและผู้ดูแลระบบ',true);return loadDashboard()}\n  return scorePolicyLab.load();\n }");
   // RAR app.js uses $=querySelector (one element), while the save handler
   // iterates all inputs. The original typo throws before entering try/finally:
   // no POST is sent and the Save button stays disabled. Patch served LAB JS
