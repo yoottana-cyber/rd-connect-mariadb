@@ -96,7 +96,7 @@
    if(url.searchParams.has('date')&&url.searchParams.get('date')!==todayBkk())
     return problem('historical_roster_not_supported_in_lab',409);
    const classroomId=url.searchParams.get('classroom_id')||'';
-   if(!/^[1-9]\\d{0,9}$/.test(classroomId))return problem('invalid_classroom_id',400);
+   if(!/^[1-9]\d{0,9}$/.test(classroomId))return problem('invalid_classroom_id',400);
    const r=await upstream('students?classroom_id='+encodeURIComponent(classroomId));
    if(!r.ok)return r;
    const d=await r.json();
@@ -107,7 +107,7 @@
    const date=url.searchParams.get('date')||'';
    if(date!==todayBkk())return problem('historical_roster_not_supported_in_lab',409);
    const classroomId=url.searchParams.get('classroom_id')||'';
-   if(!/^[1-9]\\d{0,9}$/.test(classroomId))return problem('invalid_classroom_id',400);
+   if(!/^[1-9]\d{0,9}$/.test(classroomId))return problem('invalid_classroom_id',400);
    const r=await upstream('attendance/daily?classroom_id='+encodeURIComponent(classroomId)+'&date='+encodeURIComponent(date));
    if(!r.ok)return r;
    const d=await r.json();
