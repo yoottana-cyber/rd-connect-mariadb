@@ -25,12 +25,19 @@ function setup(role='teacher',labOptions={}){
   }
   else if(route.startsWith('legacy-preview/period-week-status'))result={items:[{timetable_id:55,school_date:'2026-11-04',recorded:2,absent:1}]};
   else if(route==='legacy-preview/period-clock')result={first_period_start_time:'08:30',period_duration_minutes:50,lunch_after_period:0,lunch_break_minutes:0,between_period_break_minutes:0,lab_clock_defaults_used:false};
-  else if(route.startsWith('legacy-preview/attendance/period?timetable_id=55&date='))result={items:[{student_id:11,status:'present',daily_status:'late'},{student_id:12,status:'absent',daily_status:'absent'}]};
+  else if(route.startsWith('legacy-preview/attendance/period?timetable_id=55&date='))result={
+   items:[{student_id:11,status:'present',daily_status:'late'},{student_id:12,status:'absent',daily_status:'absent'}],
+   teaching_note:labOptions.savedNote||'',teaching_note_updated_at:labOptions.savedNote?'2026-11-04T02:00:00.000Z':null,
+   teaching_note_available:labOptions.notesInstalled!==false};
   else if(route==='legacy-preview/attendance/period'){
-   const status=labOptions.periodWriteEnabled?200:403;
-   return new Response(JSON.stringify(labOptions.periodWriteEnabled?
-    {ok:true,saved:2,lab_only:true,push:{ready:false,reason:'lab_push_disabled',events:0}}:
-    {ok:false,error:'lab_period_write_disabled'}),{status,headers:{'Content-Type':'application/json'}});
+   let payload={};
+   try{payload=JSON.parse(options.body||'{}')}catch{}
+   const missingNote=labOptions.notesInstalled===false&&Boolean(payload.teaching_note?.trim());
+   const status=!labOptions.periodWriteEnabled?403:missingNote?409:200;
+   const value=!labOptions.periodWriteEnabled?{ok:false,error:'lab_period_write_disabled'}:
+    missingNote?{ok:false,error:'teaching_note_schema_not_installed'}:
+    {ok:true,saved:2,lab_only:true,teaching_note_saved:!!payload.teaching_note,push:{ready:false,reason:'lab_push_disabled',events:0}};
+   return new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}});
   }
   else if(route.startsWith('legacy-preview/advisor-rooms'))result={items:[{id:1,label:'ม.1/1',students:3,checked:2}]};
   else if(route==='students?classroom_id=1')result={items:[{id:11,full_name:'LAB A',student_no:'1',roll_no:1,classroom_id:1},{id:12,full_name:'LAB B',student_no:'2',roll_no:2,classroom_id:1}]};
@@ -421,4 +428,31 @@ test('period save forwards a teaching note, but blocks invalid date and oversize
  assert.equal(tooLong.status,400);
  assert.equal((await tooLong.json()).error_code,'invalid_teaching_note');
  assert.equal(calls.filter(x=>x.method==='POST').length,1);
+});
+
+test('original period editor preloads its saved teaching note and timestamp from MariaDB',async()=>{
+ const note='สอนเรื่องวิเคราะห์ข้อมูล';
+ const {fetch,calls}=setup('teacher',{savedNote:note});
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const response=await fetch(old+'attendance?kind=period&classroom_id=1&date='+today+'&timetable_id=55');
+ assert.equal(response.status,200);
+ const d=await response.json();
+ assert.equal(d.teaching_note,note);
+ assert.ok(d.teaching_note_updated_at);
+ assert.equal(d.teaching_note_available,true);
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].method,'GET');
+});
+test('without additive MariaDB table, note save tells the teacher to install schema and does not claim success',async()=>{
+ const {fetch,calls}=setup('teacher',{periodWriteEnabled:true,notesInstalled:false});
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const result=await fetch(old+'attendance',{method:'POST',body:JSON.stringify({
+  kind:'period',date:today,classroom_id:1,timetable_id:55,
+  teaching_note:'ทดสอบครั้งแรก',entries:[{student_id:11,status:'present'}]
+ })});
+ assert.equal(result.status,409);
+ const d=await result.json();
+ assert.equal(d.error_code,'teaching_note_schema_not_installed');
+ assert.match(d.error,/002_period_teaching_notes_lab.sql/);
+ assert.deepEqual(calls.map(x=>x.method),['GET','POST']);
 });
