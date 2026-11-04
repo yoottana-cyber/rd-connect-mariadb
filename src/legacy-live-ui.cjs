@@ -49,6 +49,8 @@ const apiMessages=[
  ["ใน LAB หรือไม่?","หรือไม่?"]
 ];
 const policyMessages=[
+ ["// Approved school score criteria editor. Loaded only in the MariaDB LAB UI.",
+  "// Approved school score criteria editor for RD CONNECT."],
  ["จัดการเกณฑ์คะแนน (MariaDB LAB)","จัดการเกณฑ์คะแนน"],
  ["LAB ไม่ส่ง Push และไม่ลบ/แก้คะแนนย้อนหลังเมื่อระงับเกณฑ์",
   "การระงับเกณฑ์ไม่มีผลต่อประวัติคะแนนที่บันทึกไปแล้ว"],
@@ -121,6 +123,6 @@ function cleanLiveUi(name,source){
  return text;
 }
 const liveCss=css=>css+"\n/* User-facing live UI: remove preflight and diagnostic-only controls. */\n"+
- "#pilotImportHolder,#rdPushDiagnostics,#studentPushTest,#guardianPushTest,"+
+ "#pilotImportHolder,#unifiedCheckApi,#rdPushDiagnostics,#studentPushTest,#guardianPushTest,"+
  "#studentPushTestStatus,#guardianPushTestStatus{display:none!important}\n";
 module.exports={cleanLiveUi,liveCss};
