@@ -18,9 +18,9 @@ function idRule(raw){
  return {id:C.id(Math.abs(value)),type:value<0?'merit':'conduct'};
 }
 async function extensionReady(db){
- const items=await D.rows(db,"SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('merit_rules','score_bulk_requests') AND ENGINE='InnoDB'");
+ const items=await D.rows(db,"SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('merit_rules','score_bulk_requests','merit_awards') AND ENGINE='InnoDB'");
  const names=new Set(items.map(x=>x.TABLE_NAME));
- return names.has('merit_rules')&&names.has('score_bulk_requests');
+ return names.has('merit_rules')&&names.has('score_bulk_requests')&&names.has('merit_awards');
 }
 async function rules(db,u){
  staff(u);
@@ -109,6 +109,8 @@ async function submit(pool,u,input){
     const [entry]=await db.execute(
      "INSERT INTO score_entries(student_id,actor_id,score_type,points,reason) VALUES(?,?,'merit',?,?)",
      [sid,u.id,Number(rule.points),meritReason]);
+    await db.execute('INSERT INTO merit_awards(score_entry_id,merit_rule_id,school_date) VALUES(?,?,?)',
+     [entry.insertId,b.rule.id,b.date]);
     await D.log(db,u.id,'lab_merit_awarded','score_entries',entry.insertId);
     meritTotal+=Number(rule.points);
    }else{
