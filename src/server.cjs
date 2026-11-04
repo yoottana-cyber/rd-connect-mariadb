@@ -7,6 +7,7 @@ const LegacyPreview=require('./legacy-preview.cjs');
 const LegacyPeriod=require('./legacy-period-lab.cjs');
 const LegacyPeriodAttendance=require('./legacy-period-attendance.cjs');
 const LegacyRead=require('./legacy-read-features.cjs');
+const LegacyScore=require('./legacy-score-bulk.cjs');
 const LegacyPortal=require('./legacy-portal-lab.cjs');
 const LegacyAdmin=require('./legacy-admin-lab.cjs');
 const ROOT=path.resolve(__dirname,'../public');
@@ -171,6 +172,8 @@ async function api(req,uri,p,res,cfg){
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&req.method==='GET'){
   if(uri.pathname==='/api/legacy-preview/score-monitor')
    return LegacyRead.monitoringSummary(db,u);
+  if(uri.pathname==='/api/legacy-preview/score/rules')
+   return LegacyScore.rules(db,u);
   if(uri.pathname==='/api/legacy-preview/score-history')
    return LegacyRead.scoreHistory(db,u,uri.searchParams.get('student_id'),uri.searchParams.get('offset'));
   if(uri.pathname==='/api/legacy-preview/conduct-rules'){
@@ -187,6 +190,19 @@ async function api(req,uri,p,res,cfg){
    return LegacyRead.legacyAdminRoomStudents(db,u,uri.searchParams.get('classroom_id'));
  }
 
+ // Full original UI conduct/merit bulk writer: LAB ONLY, default OFF.
+ // Transactions and request-id uniqueness ensure retry after timeout cannot
+ // repeat a charge. The module does not enqueue Push to any real recipients.
+ if(req.method==='POST'&&[
+  '/api/legacy-preview/score/bulk',
+  '/api/legacy-preview/score/merit-rules'
+ ].includes(uri.pathname)){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     cfg.env.RD_LEGACY_SCORE_WRITE_LAB!=='1')throw C.err(403,'lab_score_write_disabled');
+  if(uri.pathname==='/api/legacy-preview/score/merit-rules')
+   return LegacyScore.createMeritRule(p,u,await reqBody(req));
+  return LegacyScore.submit(p,u,await reqBody(req));
+ }
  // Original administrator forms: explicit opt-in. All writes retain historical
  // records and use existing MariaDB transactions/ownership checks.
  if(req.method==='POST'&&(uri.pathname==='/api/legacy-preview/admin/users'||
