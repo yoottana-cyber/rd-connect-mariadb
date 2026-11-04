@@ -17,8 +17,14 @@ const ADDON='period_teaching_notes';
 async function verify(p){
  const actual=await count(p);
  const optional=actual.tables.includes(ADDON);
- const expected=TABLES.length+(optional?1:0);
- const expectedFk=FK+(optional?2:0);
+ const meritRules=actual.tables.includes('merit_rules');
+ const scoreRequests=actual.tables.includes('score_bulk_requests');
+ // Both tables are required for durable UUID retry protection. A partial
+ // manual phpMyAdmin import must fail startup rather than silently write scores.
+ if(meritRules!==scoreRequests)throw Error('score_bulk_partial_install');
+ const scoreInstalled=meritRules&&scoreRequests;
+ const expected=TABLES.length+(optional?1:0)+(scoreInstalled?2:0);
+ const expectedFk=FK+(optional?2:0)+(scoreInstalled?1:0);
  if(actual.tables.length!==expected||TABLES.some(x=>!actual.tables.includes(x))||actual.fks!==expectedFk)
   throw Error('schema_inventory_mismatch');
  const state=await one(p,"SELECT setting_value FROM app_settings WHERE setting_key='schema_sha256'");
@@ -32,7 +38,19 @@ async function verify(p){
   if(unique.map(x=>x.COLUMN_NAME).join(',')!=='timetable_id,school_date')
    throw Error('teaching_notes_unique_key_missing');
  }
- return {tables:actual.tables.length,fks:actual.fks,checksum_valid:true,teaching_notes_installed:optional};
+ if(scoreInstalled){
+  const unique=await rows(p,"SELECT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND INDEX_NAME='uq_score_bulk_actor_request' ORDER BY SEQ_IN_INDEX",['score_bulk_requests']);
+  if(unique.map(x=>x.COLUMN_NAME).join(',')!=='actor_id,request_id')
+   throw Error('score_bulk_unique_key_missing');
+  const cols=await rows(p,"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? ORDER BY ORDINAL_POSITION",['score_bulk_requests']);
+  if(['actor_id','request_id','payload_sha256','result_json'].some(x=>!cols.some(c=>c.COLUMN_NAME===x)))
+   throw Error('score_bulk_schema_mismatch');
+  const merit=await rows(p,"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? ORDER BY ORDINAL_POSITION",['merit_rules']);
+  if(['id','code','title','points','active'].some(x=>!merit.some(c=>c.COLUMN_NAME===x)))
+   throw Error('merit_rules_schema_mismatch');
+ }
+ return {tables:actual.tables.length,fks:actual.fks,checksum_valid:true,
+  teaching_notes_installed:optional,score_bulk_installed:scoreInstalled};
 }
 async function run(mode,env=process.env){guard(env,mode);const p=pool(env);const db=await p.getConnection();let gotLock=false;try{
  const a=await one(db,"SELECT GET_LOCK(CONCAT('rd_rebuild_schema_',DATABASE()),5) AS acquired");if(Number(a?.acquired)!==1)throw Error('schema_install_lock_busy');gotLock=true;
