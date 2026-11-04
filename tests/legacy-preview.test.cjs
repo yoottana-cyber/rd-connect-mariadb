@@ -11,3 +11,16 @@ test('legacy original files are immutable source of truth when imported',{skip:!
  const files=[];const collect=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){if(e.isDirectory())collect(path.join(d,e.name));else if(e.isFile())files.push(path.join(d,e.name))}};collect(root);assert.equal(files.length,108);
  for(const f of files)assert.equal(/\.(sqlite|db|env)$/i.test(f),false,'forbidden source '+f);
 });
+
+test('original UI manifest verifies every asset when imported',{skip:!fs.existsSync(path.resolve(__dirname,'../legacy-original-manifest.sha256'))},()=>{
+ const manifest=fs.readFileSync(path.resolve(__dirname,'../legacy-original-manifest.sha256'),'utf8').trim().split(/\r?\n/);
+ assert.equal(manifest.length,108);
+ const seen=new Set();
+ for(const entry of manifest){
+  const m=/^([a-f0-9]{64})  original-web\/(.+)$/.exec(entry);assert.ok(m,'invalid manifest entry');
+  assert.equal(seen.has(m[2]),false,'duplicate asset');seen.add(m[2]);
+  const name=path.resolve(root,m[2]);assert.ok(name.startsWith(root+path.sep));
+  const hash=crypto.createHash('sha256').update(fs.readFileSync(name)).digest('hex');
+  assert.equal(hash,m[1],m[2]);
+ }
+});
