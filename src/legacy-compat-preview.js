@@ -7,8 +7,12 @@
  if(!script)return;
  const originalFetch=window.fetch.bind(window);
  const prefix=new URL('.',script.src).pathname;
- if(!prefix.endsWith('/original-ui/'))return;
- const appPrefix=prefix.slice(0,-'original-ui/'.length);
+ // Supports both the former /original-ui/ reference and the new main LAB URL.
+ // The main app's legacy /api path equals the MariaDB API path; upstream uses
+ // the captured native fetch, avoiding re-interception or recursion.
+ if(!prefix.endsWith('/'))return;
+ const appPrefix=prefix.endsWith('/original-ui/')
+  ?prefix.slice(0,-'original-ui/'.length):prefix;
  const oldApi=prefix+'api/';
  const newApi=appPrefix+'api/';
  const dummyToken='0'.repeat(64);
