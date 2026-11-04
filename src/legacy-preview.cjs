@@ -60,7 +60,9 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   const overlay='<link rel="stylesheet" href="./compat-preview.css">';
   const shim='<script src="./compat-preview.js"></script>';
   const dailyWrite=cfg.env.RD_LEGACY_DAILY_WRITE_LAB==='1';
-  const label=dailyWrite?'LAB • เช็กชื่อรายวันบันทึกลงฐานทดสอบได้ • เมนูอื่นยังไม่ครบ':
+  const periodWrite=cfg.env.RD_LEGACY_PERIOD_WRITE_LAB==='1';
+  const label=periodWrite?'LAB • รายวัน/รายคาบบันทึกลงฐานทดสอบได้ • รายคาบยังไม่ส่ง Push':
+   dailyWrite?'LAB • เช็กชื่อรายวันบันทึกลงฐานทดสอบได้ • เมนูอื่นยังไม่ครบ':
    'LAB • UI ต้นฉบับ • อ่านข้อมูลเท่านั้น • ฟังก์ชันยังไม่ครบ';
   data=Buffer.from(html.replace('</head>',overlay+'\n<meta name="mobile-web-app-capable" content="yes">\n</head>')
    .replace(entry,shim+'\n'+entry)
@@ -72,8 +74,18 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   let js=data.toString('utf8');
   const attach=" $('#saveAttendance')?.addEventListener('click',()=>safeRun(saveAttendance));";
   if(!js.includes(attach))throw Error('legacy_period_save_anchor_changed');
-  js=js.replace(attach,
+  const periodWriteEnabled=cfg.env.RD_LEGACY_PERIOD_WRITE_LAB==='1';
+  if(!periodWriteEnabled)js=js.replace(attach,
    " if(state.kind==='period'){const btn=$('#saveAttendance');if(btn){btn.disabled=true;btn.textContent='LAB • รายคาบดูข้อมูลอย่างเดียว';}}else $('#saveAttendance')?.addEventListener('click',()=>safeRun(saveAttendance));");
+  else{
+   // Keep original click behavior only for today's validated and opt-in LAB API.
+   js=js.replace('และระบบจะตรวจอุปกรณ์ของครูที่ปรึกษาและผู้ปกครองที่เปิดรับ Push แล้ว และแสดงผลตรวจสอบหลังบันทึก',
+    'ส่วน LAB ยังไม่ส่ง Push ไปยังผู้ปกครองหรือครูที่ปรึกษา');
+   js=js.replace('พร้อมแจ้ง Push ไปยังอุปกรณ์ที่เปิดรับ',
+    'แต่ LAB ยังไม่ส่ง Push ไปยังอุปกรณ์');
+   js=js.replace("state.pushFeedback=state.kind==='period'?result.push||null:null;",
+    "state.pushFeedback=state.kind==='period'&&result.push?.reason!=='lab_push_disabled'?result.push||null:null;");
+  }
   const oldLogout="async function logout(){if(!confirmAttendanceExit())return;try{await pwaTools.disable({silent:true})}catch{}try{await api('/api/auth/logout',{method:'POST'})}catch{}unifiedImport.clear();advisorImporter.clear();referenceCache.clear();state.token='';state.user=null;clearAuthSession('rd_token');renderLogin();}";
   const labLogout=[
    'async function logout(){',
