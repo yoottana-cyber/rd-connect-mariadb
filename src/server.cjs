@@ -21,7 +21,30 @@ const cookiePath=cfg=>cfg.mount==='/'?'/':cfg.mount;
 const baseHeaders=()=>({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"});
 const normalized=(url,mount)=>{const u=new URL(url,'https://internal.invalid');if(!u.pathname.startsWith('/')||u.pathname.includes('\\')||/%2f|%5c|%00|%2e/i.test(u.pathname)||u.pathname.split('/').some(x=>x==='..'||x==='.')||u.username||u.password)throw C.err(400,'invalid_path');if(mount==='/')return u;const p=u.pathname===mount?'/':u.pathname.startsWith(mount+'/')?u.pathname.slice(mount.length):null;if(p===null)throw C.err(404,'not_found');return new URL(p+u.search,'https://internal.invalid')};
 async function staticFile(req,res,uri,cfg){
- if(uri.pathname==='/original-ui'||uri.pathname.startsWith('/original-ui/'))return LegacyPreview.preview(req,res,uri,cfg,baseHeaders,answer);
+ if(uri.pathname==='/original-ui'||uri.pathname.startsWith('/original-ui/'))
+  return LegacyPreview.preview(req,res,uri,cfg,baseHeaders,answer);
+ // The already-enabled LAB branch now uses the exact original frontend as its DEFAULT
+ // application shell, not the clean-room placeholder public/index.html.
+ // API routing is handled before staticFile; this never bypasses cookie/CSRF authorization.
+ if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'){
+  if(!['GET','HEAD'].includes(req.method))return answer(res,405,{ok:false,error:'method_not_allowed'});
+  const requestUrl=new URL(req.url,'https://internal.invalid');
+  // Preserve relative CSS/module URLs when the school mount URL has no trailing slash.
+  if(cfg.mount!=='/'&&requestUrl.pathname===cfg.mount){
+   res.writeHead(308,{...baseHeaders(),Location:cfg.mount+'/'+requestUrl.search,'Cache-Control':'no-store'});
+   res.end();return true;
+  }
+  // Serve a non-caching worker script: never activate the old SQLite/Worker shell cache
+  // at the new MariaDB app's root scope (even on browsers with a prior PWA install).
+  if(uri.pathname==='/sw.js'){
+   const file=path.join(ROOT,'sw.js'),data=fs.readFileSync(file);
+   res.writeHead(200,{...baseHeaders(),'Content-Type':'application/javascript; charset=utf-8',
+    'Cache-Control':'no-store','Content-Length':data.length});
+   res.end(req.method==='HEAD'?undefined:data);return true;
+  }
+  const legacyUri={...uri,pathname:'/original-ui'+(uri.pathname==='/'?'/':uri.pathname)};
+  return LegacyPreview.preview(req,res,legacyUri,cfg,baseHeaders,answer);
+ }
  if(!['GET','HEAD'].includes(req.method))return answer(res,405,{ok:false,error:'method_not_allowed'});
  const names={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/style.css':'style.css','/font.css':'font.css','/parity.js':'parity.js','/advisor-center.js':'advisor-center.js','/manifest.webmanifest':'manifest.webmanifest','/sw.js':'sw.js','/brand.png':'brand.png'};
  const name=names[uri.pathname];if(!name)return answer(res,404,{ok:false,error:'not_found'});
