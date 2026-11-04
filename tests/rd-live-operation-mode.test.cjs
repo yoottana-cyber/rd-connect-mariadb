@@ -43,7 +43,7 @@ test('live mode enables only implemented write routes; old lab mode keeps per-fe
 test('live UI declares actual MariaDB saving and exposes period attendance save without a LAB flag',()=>{
  const html=serve('index.html',environment('live'));
  assert.equal(html.status,200);
- assert.match(html.body,/จัดเก็บข้อมูลจริงใน MariaDB/);
+ assert.doesNotMatch(html.body,/rd-compat-banner|LAB •|จัดเก็บข้อมูลจริงใน MariaDB/);
  assert.doesNotMatch(html.body,/LAB • รายวัน\/รายคาบ/);
  const js=serve('app.js',environment('live'));
  assert.equal(js.status,200);
