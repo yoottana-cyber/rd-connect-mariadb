@@ -79,7 +79,7 @@ test('old portal UI keeps original 108-file source and bypasses disabled Push lo
 });
 test('student messaging, pushes and score mutations are still blocked, not represented as complete',async()=>{
  const {fetch,calls}=setup('student');
- for(const [route,method] of [['portal/messages','GET'],['portal/messages','POST'],['portal/late/qr','POST'],['affairs/behavior/record/bulk','POST']]){
+ for(const [route,method] of [['portal/messages','GET'],['portal/messages','POST'],['portal/late/qr','POST'],['affairs/behavior/adjust/bulk','POST']]){
   const r=await fetch(base+'api/'+route,{method,body:method==='POST'?'{}':undefined});
   assert.equal(r.status,501,route);
  }
