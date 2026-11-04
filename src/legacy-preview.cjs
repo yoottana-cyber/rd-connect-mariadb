@@ -74,6 +74,20 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   js=js.replace(oldLogout,labLogout);
   data=Buffer.from(js);
  }
+ if(compat&&name==='portal-ui.js'){
+  // LAB-served copy only: old student/guardian Push registration is disabled.
+  let js=data.toString('utf8');
+  const skip=['guardianPush','studentPush'];
+  for(const id of skip){
+   const original="if(state.account?.role==='"+(id==='guardianPush'?'guardian':'student')+"')try{await "+id+".disable({silent:true})}catch{}";
+   if(!js.includes(original))throw Error('legacy_portal_push_anchor_changed');
+   js=js.replace(original,'/* No original Push worker in MariaDB bridge */');
+  }
+  const logout="try{if(state.token)await call('/api/portal/auth/logout',{method:'POST',body:{}})}catch{}";
+  if(!js.includes(logout))throw Error('legacy_portal_logout_anchor_changed');
+  js=js.replace(logout,"try{if(state.token)await call('/api/portal/auth/logout',{method:'POST',body:{}})}catch(error){if(!state.token){showLogin(state.role);return}message('ออกจากระบบยังไม่สำเร็จ: '+error.message,true);return}");
+  data=Buffer.from(js);
+ }
  if(compat&&name==='auth-session.js'){
   let js=data.toString('utf8');
   // Critical isolation: never overwrite/restore original rd-connect-fast auth tokens in this origin.
