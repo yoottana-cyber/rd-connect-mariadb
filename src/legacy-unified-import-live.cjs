@@ -45,7 +45,7 @@ async function health(db,u){
 }
 async function preview(db,u,b){
  S.admin(u);
- const raw=validate(b,25),items=[];
+ const raw=validate(b,200),items=[];
  const prepared=[];
  for(const x of raw){
   const source_row=Number(x?.source_row)||0;
