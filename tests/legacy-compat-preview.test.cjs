@@ -4,7 +4,7 @@ const source=fs.readFileSync(path.resolve(__dirname,'../src/legacy-compat-previe
 const {preview}=require('../src/legacy-preview.cjs');
 const base='/web/rd-connect-rebuild-lab/';
 const old=base+'original-ui/api/';
-function setup(role='teacher'){
+function setup(role='teacher',options={}){
  const calls=[],csrf='c'.repeat(64);
  const raw=async(url,options={})=>{
   calls.push({url:String(url),method:options.method||'GET',headers:new Headers(options.headers||{}),body:options.body,credentials:options.credentials});
@@ -17,9 +17,13 @@ function setup(role='teacher'){
   else if(route.startsWith('legacy-preview/advisor-rooms'))result={items:[{id:1,label:'ม.1/1',students:3,checked:2}]};
   else if(route==='students?classroom_id=1')result={items:[{id:11,full_name:'LAB A',student_no:'1',roll_no:1,classroom_id:1},{id:12,full_name:'LAB B',student_no:'2',roll_no:2,classroom_id:1}]};
   else if(route.startsWith('attendance/daily?classroom_id=1&date='))result={items:[{student_id:11,status:'present'},{student_id:12,status:null}]};
+  else if(route==='legacy-preview/attendance/daily'){
+   const status=options.writeEnabled?200:403;
+   return new Response(JSON.stringify(options.writeEnabled?{ok:true,saved:2,lab_only:true}:{ok:false,error:'lab_daily_write_disabled'}),{status,headers:{'Content-Type':'application/json'}});
+  }
   return new Response(JSON.stringify(result),{status:200,headers:{'Content-Type':'application/json'}});
  };
- const win={fetch:raw},doc={currentScript:{src:'https://ratsada.ac.th'+base+'original-ui/compat-preview.js'}};
+ const win={fetch:raw,confirm:()=>options.confirm!==false},doc={currentScript:{src:'https://ratsada.ac.th'+base+'original-ui/compat-preview.js'}};
  const ctx={window:win,document:doc,location:{href:'https://ratsada.ac.th'+base+'original-ui/',origin:'https://ratsada.ac.th'},URL,Headers,Response,console};
  vm.runInNewContext(source,ctx,{filename:'legacy-compat-preview.js'});
  return {fetch:win.fetch,calls,csrf};
@@ -136,11 +140,53 @@ test('historical rosters and attendance writes remain denied, with Thai-facing e
  assert.equal(oldRoster.status,409);
  assert.match((await oldRoster.json()).error,/ระบบทดสอบ/);
  const blocked=await fetch(old+'attendance',{method:'POST',body:'{}'});
- assert.equal(blocked.status,501);
+ assert.equal(blocked.status,400);
  const msg=await blocked.json();
- assert.equal(msg.error_code,'legacy_api_not_yet_mapped');
- assert.match(msg.error,/เมนูนี้อยู่ระหว่างเชื่อมต่อ/);
+ assert.equal(msg.error_code,'invalid_lab_daily_attendance');
+ assert.match(msg.error,/ข้อมูลเช็กชื่อไม่ถูกต้อง/);
  const q=await fetch(old+'students?classroom_id=1%20OR%201%3D1');
  assert.equal(q.status,400);
  assert.equal(calls.length,0);
+});
+
+test('opt-in daily save uses existing HttpOnly cookie, CSRF and precise LAB endpoint',async()=>{
+ const {fetch,calls,csrf}=setup('teacher',{writeEnabled:true});
+ const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ await fetch(old+'auth/me');
+ const input={kind:'daily',date,classroom_id:1,timetable_id:null,entries:[
+  {student_id:11,status:'present'},{student_id:12,status:'late'}]};
+ const r=await fetch(old+'attendance',{method:'POST',headers:{Authorization:'Bearer should-not-cross'},body:JSON.stringify(input)});
+ assert.equal(r.status,200);
+ const body=await r.json();assert.equal(body.saved,2);
+ assert.deepEqual(calls.map(c=>c.url),[base+'api/me',base+'api/legacy-preview/attendance/daily']);
+ assert.equal(calls[1].method,'POST');
+ assert.equal(calls[1].credentials,'same-origin');
+ assert.equal(calls[1].headers.get('X-RD-CSRF'),csrf);
+ assert.equal(calls[1].headers.has('authorization'),false);
+ assert.deepEqual(JSON.parse(calls[1].body),input);
+});
+test('write remains off by default on server and returns Thai instruction to operator',async()=>{
+ const {fetch,calls}=setup('teacher');
+ const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const r=await fetch(old+'attendance',{method:'POST',body:JSON.stringify({
+  kind:'daily',date,classroom_id:1,timetable_id:null,entries:[{student_id:11,status:'absent'}]})});
+ assert.equal(r.status,403);
+ const body=await r.json();
+ assert.equal(body.error_code,'lab_daily_write_disabled');
+ assert.match(body.error,/RD_LEGACY_DAILY_WRITE_LAB=1/);
+ assert.equal(calls.length,2);
+});
+test('cancelling confirmation, wrong date or period save never reaches MariaDB write route',async()=>{
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const {fetch,calls}=setup('teacher',{writeEnabled:true,confirm:false});
+ const basePayload={kind:'daily',date:today,classroom_id:1,timetable_id:null,
+  entries:[{student_id:11,status:'present'}]};
+ await fetch(old+'auth/me');
+ const cancelled=await fetch(old+'attendance',{method:'POST',body:JSON.stringify(basePayload)});
+ assert.equal(cancelled.status,409);
+ const yesterday=await fetch(old+'attendance',{method:'POST',body:JSON.stringify({...basePayload,date:'2020-01-01'})});
+ assert.equal(yesterday.status,400);
+ const period=await fetch(old+'attendance',{method:'POST',body:JSON.stringify({...basePayload,kind:'period'})});
+ assert.equal(period.status,400);
+ assert.equal(calls.length,1,'No request to write endpoint after user declined or invalid input');
 });
