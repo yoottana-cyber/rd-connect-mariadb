@@ -54,7 +54,7 @@ t('new UI route is explicitly allowed and legacy D1 is absent',()=>{
  const server=fs.readFileSync(path.join(__dirname,'../src/server.cjs'),'utf8');
  const page=fs.readFileSync(path.join(__dirname,'../public/index.html'),'utf8');
  const script=fs.readFileSync(path.join(__dirname,'../public/parity.js'),'utf8');
- assert.match(server,/\/'\/parity\.js\'|'\/parity\.js'/);assert.match(page,/parity\.js\?v=parity20261103/);
+ assert.match(server,/\/'\/parity\.js\'|'\/parity\.js'/);assert.match(page,/parity\.js\?v=ui20261104/);
  assert.ok(page.indexOf('parity.js')<page.indexOf('app.js'));
  assert.doesNotMatch(script,/wrangler|\.pages\.dev|d1_database|Cloudflare Worker/i);
  assert.match(script,/data-form="p:advisors/);

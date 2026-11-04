@@ -10,7 +10,12 @@ test('RD CONNECT visual source and login UI are present',()=>{
  for(const name of ['บุคลากร','นักเรียน','ผู้ปกครอง'])assert.ok(js.includes(name));
  assert.match(js,/data-form=\\?"login/);
  assert.match(js,/login-role:/);
- assert.match(html,/style\.css\?v=ui20261103/);
+ assert.match(html,/style\.css\?v=ui20261104/);
+});
+test('end-user screens show ordinary system labels, not rollout labels',()=>{
+ for(const pattern of [/เวอร์ชันทดสอบ/,/ระบบทดสอบ/,/ฐานทดสอบ/,/LAB • MariaDB/,/production NO_GO/i])assert.doesNotMatch(js,pattern);
+ assert.doesNotMatch(read('public/parity.js'),/ฐาน LAB เท่านั้น/);
+ for(const label of ['การเช็กชื่อและติดตาม','ดูแลและส่งเสริม','งานบริหารระบบ'])assert.ok(js.includes(label));
 });
 test('desktop sidebar, search, collapse and accessible mobile menu exist',()=>{
  for(const needle of ['data-nav-search','sidebar-collapse','mobile-more','mobile-close','aria-modal','mobile-sheet','navItems()'])assert.ok(js.includes(needle),needle);
@@ -29,6 +34,6 @@ test('ui preserves reduced motion, focus outlines and offline-safe resources',()
 });
 test('server whitelists only the four existing UI assets',()=>{
  const server=read('src/server.cjs');
- for(const name of ['index.html','app.js','style.css','brand.png'])assert.ok(server.includes(name),name);
+ for(const name of ['index.html','app.js','style.css','brand.png','rd-connect.svg'])assert.ok(server.includes(name),name);
  assert.match(server,/Content-Security-Policy/);
 });
