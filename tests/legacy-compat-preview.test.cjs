@@ -104,6 +104,12 @@ test('preview login shim is opt-in, source file stays unchanged',()=>{
  assert.ok(response('pwa-role.js',true).includes('rd_preview_last_app_role'));
  assert.ok(response('pwa-updates.js',true).includes('Disable service-worker installation'));
  assert.ok(response('push-intro.js',true).includes('No push prompts in LAB preview'));
+ const originalJs=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8');
+ const patched=response('app.js',true);
+ assert.ok(patched.includes('LAB • รายคาบดูข้อมูลอย่างเดียว'));
+ assert.equal(originalJs.includes('LAB • รายคาบดูข้อมูลอย่างเดียว'),false);
+ assert.ok(patched.includes("else $('#saveAttendance')?.addEventListener('click',()=>safeRun(saveAttendance))"));
+
  assert.equal(fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/index.html'),'utf8').includes('compat-preview.js'),false);
 });
 
