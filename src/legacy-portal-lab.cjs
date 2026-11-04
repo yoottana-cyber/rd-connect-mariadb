@@ -34,14 +34,16 @@ async function records(db,u,studentId,from,to){
    'JOIN timetables t ON t.id=bi.timetable_id WHERE bi.student_id=? AND bi.school_date BETWEEN ? AND ? '+
    "AND bi.source='truancy' AND bi.is_void=0 ORDER BY bi.school_date DESC,t.period_start",args),
   D.rows(db,'SELECT score_type,points,reason,created_at FROM score_entries '+
-   'WHERE student_id=? AND is_void=0 AND DATE(created_at) BETWEEN ? AND ? ORDER BY created_at DESC,id DESC LIMIT 500',args)
+   'WHERE student_id=? AND is_void=0 AND DATE(created_at) BETWEEN ? AND ? ORDER BY created_at DESC,id DESC LIMIT 500',args),
+  D.rows(db,'SELECT score_type,SUM(points) AS amount FROM score_entries '+
+   'WHERE student_id=? AND is_void=0 AND DATE(created_at) BETWEEN ? AND ? GROUP BY score_type',args)
  ];
- const [daily,period,late,truancy,entries]=await Promise.all(queries);
+ const [daily,period,late,truancy,entries,totals]=await Promise.all(queries);
  const good=entries.filter(x=>x.score_type==='merit').map(x=>({record_date:date(x.created_at),points:Number(x.points),reason:x.reason}));
  const behavior=entries.filter(x=>x.score_type!=='merit').map(x=>({record_date:date(x.created_at),
   score_type:x.score_type,points:Number(x.points),reason:x.reason,warning_no:0}));
  const sums={conduct:0,adjustment:0,merit:0};
- for(const e of entries)if(Object.hasOwn(sums,e.score_type))sums[e.score_type]+=Number(e.points);
+ for(const e of totals)if(Object.hasOwn(sums,e.score_type))sums[e.score_type]=Number(e.amount)||0;
  return {daily:daily.map(x=>({...x,school_date:date(x.school_date)})),
   period:period.map(x=>({...x,school_date:date(x.school_date)})),
   late:late.map(x=>({...x,school_date:date(x.school_date)})),
