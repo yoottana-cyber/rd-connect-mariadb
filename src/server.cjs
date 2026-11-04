@@ -14,6 +14,7 @@ const LegacyPortal=require('./legacy-portal-lab.cjs');
 const LegacyAdmin=require('./legacy-admin-lab.cjs');
 const LegacyImport=require('./legacy-unified-import-live.cjs');
 const LegacyStudents=require('./legacy-student-management.cjs');
+const LegacyAffairs=require('./legacy-affairs-live.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 const operationMode=env=>env.RD_OPERATION_MODE==='live'?'live':'lab';
@@ -185,6 +186,10 @@ async function api(req,uri,p,res,cfg){
  // Feature coverage for exact original UI. All endpoints below are read-only
  // and still pass the existing MariaDB cookie/session/CSRF gate above.
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&req.method==='GET'){
+  if(uri.pathname==='/api/legacy-preview/affairs/attendance')
+   return LegacyAffairs.attendance(db,u,uri.searchParams.get('date'));
+  if(uri.pathname==='/api/legacy-preview/affairs/people')
+   return LegacyAffairs.people(db,u);
   if(uri.pathname==='/api/legacy-preview/score-monitor')
    return LegacyRead.monitoringSummary(db,u);
   if(uri.pathname==='/api/legacy-preview/score/rules')
@@ -251,6 +256,17 @@ async function api(req,uri,p,res,cfg){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
      !writeEnabled(cfg,'adjust'))throw C.err(403,'lab_adjust_write_disabled');
   return LegacyAdjust.createRule(p,u,await reqBody(req));
+ }
+ // Original student-affairs staffing: requires an affairs/admin account
+ // and the existing school write gate; no changes to the user role enum.
+ if(req.method==='POST'&&(
+  uri.pathname==='/api/legacy-preview/affairs/heads'||
+  uri.pathname==='/api/legacy-preview/affairs/advisor')){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
+  const b=await reqBody(req);
+  if(uri.pathname.endsWith('/heads'))return LegacyAffairs.setHead(p,u,b);
+  return LegacyAffairs.setAdvisor(p,u,b);
  }
  // Original administrator forms: explicit opt-in. All writes retain historical
  // records and use existing MariaDB transactions/ownership checks.

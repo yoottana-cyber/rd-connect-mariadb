@@ -250,7 +250,29 @@
    return r;
   }
 
-  // Read-only parity for original staff modules: never route write requests.
+  // Schoolwide student-affairs attendance and staff assignments.
+  if(method==='GET'&&route==='affairs/attendance')
+   return upstream('legacy-preview/affairs/attendance'+url.search);
+  if(method==='GET'&&route==='affairs/people')
+   return upstream('legacy-preview/affairs/people');
+  if(method==='POST'&&['affairs/heads','affairs/advisor'].includes(route)){
+   if(!csrf||!staffRole){
+    const check=await upstream('me');if(!check.ok)return check;
+    const data=await check.json(),user=asStaff(data.account);
+    if(!user)return problem('staff_role_required',403);
+    csrf=data.csrf||null;staffRole=user.role;staffId=user.id;
+   }
+   if(!['admin','staff'].includes(staffRole))return problem('affairs_only',403);
+   if(!csrf)return problem('csrf_required',403);
+   let body;
+   try{body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||typeof body!=='object')throw Error('invalid')}
+   catch{return problem('invalid_json',400)}
+   return upstream('legacy-preview/'+route,'POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
+  }
+  // Existing conduct and score features use their own permission gates.
   if(method==='GET'&&route==='affairs/behavior/monitor/summary')
    return upstream('legacy-preview/score-monitor');
   if(method==='GET'&&route==='affairs/behavior/monitor/history')

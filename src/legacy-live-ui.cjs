@@ -93,6 +93,35 @@ function cleanLiveUi(name,source){
   ]);
   return text;
  }
+ if(name==='student-affairs.js'){
+  // The first live release enables real attendance monitoring and
+  // advisor/grade-head maintenance. Do not pretend that Push/Cron/holidays
+  // are active: remove their controls until that module has a real backend.
+  text=replaceAll(text,[
+   ["api('/api/affairs/closed-days'),","Promise.resolve({items:[]}),"],
+   ["api('/api/affairs/reminder-status').catch(()=>null)","Promise.resolve(null)"],
+   ["const settings=result.setting,days=String(settings.weekdays||'1,2,3,4,5').split(',').map(Number);",
+    "const settings={auto_enabled:false,reminder_time:'08:00',weekdays:'1,2,3,4,5'},days=[1,2,3,4,5];"],
+   ["แสดงห้องที่มีนักเรียน • การส่งแจ้งเตือนด้วยตนเองจำกัด 1 ครั้งต่อห้องต่อวัน",
+    "แสดงสถานะจริงจากการเช็กชื่อรายวัน • ห้องที่ยังไม่ครบสามารถติดตามกับครูที่ปรึกษา"]
+  ]);
+  const start=text.indexOf('   <section class="card stack"><div><h3>ตั้งค่าเตือนอัตโนมัติ</h3>');
+  const end=text.indexOf('   <section class="card stack"><div class="row between"><div><h3>ติดตามรายห้องเรียน</h3>',start);
+  if(start<0||end<=start)throw Error('affairs_live_attendance_markup_changed');
+  return text.slice(0,start)+text.slice(end);
+ }
+ if(name==='affairs-attendance-table.js'){
+  // Manual/automatic reminders are not wired in this release. Present
+  // real attendance counts without any misleading clickable Push action.
+  return replaceAll(text,[
+   ['   <td class="rd-att-action-cell">${action}${pushStatus||\'\'}</td>',''],
+   ['<th scope="col">การแจ้งเตือน</th>',''],
+   ['<th scope="col">ทั้งหมด</th><th scope="col">เช็กแล้ว</th>',
+    '<th scope="col">ทั้งหมด</th><th scope="col">เช็กแล้ว</th><th scope="col">สถานะรายวัน</th>'],
+   ['   <td class="rd-att-num">${checked}</td>',
+    '   <td class="rd-att-num">${checked}</td>\n   <td class="rd-att-status-counts">มา ${safeCount(row.present)} · ขาด ${safeCount(row.absent)} · ลา ${safeCount(row.leave)} · สาย ${safeCount(row.late)}</td>']
+  ]);
+ }
  if(name==='portal-ui.js'){
   return replaceAll(text,[
    ["เปิดใช้งานและส่ง Push ทดสอบได้ในแท็บบัญชี หากมีเหตุการณ์ ระบบจะแจ้งประเภทและเปิดรายละเอียดที่เกี่ยวข้องหลังเข้าสู่ระบบ",
