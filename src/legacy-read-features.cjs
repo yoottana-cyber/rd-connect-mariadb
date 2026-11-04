@@ -52,7 +52,20 @@ async function legacyAdminRoomStudents(db,u,room){
  S.admin(u);
  const id=C.id(room);
  const list=await D.rows(db,'SELECT id,student_no,full_name,classroom_id,roll_no,active FROM students WHERE classroom_id=? ORDER BY roll_no,student_no,id LIMIT 200',[id]);
- return {items:list.map(x=>({...x,active:Number(x.active)})),read_only:true};
+ return {items:list.map(x=>({...x,active:Number(x.active)})),read_only:false};
+}
+async function adminStudentSearch(db,u,value){
+ S.admin(u);
+ const term=validSearch(value);
+ const rows=await D.rows(db,
+  `SELECT s.id,s.student_no,s.full_name,s.roll_no,s.classroom_id,
+   s.active,c.label AS classroom_label
+   FROM students s JOIN classrooms c ON c.id=s.classroom_id
+   WHERE s.student_no LIKE ? OR s.full_name LIKE ?
+   ORDER BY CASE WHEN s.student_no=? THEN 0 ELSE 1 END,
+     c.grade,c.room,s.roll_no,s.id LIMIT 20`,
+  ['%'+term+'%','%'+term+'%',term]);
+ return {items:rows.map(row=>({...row,active:Number(row.active)}))};
 }
 function offset(v){
  const n=v==null||v===''?0:Number(v);
@@ -112,4 +125,4 @@ async function scoreHistory(db,u,studentId,start=0){
   behavior_remaining:Math.max(0,(totals.conduct||0)-(totals.adjustment||0)),
   read_only:true};
 }
-module.exports={validSearch,searchStudents,monitoringSummary,scoreHistory,legacyAdminUsers,legacyAdminRoomStudents};
+module.exports={validSearch,searchStudents,monitoringSummary,scoreHistory,legacyAdminUsers,legacyAdminRoomStudents,adminStudentSearch};
