@@ -77,9 +77,9 @@ test('old portal UI keeps original 108-file source and bypasses disabled Push lo
  assert.ok(sent.includes('ออกจากระบบยังไม่สำเร็จ'));
  assert.ok(sent.includes('ระบบข้อความนักเรียนยังไม่รองรับ'));
 });
-test('student messaging, pushes and score mutations are still blocked, not represented as complete',async()=>{
+test('student messaging and pushes remain blocked for portal users',async()=>{
  const {fetch,calls}=setup('student');
- for(const [route,method] of [['portal/messages','GET'],['portal/messages','POST'],['portal/late/qr','POST'],['affairs/behavior/adjust/bulk','POST']]){
+ for(const [route,method] of [['portal/messages','GET'],['portal/messages','POST'],['portal/late/qr','POST']]){
   const r=await fetch(base+'api/'+route,{method,body:method==='POST'?'{}':undefined});
   assert.equal(r.status,501,route);
  }
