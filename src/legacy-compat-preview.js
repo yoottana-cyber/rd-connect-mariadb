@@ -60,6 +60,14 @@
   invalid_score_reason:'รายละเอียดคะแนนต้องไม่เกิน 255 ตัวอักษร และต้องไม่มีเครื่องหมายพิเศษหรือขึ้นบรรทัดใหม่',
   affairs_only:'ความผิดร้ายแรง/ร้ายแรงมากสามารถบันทึกได้เฉพาะฝ่ายกิจการหรือผู้ดูแลระบบ',
   invalid_rule_or_warning_policy:'เกณฑ์เตือนไม่ตรงกับนโยบายโรงเรียน กรุณาให้ฝ่ายกิจการตรวจสอบ',
+  invalid_conduct_rule:'กรุณาตรวจสอบข้อมูลเกณฑ์คะแนนพฤติกรรมให้ครบถ้วน',
+  invalid_rule_category:'กรุณาเลือกระดับความผิดหนึ่งในสี่ระดับ',
+  invalid_conduct_points:'คะแนนความผิดต้องเป็นจำนวนเต็มติดลบ',
+  invalid_rule_active:'กรุณากำหนดสถานะเปิดใช้งานให้ถูกต้อง',
+  conduct_rule_not_found:'ไม่พบเกณฑ์ความผิดที่เลือก กรุณาโหลดรายการใหม่',
+  conduct_rule_in_use:'เกณฑ์นี้มีประวัติการบันทึกแล้ว หากต้องการเปลี่ยนระดับหรือคะแนน ให้พักเกณฑ์เดิมแล้วสร้างเกณฑ์ใหม่',
+  automatic_rule_locked:'เกณฑ์นี้จัดการโดยระบบ ไม่สามารถแก้ไขหรือลบได้',
+  conduct_policy_write_disabled:'ระบบยังไม่เปิดให้บันทึกเกณฑ์ความผิด กรุณาติดต่อผู้ดูแลระบบ',
   score_bulk_cancelled:'ยกเลิกการบันทึกคะแนนใน LAB',
   adjustment_schema_not_installed:'ระบบปรับพฤติกรรมยังไม่ติดตั้งตาราง 004_adjustment_lab.sql ใน MariaDB LAB',
   lab_adjust_write_disabled:'ยังไม่ได้เปิดการบันทึกปรับพฤติกรรมใน LAB กรุณาตั้ง RD_LEGACY_ADJUST_WRITE_LAB=1 หลังสำรองข้อมูล',
@@ -280,7 +288,27 @@
   if(method==='GET'&&route==='affairs/behavior/students')
    return upstream('legacy-preview/student-search'+url.search);
   if(method==='GET'&&route==='affairs/behavior/rules')
-   return upstream('legacy-preview/score/rules');
+   return upstream('legacy-preview/score/conduct-policy');
+  if(method==='GET'&&route==='affairs/behavior/adjustment-rules')
+   return upstream('legacy-preview/adjust/rules');
+  if(method==='POST'&&['affairs/behavior/rules','affairs/behavior/rules/delete'].includes(route)){
+   if(!csrf||!staffRole){
+    const check=await upstream('me');if(!check.ok)return check;
+    const d=await check.json(),user=asStaff(d.account);
+    if(!user)return problem('staff_role_required',403);
+    csrf=d.csrf||null;staffId=user.id;staffRole=user.role;
+   }
+   if(!['admin','staff'].includes(staffRole))return problem('affairs_only',403);
+   if(!csrf)return problem('csrf_required',403);
+   let body;
+   try{body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||typeof body!=='object')throw Error('bad')}
+   catch{return problem('invalid_conduct_rule',400)}
+   const target=route.endsWith('/delete')?'legacy-preview/score/conduct-policy/delete':
+     'legacy-preview/score/conduct-policy';
+   return upstream(target,'POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  }
   if(method==='POST'&&route==='affairs/behavior/record/bulk'){
    let body;
    try{
