@@ -16,6 +16,7 @@
  const oldApi=prefix+'api/';
  const newApi=appPrefix+'api/';
  const dummyToken='0'.repeat(64);
+ const asPortal=v=>['student','guardian'].includes(v?.role)?{id:v.id,username:v.username,display_name:v.display_name,role:v.role,must_change_password:false}:null;
  let csrf=null,staffId=null,staffRole=null;
  const todayBkk=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const make=(status,data)=>new Response(JSON.stringify(data),{
@@ -38,6 +39,8 @@
   invalid_lab_timetable_input:'ข้อมูลตารางสอนไม่ถูกต้อง กรุณาตรวจสอบห้อง วัน คาบ และชื่อวิชา',
   invalid_timetable:'เลือกวัน คาบเดี่ยวหรือคาบคู่ที่ต่อเนื่องกัน คาบ 1–10 ให้ถูกต้อง',
   invalid_classroom:'ไม่พบห้องเรียนที่เปิดใช้งาน โปรดเลือกห้องเรียนใหม่',
+  invalid_portal_role:'บัญชีที่ใช้ไม่ตรงกับประเภทผู้เข้าใช้งาน',
+  portal_messages_not_available:'ระบบข้อความของนักเรียนกำลังอยู่ระหว่างเชื่อมต่อกับ MariaDB',
   timetable_not_found:'ไม่พบตารางสอนที่ต้องการแก้ไขหรือรายการถูกลบไปแล้ว'
  };
  const problem=(code,status=501)=>make(status,{ok:false,error:reasons[code]||code,error_code:code});
@@ -58,6 +61,43 @@
   });
  }
  const issue=async(route,method,init,url)=>{
+
+  if(method==='POST'&&route==='portal/auth/login'){
+   let body={};
+   try{body=JSON.parse(init.body||'{}')}catch{return problem('invalid_portal_login',400)}
+   if(!['student','guardian'].includes(body.role))return problem('invalid_portal_role',400);
+   const r=await upstream('portal/auth/login',method,init);
+   if(!r.ok)return r;
+   const payload=await r.json(),account=asPortal(payload.account);
+   if(!account||account.role!==body.role)return problem('invalid_portal_role',403);
+   csrf=payload.csrf||null;staffId=null;staffRole=null;
+   return make(200,{account,token:dummyToken,expires_in:body.remember===true?2592000:28800});
+  }
+  if(method==='GET'&&route==='portal/auth/me'){
+   const r=await upstream('portal/auth/me');
+   if(!r.ok)return r;
+   const payload=await r.json(),account=asPortal(payload.account);
+   if(!account)return problem('invalid_portal_role',403);
+   csrf=payload.csrf||null;staffId=null;staffRole=null;
+   return make(200,{account});
+  }
+  if(method==='POST'&&['portal/auth/logout','portal/auth/change-password'].includes(route)){
+   if(!csrf){
+    const check=await upstream('portal/auth/me');
+    if(!check.ok)return check;
+    csrf=(await check.json()).csrf||null;
+   }
+   if(!csrf)return problem('csrf_required',403);
+   const isLogout=route==='portal/auth/logout';
+   const target=isLogout?'portal/auth/logout':'auth/change-password';
+   const r=await upstream(target,'POST',{
+    headers:{'Content-Type':'application/json'},body:isLogout?'{}':init.body
+   });
+   if(r.ok&&isLogout){csrf=null;staffId=null;staffRole=null}
+   return r;
+  }
+  if(method==='GET'&&['portal/children','portal/records','portal/truancy'].includes(route))
+   return upstream(route+url.search);
   if(method==='POST'&&route==='auth/login'){
    // Only staff is supported in this LAB milestone; no portal impersonation.
    const r=await upstream('auth/login',method,init);
