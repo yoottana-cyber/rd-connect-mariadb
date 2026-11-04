@@ -81,7 +81,15 @@ function cleanLiveUi(name,source){
    ["ยังไม่สามารถเปิดเมนูปรับพฤติกรรม (LAB)","ยังไม่สามารถเปิดเมนูปรับพฤติกรรม"],
    ["ยังไม่สามารถเปิดจัดการเกณฑ์คะแนน (LAB)","ยังไม่สามารถเปิดเมนูจัดการเกณฑ์คะแนน"],
    ["โปรดตรวจสอบไฟล์ score-policy-lab.js แล้วลองอีกครั้ง","กรุณาลองอีกครั้งหรือติดต่อผู้ดูแลระบบ"],
-   ["นักเรียนตัวอย่าง","ชื่อนักเรียน"]
+   ["นักเรียนตัวอย่าง","ชื่อนักเรียน"],
+   ['name="student_no" required maxlength="40" value="${esc(edit.student_no)}"',
+    'name="student_no" readonly required maxlength="40" value="${esc(edit.student_no)}"'],
+   ["บัญชีและสิทธิ์ผู้ปกครองจะถูกยกเลิก แต่โรงเรียนจะเก็บประวัติเช็กชื่อและคะแนนเดิมไว้",
+    "นักเรียนจะถูกนำออกจากทะเบียนที่ใช้งาน แต่โรงเรียนจะเก็บประวัติเช็กชื่อและคะแนนเดิมไว้"],
+   ['data-delete-student="${s.id}">ลบข้อมูล</button>',
+    'data-delete-student="${s.id}">นำออกจากทะเบียน</button>'],
+   ["feedback.textContent=response.items.length?'พบ ${response.items.length} รายการ (แสดงสูงสุด 20 รายการ)'",
+    "feedback.textContent=response.items.length?`พบ ${response.items.length} รายการ (แสดงสูงสุด 20 รายการ)`"]
   ]);
   return text;
  }

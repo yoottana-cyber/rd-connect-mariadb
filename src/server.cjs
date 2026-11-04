@@ -13,6 +13,7 @@ const LegacyPolicy=require('./legacy-score-policy-lab.cjs');
 const LegacyPortal=require('./legacy-portal-lab.cjs');
 const LegacyAdmin=require('./legacy-admin-lab.cjs');
 const LegacyImport=require('./legacy-unified-import-live.cjs');
+const LegacyStudents=require('./legacy-student-management.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 const operationMode=env=>env.RD_OPERATION_MODE==='live'?'live':'lab';
@@ -210,6 +211,8 @@ async function api(req,uri,p,res,cfg){
    return O.advisorOverview(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/students')
    return LegacyRead.legacyAdminRoomStudents(db,u,uri.searchParams.get('classroom_id'));
+  if(uri.pathname==='/api/legacy-preview/admin/student-search')
+   return LegacyRead.adminStudentSearch(db,u,uri.searchParams.get('query'));
  }
 
  // Full original UI conduct/merit bulk writer: LAB ONLY, default OFF.
@@ -251,13 +254,22 @@ async function api(req,uri,p,res,cfg){
  }
  // Original administrator forms: explicit opt-in. All writes retain historical
  // records and use existing MariaDB transactions/ownership checks.
- if(req.method==='POST'&&(uri.pathname==='/api/legacy-preview/admin/users'||
+ if(req.method==='POST'&&(uri.pathname==='/api/legacy-preview/admin/students'||
+     /^\/api\/legacy-preview\/admin\/students\/\d+(?:\/delete)?$/.test(uri.pathname)||
+     uri.pathname==='/api/legacy-preview/admin/users'||
      /^\/api\/legacy-preview\/admin\/users\/\d+(?:\/delete)?$/.test(uri.pathname)||
      uri.pathname==='/api/legacy-preview/admin/advisor'||uri.pathname==='/api/legacy-preview/admin/timetable')){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
      !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
   S.admin(u);
   const b=await reqBody(req);
+  const student=uri.pathname.match(/^\/api\/legacy-preview\/admin\/students\/(\d+)(\/delete)?$/);
+  if(student){
+   if(student[2])return LegacyStudents.archive(p,u,student[1],b);
+   return LegacyStudents.update(p,u,student[1],b);
+  }
+  if(uri.pathname==='/api/legacy-preview/admin/students')
+   return LegacyStudents.create(p,u,b);
   const person=uri.pathname.match(/^\/api\/legacy-preview\/admin\/users\/(\d+)(\/delete)?$/);
   if(person){
    if(person[2])return LegacyAdmin.disableUser(p,u,person[1],b.confirm);

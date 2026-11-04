@@ -71,7 +71,7 @@ test('admin student view includes suspended records and never performs mutations
  D.rows=async(_db,q,a)=>{sql=q;args=a;return [{id:2,student_no:'123',full_name:'LAB',classroom_id:1,roll_no:2,active:0}]};
  try{
   const r=await F.legacyAdminRoomStudents({},admin,1);
-  assert.equal(r.read_only,true);
+  assert.equal(r.read_only,false);
   assert.equal(r.items[0].active,0);
   assert.match(sql,/WHERE classroom_id=\?/);
   assert.doesNotMatch(sql,/AND active=1/);

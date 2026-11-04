@@ -75,6 +75,11 @@
   policy_rule_not_found:'ไม่พบเกณฑ์คะแนนที่ต้องการเปลี่ยนสถานะ',
   adjustment_save_cancelled:'ยกเลิกการบันทึกปรับพฤติกรรม LAB',
   confirmation_username_mismatch:'Username ที่พิมพ์ยืนยันไม่ถูกต้อง',
+  student_number_exists:'เลขประจำตัวนักเรียนนี้มีอยู่แล้ว กรุณาค้นหารายชื่อเดิมและกดแก้ไข',
+  student_number_immutable:'ไม่สามารถเปลี่ยนเลขประจำตัวนักเรียนจากหน้าแก้ไขได้ กรุณาติดต่อผู้ดูแลทะเบียน',
+  student_confirmation_mismatch:'เลขประจำตัวนักเรียนที่พิมพ์ยืนยันไม่ตรงกับรายการ',
+  use_student_transfer:'กรุณาใช้เมนูย้ายห้องเพื่อรักษาประวัติการเรียน',
+  invalid_student_request:'ข้อมูลนักเรียนไม่ถูกต้อง กรุณาตรวจสอบช่องกรอก',
   password_minimum_8:'รหัสผ่านสำหรับบัญชีใหม่ใน MariaDB ต้องมีอย่างน้อย 8 ตัวอักษร',
   invalid_timetable:'เลือกวัน คาบเดี่ยวหรือคาบคู่ที่ต่อเนื่องกัน คาบ 1–10 ให้ถูกต้อง',
   invalid_classroom:'ไม่พบห้องเรียนที่เปิดใช้งาน โปรดเลือกห้องเรียนใหม่',
@@ -388,12 +393,14 @@
   if(method==='GET'&&route==='admin/students')
    return upstream('legacy-preview/admin/students'+url.search);
   if(method==='GET'&&route==='admin/student-search')
-   return upstream('legacy-preview/student-search?query='+encodeURIComponent(url.searchParams.get('q')||''));
+   return upstream('legacy-preview/admin/student-search?query='+encodeURIComponent(url.searchParams.get('q')||''));
 
   // Original admin forms are read-write only when the SERVER has explicitly
   // enabled RD_LEGACY_ADMIN_WRITE_LAB=1. Non-admins are rejected before writes.
   const oldAdminPerson=route.match(/^admin\/users\/([1-9]\d{0,9})(\/delete)?$/);
-  if(method==='POST'&&(route==='admin/users'||oldAdminPerson||
+  const oldAdminStudent=route.match(/^admin\/students\/([1-9]\d{0,9})(\/delete)?$/);
+  if(method==='POST'&&(route==='admin/students'||oldAdminStudent||
+      route==='admin/users'||oldAdminPerson||
       route==='admin/advisor'||route==='admin/timetable')){
    if(!csrf||!staffRole){
     const check=await upstream('me');
