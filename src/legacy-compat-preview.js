@@ -37,6 +37,9 @@
   timetable_has_attendance_history:'ไม่สามารถแก้ไขหรือลบตารางสอนที่เคยมีประวัติเช็กชื่อแล้วได้',
   not_owner:'แก้ไขและลบได้เฉพาะตารางสอนที่ครูสร้างเป็นเจ้าของเท่านั้น',
   invalid_lab_timetable_input:'ข้อมูลตารางสอนไม่ถูกต้อง กรุณาตรวจสอบห้อง วัน คาบ และชื่อวิชา',
+  lab_admin_write_disabled:'ยังไม่ได้เปิดการแก้ไขข้อมูลผู้ดูแลระบบใน MariaDB กรุณาเปิด RD_LEGACY_ADMIN_WRITE_LAB=1 หลังสำรองข้อมูลแล้ว',
+  confirmation_username_mismatch:'Username ที่พิมพ์ยืนยันไม่ถูกต้อง',
+  password_minimum_8:'รหัสผ่านสำหรับบัญชีใหม่ใน MariaDB ต้องมีอย่างน้อย 8 ตัวอักษร',
   invalid_timetable:'เลือกวัน คาบเดี่ยวหรือคาบคู่ที่ต่อเนื่องกัน คาบ 1–10 ให้ถูกต้อง',
   invalid_classroom:'ไม่พบห้องเรียนที่เปิดใช้งาน โปรดเลือกห้องเรียนใหม่',
   invalid_portal_role:'บัญชีที่ใช้ไม่ตรงกับประเภทผู้เข้าใช้งาน',
@@ -184,6 +187,34 @@
    return upstream('legacy-preview/admin/students'+url.search);
   if(method==='GET'&&route==='admin/student-search')
    return upstream('legacy-preview/student-search?query='+encodeURIComponent(url.searchParams.get('q')||''));
+
+  // Original admin forms are read-write only when the SERVER has explicitly
+  // enabled RD_LEGACY_ADMIN_WRITE_LAB=1. Non-admins are rejected before writes.
+  const oldAdminPerson=route.match(/^admin\/users\/([1-9]\d{0,9})(\/delete)?$/);
+  if(method==='POST'&&(route==='admin/users'||oldAdminPerson||
+      route==='admin/advisor'||route==='admin/timetable')){
+   if(!csrf||!staffRole){
+    const check=await upstream('me');
+    if(!check.ok)return check;
+    const p=await check.json(),account=asStaff(p.account);
+    if(!account)return problem('admin_required',403);
+    csrf=p.csrf||null;staffRole=account.role;staffId=account.id;
+   }
+   if(staffRole!=='admin')return problem('admin_required',403);
+   if(!csrf)return problem('csrf_required',403);
+   let body;
+   try{body=JSON.parse(init.body||'{}');if(!body||Array.isArray(body)||typeof body!=='object')throw Error('bad')}
+   catch{return problem('invalid_json',400)}
+   const r=await upstream('legacy-preview/'+route,'POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
+   if(!r.ok){
+    const v=await r.clone().json().catch(()=>({}));
+    if(['lab_admin_write_disabled','confirmation_username_mismatch','password_minimum_8'].includes(v.error))
+     return problem(v.error,r.status);
+   }
+   return r;
+  }
   if(method==='GET'&&route==='classrooms/catalog'){
    const r=await upstream('legacy-preview/classrooms/catalog');
    if(!r.ok){
