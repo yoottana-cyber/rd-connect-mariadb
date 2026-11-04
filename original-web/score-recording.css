@@ -1,0 +1,131 @@
+/* Teacher merit and conduct: scalable student selection across authorized rooms. */
+.score-entry{max-width:1100px}
+.score-entry h3{margin:0}
+.score-search{display:flex;align-items:end;flex-wrap:wrap;gap:10px}
+.score-search>.field{flex:1 1 290px}
+.score-search>.button{min-height:44px}
+.score-room-bar{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+.score-room-bar>.field{flex:1 1 230px}
+.score-room-bar>.button{min-height:44px}
+.score-student-list,.score-search-results{border:1px solid #dce6e4;border-radius:14px;overflow:auto;max-height:380px;background:var(--card,#fff)}
+.score-search-results{padding:8px 10px;max-height:320px}
+.score-search-results>.muted{margin:4px 0 8px}
+.score-student-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-bottom:1px solid #e8eeec}
+.score-student-row:last-child{border-bottom:0}
+.score-student-row:has(input:checked){background:rgba(9,138,85,.065)}
+.score-student-row label{display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0;flex:1;font-weight:650;line-height:1.4}
+.score-student-row input[type=checkbox]{width:19px;height:19px;accent-color:#098a55;flex:0 0 19px}
+.score-student-row label span{min-width:0;overflow-wrap:anywhere}
+.score-student-row label small{font-weight:450;font-size:12px;color:#668278;display:block}
+.score-student-row .button{white-space:nowrap;font-size:12px;padding:7px 9px}
+.score-selected{min-height:48px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.score-selected .muted{margin:0}
+.score-selected-chip{display:inline-flex;align-items:center;gap:8px;background:#e8f7ef;border:1px solid #bde6ce;border-radius:24px;padding:6px 6px 6px 12px;color:#156747;font-size:12px;font-weight:650}
+.score-selected-chip button{border:0;background:#d0eeda;color:#116440;width:23px;height:23px;line-height:1;border-radius:50%;font-size:19px;cursor:pointer}
+.score-selected-chip button:hover{background:#aee1c1}
+.score-entry textarea{min-height:75px}
+@media(max-width:600px){
+ .score-search>.field{flex-basis:100%}
+ .score-search>.button{flex:1}
+ .score-room-bar>.field{flex-basis:100%}
+ .score-room-bar>.button{width:100%}
+ .score-student-row{gap:6px;padding:10px 8px}
+ .score-student-row .button{padding:7px;font-size:11px}
+ .score-student-list{max-height:320px}
+}
+
+
+.score-history-group{display:grid;gap:10px}
+.score-history-group h4{margin:6px 0 0;color:#166347;font-size:15px}
+.score-history-table th,.score-history-table td{vertical-align:top;white-space:normal;min-width:75px}
+.score-history-table td:nth-child(2){min-width:150px}
+.score-history-table td:nth-child(4){min-width:130px;overflow-wrap:anywhere}
+.score-history-table .score-history-points{font-variant-numeric:tabular-nums;white-space:nowrap}
+.score-history-table .score-delete-own{font-size:12px;padding:6px 10px}
+.score-history-table .tag{margin-left:6px}
+@media(max-width:600px){.score-history-table{min-width:650px}}
+
+
+
+/* Dedicated single-student adjustment menu: selectable roster, selected pupil and progress. */
+.score-adjust-page{max-width:1100px}
+.score-adjust-page .score-student-row{padding:0}
+.score-adjust-select{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
+ padding:12px 13px;border:0;background:transparent;text-align:left;color:inherit;cursor:pointer}
+.score-adjust-select:hover,.score-adjust-select.chosen{background:rgba(9,138,85,.09)}
+.score-adjust-select:focus-visible{outline:3px solid #ddaf35;outline-offset:-3px}
+.score-adjust-student-name{min-width:0;font-size:14px;font-weight:750;overflow-wrap:anywhere}
+.score-adjust-student-name small{display:block;font-weight:450;color:#698176;font-size:12px;margin-top:4px}
+.score-adjust-pick-label{font-size:12px;font-weight:800;border:1px solid #c9e5d5;color:#116d46;
+ background:#e8f7ee;padding:7px 9px;border-radius:10px;white-space:nowrap}
+.score-adjust-select.chosen .score-adjust-pick-label{color:#fff;background:#098a55;border-color:#098a55}
+.score-adjust-selected{display:grid;gap:8px;background:#f0fbf5;border:1px solid #cdebd9;
+ border-radius:14px;padding:15px;color:#20553d}
+.score-adjust-selected strong{font-size:17px}
+.score-adjust-selected>span{font-size:13px}
+.score-adjust-summary{display:flex;flex-wrap:wrap;gap:8px}
+.score-adjust-page textarea{min-height:90px}
+[data-theme="dark"] .score-adjust-selected{background:#1f4630;color:#e5f9ec;border-color:#476d50}
+[data-theme="dark"] .score-adjust-select.chosen{background:rgba(66,187,120,.17)}
+@media(max-width:600px){.score-adjust-page #adjustmentSubmit{width:100%}
+ .score-adjust-select{padding:11px 9px}}
+
+/* Teacher popups: consistent conduct / adjustment / merit history panels. */
+body.rd-score-popup-open{overflow:hidden}
+.rd-score-popup-overlay{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
+ background:rgba(5,25,18,.68);backdrop-filter:blur(3px);padding:clamp(10px,3vw,30px)}
+.rd-score-popup-dialog{background:var(--card,#fff);width:min(980px,100%);max-height:calc(100dvh - 24px);
+ overflow:auto;overscroll-behavior:contain;border-radius:22px;padding:24px!important;
+ box-shadow:0 22px 65px rgba(0,20,12,.28);gap:16px}
+.rd-score-popup-heading{align-items:flex-start}
+.rd-score-popup-heading h3{font-size:19px;margin:0}
+.rd-score-popup-heading p{font-size:13px;color:#718577;margin:5px 0 0}
+.rd-score-popup-close{width:42px;height:42px;border-radius:50%;border:1px solid #ccdfd3;
+ background:#eff9f2;color:#286445;font-size:28px;cursor:pointer;flex:0 0 42px}
+.rd-score-popup-close:hover{background:#d8f1e1}
+.rd-score-popup-close:focus-visible{outline:3px solid #d2ad35;outline-offset:3px}
+.rd-score-popup-metrics{display:flex;gap:8px;flex-wrap:wrap}
+.rd-score-popup-dialog .score-history-group{min-width:0}
+.rd-score-popup-dialog .table-wrap{max-height:none}
+.score-selected-chip .score-chip-history,.score-chip-history{border:0;border-radius:16px;
+ background:#fff;color:#07693f;font-size:11px;font-weight:750;padding:5px 9px;cursor:pointer}
+.score-chip-history:hover{background:#d6f3e1}
+.score-adjust-preview{display:grid;gap:10px;padding:14px;border:1px solid #d6e9dc;
+ border-radius:14px;background:#f6fbf7}
+.score-adjust-preview h4,.score-adjust-preview p{margin:0}
+.score-adjust-preview .table-wrap{max-height:320px}
+.score-adjust-page .score-adjust-check{flex:1;display:flex;gap:10px;align-items:center;min-width:0}
+.score-adjust-page .score-student-row:has(input:checked){background:rgba(9,138,85,.065)}
+.score-adjust-page .score-selected-chip{gap:6px}
+[data-theme="dark"] .rd-score-popup-dialog{background:#21372b;color:#e1f8e8}
+[data-theme="dark"] .rd-score-popup-close{background:#325340;color:#e2faeb;border-color:#456954}
+[data-theme="dark"] .score-adjust-preview{background:#264435;border-color:#496954}
+@media(max-width:600px){
+ .rd-score-popup-overlay{padding:7px}
+ .rd-score-popup-dialog{max-height:calc(100dvh - 14px);border-radius:16px;padding:15px!important}
+ .score-adjust-page .score-student-row{padding:9px 7px}
+ .score-adjust-page .score-chip-history{padding:5px 7px}
+}
+
+/* School-approved score imports: Excel preview and resumable, idempotent batches. */
+.score-excel-import{max-width:1100px}
+.score-excel-import h3{margin:0}
+.score-excel-import .row.between{flex-wrap:wrap;gap:12px}
+.score-excel-import input[type=file]{max-width:100%;width:100%;border:1px dashed #8cbba1;
+ border-radius:12px;padding:12px;background:#f5fbf7;color:inherit}
+.score-excel-summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+ gap:6px 16px;border-radius:12px;background:#e9f8ef;color:#165c3c;padding:12px 15px}
+.score-excel-summary strong{overflow-wrap:anywhere}
+.score-excel-controls{align-items:center;flex-wrap:wrap;gap:8px}
+.score-excel-controls button[aria-pressed=true]{background:#087e4e;color:white}
+.score-excel-preview{max-height:350px;overflow:auto;border-radius:12px;border:1px solid #dce6e2}
+.score-excel-preview table{min-width:760px;width:100%}
+.score-excel-preview th{position:sticky;top:0;z-index:1;background:#dff3e8}
+.score-excel-preview td{vertical-align:top;white-space:normal;overflow-wrap:anywhere}
+.score-excel-preview td small{display:block;color:#6a8076;margin-top:4px}
+.score-excel-bad{background:#fff1ee;color:#8e352a}
+[data-theme="dark"] .score-excel-import input[type=file]{background:#243f2f;border-color:#58856b}
+[data-theme="dark"] .score-excel-summary{background:#235239;color:#d9f8e4}
+[data-theme="dark"] .score-excel-preview th{background:#2d553b;color:#ecfff1}
+[data-theme="dark"] .score-excel-bad{background:#4c2d2b;color:#ffddda}
+@media(max-width:620px){.score-excel-import #scoreExcelExample{width:100%}}
