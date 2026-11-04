@@ -62,6 +62,34 @@ async function api(req,uri,p,res,cfg){
    WHERE a.teacher_id=?
    GROUP BY c.id,c.label,c.grade,c.room ORDER BY c.grade,c.room`,[selectedDate,u.id])};
  }
+ // Explicit LAB-only legacy daily attendance bridge. Default DENY; no effect on other routes.
+ if(uri.pathname==='/api/legacy-preview/attendance/daily'&&req.method==='POST'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     cfg.env.RD_LEGACY_DAILY_WRITE_LAB!=='1')throw C.err(403,'lab_daily_write_disabled');
+  S.staff(u);
+  const body=await reqBody(req);
+  if(body.kind!=='daily'||body.timetable_id!=null||
+     body.date!==C.bkkNow().day||!Number.isSafeInteger(Number(body.classroom_id))||
+     !Array.isArray(body.entries)||body.entries.length<1||body.entries.length>120||
+     Object.hasOwn(body,'teaching_note'))throw C.err(400,'invalid_lab_daily_attendance');
+  const roomId=C.id(body.classroom_id);
+  // Staff may write only their actual homeroom, not merely a subject class.
+  await S.teacherRoom(db,u,roomId,'daily');
+  const roster=await S.students(db,u,roomId);
+  const ids=new Set(roster.map(x=>String(x.id))),provided=new Set();
+  if(body.entries.length!==roster.length)throw C.err(409,'stale_lab_daily_roster');
+  for(const entry of body.entries){
+   if(!entry||typeof entry!=='object'||!C.ATTENDANCE.includes(entry.status))throw C.err(400,'invalid_status');
+   const studentId=String(C.id(entry.student_id));
+   if(!ids.has(studentId)||provided.has(studentId))throw C.err(409,'stale_lab_daily_roster');
+   provided.add(studentId);
+  }
+  const result=await S.dailyWrite(p,u,{
+   classroom_id:roomId,school_date:body.date,
+   entries:body.entries.map(x=>({student_id:C.id(x.student_id),status:x.status}))
+  });
+  return {ok:true,saved:result.count,lab_only:true};
+ }
  if(uri.pathname==='/api/dashboard'&&req.method==='GET')return S.dashboard(db,u);
  if(uri.pathname==='/api/attendance/overview'&&req.method==='GET')return O.attendanceOverview(db,u,uri.searchParams.get('date'));
  if(uri.pathname==='/api/advisor/period-cases'&&req.method==='GET')return V.periodCases(db,u,Object.fromEntries(uri.searchParams));
