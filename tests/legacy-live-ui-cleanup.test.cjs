@@ -16,7 +16,7 @@ function serve(name,mode='live'){
   RD_APP_SECRET:'x'.repeat(64),RD_LEGACY_UI_PREVIEW:'1',
   RD_LEGACY_AUTH_PREVIEW:'1',RD_OPERATION_MODE:mode
  }),()=>({'Content-Security-Policy':"script-src 'self'; img-src 'self' data:"}),
- ()=>{throw Error('unexpected response')});
+ (_res,status,payload)=>{result.status=status;result.content=JSON.stringify(payload);return true});
  return result;
 }
 test('live original login page has no LAB bottom status; existing authentication bridge preserved',()=>{
