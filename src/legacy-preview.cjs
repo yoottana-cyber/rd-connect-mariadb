@@ -4,6 +4,33 @@
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'../legacy-original-web');
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.csv':'text/csv; charset=utf-8','.txt':'text/plain; charset=utf-8','.ico':'image/x-icon','.woff2':'font/woff2','.woff':'font/woff'};
+
+function patchPortalUi(input){
+ // Old RAR revisions differ slightly in whitespace and optional modules.
+ // A missing optional patch must NEVER turn this JS import into an HTTP 500.
+ let js=input;
+ const fixes=[];
+ js=js.replace(/\bawait\s+(?:guardianPush|studentPush)\.disable\s*\([^;\n]*\)/g,()=>{
+  fixes.push('disable-push');return 'await Promise.resolve()';
+ });
+ const logout=/try\s*\{\s*if\s*\(\s*state\.token\s*\)\s*await\s+call\s*\(\s*['"]\/api\/portal\/auth\/logout['"]\s*,\s*\{\s*method\s*:\s*['"]POST['"]\s*,\s*body\s*:\s*\{\s*\}\s*\}\s*\)\s*;?\s*\}\s*catch\s*\{\s*\}/;
+ if(logout.test(js)){
+  js=js.replace(logout,"try{if(state.token)await call('/api/portal/auth/logout',{method:'POST',body:{}})}catch(error){if(!state.token){showLogin(state.role);return}message('ออกจากระบบยังไม่สำเร็จ: '+error.message,true);return}");
+  fixes.push('logout-error');
+ }
+ const inbox=/state\.account\?\.role\s*===\s*['"]student['"]\s*\?\s*call\s*\(\s*['"]\/api\/portal\/messages['"]\s*\)\s*:\s*Promise\.resolve\(\s*\{\s*items\s*:\s*\[\s*\]\s*,\s*unread\s*:\s*0\s*\}\s*\)/;
+ if(inbox.test(js)){
+  js=js.replace(inbox,"state.account?.role==='student'?call('/api/portal/messages').catch(()=>({items:[],unread:0,not_supported:true})):Promise.resolve({items:[],unread:0})");
+  fixes.push('messages-graceful');
+ }
+ const render=/state\.messages\s*=\s*inbox\.items\s*\|\|\s*\[\s*\]\s*;\s*state\.messageUnread\s*=\s*Number\(\s*inbox\.unread\s*\)\s*\|\|\s*0\s*;\s*renderDashboard\(\s*\)\s*;/;
+ if(render.test(js)){
+  js=js.replace(render,match=>match+"\n   if(inbox.not_supported)message('ระบบข้อความนักเรียนยังไม่รองรับใน MariaDB รุ่นนี้',true);");
+  fixes.push('message-notice');
+ }
+ return {text:js,complete:fixes.includes('logout-error')&&fixes.includes('messages-graceful')&&fixes.includes('message-notice')&&fixes.filter(x=>x==='disable-push').length>=2};
+}
+
 function preview(req,res,uri,cfg,baseHeaders,answer){
  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1')return answer(res,404,{ok:false,error:'not_found'});
  if(req.method!=='GET'&&req.method!=='HEAD')return answer(res,405,{ok:false,error:'method_not_allowed'});
@@ -74,25 +101,11 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   js=js.replace(oldLogout,labLogout);
   data=Buffer.from(js);
  }
+ let portalCompat='not_applicable';
  if(compat&&name==='portal-ui.js'){
-  // LAB-served copy only: old student/guardian Push registration is disabled.
-  let js=data.toString('utf8');
-  const skip=['guardianPush','studentPush'];
-  for(const id of skip){
-   const original="if(state.account?.role==='"+(id==='guardianPush'?'guardian':'student')+"')try{await "+id+".disable({silent:true})}catch{}";
-   if(!js.includes(original))throw Error('legacy_portal_push_anchor_changed');
-   js=js.replace(original,'/* No original Push worker in MariaDB bridge */');
-  }
-  const logout="try{if(state.token)await call('/api/portal/auth/logout',{method:'POST',body:{}})}catch{}";
-  if(!js.includes(logout))throw Error('legacy_portal_logout_anchor_changed');
-  js=js.replace(logout,"try{if(state.token)await call('/api/portal/auth/logout',{method:'POST',body:{}})}catch(error){if(!state.token){showLogin(state.role);return}message('ออกจากระบบยังไม่สำเร็จ: '+error.message,true);return}");
-  const inbox="state.account?.role==='student'?call('/api/portal/messages'):Promise.resolve({items:[],unread:0})";
-  if(!js.includes(inbox))throw Error('legacy_portal_messages_anchor_changed');
-  js=js.replace(inbox,"state.account?.role==='student'?call('/api/portal/messages').catch(()=>({items:[],unread:0,not_supported:true})):Promise.resolve({items:[],unread:0})");
-  const original="state.messages=inbox.items||[];state.messageUnread=Number(inbox.unread)||0;\n   renderDashboard();";
-  if(!js.includes(original))throw Error('legacy_portal_message_status_anchor_changed');
-  js=js.replace(original,original+"\n   if(inbox.not_supported)message('ระบบข้อความนักเรียนยังไม่รองรับใน MariaDB รุ่นนี้',true);");
-  data=Buffer.from(js);
+  const patched=patchPortalUi(data.toString('utf8'));
+  data=Buffer.from(patched.text);
+  portalCompat=patched.complete?'complete':'partial';
  }
  if(compat&&name==='auth-session.js'){
   let js=data.toString('utf8');
@@ -120,8 +133,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // The exact old login points to the school crest on the school's separate WWW host.
  // Restrict the exception to this read-only LAB preview; do not loosen the main app CSP.
  headers['Content-Security-Policy']=headers['Content-Security-Policy'].replace("img-src 'self' data:","img-src 'self' data: https://www.ratsada.ac.th");
- res.writeHead(200,{...headers,'Content-Type':types[path.extname(file).toLowerCase()],'Cache-Control':'no-store','Content-Length':data.length});
+ res.writeHead(200,{...headers,...(name==='portal-ui.js'?{'X-RD-Portal-Compat':portalCompat}:{}),'Content-Type':types[path.extname(file).toLowerCase()],'Cache-Control':'no-store','Content-Length':data.length});
  res.end(req.method==='HEAD'?undefined:data);
  return true;
 }
-module.exports={preview};
+module.exports={preview,patchPortalUi};
