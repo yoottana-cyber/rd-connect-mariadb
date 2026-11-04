@@ -11,7 +11,7 @@ async function weekStatus(db,u,start){
   WHERE t.teacher_id=? AND p.school_date>=? AND p.school_date<DATE_ADD(?,INTERVAL 7 DAY)
   GROUP BY p.timetable_id,p.school_date ORDER BY p.school_date,p.timetable_id`,
  [u.id,monday,monday]);
- return {items:items.map(x=>({timetable_id:Number(x.timetable_id),school_date:String(x.school_date).slice(0,10),
+ return {items:items.map(x=>({timetable_id:Number(x.timetable_id),school_date:x.school_date instanceof Date?x.school_date.toISOString().slice(0,10):String(x.school_date).slice(0,10),
    recorded:Number(x.recorded),absent:Number(x.absent)}))};
 }
 async function clock(db,u){
