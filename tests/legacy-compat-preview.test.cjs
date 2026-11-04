@@ -14,6 +14,10 @@ function setup(role='teacher',labOptions={}){
   else if(route==='me')result={ok:true,account:{id:3,username:'lab_teacher',display_name:'LAB TEST',role},csrf};
   else if(route==='dashboard')result={students:3,day:'2026-11-04',attendance:{present:2,absent:1}};
   else if(route==='classrooms')result={items:[{id:1,label:'ม.1/1'}]};
+  else if(route==='timetable')result={items:[{id:55,teacher_id:3,classroom_id:1,day_of_week:3,period_start:2,period_end:3,subject_code:'T101',subject:'Computer',classroom_label:'ม.1/1'}]};
+  else if(route.startsWith('legacy-preview/period-week-status'))result={items:[{timetable_id:55,school_date:'2026-11-04',recorded:2,absent:1}]};
+  else if(route==='legacy-preview/period-clock')result={first_period_start_time:'08:30',period_duration_minutes:50,lunch_after_period:0,lunch_break_minutes:0,between_period_break_minutes:0,lab_clock_defaults_used:false};
+  else if(route.startsWith('attendance/period?timetable_id=55&date='))result={items:[{student_id:11,status:'present',daily_status:'late'},{student_id:12,status:'absent',daily_status:'absent'}]};
   else if(route.startsWith('legacy-preview/advisor-rooms'))result={items:[{id:1,label:'ม.1/1',students:3,checked:2}]};
   else if(route==='students?classroom_id=1')result={items:[{id:11,full_name:'LAB A',student_no:'1',roll_no:1,classroom_id:1},{id:12,full_name:'LAB B',student_no:'2',roll_no:2,classroom_id:1}]};
   else if(route.startsWith('attendance/daily?classroom_id=1&date='))result={items:[{student_id:11,status:'present'},{student_id:12,status:null}]};
@@ -191,4 +195,38 @@ test('cancelling confirmation, wrong date or period save never reaches MariaDB w
  const period=await fetch(old+'attendance',{method:'POST',body:JSON.stringify({...basePayload,kind:'period'})});
  assert.equal(period.status,400);
  assert.equal(calls.length,1,'No request to write endpoint after user declined or invalid input');
+});
+
+test('legacy period calendar uses only owned timetable and authenticated status API',async()=>{
+ const {fetch,calls}=setup();
+ const lessons=await fetch(old+'my-timetable'),x=(await lessons.json()).items[0];
+ assert.equal(lessons.status,200);assert.equal(x.period,2);assert.equal(x.end_period,3);
+ assert.equal(x.approval_status,'approved');assert.equal(x.active,1);
+ const week=await fetch(old+'my-timetable/week-status?start=2026-11-02');
+ assert.equal(week.status,200);
+ const status=(await week.json()).items[0];
+ assert.equal(status.timetable_id,55);assert.equal(status.recorded,2);assert.equal(status.absent,1);
+ const clock=await fetch(old+'school/period-clock');
+ assert.equal(clock.status,200);assert.equal((await clock.json()).period_duration_minutes,50);
+ assert.deepEqual(calls.map(x=>x.url),[
+  base+'api/timetable',base+'api/legacy-preview/period-week-status?start=2026-11-02',base+'api/legacy-preview/period-clock'
+ ]);
+ assert.ok(calls.every(x=>x.method==='GET'&&x.credentials==='same-origin'));
+});
+test('period register today reads recorded period and independent daily statuses, no writes',async()=>{
+ const {fetch,calls}=setup();
+ const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const timetable=await fetch(old+'timetable?date='+day+'&scope=mine');
+ assert.equal(timetable.status,200);
+ const a=await fetch(old+'attendance?kind=period&classroom_id=1&date='+day+'&timetable_id=55');
+ assert.equal(a.status,200);
+ const v=await a.json();
+ assert.deepEqual(v.items,[{student_id:11,status:'present'},{student_id:12,status:'absent'}]);
+ assert.deepEqual(v.daily_items,[{student_id:11,status:'late'},{student_id:12,status:'absent'}]);
+ const saved=await fetch(old+'attendance',{method:'POST',body:JSON.stringify({
+  kind:'period',date:day,classroom_id:1,timetable_id:55,
+  entries:[{student_id:11,status:'truancy'}]})});
+ assert.equal(saved.status,400);
+ assert.equal(calls.filter(x=>x.method==='POST').length,0);
+ assert.equal(calls[1].url,base+'api/attendance/period?timetable_id=55&date='+day);
 });
