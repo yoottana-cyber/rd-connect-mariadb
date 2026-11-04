@@ -26,7 +26,7 @@ test('LAB original daily save uses existing cookie+CSRF, room grants and exact r
  const calls=[],db={release(){}},pool={async getConnection(){return db}};
  const account={id:7,username:'t',display_name:'Teacher',role:'teacher',csrf_hash:C.sha(csrf)};
  D.one=async(db,sql,args)=>{assert.match(sql,/FROM sessions/);assert.deepEqual(args,[C.sha(token)]);return account};
- S.teacherRoom=async(db,u,id,kind)=>{calls.push('role:'+id+':'+kind);if(id!==1)throw C.err(403,'not_assigned')};
+ S.teacherRoom=async(db,u,id,kind)=>{calls.push('role:'+id+':'+kind);if(Number(id)!==1)throw C.err(403,'not_assigned')};
  S.students=async()=>[{id:11},{id:12}];
  S.dailyWrite=async(_pool,u,data)=>{calls.push('write');return {ok:true,count:data.entries.length,body:data}};
  try{
