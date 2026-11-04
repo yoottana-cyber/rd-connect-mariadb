@@ -97,6 +97,26 @@ async function api(req,uri,p,res,cfg){
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
      uri.pathname==='/api/legacy-preview/period-clock'&&req.method==='GET')
   return LegacyPeriod.clock(db,u);
+ // Exact legacy timetable editor: teacher-owned records only, LAB preview only.
+ if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
+    uri.pathname==='/api/legacy-preview/classrooms/catalog'&&req.method==='GET'){
+  if(!['teacher','affairs'].includes(u.role))throw C.err(403,'teacher_account_required');
+  return {items:await D.rows(db,'SELECT id,grade,room,label FROM classrooms WHERE active=1 ORDER BY grade,room')};
+ }
+ const legacyEdit=uri.pathname.match(/^\/api\/legacy-preview\/my-timetable\/(\d+)\/(update|archive)$/);
+ if(req.method==='POST'&&(uri.pathname==='/api/legacy-preview/my-timetable'||legacyEdit)){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     cfg.env.RD_LEGACY_TIMETABLE_WRITE_LAB!=='1')throw C.err(403,'lab_timetable_write_disabled');
+  if(!['teacher','affairs'].includes(u.role))throw C.err(403,'teacher_account_required');
+  // The existing schedule service enforces teacher ownership, conflicts and history.
+  if(legacyEdit&&legacyEdit[2]==='archive')
+   return S.scheduleWrite(p,u,{},C.id(legacyEdit[1]),true);
+  const body=await reqBody(req);
+  if(Object.keys(body).some(k=>!['classroom_id','day_of_week','period_start','period_end','subject_code','subject'].includes(k)))
+   throw C.err(400,'invalid_lab_timetable_input');
+  const input=C.schedule({...body,teacher_id:u.id});
+  return S.scheduleWrite(p,u,input,legacyEdit?C.id(legacyEdit[1]):undefined,false);
+ }
  if(uri.pathname==='/api/dashboard'&&req.method==='GET')return S.dashboard(db,u);
  if(uri.pathname==='/api/attendance/overview'&&req.method==='GET')return O.attendanceOverview(db,u,uri.searchParams.get('date'));
  if(uri.pathname==='/api/advisor/period-cases'&&req.method==='GET')return V.periodCases(db,u,Object.fromEntries(uri.searchParams));
