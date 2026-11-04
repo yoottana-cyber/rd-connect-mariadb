@@ -56,6 +56,6 @@ test('server keeps every legacy admin write disabled by default, behind authenti
  const route=source.indexOf("if(req.method==='POST'&&(uri.pathname==='/api/legacy-preview/admin/users'");
  const auth=source.indexOf("const u=await activeAccount(db,req)");
  assert.ok(route>auth);
- assert.match(source.slice(route,route+900),/RD_LEGACY_ADMIN_WRITE_LAB!=='1'/);
+ assert.match(source.slice(route,route+900),/!writeEnabled\(cfg,'admin'\)/);
  assert.match(source.slice(route,route+1000),/S\.admin\(u\)/);
 });
