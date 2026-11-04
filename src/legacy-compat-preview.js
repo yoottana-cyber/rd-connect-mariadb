@@ -31,6 +31,14 @@
   invalid_lab_daily_attendance:'ข้อมูลเช็กชื่อไม่ถูกต้อง กรุณาโหลดรายชื่อใหม่ก่อนบันทึก',
   stale_lab_daily_roster:'รายชื่อนักเรียนมีการเปลี่ยนแปลง กรุณาโหลดหน้าเช็กชื่อใหม่แล้วบันทึกอีกครั้ง',
   lab_daily_save_cancelled:'ยกเลิกการบันทึกเช็กชื่อในระบบทดสอบ',
+  lab_period_write_disabled:'การบันทึกเช็กชื่อรายคาบใน LAB ยังปิดอยู่ กรุณาเปิด RD_LEGACY_PERIOD_WRITE_LAB=1 หลังสำรองข้อมูล',
+  invalid_lab_period_attendance:'ข้อมูลเช็กชื่อรายคาบไม่ถูกต้อง กรุณาโหลดรายชื่อใหม่',
+  invalid_lab_period_status:'สถานะรายคาบไม่ถูกต้อง',
+  stale_lab_period_roster:'รายชื่อนักเรียนเปลี่ยนแล้ว กรุณาโหลดรายชื่อใหม่ก่อนบันทึกอีกครั้ง',
+  daily_absent_truancy_conflict:'นักเรียนรายนี้บันทึกขาดเรียนรายวันแล้ว จึงไม่สามารถหักคะแนนหนีเรียนซ้ำในวันเดียวกัน',
+  teaching_note_not_supported_in_lab:'ยังบันทึกข้อความบันทึกการสอนลง MariaDB ไม่ได้ กรุณาล้างช่องบันทึกการสอนก่อนบันทึกเช็กชื่อ',
+  period_room_mismatch:'ห้องที่เลือกไม่ตรงกับห้องของวิชาในตารางสอน',
+  lab_period_save_cancelled:'ยกเลิกการบันทึกเช็กชื่อรายคาบใน LAB',
   teacher_account_required:'เมนูจัดการตารางสอนสำหรับบัญชีครูผู้สอนหรือครูฝ่ายกิจการเท่านั้น กรุณาเข้าสู่ระบบด้วยบัญชีครูใน LAB',
   lab_timetable_write_disabled:'ยังไม่ได้เปิดให้เพิ่มตารางสอนใน LAB กรุณาตั้ง RD_LEGACY_TIMETABLE_WRITE_LAB=1 แล้ว Restart แอป LAB',
   timetable_conflict:'ตารางสอนซ้ำกับคาบที่มีอยู่แล้ว กรุณาเปลี่ยนวัน คาบ หรือห้องเรียน',
@@ -141,7 +149,44 @@
   if(method==='POST'&&route==='attendance'){
    let body;
    try{body=JSON.parse(init.body)}catch{return problem('invalid_lab_daily_attendance',400)}
-   // Only the daily register is mapped. Period/incident/other writes remain blocked.
+   if(body?.kind==='period'){
+    const date=body.date||'',room=String(body.classroom_id||''),slot=String(body.timetable_id||'');
+    if(date!==todayBkk()||!/^[1-9]\d{0,9}$/.test(room)||
+       !/^[1-9]\d{0,9}$/.test(slot)||!Array.isArray(body.entries)||
+       body.entries.length<1||body.entries.length>120)
+     return problem('invalid_lab_period_attendance',400);
+    if(typeof body.teaching_note==='string'&&body.teaching_note.trim())
+     return problem('teaching_note_not_supported_in_lab',409);
+    if(!csrf){
+     const check=await upstream('me');
+     if(!check.ok)return check;
+     const account=await check.json(),teacher=asStaff(account.account);
+     if(!teacher||!['teacher','staff'].includes(teacher.role))
+      return problem('teacher_account_required',403);
+     csrf=account.csrf||null;staffRole=teacher.role;staffId=teacher.id;
+    }
+    if(!['teacher','staff'].includes(staffRole))
+     return problem('teacher_account_required',403);
+    if(!csrf)return problem('csrf_required',403);
+    const truancy=body.entries.filter(x=>x.status==='truancy').length;
+    if(typeof window.confirm==='function'&&!window.confirm(
+      'LAB เท่านั้น: บันทึกเช็กชื่อรายคาบ '+body.entries.length+' คน'+
+      (truancy?' รวมหนีเรียน '+truancy+' คน (หักคะแนน -10 เฉพาะรายการใหม่)':'')+
+      '\\nระหว่างทดสอบจะยังไม่ส่ง Push ไปยังครูที่ปรึกษาหรือผู้ปกครอง ยืนยันหรือไม่?'
+    ))return problem('lab_period_save_cancelled',409);
+    const r=await upstream('legacy-preview/attendance/period','POST',{
+     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+    });
+    if(!r.ok){
+     const e=await r.clone().json().catch(()=>({}));
+     if(['lab_period_write_disabled','invalid_lab_period_attendance','invalid_lab_period_status',
+       'stale_lab_period_roster','daily_absent_truancy_conflict','teaching_note_not_supported_in_lab',
+       'period_room_mismatch','wrong_weekday'].includes(e.error))
+      return problem(e.error,r.status);
+    }
+    return r;
+   }
+   // Only a current daily or explicitly opted-in current period register is writable.
    if(body?.kind!=='daily'||body?.timetable_id!=null||
       body.date!==todayBkk()||!Array.isArray(body.entries)||
       !/^[1-9]\d{0,9}$/.test(String(body.classroom_id)))
@@ -338,10 +383,10 @@
    if(kind==='period'){
     const slot=url.searchParams.get('timetable_id')||'';
     if(!/^[1-9]\d{0,9}$/.test(slot))return problem('invalid_timetable_id',400);
-    const r=await upstream('attendance/period?timetable_id='+encodeURIComponent(slot)+'&date='+encodeURIComponent(date));
+    const r=await upstream('legacy-preview/attendance/period?timetable_id='+encodeURIComponent(slot)+'&date='+encodeURIComponent(date));
     if(!r.ok)return r;
     const d=await r.json();
-    const statuses=new Set(['present','absent','leave']);
+    const statuses=new Set(['present','absent','leave','truancy']);
     const daily=new Set(['present','absent','leave','late']);
     return make(200,{items:(d.items||[]).filter(x=>statuses.has(x.status)).map(x=>({
      student_id:x.student_id,status:x.status
