@@ -123,10 +123,10 @@ async function unifiedImport(p,u,data){S.admin(u);
      if(!old)await db.execute('INSERT INTO guardian_student_links(guardian_id,student_id) VALUES(?,?)',[acc.id,sid]);
     }
    }
-   output.push({id:sid,created:!original,updated:!!original});
+   output.push({id:sid,source_row:Number(item.source_row)||0,created:!original,updated:!!original});
   }
   await log(db,u.id,'unified_batch','import','students_guardians');
-  return {ok:true,count:output.length,created:output.filter(x=>x.created).length,updated:output.filter(x=>x.updated).length};
+  return {ok:true,count:output.length,created:output.filter(x=>x.created).length,updated:output.filter(x=>x.updated).length,entries:output};
  });
 }
 module.exports={username,role,upsertAccount,accounts,accountWrite,studentWrite,accountStudentLink,rules,ruleWrite,monitor,importBatch,unifiedImport};
