@@ -102,6 +102,24 @@ function patchAffairsMonitorUi(source){
  }
  return text.slice(0,start)+text.slice(end);
 }
+// Schoolwide adjustment ledger: only UI; uses already authenticated score
+// summary and history endpoints. Keep optional layouts from causing HTTP 500.
+function patchAffairsAdjustmentsUi(source){
+ let text=String(source);
+ // The old tracking screen used an unmapped API. Correct it independently
+ // of optional filters, including on customized school UI bundles.
+ text=text.split("api('/api/affairs/behavior/summary?date='+encodeURIComponent(bangkokToday()))")
+  .join("api('/api/affairs/behavior/monitor/summary')");
+ if(text.includes('id="affairsAdjustmentRoom"')&&
+    text.includes("bind('#affairsAdjustmentLimit','change'"))return text;
+ const pairs=[["adjustmentGrade:0,adjustmentStatus:'all',adjustmentQuery:'',","adjustmentGrade:0,adjustmentRoomId:0,adjustmentStatus:'all',adjustmentQuery:'',adjustmentLimit:100,"],["  const byGrade=state.adjustmentGrade?items.filter(row=>Number(row.grade)===state.adjustmentGrade):items;\n  const query=state.adjustmentQuery.trim().toLocaleLowerCase('th-TH');\n  const visible=byGrade.filter(row=>{\n   if(state.adjustmentStatus!=='all'&&improvementStatus(row)!==state.adjustmentStatus)return false;\n   return !query||[row.full_name,row.student_no,row.classroom_label].some(value=>\n    String(value||'').toLocaleLowerCase('th-TH').includes(query));\n  });\n  const sum=key=>byGrade.reduce((n,row)=>n+Number(row[key]||0),0);","  const byGrade=state.adjustmentGrade?items.filter(row=>Number(row.grade)===state.adjustmentGrade):items;\n  const roomOptions=[...new Map(byGrade.map(row=>[Number(row.classroom_id),\n   {id:Number(row.classroom_id),label:String(row.classroom_label||'')}])).values()]\n   .sort((a,b)=>a.label.localeCompare(b.label,'th'));\n  if(state.adjustmentRoomId&&!roomOptions.some(row=>row.id===state.adjustmentRoomId))\n   state.adjustmentRoomId=0;\n  const byRoom=state.adjustmentRoomId?byGrade.filter(row=>Number(row.classroom_id)===state.adjustmentRoomId):byGrade;\n  const query=state.adjustmentQuery.trim().toLocaleLowerCase('th-TH');\n  const visible=byRoom.filter(row=>{\n   if(state.adjustmentStatus!=='all'&&improvementStatus(row)!==state.adjustmentStatus)return false;\n   return !query||[row.full_name,row.student_no,row.classroom_label].some(value=>\n    String(value||'').toLocaleLowerCase('th-TH').includes(query));\n  });\n  const sum=key=>visible.reduce((n,row)=>n+Number(row[key]||0),0);"],["     <div class=\"field smallbox\"><label for=\"affairsAdjustmentStatus\">สถานะ</label>","     <div class=\"field smallbox\"><label for=\"affairsAdjustmentRoom\">ห้องเรียน</label>\n      <select id=\"affairsAdjustmentRoom\"><option value=\"0\">ทุกห้องเรียน</option>\n       ${roomOptions.map(room=>`<option value=\"${room.id}\" ${room.id===state.adjustmentRoomId?'selected':''}>${esc(room.label)}</option>`).join('')}\n      </select></div>\n     <div class=\"field smallbox\"><label for=\"affairsAdjustmentStatus\">สถานะ</label>"],["     <div class=\"field smallbox\"><label for=\"affairsAdjustmentQuery\">ค้นหาชื่อ รหัส หรือห้อง</label>","     <div class=\"field smallbox\"><label for=\"affairsAdjustmentLimit\">แสดงรายชื่อ</label>\n      <select id=\"affairsAdjustmentLimit\">\n       ${[['50','50 คน'],['100','100 คน'],['200','200 คน'],['0','ทั้งหมด']].map(([value,label])=>\n        `<option value=\"${value}\" ${Number(value)===state.adjustmentLimit?'selected':''}>${label}</option>`).join('')}\n      </select></div>\n     <div class=\"field smallbox\"><label for=\"affairsAdjustmentQuery\">ค้นหาชื่อ รหัส หรือห้อง</label>"],["<span>นักเรียนที่มีประวัติความผิด</span><strong>${byGrade.length}</strong>","<span>นักเรียนที่พบ</span><strong>${visible.length}</strong>"],["     ${visible.map(row=>`<tr>","     ${visible.slice(0,state.adjustmentLimit||visible.length).map(row=>`<tr>"],["   bind('#affairsAdjustmentGrade','change',(_,el)=>{state.adjustmentGrade=Number(el.value);return trackAdjustments(false)});","   bind('#affairsAdjustmentGrade','change',(_,el)=>{state.adjustmentGrade=Number(el.value);state.adjustmentRoomId=0;return trackAdjustments(false)});\n   bind('#affairsAdjustmentRoom','change',(_,el)=>{state.adjustmentRoomId=Number(el.value);return trackAdjustments(false)});"],["   bind('#affairsAdjustmentQuery','change',(_,el)=>{state.adjustmentQuery=el.value;return trackAdjustments(false)});","   bind('#affairsAdjustmentQuery','change',(_,el)=>{state.adjustmentQuery=el.value;return trackAdjustments(false)});\n   bind('#affairsAdjustmentLimit','change',(_,el)=>{state.adjustmentLimit=Number(el.value);return trackAdjustments(false)});"]];
+ if(pairs.some(([before])=>!text.includes(before))){
+  console.warn('RD_AFFAIRS_ADJUSTMENT_LAYOUT_VARIANT');
+  return text;
+ }
+ for(const [before,after] of pairs)text=text.replace(before,after);
+ return text;
+}
 function cleanLiveUi(name,source){
  let text=String(source);
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
@@ -140,7 +158,7 @@ function cleanLiveUi(name,source){
   // duplicate template fragments; it must never break the JS response.
   if(text.includes('กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง')&&
      text.includes("api('/api/affairs/behavior/monitor/summary')"))
-   return patchAffairsMonitorUi(text);
+   return patchAffairsAdjustmentsUi(patchAffairsMonitorUi(text));
   // The first live release enables real attendance monitoring and
   // advisor/grade-head maintenance. Do not pretend that Push/Cron/holidays
   // are active: remove their controls until that module has a real backend.
@@ -159,7 +177,7 @@ function cleanLiveUi(name,source){
   if(start<0||end<=start)console.warn('RD_AFFAIRS_ATTENDANCE_LAYOUT_VARIANT');
   const cleaned=start>=0&&end>start?text.slice(0,start)+text.slice(end):text;
   const base=replaceAll(cleaned,[["${criteria.markup(kind)}",""],["api('/api/affairs/behavior/rules'),","api('/api/affairs/behavior/conduct-policy'),"],["<form id=\"affairsRuleForm\" class=\"stack\">","<form id=\"affairsRuleForm\" class=\"stack\" ${isGood||isAdjustment?'hidden':''}>"],["<h3>${title}</h3>","<h3>${title}</h3>${isGood||isAdjustment?'<p class=\"muted\">จัดการเกณฑ์หมวดนี้ที่เมนูจัดการเกณฑ์คะแนน</p>':'<p class=\"muted\">กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง ปานกลางเตือน 1 ครั้ง ร้ายแรงและร้ายแรงมากหักตั้งแต่ครั้งแรก</p>'}"],["if(target)target.innerHTML=criteriaTableMarkup(items,{\n    mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n    pageSize:state.rulePageSize,page:state.rulePage});","if(target){target.innerHTML=criteriaTableMarkup(items,{\n     mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n     pageSize:state.rulePageSize,page:state.rulePage});\n     if(isGood||isAdjustment)target.querySelectorAll('[data-affairs-rule-edit],[data-affairs-rule-delete]').forEach(button=>button.remove());}"]]);
-  return patchAffairsMonitorUi(base);
+  return patchAffairsAdjustmentsUi(patchAffairsMonitorUi(base));
  }
  if(name==='affairs-attendance-table.js'){
   // Manual/automatic reminders are not wired in this release. Present
