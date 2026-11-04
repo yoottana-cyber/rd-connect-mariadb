@@ -68,6 +68,27 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    .replace(entry,shim+'\n'+entry)
    .replace('<body>','<body><aside class="rd-compat-banner" role="status">'+label+'</aside>'));
  }
+ if(compat&&name==='score-recording.js'){
+  // Student-affairs teachers log in as role=staff in the original UI adapter.
+  // Keep serious/very-serious controls visible to this role (server checks
+  // permissions independently).
+  let js=data.toString('utf8');
+  const old="getUser()?.role==='teacher'&&Number(getUser()?.student_affairs)===1";
+  const fixed="['teacher','staff'].includes(getUser()?.role)&&Number(getUser()?.student_affairs)===1";
+  if(!js.includes(old))throw Error('legacy_score_role_anchor_changed');
+  js=js.replace(old,()=>fixed);
+  data=Buffer.from(js);
+ }
+ if(compat&&name==='score-history.js'){
+  // Date of the merit event is not necessarily the day it was entered.
+  // Show its school date without inventing an hour of the day.
+  let js=data.toString('utf8');
+  const old='scoreDate(row.created_at)';
+  if(!js.includes(old))throw Error('legacy_score_date_anchor_changed');
+  const fixed='row.record_date?scoreSchoolDate(row.record_date):scoreDate(row.created_at)';
+  js="const scoreSchoolDate=value=>{const d=String(value||'').slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(d))return scoreDate(value);return new Intl.DateTimeFormat('th-TH',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}).format(new Date(d+'T00:00:00.000Z'))};\n"+js.replace(old,()=>fixed);
+  data=Buffer.from(js);
+ }
  if(compat&&name==='app.js'){
   // Only the LAB-served copy changes. Keep original-web/app.js immutable.
   // Period reading is available, but legacy save has not passed behavior/push parity.
