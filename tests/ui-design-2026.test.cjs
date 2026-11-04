@@ -34,6 +34,6 @@ test('ui preserves reduced motion, focus outlines and offline-safe resources',()
 });
 test('server whitelists only the four existing UI assets',()=>{
  const server=read('src/server.cjs');
- for(const name of ['index.html','app.js','style.css','brand.png'])assert.ok(server.includes(name),name);
+ for(const name of ['index.html','app.js','style.css','brand.png','rd-connect.svg'])assert.ok(server.includes(name),name);
  assert.match(server,/Content-Security-Policy/);
 });
