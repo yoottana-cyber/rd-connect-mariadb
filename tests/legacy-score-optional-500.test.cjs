@@ -29,7 +29,7 @@ test('original school conduct and history modules keep working with optional LAB
   assert.equal(output.headers['X-RD-Score-Compat'],'installed');
   assert.equal(output.js,result.text);
   assert.equal(fs.readFileSync(src,'utf8'),original,'bundled original remains immutable');
-  const source=result.text.replace(/^export function /,'function ');
+  const source=result.text.replace(/^export\s+/gm,'');
   assert.doesNotThrow(()=>new Function(source),'served script must parse');
  }
 });
@@ -45,7 +45,7 @@ test('unknown variants of scoring modules fail open for reads, never HTTP 500 or
   assert.equal(result.text,src);
  }
  const original=fs.readFileSync(path.join(root,'score-history.js'),'utf8');
- const variant=original.replace('Number(row.warning_no)>0','Number(row.warning_no) > 0');
+ const variant=original.replaceAll('Number(row.warning_no)>0','Number(row.warning_no) > 0');
  const result=P.patchScoreHistoryUi(variant);
  assert.equal(result.enabled,false);
  assert.equal(result.text,variant);
