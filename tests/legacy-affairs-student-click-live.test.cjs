@@ -68,7 +68,7 @@ test('clicking student name opens modal while MariaDB history request is still p
  assert.match(ui.html,/ประวัติคะแนน 1 รายการ/);
  assert.doesNotMatch(ui.html,/กำลังโหลดประวัติคะแนนจากระบบ/);
  assert.ok(ui.focusCount>0);
- assert.ok(ui.paths.some(p=>p.includes('monitor/history?student_id=22&offset=0')));
+ assert.ok(ui.paths.some(p=>p.includes('/api/behavior?student_id=22&offset=0')));
 });
 test('history API error shows a visible modal error and Retry can load details',async()=>{
  const ui=getUI();await ui.app.load('monitor');
