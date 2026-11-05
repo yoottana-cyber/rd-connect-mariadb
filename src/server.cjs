@@ -23,6 +23,7 @@ const LegacyAdvisorAlerts=require('./legacy-advisor-alerts-live.cjs');
 const LegacyPortalAdmin=require('./legacy-portal-admin-live.cjs');
 const LegacySchoolSettings=require('./legacy-school-settings-live.cjs');
 const LegacyNotificationPolicy=require('./legacy-notification-policy-live.cjs');
+const LegacyTermSnapshots=require('./legacy-term-snapshots-live.cjs');
 const LegacyConduct=require('./legacy-conduct-policy-live.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
@@ -257,6 +258,8 @@ async function api(req,uri,p,res,cfg){
    return LegacySchoolSettings.read(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/notification-preferences')
    return LegacyNotificationPolicy.list(db,u);
+  if(uri.pathname==='/api/legacy-preview/admin/term-snapshots')
+   return LegacyTermSnapshots.read(db,u,Object.fromEntries(uri.searchParams));
   if(uri.pathname==='/api/legacy-preview/admin/portal/summary')
    return LegacyPortalAdmin.summary(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/portal/accounts')
@@ -364,6 +367,12 @@ async function api(req,uri,p,res,cfg){
   const b=await reqBody(req);
   if(uri.pathname.endsWith('/heads'))return LegacyAffairs.setHead(p,u,b);
   return LegacyAffairs.setAdvisor(p,u,b);
+ }
+ // One-time immutable semester references; guarded by the same admin write gate.
+ if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/admin/term-snapshots'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
+  return LegacyTermSnapshots.capture(p,u,await reqBody(req));
  }
  // Original school-wide notification switches (not proof that Push is running).
  if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/admin/notification-preferences'){
