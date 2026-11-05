@@ -117,6 +117,8 @@
   session_not_remembered:'การเข้าสู่ระบบครั้งนี้ไม่ได้เลือกจดจำอุปกรณ์ กรุณาเข้าสู่ระบบใหม่เมื่อเซสชันหมดอายุ',
   room_inventory_too_large:'รายการห้องเรียนมากเกินกำหนด กรุณาติดต่อผู้ดูแลระบบ',
   invalid_timetable_record:'ตารางสอนบางรายการมีข้อมูลคาบหรือวันไม่ถูกต้อง กรุณาตรวจสอบข้อมูลต้นทาง',
+  invalid_push_policy_request:'ประเภทหรือสถานะการแจ้งเตือนกลางไม่ถูกต้อง',
+  invalid_push_policy_key:'ไม่พบประเภทการแจ้งเตือนนี้ในระบบ MariaDB',
   invalid_school_settings:'ข้อมูลการตั้งค่าโรงเรียนไม่ครบหรือมีช่องที่ไม่ถูกต้อง',
   invalid_school_name:'กรุณาระบุชื่อโรงเรียน 2–100 ตัวอักษร',
   invalid_school_time:'รูปแบบเวลาเรียนไม่ถูกต้อง',
@@ -615,6 +617,25 @@
    if(method==='POST'&&!csrf)return problem('csrf_required',403);
    return upstream('legacy-import/'+route.split('/').at(-1),method,
     method==='POST'?{headers:{'Content-Type':'application/json'},body:init.body||'{}'}:{});
+  }
+  // Original admin Push switches: authenticated MariaDB policy only.
+  if(method==='GET'&&route==='admin/notification-preferences')
+   return upstream('legacy-preview/admin/notification-preferences');
+  if(method==='POST'&&route==='admin/notification-preferences'){
+   if(!csrf||!staffRole){
+    const check=await upstream('me');if(!check.ok)return check;
+    const data=await check.json(),user=asStaff(data.account);
+    if(!user)return problem('admin_required',403);
+    csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
+   }
+   if(staffRole!=='admin')return problem('admin_required',403);
+   if(!csrf)return problem('csrf_required',403);
+   let body;try{body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||typeof body.key!=='string'||
+       typeof body.enabled!=='boolean'||Object.keys(body).length!==2)throw Error()}
+   catch{return problem('invalid_push_policy_request',400)}
+   return upstream('legacy-preview/admin/notification-preferences','POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   }
   // Schoolwide configuration in original admin UI; storage remains app_settings.
   if(method==='GET'&&route==='admin/school-settings')

@@ -5,7 +5,7 @@ const Cases=require('../src/legacy-affairs-cases-live.cjs');
 const Live=require('../src/legacy-live-ui.cjs');
 const root=path.resolve(__dirname,'../legacy-original-web');
 const admin={id:1,role:'admin'},affairs={id:8,role:'affairs'};
-function rig({prior=false,caseState='active',active=true,recipients=[12,13]}={}){
+function rig({prior=false,caseState='active',active=true,recipients=[12,13],schoolPolicy='1'}={}){
  const logs=[],outbox=[],calls=[],track={commits:0,rollbacks:0},db={
   async beginTransaction(){calls.push('BEGIN')},
   async commit(){track.commits++},
@@ -21,6 +21,7 @@ function rig({prior=false,caseState='active',active=true,recipients=[12,13]}={})
     return [prior?[{id:22}]:[]];
    if(sql.includes('FROM classroom_advisors ca'))
     return [recipients.map(id=>({id}))];
+   if(sql.includes("school_push_behavior"))return [[{setting_value:schoolPolicy}]];
    if(sql.startsWith('INSERT INTO notification_outbox')){
     outbox.push(args);return [{insertId:outbox.length}];
    }
@@ -64,6 +65,14 @@ test('repeated clicks do not insert a second notification and active preferences
  assert.equal(noResult.reason,'no_eligible_advisor');
  assert.equal(noAdvisers.outbox.length,0);
  assert.equal(noAdvisers.logs.length,0,'no recipients means another attempt can be made once assignments exist');
+});
+test('schoolwide notification switch disables case adviser notices without creating a queue',async()=>{
+ const r=rig({schoolPolicy:'0'});
+ const result=await Cases.notifyAdvisors(r.p,affairs,44);
+ assert.equal(result.queued,0);
+ assert.equal(result.reason,'school_push_policy_disabled');
+ assert.equal(r.outbox.length,0);
+ assert.equal(r.logs.length,0);
 });
 test('roles, cancellation and archived students cannot queue notifications',async()=>{
  const r=rig();

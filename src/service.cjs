@@ -7,7 +7,10 @@ const deny=(roles,user)=>{if(!roles.includes(user?.role))throw C.err(403,'forbid
 const staff=u=>deny(['admin','teacher','affairs'],u);
 const admin=u=>deny(['admin'],u);
 function dateWindow(date){const v=C.ymd(date);const now=C.bkkNow().day;const age=(Date.parse(now+'T00:00:00Z')-Date.parse(v+'T00:00:00Z'))/86400000;if(age<0||age>14)throw C.err(400,'date_out_of_write_window');return v}
-const insertOutbox=async(db,accountId,key,title,body)=>{await db.execute('INSERT INTO notification_outbox(recipient_id,event_key,title,body,url) VALUES(?,?,?,?,?)',[accountId,key,title,body,'/'])};
+const insertOutbox=async(db,accountId,key,title,body)=>{
+ await db.execute("INSERT INTO notification_outbox(recipient_id,event_key,title,body,url) SELECT ?,?,?,?,? WHERE COALESCE((SELECT setting_value FROM app_settings WHERE setting_key=?),'1')<>'0'",
+  [accountId,key,title,body,'/','school_push_'+key]);
+};
 async function notifyAdvisors(db,studentId,key,title,body){
  const advisors=await rows(db,'SELECT DISTINCT a.teacher_id FROM classroom_advisors a JOIN students s ON s.classroom_id=a.classroom_id WHERE s.id=?',[studentId]);
  for(const x of advisors)await insertOutbox(db,x.teacher_id,key,title,body);
