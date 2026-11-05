@@ -144,6 +144,25 @@ function patchAffairsDetailClickUi(source){
  for(const [before,after] of pairs)text=text.replace(before,after);
  return text;
 }
+
+// Independent compatibility fix for the original school UI. Opening a score
+// detail also fetched an unmapped probation/cases API. That returned HTTP 501,
+// blocking the score history even when MariaDB score data was available.
+// Do not fabricate cases; skip that unsupported read request only.
+function stabilizeAffairsDetailHistory(source){
+ let text=String(source);
+ const unsupportedCases=/api\(\s*(['"])\/api\/affairs\/cases\?student_id=\1\s*\+\s*id\s*\)/g;
+ text=text.replace(unsupportedCases,'Promise.resolve(null)');
+ text=text.replace(
+  /\/api\/affairs\/behavior\/monitor\/history\?student_id=/g,
+  '/api/behavior?student_id=');
+ // Not implemented is different from "no history".
+ text=text.replaceAll('ยังไม่มีมาตรการภาคทัณฑ์หรือทัณฑ์บน',
+   'ประวัติมาตรการยังไม่แสดงในหน้าติดตามคะแนน');
+ if(!text.includes('RD_AFFAIRS_SCORE_DETAIL_V21'))
+  text+='\n/* RD_AFFAIRS_SCORE_DETAIL_V21 */\n';
+ return text;
+}
 function cleanLiveUi(name,source){
  let text=String(source);
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
@@ -174,6 +193,9 @@ function cleanLiveUi(name,source){
    ["feedback.textContent=response.items.length?'พบ ${response.items.length} รายการ (แสดงสูงสุด 20 รายการ)'",
     "feedback.textContent=response.items.length?`พบ ${response.items.length} รายการ (แสดงสูงสุด 20 รายการ)`"]
   ]);
+  // Force a new browser module URL after the score detail bugfix.
+  text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
+   "from './student-affairs.js?rd_score_detail=20261105_v21';");
   return text;
  }
  if(name==='student-affairs.js'){
@@ -182,7 +204,7 @@ function cleanLiveUi(name,source){
   // duplicate template fragments; it must never break the JS response.
   if(text.includes('กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง')&&
      text.includes("api('/api/affairs/behavior/monitor/summary')"))
-   return patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(text)));
+   return stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(text))));
   // The first live release enables real attendance monitoring and
   // advisor/grade-head maintenance. Do not pretend that Push/Cron/holidays
   // are active: remove their controls until that module has a real backend.
@@ -201,7 +223,7 @@ function cleanLiveUi(name,source){
   if(start<0||end<=start)console.warn('RD_AFFAIRS_ATTENDANCE_LAYOUT_VARIANT');
   const cleaned=start>=0&&end>start?text.slice(0,start)+text.slice(end):text;
   const base=replaceAll(cleaned,[["${criteria.markup(kind)}",""],["api('/api/affairs/behavior/rules'),","api('/api/affairs/behavior/conduct-policy'),"],["<form id=\"affairsRuleForm\" class=\"stack\">","<form id=\"affairsRuleForm\" class=\"stack\" ${isGood||isAdjustment?'hidden':''}>"],["<h3>${title}</h3>","<h3>${title}</h3>${isGood||isAdjustment?'<p class=\"muted\">จัดการเกณฑ์หมวดนี้ที่เมนูจัดการเกณฑ์คะแนน</p>':'<p class=\"muted\">กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง ปานกลางเตือน 1 ครั้ง ร้ายแรงและร้ายแรงมากหักตั้งแต่ครั้งแรก</p>'}"],["if(target)target.innerHTML=criteriaTableMarkup(items,{\n    mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n    pageSize:state.rulePageSize,page:state.rulePage});","if(target){target.innerHTML=criteriaTableMarkup(items,{\n     mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n     pageSize:state.rulePageSize,page:state.rulePage});\n     if(isGood||isAdjustment)target.querySelectorAll('[data-affairs-rule-edit],[data-affairs-rule-delete]').forEach(button=>button.remove());}"]]);
-  return patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(base)));
+  return stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(base))));
  }
  if(name==='affairs-attendance-table.js'){
   // Manual/automatic reminders are not wired in this release. Present
