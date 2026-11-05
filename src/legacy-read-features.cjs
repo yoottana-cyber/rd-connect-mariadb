@@ -73,6 +73,58 @@ function offset(v){
  if(!Number.isSafeInteger(n)||n<0||n>100000)throw C.err(400,'invalid_offset');
  return n;
 }
+// Minimal, schema-stable read fallback for installations with different
+// optional merit/adjustment metadata. No writes, no score recalculation.
+function scoreHistorySqlCode(error){
+ const code=String(error?.code||'');
+ return /^ER_[A-Z0-9_]{1,64}$/.test(code)?code:'sql_error';
+}
+function isScoreHistorySqlFailure(error){
+ return /^ER_[A-Z0-9_]+$/.test(String(error?.code||''))||
+   typeof error?.sqlState==='string';
+}
+async function basicScoreHistory(db,studentId,skip){
+ // The limit is a validated integer produced by offset(). We fetch both
+ // streams up to the requested window and merge chronologically in JS.
+ // These two core tables are already used by the live score summary.
+ const limit=skip+41;
+ const scoreRows=await D.rows(db,
+  `SELECT id,score_type,points,reason,created_at,actor_id,incident_id
+    FROM score_entries WHERE student_id=? AND is_void=0
+    ORDER BY created_at DESC,id DESC LIMIT ${limit}`,[studentId]);
+ let warningRows=[];
+ try{
+  warningRows=await D.rows(db,
+   `SELECT id,reason,created_at,recorded_by,warning_number,source,school_date
+     FROM behavior_incidents
+     WHERE student_id=? AND is_void=0 AND points_applied=0
+     ORDER BY created_at DESC,id DESC LIMIT ${limit}`,[studentId]);
+ }catch(e){
+  if(!isScoreHistorySqlFailure(e))throw e;
+  console.warn('RD_SCORE_HISTORY_WARNING_FALLBACK',scoreHistorySqlCode(e));
+ }
+ const events=[
+  ...scoreRows.map(r=>({
+   ...r,id:String(r.id),warning_number:0,source:null,
+   affairs_category:null,action_name:r.reason,
+   teacher_name:'',record_date:r.created_at,warning_only:0
+  })),
+  ...warningRows.map(r=>({
+   id:'warning-'+r.id,score_type:'conduct',points:0,reason:r.reason,
+   created_at:r.created_at,actor_id:r.recorded_by,warning_number:r.warning_number,
+   source:r.source,affairs_category:null,action_name:r.reason,
+   teacher_name:'',record_date:r.school_date,warning_only:1
+  }))
+ ];
+ events.sort((a,b)=>{
+  const ta=Number(new Date(a.created_at))||0,tb=Number(new Date(b.created_at))||0;
+  if(ta!==tb)return tb-ta;
+  const na=Number(String(a.id).replace(/^warning-/,''))||0;
+  const nb=Number(String(b.id).replace(/^warning-/,''))||0;
+  return nb-na;
+ });
+ return events.slice(skip,skip+41);
+}
 async function scoreHistory(db,u,studentId,start=0){
  staff(u);
  const sid=C.id(studentId),skip=offset(start);
@@ -80,10 +132,15 @@ async function scoreHistory(db,u,studentId,start=0){
  if(!student)throw C.err(404,'student_not_found');
  // Optional merit_awards is guarded by the complete 003 migration. For old
  // databases, never refer to a table that does not exist.
- const merit=await LegacyScore.extensionReady(db);
- // Adjustment metadata is available only when the existing optional 004
- // schema is installed. Older schools still get valid read-only history.
- const adjustment=merit&&await LegacyAdjust.ready(db);
+ let merit=false,adjustment=false;
+ try{
+  merit=await LegacyScore.extensionReady(db);
+  // Optional 004 may be absent or have a different older layout.
+  adjustment=merit&&await LegacyAdjust.ready(db);
+ }catch(e){
+  if(!isScoreHistorySqlFailure(e))throw e;
+  console.warn('RD_SCORE_HISTORY_METADATA_FALLBACK',scoreHistorySqlCode(e));
+ }
  const meritJoin=merit?
   'LEFT JOIN merit_awards m ON m.score_entry_id=x.id LEFT JOIN merit_rules mr ON mr.id=m.merit_rule_id':
   '';
@@ -118,10 +175,21 @@ async function scoreHistory(db,u,studentId,start=0){
   'LEFT JOIN accounts a ON a.id=b.recorded_by '+
   'WHERE b.student_id=? AND b.points_applied=0 AND b.is_void=0'+
   ') h ORDER BY h.created_at DESC,h.id DESC LIMIT 41 OFFSET ?';
- const [items,summary]=await Promise.all([
-  D.rows(db,historySql,[sid,sid,skip]),
-  D.rows(db,"SELECT score_type,SUM(points) AS points FROM score_entries WHERE student_id=? AND is_void=0 GROUP BY score_type",[sid])
- ]);
+ let items,summary;
+ try{
+  [items,summary]=await Promise.all([
+   D.rows(db,historySql,[sid,sid,skip]),
+   D.rows(db,"SELECT score_type,SUM(points) AS points FROM score_entries WHERE student_id=? AND is_void=0 GROUP BY score_type",[sid])
+  ]);
+ }catch(e){
+  if(!isScoreHistorySqlFailure(e))throw e;
+  // Keep core student score history accessible when complex optional joins
+  // or UNION metadata fail on a different installed MariaDB schema.
+  console.warn('RD_SCORE_HISTORY_DETAIL_FALLBACK',scoreHistorySqlCode(e));
+  items=await basicScoreHistory(db,sid,skip);
+  summary=await D.rows(db,
+   "SELECT score_type,SUM(points) AS points FROM score_entries WHERE student_id=? AND is_void=0 GROUP BY score_type",[sid]);
+ }
  const totals=Object.fromEntries(summary.map(r=>[r.score_type,Number(r.points)||0]));
  return {student_id:Number(sid),
   items:items.slice(0,40).map(x=>({
