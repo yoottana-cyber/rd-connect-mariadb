@@ -274,6 +274,47 @@ function patchAffairsCasesUi(source){
   "selectedStudent:null,studentMatches:[],cases:[],score:null,caseRequestId:null,");
  return text+'\n/* RD_AFFAIRS_CASES_V23 */\n';
 }
+// Explicit advisor notification button in the original cases screen.
+// It only queues a generic inbox event after staff confirm a real case.
+function patchAffairsCaseAdvisorNotice(source){
+ let text=String(source);
+ if(text.includes('RD_AFFAIRS_CASE_ADVISOR_NOTICE_V24'))return text;
+ const start=text.indexOf(' async function cases(){');
+ const end=start>=0?text.indexOf(' return {load};',start):-1;
+ if(start<0||end<=start)return text;
+ let body=text.slice(start,end);
+ const form='<form class="stack" data-affairs-review="${c.id}">';
+ const handler="  bind('[data-affairs-review]','submit',async(e,el)=>{";
+ if(!body.includes(form)||!body.includes(handler)){
+  console.warn('RD_AFFAIRS_CASE_NOTICE_LAYOUT_VARIANT');return text;
+ }
+ const noticeMarkup=[
+  '<div class="row"><button type="button" class="button secondary"',
+  ' data-affairs-case-notify="${c.id}" ${c.advisors_notified?\'disabled\':\'\'}>',
+  '${c.advisors_notified?\'✓ เข้าคิวแจ้งครูที่ปรึกษาแล้ว\':\'🔔 แจ้งครูที่ปรึกษา\'}</button></div>',
+  '<p class="muted">การแจ้งเตือนใช้ข้อความทั่วไป ไม่ระบุชื่อนักเรียนหรือรายละเอียดมาตรการ',
+  ' • เข้าคิวแล้วไม่ได้หมายความว่า Push ส่งถึงมือถือสำเร็จ</p>'
+ ].join('');
+ const eventHandler=[
+  "  bind('[data-affairs-case-notify]','click',async(_,el)=>{",
+  "   const id=Number(el.dataset.affairsCaseNotify);",
+  "   if(!Number.isSafeInteger(id)||id<1)return;",
+  "   if(!confirm('ยืนยันเข้าคิวแจ้งครูที่ปรึกษาของห้องปัจจุบัน?\\nข้อความจะไม่แสดงชื่อนักเรียนบนหน้าจอล็อก'))return;",
+  "   el.disabled=true;",
+  "   try{",
+  "    const result=await api('/api/affairs/cases/'+id+'/notify-advisors',{method:'POST',body:{}});",
+  "    toast(result.already_queued?'รายการนี้เคยเข้าคิวแจ้งครูที่ปรึกษาแล้ว':",
+  "      result.queued?'เข้าคิวแจ้งครูที่ปรึกษา '+result.queued+' บัญชีแล้ว (ยังไม่ยืนยัน Push ถึงมือถือ)':",
+  "      'ยังไม่มีครูที่ปรึกษาที่มีสิทธิ์และเปิดรับการแจ้งเตือน');",
+  "    await cases();",
+  "   }finally{if(el.isConnected)el.disabled=false}",
+  "  });"
+ ].join('\n');
+ body=body.replace(form,noticeMarkup+form);
+ body=body.replace(handler,eventHandler+'\n'+handler);
+ text=text.slice(0,start)+body+text.slice(end);
+ return text+'\n/* RD_AFFAIRS_CASE_ADVISOR_NOTICE_V24 */\n';
+}
 function cleanLiveUi(name,source){
  let text=String(source);
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
@@ -306,7 +347,7 @@ function cleanLiveUi(name,source){
   ]);
   // Force a new browser module URL after the score detail bugfix.
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
-   "from './student-affairs.js?rd_affairs_cases=20261105_v23';");
+   "from './student-affairs.js?rd_affairs_notice=20261105_v24';");
   return text;
  }
  if(name==='student-affairs.js'){
@@ -315,7 +356,7 @@ function cleanLiveUi(name,source){
   // duplicate template fragments; it must never break the JS response.
   if(text.includes('กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง')&&
      text.includes("api('/api/affairs/behavior/monitor/summary')"))
-   return patchAffairsCasesUi(ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(text))))));
+   return patchAffairsCaseAdvisorNotice(patchAffairsCasesUi(ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(text)))))));
   // The first live release enables real attendance monitoring and
   // advisor/grade-head maintenance. Do not pretend that Push/Cron/holidays
   // are active: remove their controls until that module has a real backend.
@@ -334,7 +375,7 @@ function cleanLiveUi(name,source){
   if(start<0||end<=start)console.warn('RD_AFFAIRS_ATTENDANCE_LAYOUT_VARIANT');
   const cleaned=start>=0&&end>start?text.slice(0,start)+text.slice(end):text;
   const base=replaceAll(cleaned,[["${criteria.markup(kind)}",""],["api('/api/affairs/behavior/rules'),","api('/api/affairs/behavior/conduct-policy'),"],["<form id=\"affairsRuleForm\" class=\"stack\">","<form id=\"affairsRuleForm\" class=\"stack\" ${isGood||isAdjustment?'hidden':''}>"],["<h3>${title}</h3>","<h3>${title}</h3>${isGood||isAdjustment?'<p class=\"muted\">จัดการเกณฑ์หมวดนี้ที่เมนูจัดการเกณฑ์คะแนน</p>':'<p class=\"muted\">กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง ปานกลางเตือน 1 ครั้ง ร้ายแรงและร้ายแรงมากหักตั้งแต่ครั้งแรก</p>'}"],["if(target)target.innerHTML=criteriaTableMarkup(items,{\n    mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n    pageSize:state.rulePageSize,page:state.rulePage});","if(target){target.innerHTML=criteriaTableMarkup(items,{\n     mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n     pageSize:state.rulePageSize,page:state.rulePage});\n     if(isGood||isAdjustment)target.querySelectorAll('[data-affairs-rule-edit],[data-affairs-rule-delete]').forEach(button=>button.remove());}"]]);
-  return patchAffairsCasesUi(ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(base))))));
+  return patchAffairsCaseAdvisorNotice(patchAffairsCasesUi(ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(base)))))));
  }
  if(name==='affairs-attendance-table.js'){
   // Manual/automatic reminders are not wired in this release. Present
