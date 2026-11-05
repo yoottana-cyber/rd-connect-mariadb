@@ -190,6 +190,11 @@ function ensureAffairsMonitorRoomDropdown(source){
   if(!body.includes(queryLabel))return text;
   body=body.replace(queryLabel,("     <div class=\"field smallbox\"><label for=\"affairsMonitorRoom\">เลือกห้องเรียน</label>\n      <select id=\"affairsMonitorRoom\"><option value=\"0\">ทุกห้องเรียน</option>\n       ${roomOptions.map(room=>`<option value=\"${esc(room.id)}\" ${String(room.id)===String(state.monitorRoomId||0)?'selected':''}>${esc(room.label)}</option>`).join('')}\n      </select></div>\n     ")+queryLabel);
  }
+ // Update the count label independently too: older school layouts may
+ // have skipped the earlier optional all-or-nothing metrics patch.
+ body=body.replace(
+  '<span>นักเรียนในระดับที่เลือก</span><strong>${byGrade.length}</strong>',
+  '<span>นักเรียนที่พบ</span><strong>${visible.length}</strong>');
  // A selected room must filter the register AND its summary, not only the UI.
  if(/const\s+visible\s*=\s*byGrade\.filter/.test(body))
   body=body.replace(/const\s+visible\s*=\s*byGrade\.filter/,'const visible=byRoom.filter');
