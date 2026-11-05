@@ -123,6 +123,12 @@
   late_already_recorded:'วันนี้นักเรียนลงชื่อมาสายแล้ว ไม่สามารถลงชื่อซ้ำได้',
   late_gate_not_open:'ยังไม่ถึงเวลาเปิดลงชื่อมาสาย (หลัง 08.00 น.)',
   late_queue_too_large:'รายการมาสายมากเกินไป กรุณากรองช่วงวันที่',
+  advisor_room_required:'บัญชีนี้ไม่ได้เป็นครูที่ปรึกษาของห้องเรียนที่เลือก',
+  advisor_alert_list_too_large:'รายการรอตรวจสอบมีจำนวนมากเกินไป กรุณาติดต่อผู้ดูแลระบบ',
+  advisor_truancy_list_too_large:'ประวัติหนีเรียนมีจำนวนมากเกินไป กรุณาติดต่อผู้ดูแลระบบ',
+  advisor_alert_no_longer_pending:'รายการนี้มีการเปลี่ยนแปลงหรือไม่มีรายการให้ตรวจสอบแล้ว กรุณาโหลดข้อมูลใหม่',
+  advisor_alert_already_reviewed:'รายการนี้ได้รับการตรวจสอบแล้ว กรุณาโหลดข้อมูลใหม่',
+  invalid_advisor_review:'กรุณาเลือกผลการตรวจสอบให้ถูกต้อง',
   timetable_not_found:'ไม่พบตารางสอนที่ต้องการแก้ไขหรือรายการถูกลบไปแล้ว'
  };
  const problem=(code,status=501)=>make(status,{ok:false,error:reasons[code]||code,error_code:code});
@@ -373,6 +379,27 @@
    return upstream(target,'POST',{
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify(body)
+   });
+  }
+  // Original adviser and ordinary-absence review pages now use live rows.
+  if(method==='GET'&&route==='alerts')
+   return upstream('legacy-preview/advisor/alerts'+url.search);
+  if(method==='GET'&&route==='truancy/advisor')
+   return upstream('legacy-preview/advisor/truancy');
+  const advisorReview=route.match(/^alerts\/([1-9]\d*)\/review$/);
+  if(method==='POST'&&advisorReview){
+   if(!csrf||!staffRole){
+    const check=await upstream('me');if(!check.ok)return check;
+    const value=await check.json(),user=asStaff(value.account);
+    if(!user)return problem('staff_role_required',403);
+    csrf=value.csrf||null;staffId=user.id;staffRole=user.role;
+   }
+   if(!csrf)return problem('csrf_required',403);
+   let body;try{body=JSON.parse(init.body||'{}')}catch{return problem('invalid_advisor_review',400)}
+   if(!body||Array.isArray(body)||Object.keys(body).length!==1||
+      !['confirmed','resolved'].includes(body.state))return problem('invalid_advisor_review',400);
+   return upstream('legacy-preview/advisor/alerts/'+advisorReview[1]+'/review','POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
    });
   }
   // Schoolwide student-affairs attendance and staff assignments.
