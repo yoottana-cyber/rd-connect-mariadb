@@ -79,8 +79,8 @@ function sourceShape(rooms,students,lessons){
  const lessonRows=lessons.map(t=>{
   if(!roomIds.has(idNumber(t.classroom_id)))throw C.err(409,'term_snapshot_invalid_source');
   return {id:idNumber(t.id),classroom_id:idNumber(t.classroom_id),
-   day_of_week:Number(t.day_of_week),period:Number(t.period_start),
-   end_period:Number(t.period_end),subject_code:String(t.subject_code),
+   day_of_week:Number(t.day_of_week),period:Number(t.period_start??t.period),
+   end_period:Number(t.period_end??t.end_period),subject_code:String(t.subject_code),
    subject:String(t.subject),teacher_name:String(t.teacher_name)};
  });
  return {rooms:roomRows,students:studentRows,lessons:lessonRows};
@@ -185,7 +185,9 @@ async function capture(pool,u,body){
    "SELECT display_name FROM accounts WHERE id=? AND role='admin' AND active=1",
    [C.id(u.id)]);
   if(!actor)throw C.err(403,'admin_required');
-  const source=await liveSource(db),s=serialized(source),capturedOn=C.bkkNow().day;
+  const source=await liveSource(db);
+  if(!source.rooms.length||!source.students.length)throw C.err(409,'term_snapshot_empty_source');
+  const s=serialized(source),capturedOn=C.bkkNow().day;
   let result;
   try{
    [result]=await db.execute([
