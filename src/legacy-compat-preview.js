@@ -274,6 +274,10 @@
    return r;
   }
 
+  // Notification inbox is scoped by the MariaDB session, never by a
+  // client-supplied recipient ID; teachers only see their own messages.
+  if(method==='GET'&&route==='notifications')
+   return upstream('notifications');
   // Schoolwide student-affairs case records, protected by the existing
   // HttpOnly session and same-origin CSRF. No links to student portal yet.
   if(method==='GET'&&route==='affairs/students')
