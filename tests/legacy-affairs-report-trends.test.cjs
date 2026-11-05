@@ -141,7 +141,7 @@ test('rendered report and print show non-void incident categories, and escape ru
   '\nreturn {trendSection,printAffairsReport};')(window,()=>{});
  html=lib.trendSection(trends);
  assert.match(html,/แนวโน้มรายเดือน/);
- assert.match(html,/ตักเตือน \(0 คะแนน\)/);
+ assert.match(html,/เหตุการณ์ 0 คะแนน/);
  assert.match(html,/&lt;ชื่อเกณฑ์&gt;/);
  assert.doesNotMatch(html,/<ชื่อเกณฑ์>/);
  assert.match(html,/<progress value="5" max="5"/);
