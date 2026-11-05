@@ -117,7 +117,27 @@
   session_not_remembered:'การเข้าสู่ระบบครั้งนี้ไม่ได้เลือกจดจำอุปกรณ์ กรุณาเข้าสู่ระบบใหม่เมื่อเซสชันหมดอายุ',
   room_inventory_too_large:'รายการห้องเรียนมากเกินกำหนด กรุณาติดต่อผู้ดูแลระบบ',
   invalid_timetable_record:'ตารางสอนบางรายการมีข้อมูลคาบหรือวันไม่ถูกต้อง กรุณาตรวจสอบข้อมูลต้นทาง',
-  portal_messages_not_available:'ระบบข้อความของนักเรียนกำลังอยู่ระหว่างเชื่อมต่อกับ MariaDB',
+  invalid_portal_request:'ข้อมูลคำขอจัดการบัญชีไม่ถูกต้อง',
+  invalid_portal_username:'Username ใช้ได้เฉพาะอักษรอังกฤษตัวเล็ก ตัวเลข จุด ขีดกลาง และขีดล่าง',
+  invalid_portal_password:'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร และไม่ใช้เลขบัตรประชาชน',
+  portal_username_exists:'Username นี้มีผู้ใช้แล้ว',
+  portal_student_account_exists:'นักเรียนคนนี้มีบัญชีอยู่แล้ว',
+  portal_student_username_conflict:'บัญชีนักเรียนเดิมมี Username ต่างจากไฟล์ ให้แก้ไขข้อมูลก่อนนำเข้า',
+  portal_student_not_found:'ไม่พบนักเรียนที่เปิดใช้งานในทะเบียน',
+  portal_account_not_found:'ไม่พบบัญชีนักเรียนหรือผู้ปกครอง',
+  guardian_identity_confirmation_required:'ต้องยืนยันการตรวจสอบตัวตนและความสัมพันธ์ผู้ปกครองก่อน',
+  portal_link_target_not_found:'ไม่พบผู้ปกครองหรือนักเรียนที่เปิดใช้งาน',
+  portal_link_not_found:'ไม่พบความสัมพันธ์ที่ต้องการเพิกถอน',
+  portal_username_confirmation_mismatch:'Username ยืนยันการนำบัญชีออกไม่ตรงกัน',
+  student_new_password_required:'บัญชีนักเรียนใหม่ในไฟล์นำเข้าต้องกำหนดรหัสผ่าน 8 ตัวอักษรขึ้นไป',
+  guardian_new_password_required:'บัญชีผู้ปกครองใหม่ในไฟล์นำเข้าต้องกำหนดรหัสผ่าน 8 ตัวอักษรขึ้นไป',
+  invalid_portal_import:'ข้อมูลไฟล์นำเข้าบัญชีไม่ถูกต้อง',
+  invalid_portal_role:'ประเภทบัญชีไม่ถูกต้อง',
+  invalid_portal_page:'หมายเลขหน้าไม่ถูกต้อง',
+  invalid_portal_limit:'จำนวนแถวต่อหน้าไม่ถูกต้อง',
+  invalid_portal_search:'คำค้นหายาวเกินกำหนด',
+  invalid_portal_status:'สถานะบัญชีไม่ถูกต้อง',
+    portal_messages_not_available:'ระบบข้อความของนักเรียนกำลังอยู่ระหว่างเชื่อมต่อกับ MariaDB',
   invalid_late_qr:'กรุณาสแกน QR ลงชื่อมาสายถาวรของโรงเรียนอีกครั้ง',
   late_reason_not_persisted:'ระบบยังไม่รองรับการเก็บสาเหตุที่มาสายใน MariaDB กรุณาลบข้อความสาเหตุแล้วกดยืนยัน',
   late_already_recorded:'วันนี้นักเรียนลงชื่อมาสายแล้ว ไม่สามารถลงชื่อซ้ำได้',
@@ -587,6 +607,29 @@
    if(method==='POST'&&!csrf)return problem('csrf_required',403);
    return upstream('legacy-import/'+route.split('/').at(-1),method,
     method==='POST'?{headers:{'Content-Type':'application/json'},body:init.body||'{}'}:{});
+  }
+  // Original admin student, guardian and link screens. Validate the user's
+  // cookie/CSRF role on every write; never forward the old bearer marker.
+  if(method==='GET'&&['admin/portal/summary','admin/portal/accounts',
+   'admin/portal/links','admin/portal/room-status'].includes(route))
+   return upstream('legacy-preview/'+route+url.search);
+  const portalAccountAction=route.match(/^admin\/portal\/accounts\/([1-9]\d*)\/(reset|status|delete)$/);
+  const portalLinkRevoke=route.match(/^admin\/portal\/links\/([1-9]\d*)\/([1-9]\d*)\/revoke$/);
+  if(method==='POST'&&(['admin/portal/accounts','admin/portal/links',
+     'admin/portal/import'].includes(route)||portalAccountAction||portalLinkRevoke)){
+   if(!csrf||!staffRole){
+    const check=await upstream('me');if(!check.ok)return check;
+    const info=await check.json(),current=asStaff(info.account);
+    if(!current)return problem('admin_required',403);
+    csrf=info.csrf||null;staffId=current.id;staffRole=current.role;
+   }
+   if(staffRole!=='admin')return problem('admin_required',403);
+   if(!csrf)return problem('csrf_required',403);
+   let body;try{body=JSON.parse(init.body||'{}');
+    if(!body||typeof body!=='object'||Array.isArray(body))throw Error('invalid')}
+   catch{return problem('invalid_portal_request',400)}
+   return upstream('legacy-preview/'+route,'POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   }
   if(method==='GET'&&route==='admin/student-statistics')
    return upstream('legacy-preview/admin/student-statistics');
