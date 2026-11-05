@@ -20,6 +20,7 @@ const LegacyAffairsReport=require('./legacy-affairs-report-live.cjs');
 const LegacyMenus=require('./legacy-menu-repairs-live.cjs');
 const LegacyLate=require('./legacy-late-qr-live.cjs');
 const LegacyAdvisorAlerts=require('./legacy-advisor-alerts-live.cjs');
+const LegacyPortalAdmin=require('./legacy-portal-admin-live.cjs');
 const LegacyConduct=require('./legacy-conduct-policy-live.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
@@ -250,6 +251,14 @@ async function api(req,uri,p,res,cfg){
   }
   if(uri.pathname==='/api/legacy-preview/student-search')
    return LegacyRead.searchStudents(db,u,uri.searchParams.get('query'));
+  if(uri.pathname==='/api/legacy-preview/admin/portal/summary')
+   return LegacyPortalAdmin.summary(db,u);
+  if(uri.pathname==='/api/legacy-preview/admin/portal/accounts')
+   return LegacyPortalAdmin.accounts(db,u,Object.fromEntries(uri.searchParams));
+  if(uri.pathname==='/api/legacy-preview/admin/portal/links')
+   return LegacyPortalAdmin.links(db,u,Object.fromEntries(uri.searchParams));
+  if(uri.pathname==='/api/legacy-preview/admin/portal/room-status')
+   return LegacyPortalAdmin.roomStatus(db,u,uri.searchParams.get('classroom_id'));
   if(uri.pathname==='/api/legacy-preview/admin/student-statistics')
    return LegacyMenus.studentStatistics(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/timetable/audit')
@@ -349,6 +358,33 @@ async function api(req,uri,p,res,cfg){
   const b=await reqBody(req);
   if(uri.pathname.endsWith('/heads'))return LegacyAffairs.setHead(p,u,b);
   return LegacyAffairs.setAdvisor(p,u,b);
+ }
+ // Existing student/guardian account management (cookie+CSRF enforced above).
+ // Never delete attendance or behavior history as a side-effect of account work.
+ const portalAction=uri.pathname.match(/^\/api\/legacy-preview\/admin\/portal\/accounts\/([1-9]\d*)\/(reset|status|delete)$/);
+ const portalRevoke=uri.pathname.match(/^\/api\/legacy-preview\/admin\/portal\/links\/([1-9]\d*)\/([1-9]\d*)\/revoke$/);
+ if(req.method==='POST'&&(
+    uri.pathname==='/api/legacy-preview/admin/portal/accounts'||
+    uri.pathname==='/api/legacy-preview/admin/portal/links'||
+    uri.pathname==='/api/legacy-preview/admin/portal/import'||portalAction||portalRevoke)){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
+  S.admin(u);const data=await reqBody(req);
+  if(portalAction){
+   if(portalAction[2]==='reset'){
+    if(Object.keys(data).length)throw C.err(400,'invalid_portal_request');
+    return LegacyPortalAdmin.reset(p,u,portalAction[1]);
+   }
+   if(portalAction[2]==='status')return LegacyPortalAdmin.status(p,u,portalAction[1],data);
+   return LegacyPortalAdmin.archive(p,u,portalAction[1],data);
+  }
+  if(portalRevoke){
+   if(Object.keys(data).length)throw C.err(400,'invalid_portal_request');
+   return LegacyPortalAdmin.revoke(p,u,portalRevoke[1],portalRevoke[2]);
+  }
+  if(uri.pathname==='/api/legacy-preview/admin/portal/accounts')return LegacyPortalAdmin.create(p,u,data);
+  if(uri.pathname==='/api/legacy-preview/admin/portal/links')return LegacyPortalAdmin.attach(p,u,data);
+  return LegacyPortalAdmin.importRow(p,u,data);
  }
  // Original administrator forms: explicit opt-in. All writes retain historical
  // records and use existing MariaDB transactions/ownership checks.
