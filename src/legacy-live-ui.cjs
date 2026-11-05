@@ -31,8 +31,23 @@ function patchPushClientUi(source){
   "  if(!mine.subscribed){if(!silent)toast('อุปกรณ์นี้ไม่ได้สมัครรับ Push ด้วยบัญชีปัจจุบัน');return false}\n";
  const read="   enabled:remote.enabled===true,publicKey:remote.publicKey||''};";
  const status="   enabled:remote.enabled===true,deliveryReady:remote.delivery_ready===true,publicKey:remote.publicKey||''};";
- if(![lookup,disable,read].every(x=>text.includes(x)))return text;
- text=text.replace(lookup,own).replace(disable,safe+disable).replace(read,status);
+ const swWait=' async function sw(){return navigator.serviceWorker.ready;}';
+ const swReady=' async function sw(){return navigator.serviceWorker.getRegistration?.()||null;}';
+ const enableReg='  const registration=await sw();\n  let subscription=await registration.pushManager.getSubscription();';
+ const enableReady="  const registration=await sw();\n  if(!registration?.pushManager){toast('ยังไม่ได้ลงทะเบียนบริการ Push บนอุปกรณ์นี้',true);return false}\n  let subscription=await registration.pushManager.getSubscription();";
+ const disableSub='  const subscription=await (await sw()).pushManager.getSubscription();';
+ const disableReady='  const registration=await sw();\n  if(!registration?.pushManager)return false;\n  const subscription=await registration.pushManager.getSubscription();';
+ const testReg='  const registration=await sw();\n  const sub=await registration.pushManager.getSubscription();';
+ const testReady="  const registration=await sw();\n  if(!registration?.pushManager)return {accepted:false,code:'device_not_registered'};\n  const sub=await registration.pushManager.getSubscription();";
+ const configCall="remote=await api('/api/push/config')";
+ const boundedConfig="remote=await api('/api/push/config',{timeoutMs:4500})";
+ if(![lookup,disable,read,swWait,enableReg,disableSub,testReg,configCall].every(x=>text.includes(x)))return text;
+ text=text.replace(lookup,own).replace(disable,safe+disable).replace(read,status)
+  .replace(swWait,swReady).replace(enableReg,enableReady)
+  .replace(disableSub,disableReady).replace(testReg,testReady)
+  .replace(configCall,boundedConfig);
+ // ServiceWorker.ready may never settle when the preview intentionally skips
+ // registration. getRegistration() resolves with null and never blocks a menu.
  return text+'\n/* RD_PUSH_DEVICE_OWNERSHIP_V38 */\n';
 }
 function patchPushPortalUi(source){
@@ -61,6 +76,17 @@ function patchPushStaffSettings(source){
   .replace("     network_or_crypto_error:'เครือข่ายขัดข้องหรือเข้ารหัส Push ไม่สำเร็จ',",
    "     network_or_crypto_error:'เครือข่ายขัดข้องหรือเข้ารหัส Push ไม่สำเร็จ',\n     dispatcher_not_active:'บริการจัดส่ง Push ของ MariaDB ยังไม่เปิดใช้งาน',")
   .replace('ผลแจ้งเตือนหนีเรียนล่าสุด: ', 'สถานะคิวแจ้งเตือนล่าสุด: ');
+ const signature="export function createNotificationSettings({api,pwaTools,mount,toast,safeRun,showTab,getAlerts}){";
+ const entry=" async function load(){\n  const st=await pwaTools.check();";
+ const pending="  const pending=Math.max(0,Number(snapshot?.alerts||0));";
+ if([signature,entry,pending,...["api('/api/dashboard?date='+encodeURIComponent(day))","api('/api/truancy/advisor')","api('/api/push/diagnostics')"]].every(x=>text.includes(x))){
+  text=text.replace(signature,"export function createNotificationSettings({api,pwaTools,mount,toast,safeRun,showTab,getAlerts,getTab=()=> 'notifications'}){")
+   .replace(entry," async function load(){\n  if(getTab()!=='notifications')return;\n  mount('<section class=\"card stack rd-notification-loading\" role=\"status\"><h2>🔔 ศูนย์แจ้งเตือน</h2><p>กำลังตรวจสอบสถานะการแจ้งเตือน...</p></section>');\n  const st=await pwaTools.check();\n  if(getTab()!=='notifications')return;")
+   .replace(pending,"  if(getTab()!=='notifications')return;\n  const pending=Math.max(0,Number(snapshot?.alerts||0));");
+  text=text.replace("api('/api/dashboard?date='+encodeURIComponent(day))","api('/api/dashboard?date='+encodeURIComponent(day),{timeoutMs:4500})");
+  text=text.replace("api('/api/truancy/advisor')","api('/api/truancy/advisor',{timeoutMs:4500})");
+  text=text.replace("api('/api/push/diagnostics')","api('/api/push/diagnostics',{timeoutMs:4500})");
+ }
  return text+'\n/* RD_PUSH_STAFF_STATUS_V38 */\n';
 }
 function replaceAll(source,pairs){
@@ -435,6 +461,11 @@ function cleanLiveUi(name,source){
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
  if(name==='score-policy-lab.js')return replaceAll(text,policyMessages);
  if(name==='app.js'){
+  // The notification panel receives a current-tab guard: a slow diagnostics
+  // reply may not mount over another screen selected by the user.
+  text=text.replace(
+   "getAlerts:()=>state.stats?.alerts||0});",
+   "getAlerts:()=>state.stats?.alerts||0,getTab:()=>state.tab});");
   // Remove the 5-room pilot preflight panel; never fake an import action.
   // The live school's real all-room importer remains separately accessible.
   const scraps=[
