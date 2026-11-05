@@ -19,9 +19,9 @@ function rig(opts={}){
  }};
  D.one=async(_db,sql,args=[])=>{
   calls.push({kind:'one',sql,args});
+  if(sql.includes('COUNT(*) AS n FROM push_subscriptions'))return {n:opts.devices??2};
   if(sql.includes('FROM push_subscriptions WHERE account_id'))return opts.owner===false?null:{id:99};
   if(sql.includes('FROM push_subscriptions WHERE endpoint_hash'))return opts.prior||null;
-  if(sql.includes('COUNT(*) AS n FROM push_subscriptions'))return {n:opts.devices??2};
   if(sql.includes('FROM notification_outbox'))return opts.last||null;
   throw Error('unknown one query '+sql);
  };
@@ -198,15 +198,15 @@ test('portal cross-role Push subscription action is denied without upstream regi
 });
 test('served original staff and portal Push menus distinguish enrolled devices from active dispatcher',()=>{
  const Live=require('../src/legacy-live-ui.cjs');
- for(const [path,patterns] of [
+ for(const [filename,patterns] of [
   ['pwa-client.js',[/RD_PUSH_DEVICE_OWNERSHIP_V38/,/\/api\/push\/status/,/deliveryReady:remote\.delivery_ready===true/]],
   ['guardian-push.js',[/RD_PUSH_PORTAL_DISPATCH_STATUS_V38/,/รอเปิดบริการจัดส่ง/,/!config\.delivery_ready/]],
   ['notification-settings.js',[/RD_PUSH_STAFF_STATUS_V38/,/บริการจัดส่ง Push ยังไม่เปิด/,/!diagnostics\?\.dispatcher\?\.ready/]]
  ]){
-  const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/'+path),'utf8');
-  const served=Live.cleanLiveUi(path,original);
+  const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/'+filename),'utf8');
+  const served=Live.cleanLiveUi(filename,original);
   for(const pattern of patterns)assert.match(served,pattern);
-  assert.equal(Live.cleanLiveUi(path,served),served);
+  assert.equal(Live.cleanLiveUi(filename,served),served);
   assert.doesNotThrow(()=>new Function(served.replace(/^export /gm,'')));
  }
 });
