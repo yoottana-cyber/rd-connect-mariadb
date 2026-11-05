@@ -30,8 +30,16 @@ async function verify(p){
   throw Error('adjustment_partial_install');
  const adjustmentInstalled=foundAdjust.length===adjustmentNames.length;
  if(adjustmentInstalled&&!scoreInstalled)throw Error('adjustment_requires_score_schema');
- const expected=TABLES.length+(optional?1:0)+(scoreInstalled?3:0)+(adjustmentInstalled?2:0);
- const expectedFk=FK+(optional?2:0)+(scoreInstalled?3:0)+(adjustmentInstalled?2:0);
+ const affairsNames=['affairs_cases','affairs_case_reviews'];
+ const affairsFound=affairsNames.filter(n=>actual.tables.includes(n));
+ if(affairsFound.length!==0&&affairsFound.length!==affairsNames.length)
+  throw Error('affairs_cases_partial_install');
+ const affairsInstalled=affairsFound.length===affairsNames.length;
+ const termInstalled=actual.tables.includes('term_snapshots');
+ const expected=TABLES.length+(optional?1:0)+(scoreInstalled?3:0)+(adjustmentInstalled?2:0)+
+  (affairsInstalled?2:0)+(termInstalled?1:0);
+ const expectedFk=FK+(optional?2:0)+(scoreInstalled?3:0)+(adjustmentInstalled?2:0)+
+  (affairsInstalled?4:0)+(termInstalled?1:0);
  if(actual.tables.length!==expected||TABLES.some(x=>!actual.tables.includes(x))||actual.fks!==expectedFk)
   throw Error('schema_inventory_mismatch');
  const state=await one(p,"SELECT setting_value FROM app_settings WHERE setting_key='schema_sha256'");
@@ -67,9 +75,20 @@ async function verify(p){
   if(['score_entry_id','adjustment_rule_id','school_date'].some(x=>!awardCols.some(c=>c.COLUMN_NAME===x)))
    throw Error('adjustment_awards_schema_mismatch');
  }
+ if(termInstalled){
+  const cols=await rows(p,"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?",['term_snapshots']);
+  const names=new Set(cols.map(x=>x.COLUMN_NAME));
+  for(const field of ['id','academic_year','semester','source_date','captured_by',
+   'captured_name','captured_at','rooms_json','students_json','lessons_json','content_sha256'])
+   if(!names.has(field))throw Error('term_snapshot_schema_mismatch');
+  const unique=await rows(p,"SELECT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND INDEX_NAME='uq_term_snapshot_year_semester' ORDER BY SEQ_IN_INDEX",['term_snapshots']);
+  if(unique.map(x=>x.COLUMN_NAME).join(',')!=='academic_year,semester')
+   throw Error('term_snapshot_unique_key_missing');
+ }
  return {tables:actual.tables.length,fks:actual.fks,checksum_valid:true,
   teaching_notes_installed:optional,score_bulk_installed:scoreInstalled,
-  adjustment_installed:adjustmentInstalled};
+  adjustment_installed:adjustmentInstalled,affairs_cases_installed:affairsInstalled,
+  term_snapshots_installed:termInstalled};
 }
 async function run(mode,env=process.env){guard(env,mode);const p=pool(env);const db=await p.getConnection();let gotLock=false;try{
  const a=await one(db,"SELECT GET_LOCK(CONCAT('rd_rebuild_schema_',DATABASE()),5) AS acquired");if(Number(a?.acquired)!==1)throw Error('schema_install_lock_busy');gotLock=true;
