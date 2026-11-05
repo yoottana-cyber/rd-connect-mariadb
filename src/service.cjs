@@ -146,7 +146,10 @@ async function scoreAdd(pool,u,data){staff(u);
  })
 }
 async function voidIncident(pool,u,incidentId){staff(u);return tx(pool,async db=>{const item=await one(db,'SELECT * FROM behavior_incidents WHERE id=? FOR UPDATE',[C.id(incidentId)]);if(!item||item.is_void)throw C.err(404,'not_found');if(u.role!=='admin'&&u.role!=='affairs'&&String(item.recorded_by)!==String(u.id))throw C.err(403,'forbidden');if(item.source==='truancy'&&u.role!=='admin')throw C.err(403,'system_record');await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=?',[item.id]);await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=?',[item.id]);await log(db,u.id,'incident_voided','behavior_incidents',item.id);return {ok:true}})}
-async function lateSelf(pool,u){deny(['student'],u);const now=C.bkkNow();if(now.mins<480)throw C.err(400,'late_gate_not_open');return tx(pool,async db=>{
+async function lateSelf(pool,u){deny(['student'],u);const now=C.bkkNow();return tx(pool,async db=>{
+ const cutoff=await require('./legacy-school-settings-live.cjs').lateCutoff(db);
+ const [hour,minute]=cutoff.split(':').map(Number);
+ if(now.mins<hour*60+minute)throw C.err(400,'late_gate_not_open');
  const link=await one(db,'SELECT student_id FROM student_account_links WHERE account_id=?',[u.id]);if(!link)throw C.err(403,'student_account_missing');const sid=link.student_id;
  const existing=await one(db,'SELECT id FROM late_records WHERE student_id=? AND school_date=? FOR UPDATE',[sid,now.day]);if(existing)throw C.err(409,'late_already_recorded');
  await db.execute("INSERT INTO late_records(student_id,school_date,arrived_at,state) VALUES(?,?,UTC_TIMESTAMP(),'approved')",[sid,now.day]);
