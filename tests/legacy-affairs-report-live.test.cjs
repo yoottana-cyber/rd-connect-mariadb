@@ -156,7 +156,7 @@ test('original Student Affairs reports tab and native UI preserve prior menu and
  const current=Live.cleanLiveUi('app.js',app);
  assert.match(adapted,/RD_AFFAIRS_REPORT_V25/);
  assert.match(adapted,/\['reports','🧾','รายงานฝ่ายกิจการ'\]/);
- assert.match(adapted,/if\(tab==='reports'\)return reportPanel\.load\(\)/);
+ assert.match(adapted,/if\(tab==='reports'\)return createAffairsReportPanel\(\{api,frame,bind,rooms,toast\}\)\.load\(\)/);
  assert.match(adapted,/from '\.\/affairs-report\.js'/);
  assert.match(adapted,/await showMonitorDetail\(\)/);
  assert.match(adapted,/id="affairsMonitorRoom"/);
