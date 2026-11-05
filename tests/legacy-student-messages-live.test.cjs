@@ -257,3 +257,46 @@ test('008 migration is additive, private and idempotent per sender request',()=>
  const statements=sql.split('\n').filter(line=>!line.trim().startsWith('--')).join('\n');
  assert.doesNotMatch(statements,/\b(?:DROP|TRUNCATE|DELETE FROM|ALTER TABLE|UPDATE)\b/i);
 });
+
+test('partial deployment does not hide a broken inbox or block attendance records',()=>{
+ const preview=require('../src/legacy-preview.cjs').patchPortalUi;
+ const src=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
+ const p=preview(src);
+ assert.equal(p.complete,true);
+ assert.match(p.text,/load_error:String\(error/);
+ assert.match(p.text,/โหลดกล่องข้อความไม่สำเร็จ/);
+ assert.doesNotMatch(p.text,/not_supported:true/);
+});
+test('schema verifier accepts exactly the 008 private-message extension with expected columns, unique key and FKs',async()=>{
+ const Schema=require('../scripts/schema.cjs');
+ function db({missingCol=false,wrongIndex=false,wrongFk=false}={}){
+  return {async execute(sql,args=[]){
+   if(sql.includes('FROM information_schema.TABLES'))
+    return [[...Schema.TABLES,'student_messages'].map(TABLE_NAME=>({TABLE_NAME}))];
+   if(sql.includes('FROM information_schema.TABLE_CONSTRAINTS'))
+    return [[{n:Schema.FK+3+(wrongFk?1:0)}]];
+   if(sql.includes("FROM app_settings WHERE setting_key='schema_sha256'"))
+    return [[{setting_value:Schema.SHA}]];
+   if(sql.includes('FROM information_schema.COLUMNS')){
+    assert.deepEqual(args,['student_messages']);
+    const cols=['id','student_id','recipient_account_id','sender_id','request_id',
+     'subject','body','read_at','created_at'];
+    return [(missingCol?cols.slice(1):cols).map(COLUMN_NAME=>({COLUMN_NAME}))];
+   }
+   if(sql.includes('FROM information_schema.STATISTICS')){
+    assert.deepEqual(args,['student_messages']);
+    return [(wrongIndex?['request_id','sender_id']:['sender_id','request_id'])
+     .map(COLUMN_NAME=>({COLUMN_NAME}))];
+   }
+   throw Error('unexpected SQL '+sql);
+  }};
+ }
+ const r=await Schema.verify(db());
+ assert.equal(r.student_messages_installed,true);
+ assert.equal(r.tables,Schema.TABLES.length+1);
+ assert.equal(r.fks,Schema.FK+3);
+ assert.equal(r.checksum_valid,true);
+ await assert.rejects(()=>Schema.verify(db({missingCol:true})),/student_messages_schema_mismatch/);
+ await assert.rejects(()=>Schema.verify(db({wrongIndex:true})),/student_messages_unique_key_missing/);
+ await assert.rejects(()=>Schema.verify(db({wrongFk:true})),/schema_inventory_mismatch/);
+});
