@@ -3,6 +3,21 @@
 // the original 108-file UI bundle on disk and never changes auth/SQL APIs.
 // Preserve honest errors for unsupported actions and feature-specific rules.
 
+function patchAffairsRecipientStatusUi(source){
+ let text=String(source);
+ if(text.includes('RD_AFFAIRS_RECIPIENT_STATUS_V37'))return text;
+ const pairs=[
+  ["messageStudent:null,messageSent:[]","messageStudent:null,messageSent:[],messageRecipientError:''"],
+  ["   ${student?`<div class=\"summary\"><strong>ผู้รับ:","   ${state.messageRecipientError?`<p class=\"warn\" role=\"alert\">${esc(state.messageRecipientError)}</p>`:''}\n   ${student?`<div class=\"summary\"><strong>ผู้รับ:"],
+  ["  bind('[data-affairs-msg-select]','click',(_,el)=>{\n   state.messageStudent=state.messageMatches.find(x=>x.id===Number(el.dataset.affairsMsgSelect))||null;\n   return messages();\n  });","  bind('[data-affairs-msg-select]','click',async(_,el)=>{\n   const selected=state.messageMatches.find(x=>x.id===Number(el.dataset.affairsMsgSelect))||null;\n   if(!selected)return;\n   state.messageRecipientError='';\n   const result=await api('/api/affairs/messages/recipient-status?student_id='+encodeURIComponent(selected.id));\n   if(!result.available){\n    const hints={\n     student_account_not_linked:'นักเรียนยังไม่ได้เชื่อมบัญชีผู้เรียน กรุณาสร้างหรือเชื่อมบัญชีที่เมนูบัญชีนักเรียน',\n     student_account_inactive:'บัญชีผู้เรียนปิดใช้งาน กรุณาเปิดบัญชีที่เมนูบัญชีนักเรียน',\n     student_account_wrong_role:'บัญชีที่เชื่อมอยู่มีประเภทไม่ถูกต้อง โปรดให้ผู้ดูแลตรวจสอบ',\n     student_inactive:'รายชื่อนักเรียนนี้ปิดใช้งานในทะเบียน โปรดตรวจสอบก่อนส่ง'\n    };\n    state.messageRecipientError=hints[result.reason]||'ไม่พบบัญชีนักเรียนที่พร้อมรับข้อความ';\n    state.messageStudent=null;\n    return messages();\n   }\n   state.messageStudent=selected;\n   return messages();\n  });"],
+  ["   state.messageStudent=null;await messages();","   state.messageStudent=null;state.messageRecipientError='';await messages();"],
+ ];
+ if(pairs.some(([needle])=>!text.includes(needle))){
+  console.warn('RD_AFFAIRS_RECIPIENT_STATUS_LAYOUT_VARIANT');return text;
+ }
+ for(const [needle,replacement] of pairs)text=text.replace(needle,replacement);
+ return text+'\n/* RD_AFFAIRS_RECIPIENT_STATUS_V37 */\n';
+}
 function replaceAll(source,pairs){
  let output=source;
  for(const [before,after] of pairs)output=output.split(before).join(after);
@@ -388,6 +403,7 @@ function cleanLiveUi(name,source){
  }
  if(name==='notification-settings.js')return patchAdvisorInboxUi(text);
  if(name==='student-affairs.js'){
+  text=patchAffairsRecipientStatusUi(text);
   // Idempotent per-submit UUID prevents accidental duplicate private messages.
   // Never claim Push delivery: dispatcher may still be inactive in this LAB.
   text=replaceAll(text,[
