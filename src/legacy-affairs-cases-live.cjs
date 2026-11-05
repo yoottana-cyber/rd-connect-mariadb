@@ -74,7 +74,10 @@ async function list(db,u,studentId){
   c.details,c.conditions,c.state,c.resolution,
   DATE_FORMAT(c.guardian_informed_date,'%Y-%m-%d') AS guardian_informed_date,
   DATE_FORMAT(c.guardian_ack_date,'%Y-%m-%d') AS guardian_ack_date,
-  c.created_at,c.updated_at,a.display_name AS recorder_name
+  c.created_at,c.updated_at,a.display_name AS recorder_name,
+  EXISTS(SELECT 1 FROM audit_logs l WHERE
+   l.action='affairs_case_advisors_notified' AND l.entity_type='affairs_cases'
+   AND l.entity_id=CAST(c.id AS CHAR)) AS advisors_notified
   FROM affairs_cases c JOIN accounts a ON a.id=c.recorded_by
   WHERE c.student_id=? ORDER BY c.school_date DESC,c.id DESC LIMIT 100`,[sid]);
  if(!items.length)return {items:[]};
@@ -148,4 +151,52 @@ async function review(pool,u,id,body){
   return {ok:true,id:Number(caseId),state:v.state,updated:true};
  });
 }
-module.exports={ready,list,create,review,createInput,reviewInput};
+// An explicit, one-time staff action queues a generic message only for
+// the student's CURRENT homeroom advisers. No names, case type, score or
+// disciplinary details ever enter the lockscreen-visible push payload.
+// The school's existing dispatcher may still be disabled: queued != sent.
+async function notifyAdvisors(pool,u,caseId,mount='/'){
+ authorize(u);
+ const id=C.id(caseId);
+ if(mount!=='/'&&(!/^\/[a-z0-9/-]+$/.test(mount)||mount.includes('..')||
+  mount.endsWith('/')||mount.includes('//')))throw C.err(400,'invalid_app_mount');
+ const url=mount==='/'?'/':mount+'/';
+ return D.tx(pool,async db=>{
+  await ready(db);
+  // This row lock serializes concurrent clicks, including from different
+  // authorized staff, before the audit-ledger idempotency check.
+  const entry=await D.one(db,`SELECT c.id,c.student_id,c.state,s.classroom_id,
+   s.active AS student_active FROM affairs_cases c
+   JOIN students s ON s.id=c.student_id
+   WHERE c.id=? FOR UPDATE`,[id]);
+  if(!entry)throw C.err(404,'affairs_case_not_found');
+  if(entry.state==='cancelled'||!Number(entry.student_active))
+   throw C.err(409,'case_not_notifiable');
+  const previous=await D.one(db,`SELECT id FROM audit_logs
+   WHERE action='affairs_case_advisors_notified'
+    AND entity_type='affairs_cases' AND entity_id=?
+   ORDER BY id DESC LIMIT 1`,[id]);
+  if(previous)return {ok:true,already_queued:true,queued:0};
+  // Respect opted-out accounts and inactive advisers; no teacher outside
+  // the student's current classroom can become a recipient.
+  const recipients=await D.rows(db,`SELECT DISTINCT ca.teacher_id AS id
+   FROM classroom_advisors ca
+   JOIN accounts a ON a.id=ca.teacher_id AND a.active=1
+      AND a.role IN ('teacher','affairs')
+   LEFT JOIN notification_preferences pref
+      ON pref.account_id=a.id AND pref.event_key='behavior'
+   WHERE ca.classroom_id=? AND COALESCE(pref.enabled,1)=1
+   ORDER BY ca.teacher_id`,[entry.classroom_id]);
+  if(!recipients.length)return {ok:true,queued:0,reason:'no_eligible_advisor'};
+  for(const person of recipients)
+   await db.execute(`INSERT INTO notification_outbox
+     (recipient_id,event_key,title,body,url)
+     VALUES(?,'behavior',?,?,?)`,[
+      person.id,'แจ้งงานติดตามจากฝ่ายกิจการนักเรียน',
+      'มีรายการที่ต้องประสานงานสำหรับห้องที่ท่านเป็นครูที่ปรึกษา กรุณาติดต่อฝ่ายกิจการนักเรียน',
+      url]);
+  await D.log(db,u.id,'affairs_case_advisors_notified','affairs_cases',id);
+  return {ok:true,queued:recipients.length,delivery:'queued'};
+ });
+}
+module.exports={ready,list,create,review,notifyAdvisors,createInput,reviewInput};
