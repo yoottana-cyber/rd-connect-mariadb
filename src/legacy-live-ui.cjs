@@ -434,8 +434,9 @@ function cleanLiveUi(name,source){
  }
  if(name==='portal-ui.js'){
   return replaceAll(text,[
-   ['<div class="field"><label for="lateQrReason">สาเหตุที่มาสาย (ไม่บังคับ)</label>\\n        <textarea id="lateQrReason" maxlength="300" name="reason" placeholder="ระบุสาเหตุที่มาสาย"></textarea></div>',
-    '<p class="rd-portal-help">ระบบบันทึกเวลาจากเซิร์ฟเวอร์ ส่วนสาเหตุยังไม่รองรับการจัดเก็บในฐานข้อมูลรุ่นนี้</p>'],
+   ["<div class=\"field\"><label for=\"lateQrReason\">สาเหตุที่มาสาย (ไม่บังคับ)</label>",
+    "<p class=\"rd-portal-help\">ระบบบันทึกเวลาจากเซิร์ฟเวอร์ ส่วนสาเหตุยังไม่รองรับการจัดเก็บในฐานข้อมูลรุ่นนี้</p>"],
+   ["<textarea id=\"lateQrReason\" maxlength=\"300\" name=\"reason\" placeholder=\"ระบุสาเหตุที่มาสาย\"></textarea></div>",""],
    ["ครูเวรสามารถแก้ไขรายการที่ผิดพลาดได้ โดยมีการบันทึกประวัติ",
     "หากข้อมูลผิดพลาด ให้ติดต่อผู้ดูแลระบบเพื่อตรวจสอบและแก้ไขตามหลักฐาน"],
    ["เปิดใช้งานและส่ง Push ทดสอบได้ในแท็บบัญชี หากมีเหตุการณ์ ระบบจะแจ้งประเภทและเปิดรายละเอียดที่เกี่ยวข้องหลังเข้าสู่ระบบ",
