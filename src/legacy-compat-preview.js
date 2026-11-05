@@ -201,6 +201,10 @@
   // Public permanent QR intent is not a login credential; the session
   // cookie + student role + CSRF still authorize every attendance write.
   if(method==='POST'&&route==='portal/late/qr'){
+   // Invalid QR payloads fail without network access or session renewal.
+   let body;try{body=JSON.parse(init.body||'{}')}catch{return problem('invalid_late_qr',400)}
+   if(!body||body.token!=='gate'||typeof body.reason!=='string')
+    return problem('invalid_late_qr',400);
    if(!csrf){
     const check=await upstream('portal/auth/me');
     if(!check.ok)return check;
@@ -210,9 +214,6 @@
     csrf=value.csrf||null;
    }
    if(!csrf)return problem('csrf_required',403);
-   let body;try{body=JSON.parse(init.body||'{}')}catch{return problem('invalid_late_qr',400)}
-   if(!body||body.token!=='gate'||typeof body.reason!=='string')
-    return problem('invalid_late_qr',400);
    const res=await upstream('legacy-preview/late/qr','POST',{
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
    });
