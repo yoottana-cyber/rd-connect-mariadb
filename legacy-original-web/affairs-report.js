@@ -1,6 +1,6 @@
 // RD CONNECT • live, read-only Student Affairs report panel.
 // The server (not this browser) controls staff authorization and data scope.
-import {downloadAffairsReportXlsx} from './affairs-report-xlsx.js';
+import {downloadAffairsReportXlsx} from './affairs-report-xlsx.js?rd_affairs_trends=20261105_v26';
 const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>
  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const num=v=>(Number(v)||0).toLocaleString('th-TH');
