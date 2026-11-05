@@ -117,6 +117,14 @@
   session_not_remembered:'การเข้าสู่ระบบครั้งนี้ไม่ได้เลือกจดจำอุปกรณ์ กรุณาเข้าสู่ระบบใหม่เมื่อเซสชันหมดอายุ',
   room_inventory_too_large:'รายการห้องเรียนมากเกินกำหนด กรุณาติดต่อผู้ดูแลระบบ',
   invalid_timetable_record:'ตารางสอนบางรายการมีข้อมูลคาบหรือวันไม่ถูกต้อง กรุณาตรวจสอบข้อมูลต้นทาง',
+  invalid_school_settings:'ข้อมูลการตั้งค่าโรงเรียนไม่ครบหรือมีช่องที่ไม่ถูกต้อง',
+  invalid_school_name:'กรุณาระบุชื่อโรงเรียน 2–100 ตัวอักษร',
+  invalid_school_time:'รูปแบบเวลาเรียนไม่ถูกต้อง',
+  late_cutoff_before_school_start:'เวลาเริ่มมาสายต้องไม่ก่อนเวลาเริ่มเรียน',
+  invalid_semester_date_range:'วันเปิดและปิดภาคเรียนไม่ถูกต้อง',
+  invalid_school_lunch:'เวลาพักกลางวันไม่ถูกต้อง',
+  invalid_period_duration:'เลือกระยะเวลาคาบ 40, 45 หรือ 50 นาที',
+  school_period_exceeds_day:'ตารางเวลาเรียนเกินช่วงเวลาหนึ่งวัน',
   invalid_portal_request:'ข้อมูลคำขอจัดการบัญชีไม่ถูกต้อง',
   invalid_portal_username:'Username ใช้ได้เฉพาะอักษรอังกฤษตัวเล็ก ตัวเลข จุด ขีดกลาง และขีดล่าง',
   invalid_portal_password:'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร และไม่ใช้เลขบัตรประชาชน',
@@ -607,6 +615,24 @@
    if(method==='POST'&&!csrf)return problem('csrf_required',403);
    return upstream('legacy-import/'+route.split('/').at(-1),method,
     method==='POST'?{headers:{'Content-Type':'application/json'},body:init.body||'{}'}:{});
+  }
+  // Schoolwide configuration in original admin UI; storage remains app_settings.
+  if(method==='GET'&&route==='admin/school-settings')
+   return upstream('legacy-preview/admin/school-settings');
+  if(method==='POST'&&route==='admin/school-settings'){
+   if(!csrf||!staffRole){
+    const check=await upstream('me');if(!check.ok)return check;
+    const data=await check.json(),user=asStaff(data.account);
+    if(!user)return problem('admin_required',403);
+    csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
+   }
+   if(staffRole!=='admin')return problem('admin_required',403);
+   if(!csrf)return problem('csrf_required',403);
+   let body;try{body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||typeof body!=='object')throw Error()}
+   catch{return problem('invalid_school_settings',400)}
+   return upstream('legacy-preview/admin/school-settings','POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   }
   // Original admin student, guardian and link screens. Validate the user's
   // cookie/CSRF role on every write; never forward the old bearer marker.
