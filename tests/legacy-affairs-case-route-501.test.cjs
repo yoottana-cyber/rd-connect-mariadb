@@ -26,7 +26,7 @@ test('non-identical legacy school UI still drops unmapped cases GET without requ
  const result=cleanLiveUi('student-affairs.js',old);
  assert.ok(!result.includes("api('/api/affairs/cases?student_id='+id)"));
  assert.ok(result.includes("api('/api/behavior?student_id='+id"));
- assert.ok(!result.includes('id="affairsMonitorRoom"'),'optional room UI must not be half-applied');
+ assert.ok(result.includes('id="affairsMonitorRoom"'),'school UI variants should receive complete independent room filtering');
  assert.doesNotMatch(result,/ยังไม่มีมาตรการภาคทัณฑ์หรือทัณฑ์บน/,'never claim no history when that feature is unavailable');
  validJS(result);
 });
@@ -44,7 +44,7 @@ test('a previously served script using a newer unsupported history route is norm
 test('original app imports score detail with unique module URL to bypass old browser cache',()=>{
  const app=read('app.js');
  const fresh=cleanLiveUi('app.js',app);
- assert.match(fresh,/from '\.\/student-affairs\.js\?rd_score_detail=20261105_v21';/);
+ assert.match(fresh,/from '\.\/student-affairs\.js\?rd_monitor_room=20261105_v22';/);
  assert.ok(!fresh.includes("from './student-affairs.js';"));
  assert.equal(cleanLiveUi('app.js',fresh),fresh);
  validJS(fresh);
