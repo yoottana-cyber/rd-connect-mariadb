@@ -18,6 +18,7 @@ const LegacyAffairs=require('./legacy-affairs-live.cjs');
 const LegacyCases=require('./legacy-affairs-cases-live.cjs');
 const LegacyAffairsReport=require('./legacy-affairs-report-live.cjs');
 const LegacyMenus=require('./legacy-menu-repairs-live.cjs');
+const LegacyLate=require('./legacy-late-qr-live.cjs');
 const LegacyConduct=require('./legacy-conduct-policy-live.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
@@ -208,6 +209,10 @@ async function api(req,uri,p,res,cfg){
  // Feature coverage for exact original UI. All endpoints below are read-only
  // and still pass the existing MariaDB cookie/session/CSRF gate above.
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&req.method==='GET'){
+  if(uri.pathname==='/api/legacy-preview/late/qr/print')
+   return LegacyLate.print(u,cfg);
+  if(uri.pathname==='/api/legacy-preview/late/qr/queue')
+   return LegacyLate.queue(db,u,uri.searchParams.get('date'));
   if(uri.pathname==='/api/legacy-preview/affairs/attendance')
    return LegacyAffairs.attendance(db,u,uri.searchParams.get('date'));
   if(uri.pathname==='/api/legacy-preview/affairs/people')
@@ -269,6 +274,9 @@ async function api(req,uri,p,res,cfg){
  }
  // Behavior-adjustment preview uses read-only SQL and never triggers scores.
  // The commit uses the independently gated, audit-logged LAB path only.
+ if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
+    req.method==='POST'&&uri.pathname==='/api/legacy-preview/late/qr')
+  return LegacyLate.submit(p,db,u,await reqBody(req));
  if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/adjust/preview'){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1')
    throw C.err(403,'legacy_preview_disabled');
@@ -453,7 +461,7 @@ async function handle(req,res,{p,cfg}){
  let uri;try{uri=normalized(req.url,cfg.mount)}catch(e){return answer(res,e.status||400,{ok:false,error:e.code||'bad_request'})}
  const origin=req.headers.origin;if(origin&&origin!==cfg.origin)return answer(res,403,{ok:false,error:'origin_denied'});
  try{
- if(uri.pathname==='/api/late/qr.svg'&&req.method==='GET'){const qr=require('qrcode');const svg=await qr.toString(cfg.publicUrl+'/?late=1',{type:'svg',errorCorrectionLevel:'M',margin:3,width:400});res.writeHead(200,{...baseHeaders(),'Content-Type':'image/svg+xml; charset=utf-8','Content-Security-Policy':"default-src 'none'; img-src 'self'"});return res.end(svg)}
+ if(uri.pathname==='/api/late/qr.svg'&&req.method==='GET'){const qr=require('qrcode');const svg=await qr.toString(cfg.publicUrl+'/?late_qr=gate',{type:'svg',errorCorrectionLevel:'M',margin:3,width:400});res.writeHead(200,{...baseHeaders(),'Content-Type':'image/svg+xml; charset=utf-8','Content-Security-Policy':"default-src 'none'; img-src 'self'"});return res.end(svg)}
   if(uri.pathname.startsWith('/api/')){if(!['GET','POST'].includes(req.method))throw C.err(405,'method_not_allowed');const result=await api(req,uri,p,res,cfg);return answer(res,200,result)}
  return await staticFile(req,res,uri,cfg);
  }catch(e){const x=D.sqlError(e);if(x.status===500)console.error('RD_REBUILD_ERROR_CATEGORY',e.code&&/^[A-Z_]+$/.test(e.code)?e.code:'internal_error');return answer(res,x.status||500,{ok:false,error:x.code||'server_error'})}
