@@ -117,6 +117,18 @@
   session_not_remembered:'การเข้าสู่ระบบครั้งนี้ไม่ได้เลือกจดจำอุปกรณ์ กรุณาเข้าสู่ระบบใหม่เมื่อเซสชันหมดอายุ',
   room_inventory_too_large:'รายการห้องเรียนมากเกินกำหนด กรุณาติดต่อผู้ดูแลระบบ',
   invalid_timetable_record:'ตารางสอนบางรายการมีข้อมูลคาบหรือวันไม่ถูกต้อง กรุณาตรวจสอบข้อมูลต้นทาง',
+  invalid_term_query:'ตัวกรองปีการศึกษา ภาคเรียน หรือห้องเรียนไม่ถูกต้อง',
+  invalid_term_year:'ปีการศึกษาไม่ถูกต้อง (พ.ศ. 2500–2700)',
+  invalid_term_semester:'ภาคเรียนต้องเป็น 1 หรือ 2',
+  invalid_term_room:'ห้องเรียนที่เลือกไม่ถูกต้อง',
+  invalid_term_capture_confirmation:'กรุณายืนยันบันทึกชุดข้อมูลอ้างอิงให้ถูกต้อง',
+  term_snapshot_not_found:'ยังไม่มีข้อมูลอ้างอิงของภาคเรียนนี้',
+  term_snapshot_schema_not_installed:'ยังไม่ได้ติดตั้งตารางสำหรับบันทึกภาคเรียน กรุณาติดตั้ง db/007_term_snapshots_live.sql ก่อน',
+  term_snapshot_current_term_only:'บันทึกข้อมูลย้อนหลังไม่ได้ กรุณาเลือกปีและภาคเรียนปัจจุบัน',
+  term_snapshot_already_exists:'ภาคเรียนนี้มีชุดข้อมูลอ้างอิงแล้ว ไม่สามารถเขียนทับได้',
+  term_snapshot_too_large:'ข้อมูลอ้างอิงมีขนาดเกินกำหนด ไม่ได้บันทึกบางส่วน',
+  term_snapshot_empty_source:'ยังไม่มีข้อมูลทะเบียนนักเรียนและห้องเรียนปัจจุบัน ระบบไม่สร้างชุดข้อมูลว่าง',
+  term_snapshot_integrity_failed:'ข้อมูลอ้างอิงตรวจสอบความถูกต้องไม่ผ่าน โปรดแจ้งผู้ดูแลระบบ',
   invalid_push_policy_request:'ประเภทหรือสถานะการแจ้งเตือนกลางไม่ถูกต้อง',
   invalid_push_policy_key:'ไม่พบประเภทการแจ้งเตือนนี้ในระบบ MariaDB',
   invalid_school_settings:'ข้อมูลการตั้งค่าโรงเรียนไม่ครบหรือมีช่องที่ไม่ถูกต้อง',
@@ -617,6 +629,25 @@
    if(method==='POST'&&!csrf)return problem('csrf_required',403);
    return upstream('legacy-import/'+route.split('/').at(-1),method,
     method==='POST'?{headers:{'Content-Type':'application/json'},body:init.body||'{}'}:{});
+  }
+  // Original immutable semester roster/timetable references; admin-only.
+  if(method==='GET'&&route==='admin/term-snapshots')
+   return upstream('legacy-preview/admin/term-snapshots'+url.search);
+  if(method==='POST'&&route==='admin/term-snapshots'){
+   if(!csrf||!staffRole){
+    const check=await upstream('me');if(!check.ok)return check;
+    const info=await check.json(),user=asStaff(info.account);
+    if(!user)return problem('admin_required',403);
+    csrf=info.csrf||null;staffId=user.id;staffRole=user.role;
+   }
+   if(staffRole!=='admin')return problem('admin_required',403);
+   if(!csrf)return problem('csrf_required',403);
+   let body;try{body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||typeof body!=='object'||body.confirm!==true||
+       Object.keys(body).length!==3)throw Error('invalid')}
+   catch{return problem('invalid_term_capture_confirmation',400)}
+   return upstream('legacy-preview/admin/term-snapshots','POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   }
   // Original admin Push switches: authenticated MariaDB policy only.
   if(method==='GET'&&route==='admin/notification-preferences')
