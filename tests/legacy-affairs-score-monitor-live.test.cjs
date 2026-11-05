@@ -32,7 +32,7 @@ test('student affairs monitoring keeps original UI while providing room filter a
  assert.match(js,/api\('\/api\/affairs\/behavior\/monitor\/summary'\)/);
  const detail=js.slice(js.indexOf('async function loadMonitorStudentDetail'),
   js.indexOf('async function monitor(refresh=true)'));
- assert.match(detail,/api\('\/api\/affairs\/behavior\/monitor\/history\?student_id=/);
+ assert.match(detail,/api\('\/api\/behavior\?student_id=/);
  assert.doesNotMatch(detail,/affairs\/cases|Promise\.all/);
  assert.match(js,/scoreHistoryTables\(\{items:state\.monitorScore\.items\|\|\[],mode:'all',esc,readOnly:true\}\)/);
  assert.match(js,/กำลังโหลดประวัติคะแนนจากระบบ/);
