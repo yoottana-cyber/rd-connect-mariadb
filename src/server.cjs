@@ -24,6 +24,7 @@ const LegacyPortalAdmin=require('./legacy-portal-admin-live.cjs');
 const LegacySchoolSettings=require('./legacy-school-settings-live.cjs');
 const LegacyNotificationPolicy=require('./legacy-notification-policy-live.cjs');
 const LegacyTermSnapshots=require('./legacy-term-snapshots-live.cjs');
+const LegacyStudentMessages=require('./legacy-student-messages-live.cjs');
 const LegacyConduct=require('./legacy-conduct-policy-live.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
@@ -260,6 +261,10 @@ async function api(req,uri,p,res,cfg){
    return LegacyNotificationPolicy.list(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/term-snapshots')
    return LegacyTermSnapshots.read(db,u,Object.fromEntries(uri.searchParams));
+  if(uri.pathname==='/api/legacy-preview/affairs/messages/sent')
+   return LegacyStudentMessages.sent(db,u);
+  if(uri.pathname==='/api/legacy-preview/portal/messages')
+   return LegacyStudentMessages.inbox(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/portal/summary')
    return LegacyPortalAdmin.summary(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/portal/accounts')
@@ -367,6 +372,21 @@ async function api(req,uri,p,res,cfg){
   const b=await reqBody(req);
   if(uri.pathname.endsWith('/heads'))return LegacyAffairs.setHead(p,u,b);
   return LegacyAffairs.setAdvisor(p,u,b);
+ }
+ // Existing one-to-one student inbox and affairs send menu.
+ // Authorization is enforced inside the module, never based on the UI marker.
+ const studentMessageRead=uri.pathname.match(/^\/api\/legacy-preview\/portal\/messages\/([1-9]\d*)\/read$/);
+ if(req.method==='POST'&&studentMessageRead){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1')
+   throw C.err(404,'unknown_api');
+  const body=await reqBody(req);
+  if(Object.keys(body).length)throw C.err(400,'invalid_student_message');
+  return LegacyStudentMessages.markRead(p,u,studentMessageRead[1]);
+ }
+ if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/affairs/messages/send'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
+  return LegacyStudentMessages.send(p,u,await reqBody(req),cfg.mount);
  }
  // One-time immutable semester references; guarded by the same admin write gate.
  if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/admin/term-snapshots'){
