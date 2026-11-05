@@ -193,8 +193,9 @@ test('report UI fetches school data once, provides grade/room/date filters and p
   toast:(msg)=>toasts.push(msg)
  });
  await panel.load();
- assert.equal(calls.length,1);
+ assert.equal(calls.length,2);
  assert.match(calls[0],/^\/api\/affairs\/report\?/);
+ assert.match(calls[1],/^\/api\/affairs\/report\/trends\?/);
  assert.match(frames.at(-1),/id="rdAffairsReportForm"/);
  assert.match(frames.at(-1),/ส่งออก Excel \(\.xlsx\)/);
  assert.match(frames.at(-1),/พิมพ์ \/ บันทึก PDF/);
