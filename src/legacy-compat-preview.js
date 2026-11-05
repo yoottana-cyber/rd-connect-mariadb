@@ -78,6 +78,7 @@
   report_classroom_not_found:'ไม่พบห้องเรียนที่ใช้งานอยู่',
   report_classroom_grade_mismatch:'ระดับชั้นและห้องเรียนไม่ตรงกัน',
   affairs_report_too_large:'รายงานมีข้อมูลมากเกินกำหนด กรุณากรองระดับชั้นหรือห้องเรียน',
+  report_trends_too_large:'ข้อมูลสถิติมีรายละเอียดมากเกินกำหนด กรุณาลดช่วงวันที่หรือกรองห้องเรียน',
   case_not_notifiable:'รายการนี้ถูกยกเลิกหรือนักเรียนไม่ได้อยู่ในทะเบียนที่ใช้งาน',
   invalid_case_notice_request:'รูปแบบการแจ้งครูที่ปรึกษาไม่ถูกต้อง',
   invalid_rule_or_warning_policy:'เกณฑ์เตือนไม่ตรงกับนโยบายโรงเรียน กรุณาให้ฝ่ายกิจการตรวจสอบ',
@@ -292,6 +293,8 @@
    return upstream('legacy-preview/affairs/cases'+url.search);
   if(method==='GET'&&route==='affairs/report')
    return upstream('legacy-preview/affairs/report'+url.search);
+  if(method==='GET'&&route==='affairs/report/trends')
+   return upstream('legacy-preview/affairs/report/trends'+url.search);
   const caseReview=route.match(/^affairs\/cases\/([1-9]\d*)\/review$/);
   const caseNotice=route.match(/^affairs\/cases\/([1-9]\d*)\/notify-advisors$/);
   if(method==='POST'&&(route==='affairs/cases'||caseReview||caseNotice)){
