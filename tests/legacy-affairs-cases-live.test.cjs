@@ -155,7 +155,7 @@ test('original UI shows case forms, review history and no broken adjustment form
  assert.doesNotMatch(js,/id="affairsAdjustment"/);
  assert.match(js,/id="affairsMonitorRoom"/);
  assert.match(js,/await showMonitorDetail\(\)/);
- assert.match(app,/student-affairs\.js\?rd_affairs_report=20261105_v25/);
+ assert.match(app,/student-affairs\.js\?rd_affairs_trends=20261105_v26/);
  assert.doesNotThrow(()=>new Function(js.replace(/^import .*;$/gm,'').replace(/^export /gm,'')));
  const old=fs.readFileSync(path.join(__dirname,'../legacy-original-web/student-affairs.js'),'utf8');
  assert.match(old,/id="affairsAdjustment"/,'original reference stays unchanged');

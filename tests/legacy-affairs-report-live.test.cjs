@@ -157,11 +157,11 @@ test('original Student Affairs reports tab and native UI preserve prior menu and
  assert.match(adapted,/RD_AFFAIRS_REPORT_V25/);
  assert.match(adapted,/\['reports','🧾','รายงานฝ่ายกิจการ'\]/);
  assert.match(adapted,/if\(tab==='reports'\)return createAffairsReportPanel\(\{api,frame,bind,rooms,toast\}\)\.load\(\)/);
- assert.match(adapted,/from '\.\/affairs-report\.js'/);
+ assert.match(adapted,/from '\.\/affairs-report\.js\?rd_affairs_trends=20261105_v26'/);
  assert.match(adapted,/await showMonitorDetail\(\)/);
  assert.match(adapted,/id="affairsMonitorRoom"/);
  assert.match(adapted,/data-affairs-case-notify/);
- assert.match(current,/student-affairs\.js\?rd_affairs_report=20261105_v25/);
+ assert.match(current,/student-affairs\.js\?rd_affairs_trends=20261105_v26/);
  assert.equal(Live.cleanLiveUi('student-affairs.js',adapted),adapted);
  assert.doesNotThrow(()=>new Function(transpile(adapted)));
 });
@@ -193,8 +193,9 @@ test('report UI fetches school data once, provides grade/room/date filters and p
   toast:(msg)=>toasts.push(msg)
  });
  await panel.load();
- assert.equal(calls.length,1);
+ assert.equal(calls.length,2);
  assert.match(calls[0],/^\/api\/affairs\/report\?/);
+ assert.match(calls[1],/^\/api\/affairs\/report\/trends\?/);
  assert.match(frames.at(-1),/id="rdAffairsReportForm"/);
  assert.match(frames.at(-1),/ส่งออก Excel \(\.xlsx\)/);
  assert.match(frames.at(-1),/พิมพ์ \/ บันทึก PDF/);

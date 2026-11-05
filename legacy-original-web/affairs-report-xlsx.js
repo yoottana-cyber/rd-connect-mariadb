@@ -100,9 +100,33 @@ export function buildAffairsReportXlsx(report){
   ['ความผิดคงเหลือปัจจุบัน','คะแนนความผิดสะสม - คะแนนปรับพฤติกรรมสะสม (ไม่นำความดีมาหักลบ)'],
   ['ภาคทัณฑ์ / ทัณฑ์บน','อิงวันที่เกิดเหตุที่บันทึก affairs_cases.school_date ในช่วงที่เลือก'],
   ['สถานะการติดตาม','สถานะล่าสุดของมาตรการที่เกิดในช่วงวันที่เลือก'],
+  ['แนวโน้มรายเดือน','นับพฤติกรรมจากเหตุการณ์ที่ไม่ถูกยกเลิกตาม school_date รวมเหตุการณ์ที่ไม่หักคะแนน'],
   ['คำเตือน','มีข้อมูลส่วนบุคคลนักเรียน ใช้เพื่อการปฏิบัติงานตามสิทธิ์เท่านั้น'],
   ['ต้นทาง','RD CONNECT / MariaDB (ข้อมูลจริง ณ เวลาดึงรายงาน)'],
   ['จัดทำเมื่อ',String(report.generated_at||'')]
+ ];
+ const categoryLabel={
+  minor:'เล็กน้อย',moderate:'ปานกลาง',serious:'ร้ายแรง',
+  very_serious:'ร้ายแรงมาก',truancy:'หนีเรียน',unclassified:'ไม่ระบุประเภท'
+ };
+ const trends=report.trends?.read_only&&Array.isArray(report.trends.months)?
+  report.trends:null;
+ const trendRows=[
+  ['แนวโน้มรายเดือน','จำนวนเหตุการณ์','เหตุการณ์ 0 คะแนน','คะแนนที่หัก'],
+  ...(trends?trends.months.map(x=>[
+   String(x.month),Number(x.events||0),Number(x.warnings||0),
+   Number(x.points_deducted||0)]):
+   [['ไม่สามารถโหลดสถิติรายเดือนได้','','','']]),
+  ['','','',''],
+  ['ประเภทความผิด','จำนวนเหตุการณ์','เหตุการณ์ 0 คะแนน','คะแนนที่หัก'],
+  ...(trends?(trends.categories||[]).map(x=>[
+   categoryLabel[x.category]||'ไม่ระบุประเภท',Number(x.events||0),
+   Number(x.warnings||0),Number(x.points_deducted||0)]):[]),
+  ['','','',''],
+  ['เกณฑ์หรือสาเหตุ','ประเภท','จำนวนเหตุการณ์','คะแนนที่หัก'],
+  ...(trends?(trends.top_rules||[]).map(x=>[
+   String(x.rule_title||''),categoryLabel[x.category]||'ไม่ระบุประเภท',
+   Number(x.events||0),Number(x.points_deducted||0)]):[])
  ];
  const types='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
   '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+
@@ -110,7 +134,7 @@ export function buildAffairsReportXlsx(report){
   '<Default Extension="xml" ContentType="application/xml"/>'+
   '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+
   '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+
-  [1,2,3].map(n=>'<Override PartName="/xl/worksheets/sheet'+n+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>';
+  [1,2,3,4].map(n=>'<Override PartName="/xl/worksheets/sheet'+n+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>';
  const relations='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
   '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
   '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
@@ -118,11 +142,12 @@ export function buildAffairsReportXlsx(report){
   '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'+
   '<sheets><sheet name="Classrooms" sheetId="1" r:id="rId1"/>'+
   '<sheet name="Students" sheetId="2" r:id="rId2"/>'+
-  '<sheet name="Notes" sheetId="3" r:id="rId3"/></sheets></workbook>';
+  '<sheet name="Notes" sheetId="3" r:id="rId3"/>'+
+  '<sheet name="Trends" sheetId="4" r:id="rId4"/></sheets></workbook>';
  const bookRelations='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
   '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
-  [1,2,3].map(n=>'<Relationship Id="rId'+n+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+n+'.xml"/>').join('')+
-  '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  [1,2,3,4].map(n=>'<Relationship Id="rId'+n+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+n+'.xml"/>').join('')+
+  '<Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
  const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
   '<fonts count="2"><font><sz val="11"/><name val="Tahoma"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Tahoma"/></font></fonts>'+
@@ -139,7 +164,8 @@ export function buildAffairsReportXlsx(report){
   'xl/styles.xml':styles,
   'xl/worksheets/sheet1.xml':sheet(rooms,[17,25,12,18,20,17,24,15,15,16,16,14]),
   'xl/worksheets/sheet2.xml':sheet(students,[20,38,22,14,19,20,17,18,20,23,15,15,17,16,14]),
-  'xl/worksheets/sheet3.xml':sheet(notes,[36,88])
+  'xl/worksheets/sheet3.xml':sheet(notes,[36,88]),
+  'xl/worksheets/sheet4.xml':sheet(trendRows,[42,23,26,21])
  });
 }
 export function downloadAffairsReportXlsx(report){
