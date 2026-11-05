@@ -445,6 +445,16 @@ function cleanLiveUi(name,source){
    ["Push ทดสอบไม่สร้างรายการนักเรียน",""]
   ]);
  }
+ if(name==='school-settings.js'){
+  // The existing audit_logs table records actor/time but no old/new JSON.
+  // Do not make the original UI claim a detailed setting diff was stored.
+  return replaceAll(text,[
+   ['บันทึกผู้แก้ไข วันเวลา และค่าก่อน–หลัง เพื่อให้ตรวจสอบย้อนหลังได้',
+    'แสดงผู้แก้ไขและวันเวลาจากบันทึกระบบ โดยฐานข้อมูลรุ่นนี้ยังไม่เก็บรายละเอียดค่าก่อน–หลัง'],
+   [".join(' • ')||'ไม่มีค่าเปลี่ยน';",
+    ".join(' • ')||'บันทึกการปรับตั้งค่าระบบ (ไม่มีรายละเอียดค่าก่อน–หลัง)';"]
+  ]);
+ }
  if(name==='portal-admin.js'){
   // The MariaDB account hashing policy requires 8+ characters; never claim
   // that 4-character passwords can be saved. Keep old menu layouts intact.
