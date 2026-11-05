@@ -59,6 +59,20 @@
   invalid_score_rule:'รหัสเกณฑ์คะแนนไม่ถูกต้อง',
   invalid_score_reason:'รายละเอียดคะแนนต้องไม่เกิน 255 ตัวอักษร และต้องไม่มีเครื่องหมายพิเศษหรือขึ้นบรรทัดใหม่',
   affairs_only:'ความผิดร้ายแรง/ร้ายแรงมากสามารถบันทึกได้เฉพาะฝ่ายกิจการหรือผู้ดูแลระบบ',
+  affairs_case_schema_not_installed:'ยังไม่ได้ติดตั้งตารางภาคทัณฑ์/ทัณฑ์บนใน MariaDB ให้ผู้ดูแลติดตั้ง db/006_affairs_cases_live.sql ก่อน',
+  invalid_affairs_case:'ข้อมูลมาตรการไม่ถูกต้อง กรุณาตรวจสอบฟอร์ม',
+  invalid_case_measure:'กรุณาเลือกภาคทัณฑ์หรือทัณฑ์บน',
+  invalid_case_date:'วันที่ไม่ถูกต้อง',
+  future_case_date:'วันที่บันทึกต้องไม่เป็นวันในอนาคต',
+  invalid_case_text:'รายละเอียดหรือหมายเหตุยาวเกินกำหนดหรือมีอักขระไม่รองรับ',
+  invalid_guardian_ack_date:'วันรับทราบของผู้ปกครองต้องไม่ก่อนวันแจ้งผู้ปกครอง',
+  invalid_case_request_id:'รหัสคำขอบันทึกมาตรการไม่ถูกต้อง',
+  case_request_id_conflict:'คำขอนี้เคยบันทึกมาตรการที่มีข้อมูลต่างกันแล้ว กรุณาเปิดหน้าใหม่',
+  invalid_case_review:'ข้อมูลการติดตามไม่ถูกต้อง',
+  invalid_case_state:'สถานะมาตรการไม่ถูกต้อง',
+  cancelled_case_closed:'มาตรการที่ยกเลิกแล้วไม่สามารถเปิดใช้งานซ้ำได้',
+  case_cancellation_reason_required:'กรุณาระบุเหตุผลก่อนยกเลิกมาตรการ',
+  affairs_case_not_found:'ไม่พบรายการมาตรการ กรุณาโหลดข้อมูลใหม่',
   invalid_rule_or_warning_policy:'เกณฑ์เตือนไม่ตรงกับนโยบายโรงเรียน กรุณาให้ฝ่ายกิจการตรวจสอบ',
   invalid_conduct_rule:'กรุณาตรวจสอบข้อมูลเกณฑ์คะแนนพฤติกรรมให้ครบถ้วน',
   invalid_rule_category:'กรุณาเลือกระดับความผิดหนึ่งในสี่ระดับ',
@@ -258,6 +272,36 @@
    return r;
   }
 
+  // Schoolwide student-affairs case records, protected by the existing
+  // HttpOnly session and same-origin CSRF. No links to student portal yet.
+  if(method==='GET'&&route==='affairs/students')
+   return upstream('legacy-preview/student-search?query='+
+    encodeURIComponent(url.searchParams.get('query')||''));
+  if(method==='GET'&&route==='affairs/cases')
+   return upstream('legacy-preview/affairs/cases'+url.search);
+  const caseReview=route.match(/^affairs\/cases\/([1-9]\d*)\/review$/);
+  if(method==='POST'&&(route==='affairs/cases'||caseReview)){
+   if(!csrf||!staffRole){
+    const check=await upstream('me');
+    if(!check.ok)return check;
+    const v=await check.json(),user=asStaff(v.account);
+    if(!user)return problem('staff_role_required',403);
+    csrf=v.csrf||null;staffId=user.id;staffRole=user.role;
+   }
+   if(!['admin','staff'].includes(staffRole))return problem('affairs_only',403);
+   if(!csrf)return problem('csrf_required',403);
+   let body;
+   try{body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||typeof body!=='object')throw Error('invalid')}
+   catch{return problem('invalid_affairs_case',400)}
+   const target=caseReview?
+    'legacy-preview/affairs/cases/'+caseReview[1]+'/review':
+    'legacy-preview/affairs/cases';
+   return upstream(target,'POST',{
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(body)
+   });
+  }
   // Schoolwide student-affairs attendance and staff assignments.
   if(method==='GET'&&route==='affairs/attendance')
    return upstream('legacy-preview/affairs/attendance'+url.search);

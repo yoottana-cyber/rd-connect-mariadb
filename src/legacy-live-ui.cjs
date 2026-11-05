@@ -219,6 +219,61 @@ function ensureAffairsMonitorRoomDropdown(source){
  if(!text.includes(marker))text+='\n/* '+marker+' */\n';
  return text;
 }
+// The original Student Affairs screen already has case forms and review
+// controls. Bind them to live endpoints without changing the source bundle.
+function patchAffairsCasesUi(source){
+ let text=String(source);
+ if(text.includes('RD_AFFAIRS_CASES_V23'))return text;
+ // Make the case tab independent from optional adjustment-rule extension:
+ // the history of measures still loads if the separate score module is absent.
+ text=text.replace(
+  "api('/api/affairs/behavior/adjustment-rules')]);",
+  "api('/api/affairs/behavior/adjustment-rules').catch(()=>({items:[]}))]);");
+ text=text.replace(
+  'state.cases=cases.items;state.score=score;state.adjustmentRules=adjustments.items||[];',
+  'state.cases=cases.items||[];state.score=score;state.adjustmentRules=adjustments.items||[];');
+ const start=text.indexOf(' async function cases(){');
+ const end=start>=0?text.indexOf(' return {load};',start):-1;
+ if(start<0||end<=start){console.warn('RD_AFFAIRS_CASES_LAYOUT_VARIANT');return text;}
+ let body=text.slice(start,end);
+ const formStart=body.indexOf('<div class="grid two"><form id="affairsAdjustment" class="stack">');
+ const formEnd=formStart>=0?body.indexOf('<form id="affairsNewCase" class="stack">',formStart):-1;
+ // Use the dedicated Adjustment menu for score changes; never offer
+ // a button wired to an unmapped old adjustment endpoint here.
+ if(formStart>=0&&formEnd>formStart)
+  body=body.slice(0,formStart)+
+   '<div class="grid two"><div class="card stack"><h3>ปรับพฤติกรรม</h3><p class="muted">ใช้เมนูบันทึกการปรับพฤติกรรมเพื่อบันทึกคะแนนและประวัติแยกจากมาตรการภาคทัณฑ์/ทัณฑ์บน</p></div>'+
+   body.slice(formEnd);
+ const changes=[
+  ["state.cases=cases.items;state.score=score;state.adjustmentRules=adjustments.items||[];",
+   "state.cases=cases.items||[];state.score=score;state.adjustmentRules=adjustments.items||[];"],
+  ["api('/api/affairs/behavior/adjustment-rules')]);",
+   "api('/api/affairs/behavior/adjustment-rules').catch(()=>({items:[]}))]);"],
+  ["${esc(c.state)}",
+   "${esc(({active:'กำลังติดตาม',resolved:'เสร็จสิ้น',cancelled:'ยกเลิก'})[c.state]||c.state)}"],
+  ["e.preventDefault();const f=new FormData(e.currentTarget);\n   await api('/api/affairs/cases',{method:'POST',body:{student_id:student.id,",
+   "e.preventDefault();const f=new FormData(e.currentTarget);\n   const requestId=state.caseRequestId||(state.caseRequestId=crypto.randomUUID());\n   await api('/api/affairs/cases',{method:'POST',body:{student_id:student.id,request_id:requestId,"],
+  ["toast('บันทึกมาตรการและประวัติเรียบร้อย');await cases();",
+   "state.caseRequestId=null;toast('บันทึกมาตรการและประวัติเรียบร้อย');await cases();"],
+  ["state.selectedStudent=state.studentMatches.find(x=>x.id===Number(el.dataset.affairsStudent));return cases();",
+   "state.selectedStudent=state.studentMatches.find(x=>x.id===Number(el.dataset.affairsStudent));state.caseRequestId=null;return cases();"],
+  ["       </form>\n      </article>",
+   "        </form>\n        ${c.reviews?.length?`<details><summary>ประวัติการติดตาม ${c.reviews.length} ครั้ง</summary>${c.reviews.map(r=>`<p class=\"muted\">${esc(formatThaiDateTime(r.created_at))} • ${esc(r.reviewer_name)} • ${esc(({active:'กำลังติดตาม',resolved:'เสร็จสิ้น',cancelled:'ยกเลิก'})[r.new_state]||r.new_state)} • ${esc(r.resolution)}</p>`).join('')}</details>`:''}\n       </article>"],
+ ];
+ for(const [before,after] of changes){
+  if(!body.includes(before)){
+   console.warn('RD_AFFAIRS_CASES_OPTIONAL_UI_VARIANT',before.slice(0,45));
+   continue;
+  }
+  body=body.replace(before,after);
+ }
+ // The original student case tab retains its existing report and edit forms.
+ text=text.slice(0,start)+body+text.slice(end);
+ if(!text.includes('caseRequestId:'))text=text.replace(
+  "selectedStudent:null,studentMatches:[],cases:[],score:null,",
+  "selectedStudent:null,studentMatches:[],cases:[],score:null,caseRequestId:null,");
+ return text+'\n/* RD_AFFAIRS_CASES_V23 */\n';
+}
 function cleanLiveUi(name,source){
  let text=String(source);
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
@@ -251,7 +306,7 @@ function cleanLiveUi(name,source){
   ]);
   // Force a new browser module URL after the score detail bugfix.
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
-   "from './student-affairs.js?rd_monitor_room=20261105_v22';");
+   "from './student-affairs.js?rd_affairs_cases=20261105_v23';");
   return text;
  }
  if(name==='student-affairs.js'){
@@ -260,7 +315,7 @@ function cleanLiveUi(name,source){
   // duplicate template fragments; it must never break the JS response.
   if(text.includes('กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง')&&
      text.includes("api('/api/affairs/behavior/monitor/summary')"))
-   return ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(text)))));
+   return patchAffairsCasesUi(ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(text))))));
   // The first live release enables real attendance monitoring and
   // advisor/grade-head maintenance. Do not pretend that Push/Cron/holidays
   // are active: remove their controls until that module has a real backend.
@@ -279,7 +334,7 @@ function cleanLiveUi(name,source){
   if(start<0||end<=start)console.warn('RD_AFFAIRS_ATTENDANCE_LAYOUT_VARIANT');
   const cleaned=start>=0&&end>start?text.slice(0,start)+text.slice(end):text;
   const base=replaceAll(cleaned,[["${criteria.markup(kind)}",""],["api('/api/affairs/behavior/rules'),","api('/api/affairs/behavior/conduct-policy'),"],["<form id=\"affairsRuleForm\" class=\"stack\">","<form id=\"affairsRuleForm\" class=\"stack\" ${isGood||isAdjustment?'hidden':''}>"],["<h3>${title}</h3>","<h3>${title}</h3>${isGood||isAdjustment?'<p class=\"muted\">จัดการเกณฑ์หมวดนี้ที่เมนูจัดการเกณฑ์คะแนน</p>':'<p class=\"muted\">กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง ปานกลางเตือน 1 ครั้ง ร้ายแรงและร้ายแรงมากหักตั้งแต่ครั้งแรก</p>'}"],["if(target)target.innerHTML=criteriaTableMarkup(items,{\n    mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n    pageSize:state.rulePageSize,page:state.rulePage});","if(target){target.innerHTML=criteriaTableMarkup(items,{\n     mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n     pageSize:state.rulePageSize,page:state.rulePage});\n     if(isGood||isAdjustment)target.querySelectorAll('[data-affairs-rule-edit],[data-affairs-rule-delete]').forEach(button=>button.remove());}"]]);
-  return ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(base)))));
+  return patchAffairsCasesUi(ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(base))))));
  }
  if(name==='affairs-attendance-table.js'){
   // Manual/automatic reminders are not wired in this release. Present
