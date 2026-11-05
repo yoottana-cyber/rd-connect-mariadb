@@ -263,6 +263,8 @@ async function api(req,uri,p,res,cfg){
    return LegacyTermSnapshots.read(db,u,Object.fromEntries(uri.searchParams));
   if(uri.pathname==='/api/legacy-preview/affairs/messages/sent')
    return LegacyStudentMessages.sent(db,u);
+  if(uri.pathname==='/api/legacy-preview/affairs/messages/recipient-status')
+   return LegacyStudentMessages.recipientStatus(db,u,uri.searchParams.get('student_id'));
   if(uri.pathname==='/api/legacy-preview/portal/messages')
    return LegacyStudentMessages.inbox(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/portal/summary')

@@ -24,6 +24,29 @@ async function ready(db){
  const r=await D.one(db,"SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='student_messages'");
  if(Number(r?.n)!==1)throw C.err(409,ERR);
 }
+async function recipientStatus(db,u,studentId){
+ sender(u);
+ const sid=C.id(studentId);
+ await ready(db);
+ // Identity is the internal students.id; student_no and roll_no are NOT account IDs.
+ const record=await D.one(db,[
+  'SELECT s.active AS student_active,sl.account_id,',
+  'a.role AS account_role,a.active AS account_active',
+  'FROM students s',
+  'LEFT JOIN student_account_links sl ON sl.student_id=s.id',
+  'LEFT JOIN accounts a ON a.id=sl.account_id',
+  'WHERE s.id=? LIMIT 1'
+ ].join(' '),[sid]);
+ if(!record)throw C.err(404,'portal_student_not_found');
+ let reason=null;
+ if(Number(record.student_active)!==1)reason='student_inactive';
+ else if(record.account_id==null)reason='student_account_not_linked';
+ else if(record.account_role!=='student')reason='student_account_wrong_role';
+ else if(Number(record.account_active)!==1)reason='student_account_inactive';
+ return {student_id:Number(sid),available:reason===null,reason,
+  // No username, credentials or portal account IDs needed by the UI.
+  account_linked:record.account_id!=null};
+}
 async function inbox(db,u){
  pupil(u);
  await ready(db);
@@ -141,4 +164,4 @@ async function send(pool,u,body,mount='/'){
   return {ok:true,id:messageId,already_sent:false,push_devices:devices,push_queued:devices>0};
  });
 }
-module.exports={validate,ready,inbox,sent,markRead,send};
+module.exports={validate,ready,recipientStatus,inbox,sent,markRead,send};
