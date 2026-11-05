@@ -315,6 +315,20 @@ function patchAffairsCaseAdvisorNotice(source){
  text=text.slice(0,start)+body+text.slice(end);
  return text+'\n/* RD_AFFAIRS_CASE_ADVISOR_NOTICE_V24 */\n';
 }
+// Account-scoped, generic advisor inbox in the existing staff notification center.
+function patchAdvisorInboxUi(source){
+ let text=String(source);
+ if(text.includes('RD_AFFAIRS_ADVISOR_INBOX_V24'))return text;
+ const fetchAnchor='   const last=diagnostics?.recent;';
+ const cardAnchor='    <section class="card stack"><h3>📱 ติดตั้ง RD CONNECT ลงมือถือ</h3>';
+ if(!text.includes(fetchAnchor)||!text.includes(cardAnchor)){
+  console.warn('RD_AFFAIRS_INBOX_LAYOUT_VARIANT');return text;
+ }
+ text=text.replace(fetchAnchor,
+  "   const advisorInbox=await api('/api/notifications').catch(()=>null);\n"+fetchAnchor);
+ text=text.replace(cardAnchor,"    <section class=\"card stack\"><h3>📨 งานประสานจากฝ่ายกิจการนักเรียน</h3>\n     <p class=\"muted\">แสดงเฉพาะข้อความที่ส่งถึงบัญชีปัจจุบัน ไม่แสดงชื่อนักเรียนหรือรายละเอียดมาตรการใน Push</p>\n     ${advisorInbox===null?'<p class=\"warn\">ไม่สามารถอ่านรายการแจ้งเตือนจากเซิร์ฟเวอร์ได้</p>':\n      (advisorInbox.items||[]).filter(x=>x.event_key===\"behavior\"&&x.title===\"แจ้งงานติดตามจากฝ่ายกิจการนักเรียน\").length?\n      (advisorInbox.items||[]).filter(x=>x.event_key===\"behavior\"&&x.title===\"แจ้งงานติดตามจากฝ่ายกิจการนักเรียน\")\n       .slice(0,20).map(x=>`<article class=\"rd-affairs-advisor-inbox\"><strong>${esc(x.title)}</strong>\n       <p>${esc(x.body)}</p><small>${esc(x.created_at)} • ${esc(x.state===\"sent\"?\"ส่งเข้าผู้ให้บริการแล้ว\":x.state===\"failed\"?\"ยังส่ง Push ไม่สำเร็จ\":\"อยู่ในคิวแจ้งเตือน\")}</small></article>`).join(\"\"):\n      '<p class=\"muted\">ยังไม่มีรายการประสานจากฝ่ายกิจการนักเรียน</p>'}\n     <p class=\"muted\">รายการอาจปรากฏในแอปก่อนส่ง Push ถึงมือถือ กรุณาติดต่อฝ่ายกิจการนักเรียนเพื่อขอรายละเอียดตามสิทธิ์</p>\n    </section>"+'\n'+cardAnchor);
+ return text+'\n/* RD_AFFAIRS_ADVISOR_INBOX_V24 */\n';
+}
 function cleanLiveUi(name,source){
  let text=String(source);
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
@@ -348,8 +362,11 @@ function cleanLiveUi(name,source){
   // Force a new browser module URL after the score detail bugfix.
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
    "from './student-affairs.js?rd_affairs_notice=20261105_v24';");
+  text=text.replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
+   "from './notification-settings.js?rd_affairs_inbox=20261105_v24';");
   return text;
  }
+ if(name==='notification-settings.js')return patchAdvisorInboxUi(text);
  if(name==='student-affairs.js'){
   // Avoid re-applying inline markup substitutions when a server-side
   // deployment already carries the adapted UI. Rewriting a second time can
