@@ -36,10 +36,11 @@ async function verify(p){
   throw Error('affairs_cases_partial_install');
  const affairsInstalled=affairsFound.length===affairsNames.length;
  const termInstalled=actual.tables.includes('term_snapshots');
+ const studentMessagesInstalled=actual.tables.includes('student_messages');
  const expected=TABLES.length+(optional?1:0)+(scoreInstalled?3:0)+(adjustmentInstalled?2:0)+
-  (affairsInstalled?2:0)+(termInstalled?1:0);
+  (affairsInstalled?2:0)+(termInstalled?1:0)+(studentMessagesInstalled?1:0);
  const expectedFk=FK+(optional?2:0)+(scoreInstalled?3:0)+(adjustmentInstalled?2:0)+
-  (affairsInstalled?4:0)+(termInstalled?1:0);
+  (affairsInstalled?4:0)+(termInstalled?1:0)+(studentMessagesInstalled?3:0);
  if(actual.tables.length!==expected||TABLES.some(x=>!actual.tables.includes(x))||actual.fks!==expectedFk)
   throw Error('schema_inventory_mismatch');
  const state=await one(p,"SELECT setting_value FROM app_settings WHERE setting_key='schema_sha256'");
@@ -85,10 +86,20 @@ async function verify(p){
   if(unique.map(x=>x.COLUMN_NAME).join(',')!=='academic_year,semester')
    throw Error('term_snapshot_unique_key_missing');
  }
+ if(studentMessagesInstalled){
+  const cols=await rows(p,"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?",['student_messages']);
+  const names=new Set(cols.map(x=>x.COLUMN_NAME));
+  for(const k of ['id','student_id','recipient_account_id','sender_id','request_id',
+   'subject','body','read_at','created_at'])if(!names.has(k))
+    throw Error('student_messages_schema_mismatch');
+  const uq=await rows(p,"SELECT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND INDEX_NAME='uq_student_message_sender_request' ORDER BY SEQ_IN_INDEX",['student_messages']);
+  if(uq.map(x=>x.COLUMN_NAME).join(',')!=='sender_id,request_id')
+   throw Error('student_messages_unique_key_missing');
+ }
  return {tables:actual.tables.length,fks:actual.fks,checksum_valid:true,
   teaching_notes_installed:optional,score_bulk_installed:scoreInstalled,
   adjustment_installed:adjustmentInstalled,affairs_cases_installed:affairsInstalled,
-  term_snapshots_installed:termInstalled};
+  term_snapshots_installed:termInstalled,student_messages_installed:studentMessagesInstalled};
 }
 async function run(mode,env=process.env){guard(env,mode);const p=pool(env);const db=await p.getConnection();let gotLock=false;try{
  const a=await one(db,"SELECT GET_LOCK(CONCAT('rd_rebuild_schema_',DATABASE()),5) AS acquired");if(Number(a?.acquired)!==1)throw Error('schema_install_lock_busy');gotLock=true;

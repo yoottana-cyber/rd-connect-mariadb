@@ -7,7 +7,8 @@ const EVENTS=Object.freeze([
  {key:'truancy',group:'การเข้าเรียน',label:'แจ้งหนีเรียนรายคาบ'},
  {key:'late',group:'การเข้าเรียน',label:'แจ้งมาสายผ่าน QR'},
  {key:'behavior',group:'พฤติกรรมและการติดตาม',label:'แจ้งรายการพฤติกรรมและงานติดตาม'},
- {key:'score',group:'พฤติกรรมและการติดตาม',label:'แจ้งการบันทึกคะแนน'}
+ {key:'score',group:'พฤติกรรมและการติดตาม',label:'แจ้งการบันทึกคะแนน'},
+ {key:'message',group:'ข้อความโรงเรียน',label:'มีข้อความใหม่ถึงบัญชีนักเรียน'}
 ]);
 function keyName(key){
  if(!EVENTS.some(e=>e.key===key))throw C.err(400,'invalid_push_policy_key');

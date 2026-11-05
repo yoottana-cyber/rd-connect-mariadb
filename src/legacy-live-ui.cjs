@@ -388,6 +388,16 @@ function cleanLiveUi(name,source){
  }
  if(name==='notification-settings.js')return patchAdvisorInboxUi(text);
  if(name==='student-affairs.js'){
+  // Idempotent per-submit UUID prevents accidental duplicate private messages.
+  // Never claim Push delivery: dispatcher may still be inactive in this LAB.
+  text=replaceAll(text,[
+   ["student_id:student.id,subject:String(f.get('subject')||''),body:String(f.get('body')||'')}});",
+    "student_id:student.id,request_id:crypto.randomUUID(),subject:String(f.get('subject')||''),body:String(f.get('body')||'')}});"],
+   ["'บันทึกข้อความแล้ว • ส่ง Push เข้าคิวสำหรับอุปกรณ์นักเรียน'",
+    "'บันทึกข้อความแล้ว • เข้าคิว Push (ยังไม่ยืนยันการส่งถึงอุปกรณ์)'"],
+   ["'บันทึกข้อความในแอปแล้ว • นักเรียนยังไม่ได้เปิดรับ Push'",
+    "'บันทึกข้อความในแอปแล้ว • ยังไม่มีอุปกรณ์นักเรียนที่พร้อมรับ Push'"]
+  ]);
   // Avoid re-applying inline markup substitutions when a server-side
   // deployment already carries the adapted UI. Rewriting a second time can
   // duplicate template fragments; it must never break the JS response.

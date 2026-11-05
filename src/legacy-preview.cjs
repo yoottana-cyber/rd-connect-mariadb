@@ -22,15 +22,17 @@ function patchPortalUi(input){
  }
  const inbox=/state\.account\?\.role\s*===\s*['"]student['"]\s*\?\s*call\s*\(\s*['"]\/api\/portal\/messages['"]\s*\)\s*:\s*Promise\.resolve\(\s*\{\s*items\s*:\s*\[\s*\]\s*,\s*unread\s*:\s*0\s*\}\s*\)/;
  if(inbox.test(js)){
-  js=js.replace(inbox,"state.account?.role==='student'?call('/api/portal/messages').catch(()=>({items:[],unread:0,not_supported:true})):Promise.resolve({items:[],unread:0})");
-  fixes.push('messages-graceful');
+  // A partial deployment must not block the student's attendance records.
+  // Show the real inbox error instead of treating it as no messages.
+  js=js.replace(inbox,"state.account?.role==='student'?call('/api/portal/messages').catch(error=>({items:[],unread:0,load_error:String(error?.message||'ไม่สามารถโหลดกล่องข้อความได้')})):Promise.resolve({items:[],unread:0})");
+  fixes.push('messages-graceful-real');
  }
  const render=/state\.messages\s*=\s*inbox\.items\s*\|\|\s*\[\s*\]\s*;\s*state\.messageUnread\s*=\s*Number\(\s*inbox\.unread\s*\)\s*\|\|\s*0\s*;\s*renderDashboard\(\s*\)\s*;/;
  if(render.test(js)){
-  js=js.replace(render,match=>match+"\n   if(inbox.not_supported)message('ระบบข้อความนักเรียนยังไม่รองรับใน MariaDB รุ่นนี้',true);");
-  fixes.push('message-notice');
+  js=js.replace(render,match=>match+"\n   if(inbox.load_error)message('โหลดกล่องข้อความไม่สำเร็จ: '+inbox.load_error,true);");
+  fixes.push('message-render-error');
  }
- return {text:js,complete:fixes.includes('logout-error')&&fixes.includes('messages-graceful')&&fixes.includes('message-notice')&&fixes.filter(x=>x==='disable-push').length>=2};
+ return {text:js,complete:fixes.includes('logout-error')&&fixes.includes('messages-graceful-real')&&fixes.includes('message-render-error')&&fixes.filter(x=>x==='disable-push').length>=2};
 }
 
 
