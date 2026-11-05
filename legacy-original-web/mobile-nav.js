@@ -15,7 +15,7 @@ export function mobileMarkup({navs,user,active,pending=0}){
  <button type="button" id="rdOpenMobileMenu" aria-expanded="false" aria-controls="rdMobileSheet">
   <span class="rd-mobile-icon" aria-hidden="true">☰</span><span class="rd-mobile-label">เมนู</span></button>
  </nav>`;
- const all=[...navs,['notifications','แจ้งเตือน','🔔']];
+ const all=navs.some(([id])=>id==='notifications')?navs:[...navs,['notifications','แจ้งเตือน','🔔']];
  const groups=groupNavigation(all);
  const sheet=`<div class="rd-mobile-shade" id="rdMobileShade" hidden></div>
  <section class="rd-mobile-sheet" id="rdMobileSheet" role="dialog" aria-modal="true" aria-labelledby="rdMobileSheetTitle" hidden>
