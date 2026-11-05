@@ -17,6 +17,7 @@ const LegacyStudents=require('./legacy-student-management.cjs');
 const LegacyAffairs=require('./legacy-affairs-live.cjs');
 const LegacyCases=require('./legacy-affairs-cases-live.cjs');
 const LegacyAffairsReport=require('./legacy-affairs-report-live.cjs');
+const LegacyMenus=require('./legacy-menu-repairs-live.cjs');
 const LegacyConduct=require('./legacy-conduct-policy-live.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
@@ -104,6 +105,24 @@ async function api(req,uri,p,res,cfg){
  const u=await activeAccount(db,req);if(req.method==='POST')csrf(req,u);
  if(uri.pathname==='/api/me'&&req.method==='GET')return {ok:true,account:{id:u.id,username:u.username,display_name:u.display_name,role:u.role},csrf:crypto.createHmac('sha256',cfg.env.RD_APP_SECRET).update(cookie(req)).digest('hex')};
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'){
+  // Original PWA clients renew only sessions created with "remember me".
+  // This does not grant a 30-day cookie to normal 8-hour logins.
+  const portalRenew=uri.pathname==='/api/portal/auth/keep-alive';
+  const staffRenew=uri.pathname==='/api/auth/keep-alive';
+  if(req.method==='POST'&&(portalRenew||staffRenew)){
+   if(portalRenew)LegacyPortal.portal(u);else S.staff(u);
+   const [changed]=await db.execute(`UPDATE sessions
+     SET expires_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 30 DAY)
+     WHERE token_hash=? AND expires_at>UTC_TIMESTAMP()
+     AND TIMESTAMPDIFF(SECOND,created_at,expires_at)>86400`,
+     [C.sha(cookie(req))]);
+   if(Number(changed.affectedRows)!==1)
+    throw C.err(409,'session_not_remembered');
+   const expiresIn=30*86400;
+   res.setHeader('Set-Cookie',
+    `rd_session=${cookie(req)}; HttpOnly; Secure; SameSite=Lax; Path=${cookiePath(cfg)}; Max-Age=${expiresIn}`);
+   return {ok:true,expires_in:expiresIn};
+  }
   if(uri.pathname==='/api/portal/auth/me'&&req.method==='GET'){
    LegacyPortal.portal(u);
    return {ok:true,account:{id:u.id,username:u.username,display_name:u.display_name,role:u.role,must_change_password:false},
@@ -221,6 +240,10 @@ async function api(req,uri,p,res,cfg){
   }
   if(uri.pathname==='/api/legacy-preview/student-search')
    return LegacyRead.searchStudents(db,u,uri.searchParams.get('query'));
+  if(uri.pathname==='/api/legacy-preview/admin/student-statistics')
+   return LegacyMenus.studentStatistics(db,u);
+  if(uri.pathname==='/api/legacy-preview/admin/timetable/audit')
+   return LegacyMenus.timetableAudit(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/users')
    return LegacyRead.legacyAdminUsers(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/rooms')
