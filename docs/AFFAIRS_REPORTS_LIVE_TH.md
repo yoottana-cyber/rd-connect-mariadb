@@ -35,7 +35,7 @@ Repository: yoottana-cyber/rd-connect-mariadb
    - legacy-live-ui.cjs
 3. WinSCP: อัปโหลดไฟล์จาก legacy-original-web/ สู่ /rd-connect-rebuild-lab/legacy-original-web/ จำนวน 2 ไฟล์:
    - affairs-report.js (ใหม่)
-   - template-xlsx.js (อัปเดตความสามารถสร้างรายงาน Excel)
+   - affairs-report-xlsx.js (ใหม่: สร้างรายงาน Excel โดยไม่แก้ไฟล์ต้นฉบับเดิม)
 4. DirectAdmin → Setup Node.js App → Restart
 5. ปิดแท็บเดิม เปิด RD CONNECT ใหม่ กด Ctrl+Shift+R แล้วเข้า ฝ่ายกิจการนักเรียน → รายงานฝ่ายกิจการ
 6. เลือกตัวกรอง → แสดงรายงาน → ส่งออก Excel หรือ พิมพ์ / บันทึก PDF
