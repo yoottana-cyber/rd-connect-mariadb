@@ -120,6 +120,6 @@ test('patch remains repeatable and app imports new module URL without inline sty
  assert.match(once,/api\('\/api\/behavior\?student_id=/);
  assert.doesNotMatch(once,/<select id="affairsMonitorRoom"[^>]*style=/);
  const app=Live.cleanLiveUi('app.js',oldApp);
- assert.match(app,/student-affairs\.js\?rd_affairs_cases=20261105_v23/);
+ assert.match(app,/student-affairs\.js\?rd_affairs_notice=20261105_v24/);
  assert.equal(Live.cleanLiveUi('app.js',app),app);
 });

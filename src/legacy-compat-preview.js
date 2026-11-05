@@ -73,6 +73,8 @@
   cancelled_case_closed:'มาตรการที่ยกเลิกแล้วไม่สามารถเปิดใช้งานซ้ำได้',
   case_cancellation_reason_required:'กรุณาระบุเหตุผลก่อนยกเลิกมาตรการ',
   affairs_case_not_found:'ไม่พบรายการมาตรการ กรุณาโหลดข้อมูลใหม่',
+  case_not_notifiable:'รายการนี้ถูกยกเลิกหรือนักเรียนไม่ได้อยู่ในทะเบียนที่ใช้งาน',
+  invalid_case_notice_request:'รูปแบบการแจ้งครูที่ปรึกษาไม่ถูกต้อง',
   invalid_rule_or_warning_policy:'เกณฑ์เตือนไม่ตรงกับนโยบายโรงเรียน กรุณาให้ฝ่ายกิจการตรวจสอบ',
   invalid_conduct_rule:'กรุณาตรวจสอบข้อมูลเกณฑ์คะแนนพฤติกรรมให้ครบถ้วน',
   invalid_rule_category:'กรุณาเลือกระดับความผิดหนึ่งในสี่ระดับ',
@@ -272,6 +274,10 @@
    return r;
   }
 
+  // Notification inbox is scoped by the MariaDB session, never by a
+  // client-supplied recipient ID; teachers only see their own messages.
+  if(method==='GET'&&route==='notifications')
+   return upstream('notifications');
   // Schoolwide student-affairs case records, protected by the existing
   // HttpOnly session and same-origin CSRF. No links to student portal yet.
   if(method==='GET'&&route==='affairs/students')
@@ -280,7 +286,8 @@
   if(method==='GET'&&route==='affairs/cases')
    return upstream('legacy-preview/affairs/cases'+url.search);
   const caseReview=route.match(/^affairs\/cases\/([1-9]\d*)\/review$/);
-  if(method==='POST'&&(route==='affairs/cases'||caseReview)){
+  const caseNotice=route.match(/^affairs\/cases\/([1-9]\d*)\/notify-advisors$/);
+  if(method==='POST'&&(route==='affairs/cases'||caseReview||caseNotice)){
    if(!csrf||!staffRole){
     const check=await upstream('me');
     if(!check.ok)return check;
@@ -296,6 +303,7 @@
    catch{return problem('invalid_affairs_case',400)}
    const target=caseReview?
     'legacy-preview/affairs/cases/'+caseReview[1]+'/review':
+    caseNotice?'legacy-preview/affairs/cases/'+caseNotice[1]+'/notify-advisors':
     'legacy-preview/affairs/cases';
    return upstream(target,'POST',{
     headers:{'Content-Type':'application/json'},
