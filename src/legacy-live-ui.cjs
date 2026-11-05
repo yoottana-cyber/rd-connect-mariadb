@@ -409,8 +409,29 @@ function patchAffairsReportUi(source){
 undefined
  return text+'\n/* RD_AFFAIRS_REPORT_V25 */\n';
 }
-function cleanLiveUi(name,source){
+// Keep the source RAR byte-identical. Only the JavaScript served to browsers
+// receives its existing (previously mobile-only) notification tab in the sidebar.
+function addNotificationsNavigation(name,source){
  let text=String(source);
+ if(name==='app.js'){
+  const old="['alerts','ตรวจสอบขาด','🔎'],...(state.user?.role==='admin'?";
+  const next="['alerts','ตรวจสอบขาด','🔎'],['notifications','ศูนย์แจ้งเตือน','🔔'],...(state.user?.role==='admin'?";
+  if(text.includes(old))text=text.replace(old,next);
+ }
+ if(name==='navigation-ui.js'){
+  const old="pages:['attendance','periodAttendance','myTimetable','advisorCenter','late','lateGate','alerts']";
+  const next="pages:['attendance','periodAttendance','myTimetable','advisorCenter','late','lateGate','alerts','notifications']";
+  if(text.includes(old))text=text.replace(old,next);
+ }
+ if(name==='mobile-nav.js'){
+  const old="const all=[...navs,['notifications','แจ้งเตือน','🔔']];";
+  const next="const all=navs.some(([id])=>id==='notifications')?navs:[...navs,['notifications','แจ้งเตือน','🔔']];";
+  if(text.includes(old))text=text.replace(old,next);
+ }
+ return text;
+}
+function cleanLiveUi(name,source){
+ let text=addNotificationsNavigation(name,source);
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
  if(name==='score-policy-lab.js')return replaceAll(text,policyMessages);
  if(name==='app.js'){
@@ -612,4 +633,4 @@ function cleanLiveUi(name,source){
 const liveCss=css=>css+"\n/* User-facing live UI: remove preflight and diagnostic-only controls. */\n"+
  "#pilotImportHolder,#unifiedCheckApi,#rdPushDiagnostics,#studentPushTest,#guardianPushTest,"+
  "#studentPushTestStatus,#guardianPushTestStatus{display:none!important}\n";
-module.exports={cleanLiveUi,liveCss};
+module.exports={cleanLiveUi,addNotificationsNavigation,liveCss};
