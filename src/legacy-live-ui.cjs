@@ -62,6 +62,7 @@ function patchPushStaffSettings(source){
    "     network_or_crypto_error:'เครือข่ายขัดข้องหรือเข้ารหัส Push ไม่สำเร็จ',\n     dispatcher_not_active:'บริการจัดส่ง Push ของ MariaDB ยังไม่เปิดใช้งาน',")
   .replace('ผลแจ้งเตือนหนีเรียนล่าสุด: ', 'สถานะคิวแจ้งเตือนล่าสุด: ');
  return text+'\n/* RD_PUSH_STAFF_STATUS_V38 */\n';
+}
 function replaceAll(source,pairs){
  let output=source;
  for(const [before,after] of pairs)output=output.split(before).join(after);
