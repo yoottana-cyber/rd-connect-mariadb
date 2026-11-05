@@ -21,6 +21,7 @@ const LegacyMenus=require('./legacy-menu-repairs-live.cjs');
 const LegacyLate=require('./legacy-late-qr-live.cjs');
 const LegacyAdvisorAlerts=require('./legacy-advisor-alerts-live.cjs');
 const LegacyPortalAdmin=require('./legacy-portal-admin-live.cjs');
+const LegacySchoolSettings=require('./legacy-school-settings-live.cjs');
 const LegacyConduct=require('./legacy-conduct-policy-live.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
@@ -212,7 +213,7 @@ async function api(req,uri,p,res,cfg){
  // and still pass the existing MariaDB cookie/session/CSRF gate above.
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&req.method==='GET'){
   if(uri.pathname==='/api/legacy-preview/late/qr/print')
-   return LegacyLate.print(u,cfg);
+   return LegacyLate.print(u,cfg,db);
   if(uri.pathname==='/api/legacy-preview/late/qr/queue')
    return LegacyLate.queue(db,u,uri.searchParams.get('date'));
   if(uri.pathname==='/api/legacy-preview/advisor/alerts')
@@ -251,6 +252,8 @@ async function api(req,uri,p,res,cfg){
   }
   if(uri.pathname==='/api/legacy-preview/student-search')
    return LegacyRead.searchStudents(db,u,uri.searchParams.get('query'));
+  if(uri.pathname==='/api/legacy-preview/admin/school-settings')
+   return LegacySchoolSettings.read(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/portal/summary')
    return LegacyPortalAdmin.summary(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/portal/accounts')
@@ -358,6 +361,12 @@ async function api(req,uri,p,res,cfg){
   const b=await reqBody(req);
   if(uri.pathname.endsWith('/heads'))return LegacyAffairs.setHead(p,u,b);
   return LegacyAffairs.setAdvisor(p,u,b);
+ }
+ // Original school configuration menu; edit actual app_settings transactionally.
+ if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/admin/school-settings'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
+  return LegacySchoolSettings.save(p,u,await reqBody(req));
  }
  // Existing student/guardian account management (cookie+CSRF enforced above).
  // Never delete attendance or behavior history as a side-effect of account work.
