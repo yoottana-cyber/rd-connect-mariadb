@@ -38,7 +38,7 @@ function getUI(){
    full_name:'นักเรียนตัวอย่าง',classroom_label:'ม.3/8',classroom_id:1,grade:3,
    behavior_deducted:10,behavior_adjusted:5,behavior_remaining:5,
    good_total:20,events:3}]};
-  if(path.includes('/monitor/history'))return history(path);
+  if(path.includes('/api/behavior?student_id='))return history(path);
   throw Error('Unexpected API: '+path);
  };
  const app=create({api,mount:body=>{html=body},toast:()=>{},
