@@ -16,6 +16,7 @@ const LegacyImport=require('./legacy-unified-import-live.cjs');
 const LegacyStudents=require('./legacy-student-management.cjs');
 const LegacyAffairs=require('./legacy-affairs-live.cjs');
 const LegacyCases=require('./legacy-affairs-cases-live.cjs');
+const LegacyAffairsReport=require('./legacy-affairs-report-live.cjs');
 const LegacyConduct=require('./legacy-conduct-policy-live.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
@@ -194,6 +195,8 @@ async function api(req,uri,p,res,cfg){
    return LegacyAffairs.people(db,u);
   if(uri.pathname==='/api/legacy-preview/affairs/cases')
    return LegacyCases.list(db,u,uri.searchParams.get('student_id'));
+  if(uri.pathname==='/api/legacy-preview/affairs/report')
+   return LegacyAffairsReport.report(db,u,Object.fromEntries(uri.searchParams));
   if(uri.pathname==='/api/legacy-preview/score/conduct-policy')
    return LegacyConduct.catalog(db,u);
   if(uri.pathname==='/api/legacy-preview/score-monitor')
