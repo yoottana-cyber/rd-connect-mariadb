@@ -336,17 +336,17 @@ function patchAffairsReportUi(source){
  if(text.includes('RD_AFFAIRS_REPORT_V25'))return text;
  const importAnchor="import {scoreHistoryTables} from './score-history.js';";
  const tabAnchor="['messages','✉️','ส่งข้อความนักเรียน']";
- const panelAnchor=' async function load(tab=state.tab){';
+
  const routeAnchor="  if(tab==='messages')return messages();";
- if(![importAnchor,tabAnchor,panelAnchor,routeAnchor].every(x=>text.includes(x))){
+ if(![importAnchor,tabAnchor,routeAnchor].every(x=>text.includes(x))){
   console.warn('RD_AFFAIRS_REPORT_LAYOUT_VARIANT');return text;
  }
  text=text.replace(importAnchor,importAnchor+
   "\nimport {createAffairsReportPanel} from './affairs-report.js';");
  text=text.replace(tabAnchor,tabAnchor+",['reports','🧾','รายงานฝ่ายกิจการ']");
- text=text.replace(panelAnchor,
-  " const reportPanel=createAffairsReportPanel({api,frame,bind,rooms,toast});\n"+panelAnchor);
- text=text.replace(routeAnchor,routeAnchor+"\n  if(tab==='reports')return reportPanel.load();");
+
+ text=text.replace(routeAnchor,routeAnchor+"\n  if(tab==='reports')return createAffairsReportPanel({api,frame,bind,rooms,toast}).load();");
+undefined
  return text+'\n/* RD_AFFAIRS_REPORT_V25 */\n';
 }
 function cleanLiveUi(name,source){
