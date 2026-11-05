@@ -62,10 +62,12 @@ test('live criteria management is a normal school tool without SQL installation 
  assert.match(js.content,/การระงับเกณฑ์ไม่มีผลต่อประวัติคะแนน/);
  assert.doesNotThrow(()=>new Function(js.content.replace(/^export /gm,'')));
 });
-test('live site hides Push test controls and developer diagnostics, but retains real school actions',()=>{
+test('live site shows read-only Push diagnostics but hides inactive test controls',()=>{
  const css=serve('compat-preview.css');
  assert.equal(css.status,200);
- assert.match(css.content,/#rdPushDiagnostics/);
+ assert.doesNotMatch(css.content,/#rdPushDiagnostics/);
+ const center=serve('notification-settings.js');
+ assert.match(center.content,/id="rdPushDiagnostics"/);
  assert.match(css.content,/#studentPushTest/);
  const portal=serve('portal-ui.js');
  assert.match(portal.content,/ตั้งค่าการแจ้งเตือน/);

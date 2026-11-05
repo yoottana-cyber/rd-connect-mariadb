@@ -630,7 +630,7 @@ function cleanLiveUi(name,source){
  }
  return text;
 }
-const liveCss=css=>css+"\n/* User-facing live UI: remove preflight and diagnostic-only controls. */\n"+
- "#pilotImportHolder,#unifiedCheckApi,#rdPushDiagnostics,#studentPushTest,#guardianPushTest,"+
+const liveCss=css=>css+"\n/* Hide old pilot controls and inactive test actions, but keep read-only Push diagnostics visible. */\n"+
+ "#pilotImportHolder,#unifiedCheckApi,#studentPushTest,#guardianPushTest,"+
  "#studentPushTestStatus,#guardianPushTestStatus{display:none!important}\n";
 module.exports={cleanLiveUi,addNotificationsNavigation,liveCss};
