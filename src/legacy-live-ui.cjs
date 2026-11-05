@@ -124,6 +124,19 @@ function patchAffairsAdjustmentsUi(source){
  for(const [before,after] of pairs)text=text.replace(before,after);
  return text;
 }
+// Preserve the exact original UI on disk while making student name/detail
+// buttons responsive even if MariaDB history loads slowly or returns an error.
+function patchAffairsDetailClickUi(source){
+ let text=String(source);
+ if(text.includes('async function showMonitorDetail({more=false}={})'))return text;
+ const pairs=[["monitorStudent:null,monitorScore:null,monitorCases:[],","monitorStudent:null,monitorScore:null,monitorCases:[],monitorLoading:false,monitorError:'',"],["   <div class=\"rd-affairs-metrics\">\n    <div class=\"good\"><span>คะแนนความดีสะสม</span>","    <div class=\"rd-affairs-metrics\" style=\"${state.monitorScore?'':'display:none'}\">\n     <div class=\"good\"><span>คะแนนความดีสะสม</span>"],["   ${scoreHistoryTables({items:state.monitorScore?.items||[],mode:'all',esc,readOnly:true})}","    ${state.monitorLoading?'<p class=\"muted\" role=\"status\">กำลังโหลดประวัติคะแนนจากระบบ...</p>':''}\n    ${state.monitorError?`<div class=\"warn\" role=\"alert\">ไม่สามารถโหลดประวัติได้: ${esc(state.monitorError)} <button type=\"button\" class=\"button secondary\" id=\"affairsMonitorRetry\">ลองโหลดอีกครั้ง</button></div>`:''}\n    ${state.monitorScore?scoreHistoryTables({items:state.monitorScore.items||[],mode:'all',esc,readOnly:true}):''}"],["   state.monitorStudent=null;state.monitorScore=null;state.monitorCases=[];","   state.monitorStudent=null;state.monitorScore=null;state.monitorCases=[];state.monitorError='';state.monitorLoading=false;"],[" function bindMonitorDialog(){","  async function showMonitorDetail({more=false}={}){\n   if(!state.monitorStudent||state.monitorLoading)return;\n   state.monitorError='';state.monitorLoading=true;\n   // Open the modal immediately, before fetching score history from MariaDB.\n   await redrawScorePage();\n   try{await loadMonitorStudentDetail({more})}\n   catch(error){state.monitorError=String(error?.message||'ไม่สามารถอ่านข้อมูลจากระบบได้')}\n   finally{\n    state.monitorLoading=false;\n    await redrawScorePage();\n   }\n   document.getElementById('affairsMonitorClose')?.focus();\n  }\n  function bindMonitorDialog(){"],["  bind('[data-monitor-detail]','click',async(_,el)=>{\n   const student=state.scoreSummary.find(x=>Number(x.student_id)===Number(el.dataset.monitorDetail));\n   if(!student)return;\n   state.monitorStudent=student;await loadMonitorStudentDetail();await redrawScorePage();\n   document.getElementById('affairsMonitorClose')?.focus();\n  });","   bind('[data-monitor-detail]','click',async(_,el)=>{\n    const student=state.scoreSummary.find(x=>Number(x.student_id)===Number(el.dataset.monitorDetail));\n    if(!student){toast('ไม่พบรายชื่อนักเรียน กรุณาอัปเดตข้อมูลอีกครั้ง',true);return}\n    state.monitorStudent=student;state.monitorScore=null;\n    await showMonitorDetail();\n   });"],["  bind('#affairsMonitorMore','click',async()=>{\n   await loadMonitorStudentDetail({more:true});await redrawScorePage();\n   document.getElementById('affairsMonitorClose')?.focus();\n  });","   bind('#affairsMonitorMore','click',()=>showMonitorDetail({more:true}));\n   bind('#affairsMonitorRetry','click',()=>showMonitorDetail());"]];
+ if(pairs.some(([before])=>!text.includes(before))){
+  console.warn('RD_AFFAIRS_DETAIL_LAYOUT_VARIANT');
+  return text;
+ }
+ for(const [before,after] of pairs)text=text.replace(before,after);
+ return text;
+}
 function cleanLiveUi(name,source){
  let text=String(source);
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
@@ -162,7 +175,7 @@ function cleanLiveUi(name,source){
   // duplicate template fragments; it must never break the JS response.
   if(text.includes('กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง')&&
      text.includes("api('/api/affairs/behavior/monitor/summary')"))
-   return patchAffairsAdjustmentsUi(patchAffairsMonitorUi(text));
+   return patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(text)));
   // The first live release enables real attendance monitoring and
   // advisor/grade-head maintenance. Do not pretend that Push/Cron/holidays
   // are active: remove their controls until that module has a real backend.
@@ -181,7 +194,7 @@ function cleanLiveUi(name,source){
   if(start<0||end<=start)console.warn('RD_AFFAIRS_ATTENDANCE_LAYOUT_VARIANT');
   const cleaned=start>=0&&end>start?text.slice(0,start)+text.slice(end):text;
   const base=replaceAll(cleaned,[["${criteria.markup(kind)}",""],["api('/api/affairs/behavior/rules'),","api('/api/affairs/behavior/conduct-policy'),"],["<form id=\"affairsRuleForm\" class=\"stack\">","<form id=\"affairsRuleForm\" class=\"stack\" ${isGood||isAdjustment?'hidden':''}>"],["<h3>${title}</h3>","<h3>${title}</h3>${isGood||isAdjustment?'<p class=\"muted\">จัดการเกณฑ์หมวดนี้ที่เมนูจัดการเกณฑ์คะแนน</p>':'<p class=\"muted\">กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง ปานกลางเตือน 1 ครั้ง ร้ายแรงและร้ายแรงมากหักตั้งแต่ครั้งแรก</p>'}"],["if(target)target.innerHTML=criteriaTableMarkup(items,{\n    mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n    pageSize:state.rulePageSize,page:state.rulePage});","if(target){target.innerHTML=criteriaTableMarkup(items,{\n     mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n     pageSize:state.rulePageSize,page:state.rulePage});\n     if(isGood||isAdjustment)target.querySelectorAll('[data-affairs-rule-edit],[data-affairs-rule-delete]').forEach(button=>button.remove());}"]]);
-  return patchAffairsAdjustmentsUi(patchAffairsMonitorUi(base));
+  return patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(base)));
  }
  if(name==='affairs-attendance-table.js'){
   // Manual/automatic reminders are not wired in this release. Present
