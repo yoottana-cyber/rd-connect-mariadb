@@ -188,6 +188,8 @@ async function notifyAdvisors(pool,u,caseId,mount='/'){
    WHERE ca.classroom_id=? AND COALESCE(pref.enabled,1)=1
    ORDER BY ca.teacher_id`,[entry.classroom_id]);
   if(!recipients.length)return {ok:true,queued:0,reason:'no_eligible_advisor'};
+  const policy=await D.one(db,"SELECT setting_value FROM app_settings WHERE setting_key='school_push_behavior'");
+  if(policy?.setting_value==='0')return {ok:true,queued:0,reason:'school_push_policy_disabled'};
   for(const person of recipients)
    await db.execute(`INSERT INTO notification_outbox
      (recipient_id,event_key,title,body,url)
