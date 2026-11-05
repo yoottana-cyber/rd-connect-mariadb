@@ -118,6 +118,11 @@
   room_inventory_too_large:'รายการห้องเรียนมากเกินกำหนด กรุณาติดต่อผู้ดูแลระบบ',
   invalid_timetable_record:'ตารางสอนบางรายการมีข้อมูลคาบหรือวันไม่ถูกต้อง กรุณาตรวจสอบข้อมูลต้นทาง',
   portal_messages_not_available:'ระบบข้อความของนักเรียนกำลังอยู่ระหว่างเชื่อมต่อกับ MariaDB',
+  invalid_late_qr:'กรุณาสแกน QR ลงชื่อมาสายถาวรของโรงเรียนอีกครั้ง',
+  late_reason_not_persisted:'ระบบยังไม่รองรับการเก็บสาเหตุที่มาสายใน MariaDB กรุณาลบข้อความสาเหตุแล้วกดยืนยัน',
+  late_already_recorded:'วันนี้นักเรียนลงชื่อมาสายแล้ว ไม่สามารถลงชื่อซ้ำได้',
+  late_gate_not_open:'ยังไม่ถึงเวลาเปิดลงชื่อมาสาย (หลัง 08.00 น.)',
+  late_queue_too_large:'รายการมาสายมากเกินไป กรุณากรองช่วงวันที่',
   timetable_not_found:'ไม่พบตารางสอนที่ต้องการแก้ไขหรือรายการถูกลบไปแล้ว'
  };
  const problem=(code,status=501)=>make(status,{ok:false,error:reasons[code]||code,error_code:code});
@@ -192,6 +197,33 @@
    });
    if(r.ok&&isLogout){csrf=null;staffId=null;staffRole=null}
    return r;
+  }
+  // Public permanent QR intent is not a login credential; the session
+  // cookie + student role + CSRF still authorize every attendance write.
+  if(method==='POST'&&route==='portal/late/qr'){
+   // Invalid QR payloads fail without network access or session renewal.
+   let body;try{body=JSON.parse(init.body||'{}')}catch{return problem('invalid_late_qr',400)}
+   if(!body||body.token!=='gate'||typeof body.reason!=='string')
+    return problem('invalid_late_qr',400);
+   if(!csrf){
+    const check=await upstream('portal/auth/me');
+    if(!check.ok)return check;
+    const value=await check.json();
+    if(!asPortal(value.account)||value.account.role!=='student')
+     return problem('invalid_portal_role',403);
+    csrf=value.csrf||null;
+   }
+   if(!csrf)return problem('csrf_required',403);
+   const res=await upstream('legacy-preview/late/qr','POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
+   if(!res.ok){
+    const error=await res.clone().json().catch(()=>({}));
+    if(['invalid_late_qr','late_reason_not_persisted','late_already_recorded',
+      'late_gate_not_open'].includes(error.error))
+     return problem(error.error,res.status);
+   }
+   return res;
   }
   if(method==='GET'&&['portal/children','portal/records','portal/truancy'].includes(route))
    return upstream(route+url.search);
@@ -344,6 +376,10 @@
    });
   }
   // Schoolwide student-affairs attendance and staff assignments.
+  if(method==='GET'&&route==='late/qr/print')
+   return upstream('legacy-preview/late/qr/print');
+  if(method==='GET'&&route==='late/qr/queue')
+   return upstream('legacy-preview/late/qr/queue'+url.search);
   if(method==='GET'&&route==='affairs/attendance')
    return upstream('legacy-preview/affairs/attendance'+url.search);
   if(method==='GET'&&route==='affairs/people')

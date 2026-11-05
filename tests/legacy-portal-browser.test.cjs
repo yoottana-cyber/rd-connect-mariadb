@@ -77,13 +77,16 @@ test('old portal UI keeps original 108-file source and bypasses disabled Push lo
  assert.ok(sent.includes('ออกจากระบบยังไม่สำเร็จ'));
  assert.ok(sent.includes('ระบบข้อความนักเรียนยังไม่รองรับ'));
 });
-test('student messaging and pushes remain blocked for portal users',async()=>{
+test('student messages stay blocked while QR requires a validated gate token',async()=>{
  const {fetch,calls}=setup('student');
- for(const [route,method] of [['portal/messages','GET'],['portal/messages','POST'],['portal/late/qr','POST']]){
+ for(const [route,method] of [['portal/messages','GET'],['portal/messages','POST']]){
   const r=await fetch(base+'api/'+route,{method,body:method==='POST'?'{}':undefined});
   assert.equal(r.status,501,route);
  }
- assert.equal(calls.length,0);
+ const missingToken=await fetch(base+'api/portal/late/qr',{method:'POST',body:'{}'});
+ assert.equal(missingToken.status,400);
+ assert.equal((await missingToken.json()).error_code,'invalid_late_qr');
+ assert.equal(calls.length,0); // Unsupported requests never reach MariaDB.
 });
 
 test('older portal-ui.js variants never trigger an HTTP 500 in static module loader',()=>{
