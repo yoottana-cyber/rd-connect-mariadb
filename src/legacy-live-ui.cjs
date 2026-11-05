@@ -224,6 +224,14 @@ function ensureAffairsMonitorRoomDropdown(source){
 function patchAffairsCasesUi(source){
  let text=String(source);
  if(text.includes('RD_AFFAIRS_CASES_V23'))return text;
+ // Make the case tab independent from optional adjustment-rule extension:
+ // the history of measures still loads if the separate score module is absent.
+ text=text.replace(
+  "api('/api/affairs/behavior/adjustment-rules')]);",
+  "api('/api/affairs/behavior/adjustment-rules').catch(()=>({items:[]}))]);");
+ text=text.replace(
+  'state.cases=cases.items;state.score=score;state.adjustmentRules=adjustments.items||[];',
+  'state.cases=cases.items||[];state.score=score;state.adjustmentRules=adjustments.items||[];');
  const start=text.indexOf(' async function cases(){');
  const end=start>=0?text.indexOf(' return {load};',start):-1;
  if(start<0||end<=start){console.warn('RD_AFFAIRS_CASES_LAYOUT_VARIANT');return text;}
@@ -249,7 +257,7 @@ function patchAffairsCasesUi(source){
    "state.caseRequestId=null;toast('บันทึกมาตรการและประวัติเรียบร้อย');await cases();"],
   ["state.selectedStudent=state.studentMatches.find(x=>x.id===Number(el.dataset.affairsStudent));return cases();",
    "state.selectedStudent=state.studentMatches.find(x=>x.id===Number(el.dataset.affairsStudent));state.caseRequestId=null;return cases();"],
-  ["        </form>\n       </article>",
+  ["       </form>\n      </article>",
    "        </form>\n        ${c.reviews?.length?`<details><summary>ประวัติการติดตาม ${c.reviews.length} ครั้ง</summary>${c.reviews.map(r=>`<p class=\"muted\">${esc(formatThaiDateTime(r.created_at))} • ${esc(r.reviewer_name)} • ${esc(({active:'กำลังติดตาม',resolved:'เสร็จสิ้น',cancelled:'ยกเลิก'})[r.new_state]||r.new_state)} • ${esc(r.resolution)}</p>`).join('')}</details>`:''}\n       </article>"],
  ];
  for(const [before,after] of changes){
