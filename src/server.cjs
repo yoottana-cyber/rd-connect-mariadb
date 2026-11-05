@@ -15,6 +15,7 @@ const LegacyAdmin=require('./legacy-admin-lab.cjs');
 const LegacyImport=require('./legacy-unified-import-live.cjs');
 const LegacyStudents=require('./legacy-student-management.cjs');
 const LegacyAffairs=require('./legacy-affairs-live.cjs');
+const LegacyCases=require('./legacy-affairs-cases-live.cjs');
 const LegacyConduct=require('./legacy-conduct-policy-live.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
@@ -191,6 +192,8 @@ async function api(req,uri,p,res,cfg){
    return LegacyAffairs.attendance(db,u,uri.searchParams.get('date'));
   if(uri.pathname==='/api/legacy-preview/affairs/people')
    return LegacyAffairs.people(db,u);
+  if(uri.pathname==='/api/legacy-preview/affairs/cases')
+   return LegacyCases.list(db,u,uri.searchParams.get('student_id'));
   if(uri.pathname==='/api/legacy-preview/score/conduct-policy')
    return LegacyConduct.catalog(db,u);
   if(uri.pathname==='/api/legacy-preview/score-monitor')
@@ -270,6 +273,18 @@ async function api(req,uri,p,res,cfg){
   const body=await reqBody(req);
   if(uri.pathname.endsWith('/delete'))return LegacyConduct.suspend(p,u,body);
   return LegacyConduct.save(p,u,body);
+ }
+ // Original Student Affairs manual measures are independent of behavior
+ // score entries. Writes require authenticated CSRF and school role.
+ const legacyCaseReview=uri.pathname.match(
+  /^\/api\/legacy-preview\/affairs\/cases\/([1-9]\d*)\/review$/);
+ if(req.method==='POST'&&(
+    uri.pathname==='/api/legacy-preview/affairs/cases'||legacyCaseReview)){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
+  const body=await reqBody(req);
+  if(legacyCaseReview)return LegacyCases.review(p,u,legacyCaseReview[1],body);
+  return LegacyCases.create(p,u,body);
  }
  // Original student-affairs staffing: requires an affairs/admin account
  // and the existing school write gate; no changes to the user role enum.
