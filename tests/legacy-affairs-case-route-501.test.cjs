@@ -27,7 +27,7 @@ test('non-identical legacy school UI still drops unmapped cases GET without requ
  assert.ok(!result.includes("api('/api/affairs/cases?student_id='+id)"));
  assert.ok(result.includes("api('/api/behavior?student_id='+id"));
  assert.ok(!result.includes('id="affairsMonitorRoom"'),'optional room UI must not be half-applied');
- assert.match(result,/ประวัติมาตรการยังไม่แสดงในหน้าติดตามคะแนน/);
+ assert.doesNotMatch(result,/ยังไม่มีมาตรการภาคทัณฑ์หรือทัณฑ์บน/,'never claim no history when that feature is unavailable');
  validJS(result);
 });
 test('a previously served script using a newer unsupported history route is normalized',()=>{
