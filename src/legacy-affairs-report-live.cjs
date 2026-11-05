@@ -115,4 +115,83 @@ async function report(db,u,params={}){
   summary,rooms:[...rooms.values()],students
  };
 }
-module.exports={authorize,filters,emptyTotals,addStats,report};
+// Count non-void behavior incidents by recorded school_date, not score entries.
+// Warnings are included as events, but zero-point warnings are separated from
+// deductions; this avoids treating an incident as an automatic score change.
+const TREND_TYPES=Object.freeze(['minor','moderate','serious','very_serious','truancy','unclassified']);
+function summarizeTrends(rows,f){
+ const months=new Map();
+ const start=f.from.slice(0,7),end=f.to.slice(0,7);
+ let month=start;
+ while(month<=end){
+  months.set(month,{month,events:0,warnings:0,points_deducted:0});
+  const y=Number(month.slice(0,4)),m=Number(month.slice(5));
+  month=(m===12?y+1:y)+'-'+String(m===12?1:m+1).padStart(2,'0');
+ }
+ const byType=new Map(TREND_TYPES.map(category=>[category,{
+  category,events:0,warnings:0,points_deducted:0
+ }]));
+ const byRule=new Map();
+ let events=0,warnings=0,points=0;
+ for(const row of rows){
+  const ym=String(row.ym),type=String(row.category);
+  if(!months.has(ym)||!byType.has(type))throw C.err(500,'invalid_trend_result');
+  const count=Number(row.events),warn=Number(row.warnings),deducted=Number(row.points_deducted);
+  if(![count,warn,deducted].every(Number.isSafeInteger)||count<0||warn<0||warn>count||deducted<0)
+   throw C.err(500,'invalid_trend_result');
+  const current=months.get(ym),category=byType.get(type);
+  for(const target of [current,category]){
+   target.events+=count;target.warnings+=warn;target.points_deducted+=deducted;
+  }
+  const title=String(row.rule_title||'ไม่ระบุเกณฑ์');
+  const key=type+'\u0000'+title;
+  const rule=byRule.get(key)||{category:type,rule_title:title,events:0,
+   warnings:0,points_deducted:0};
+  rule.events+=count;rule.warnings+=warn;rule.points_deducted+=deducted;
+  byRule.set(key,rule);
+  events+=count;warnings+=warn;points+=deducted;
+ }
+ return {summary:{events,warnings,points_deducted:points},
+  months:[...months.values()],
+  categories:[...byType.values()],
+  top_rules:[...byRule.values()].sort((a,b)=>b.events-a.events||
+   a.rule_title.localeCompare(b.rule_title,'th')).slice(0,15)};
+}
+async function trends(db,u,params={}){
+ authorize(u);
+ const f=filters(params);
+ if(f.classroom_id){
+  const room=await D.one(db,'SELECT id,grade FROM classrooms WHERE id=? AND active=1',
+   [f.classroom_id]);
+  if(!room)throw C.err(404,'report_classroom_not_found');
+  if(f.grade&&Number(room.grade)!==f.grade)throw C.err(400,'report_classroom_grade_mismatch');
+ }
+ const sql=`SELECT DATE_FORMAT(b.school_date,'%Y-%m') AS ym,
+  CASE WHEN b.source='truancy' THEN 'truancy'
+   WHEN cr.category IN ('minor','moderate','serious','very_serious') THEN cr.category
+   ELSE 'unclassified' END AS category,
+  CASE WHEN b.source='truancy' THEN 'หนีเรียน'
+   WHEN cr.id IS NOT NULL THEN cr.title ELSE 'ไม่ระบุเกณฑ์' END AS rule_title,
+  COUNT(*) AS events,
+  SUM(CASE WHEN b.points_applied=0 THEN 1 ELSE 0 END) AS warnings,
+  SUM(b.points_applied) AS points_deducted
+  FROM behavior_incidents b
+  JOIN students s ON s.id=b.student_id AND s.active=1
+  JOIN classrooms c ON c.id=s.classroom_id AND c.active=1
+  LEFT JOIN conduct_rules cr ON cr.id=b.rule_id
+  WHERE b.is_void=0 AND b.school_date BETWEEN ? AND ?
+   AND (?=0 OR c.grade=?) AND (? IS NULL OR c.id=?)
+  GROUP BY ym,category,rule_title
+  ORDER BY ym,events DESC,category
+  LIMIT 10001`;
+ const rows=await D.rows(db,sql,[f.from,f.to,f.grade,f.grade,
+  f.classroom_id,f.classroom_id]);
+ if(rows.length>10000)throw C.err(413,'report_trends_too_large');
+ return {read_only:true,filters:f,generated_at:new Date().toISOString(),
+  incident_date_basis:'behavior_incidents.school_date',
+  classroom_basis:'current_student_classroom',
+  warning_basis:'incidents with zero deducted points',
+  ...summarizeTrends(rows,f)};
+}
+module.exports={authorize,filters,emptyTotals,addStats,report,
+ TREND_TYPES,summarizeTrends,trends};
