@@ -2,9 +2,11 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'../legacy-original-web');
+const Live=require('../src/legacy-live-ui.cjs');
+const served=name=>Live.addNotificationsNavigation(name,source(name));
 const source=(name)=>fs.readFileSync(path.join(root,name),'utf8');
 test('existing staff notification screen has a real tab handler and accessible desktop navigation item',()=>{
- const app=source('app.js');
+ const app=served('app.js');
  assert.match(app,/if\(tab==='notifications'\)return notificationSettings\.load\(\)/);
  assert.match(app,/\['notifications','ศูนย์แจ้งเตือน','🔔'\]/);
  assert.match(app,/data-tab="\$\{id\}"/);
@@ -13,7 +15,7 @@ test('existing staff notification screen has a real tab handler and accessible d
  assert.equal((app.match(/\['notifications','ศูนย์แจ้งเตือน','🔔'\]/g)||[]).length,1);
 });
 test('existing page appears in attendance sidebar group with correct title and label',()=>{
- const src=source('navigation-ui.js').replace(/\bexport\s+/g,'');
+ const src=served('navigation-ui.js').replace(/\bexport\s+/g,'');
  const ctx={};
  vm.runInNewContext(src+'\nthis.nav={groupNavigation,renderSidebarNavigation,pageLocation};',ctx);
  const navs=[
@@ -31,7 +33,7 @@ test('existing page appears in attendance sidebar group with correct title and l
  assert.equal(ctx.nav.pageLocation(navs,'notifications').group,'การเช็กชื่อและติดตาม');
 });
 test('mobile sheet adds no duplicate notification group item now that the desktop nav includes it',()=>{
- const src=source('mobile-nav.js').replace(/^import .*;\s*/m,'').replace(/\bexport\s+/g,'');
+ const src=served('mobile-nav.js').replace(/^import .*;\s*/m,'').replace(/\bexport\s+/g,'');
  const captures=[];
  const groupNavigation=(items)=>{captures.push(items);
   return [{id:'attendance',label:'การเช็กชื่อและติดตาม',icon:'◷',items}]};
@@ -43,6 +45,14 @@ test('mobile sheet adds no duplicate notification group item now that the deskto
  assert.equal(captures.length,1);
  assert.equal(captures[0].filter(item=>item[0]==='notifications').length,1);
  assert.ok(html.includes('ศูนย์แจ้งเตือน'));
+});
+test('original source remains immutable while the served navigation patch is idempotent',()=>{
+ for(const name of ['app.js','navigation-ui.js','mobile-nav.js']){
+  const original=source(name),adapted=served(name);
+  assert.notEqual(adapted,original);
+  assert.equal(Live.addNotificationsNavigation(name,adapted),adapted);
+ }
+ assert.equal(source('app.js').includes("['notifications','ศูนย์แจ้งเตือน','🔔']"),false);
 });
 test('main live UI server serves the notification entry without a new route or SQL',async()=>{
  const S=require('../src/server.cjs');
