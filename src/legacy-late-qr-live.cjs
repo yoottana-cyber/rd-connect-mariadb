@@ -3,11 +3,12 @@
 // without inventing request history or resetting daily attendance.
 const C=require('./core.cjs'),D=require('./database.cjs'),
  S=require('./service.cjs'),QR=require('qrcode');
-async function print(u,cfg){
+async function print(u,cfg,db){
  S.staff(u);
+ const cutoff=db?await require('./legacy-school-settings-live.cjs').lateCutoff(db):'08:00';
  const url=cfg.publicUrl+'/?late_qr=gate';
  const svg=await QR.toString(url,{type:'svg',errorCorrectionLevel:'M',margin:3,width:400});
- return {url,svg,cutoff_time:'08:00',permanent:true};
+ return {url,svg,cutoff_time:cutoff,permanent:true};
 }
 async function queue(db,u,schoolDate){
  S.staff(u);
