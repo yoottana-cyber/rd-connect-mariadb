@@ -38,7 +38,7 @@ test('older school source differing in monitor layout never throws; core APIs re
  let served='';
  assert.doesNotThrow(()=>{served=cleanLiveUi('student-affairs.js',variant)});
  assert.match(served,/api\('\/api\/affairs\/behavior\/monitor\/summary'\)/);
- assert.match(served,/api\('\/api\/affairs\/behavior\/monitor\/history\?student_id=/);
+ assert.match(served,/api\('\/api\/behavior\?student_id=/);
  assert.doesNotMatch(served,/id="affairsMonitorRoom"/,
   'do not inject half of optional filter layout into a different source');
  jsValid(served);

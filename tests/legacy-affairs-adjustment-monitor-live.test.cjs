@@ -40,7 +40,7 @@ test('live Student Affairs adjustment ledger filters by grade, room, status, nam
  assert.match(js,/คะแนนความดีแยกต่างหาก/);
  assert.equal(js.includes("api('/api/affairs/behavior/summary?date="),false);
  assert.equal((js.match(/api\('\/api\/affairs\/behavior\/monitor\/summary'\)/g)||[]).length,2);
- assert.match(js,/api\('\/api\/affairs\/behavior\/monitor\/history\?student_id=/);
+ assert.match(js,/api\('\/api\/behavior\?student_id=/);
  assert.match(js,/mode:'all',esc,readOnly:true/);
  assertScript(js);
 });
