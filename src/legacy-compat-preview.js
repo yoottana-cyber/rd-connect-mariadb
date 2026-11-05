@@ -114,6 +114,9 @@
   invalid_timetable:'เลือกวัน คาบเดี่ยวหรือคาบคู่ที่ต่อเนื่องกัน คาบ 1–10 ให้ถูกต้อง',
   invalid_classroom:'ไม่พบห้องเรียนที่เปิดใช้งาน โปรดเลือกห้องเรียนใหม่',
   invalid_portal_role:'บัญชีที่ใช้ไม่ตรงกับประเภทผู้เข้าใช้งาน',
+  session_not_remembered:'การเข้าสู่ระบบครั้งนี้ไม่ได้เลือกจดจำอุปกรณ์ กรุณาเข้าสู่ระบบใหม่เมื่อเซสชันหมดอายุ',
+  room_inventory_too_large:'รายการห้องเรียนมากเกินกำหนด กรุณาติดต่อผู้ดูแลระบบ',
+  invalid_timetable_record:'ตารางสอนบางรายการมีข้อมูลคาบหรือวันไม่ถูกต้อง กรุณาตรวจสอบข้อมูลต้นทาง',
   portal_messages_not_available:'ระบบข้อความของนักเรียนกำลังอยู่ระหว่างเชื่อมต่อกับ MariaDB',
   timetable_not_found:'ไม่พบตารางสอนที่ต้องการแก้ไขหรือรายการถูกลบไปแล้ว'
  };
@@ -135,6 +138,26 @@
   });
  }
  const issue=async(route,method,init,url)=>{
+  // Restore the original PWA's sliding 30-day remembered sessions.
+  // Server validates remembered-session age before extending its cookie.
+  if(method==='POST'&&['auth/keep-alive','portal/auth/keep-alive'].includes(route)){
+   const portal=route.startsWith('portal/');
+   const check=await upstream(portal?'portal/auth/me':'me');
+   if(!check.ok)return check;
+   const data=await check.json();
+   if(portal?!asPortal(data.account):!asStaff(data.account))
+    return problem(portal?'invalid_portal_role':'staff_role_required',403);
+   csrf=data.csrf||null;
+   if(!csrf)return problem('csrf_required',403);
+   const refreshed=await upstream(route,'POST',{
+    headers:{'Content-Type':'application/json'},body:'{}'
+   });
+   if(!refreshed.ok){
+    const e=await refreshed.clone().json().catch(()=>({}));
+    if(e.error==='session_not_remembered')return problem(e.error,refreshed.status);
+   }
+   return refreshed;
+  }
 
   if(method==='POST'&&route==='portal/auth/login'){
    let body={};
@@ -502,6 +525,10 @@
    return upstream('legacy-import/'+route.split('/').at(-1),method,
     method==='POST'?{headers:{'Content-Type':'application/json'},body:init.body||'{}'}:{});
   }
+  if(method==='GET'&&route==='admin/student-statistics')
+   return upstream('legacy-preview/admin/student-statistics');
+  if(method==='GET'&&route==='admin/timetable/audit')
+   return upstream('legacy-preview/admin/timetable/audit');
   if(method==='GET'&&route==='admin/users')
    return upstream('legacy-preview/admin/users');
   if(method==='GET'&&route==='admin/students')
