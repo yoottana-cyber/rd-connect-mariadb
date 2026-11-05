@@ -310,3 +310,101 @@ export function downloadCriteriaExampleXlsx(mode,rules=[]){
  document.body.appendChild(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),3000);
 }
+
+
+// Real school report export; all values come from the authenticated,
+// read-only Student Affairs report API. Student numbers remain text to
+// preserve leading zeroes, and every textual cell uses inlineStr (not a
+// formula), including strings beginning with "=" or "+".
+export function buildAffairsReportXlsx(report){
+ if(!report?.read_only||!Array.isArray(report.rooms)||!Array.isArray(report.students))
+  throw Error('invalid_affairs_report');
+ const metrics=['students','conduct_period','adjustment_period','merit_period',
+  'remaining_all','reprimand_count','probation_count','active_cases','resolved_cases','cancelled_cases'];
+ const rooms=[
+  ['ระดับชั้น','ห้องเรียน','นักเรียน','ความผิดในช่วง','ปรับพฤติกรรมในช่วง',
+   'ความดีในช่วง','ความผิดคงเหลือปัจจุบัน','ภาคทัณฑ์','ทัณฑ์บน',
+   'กำลังติดตาม','เสร็จสิ้น','ยกเลิก'],
+  ...report.rooms.map(r=>[
+   'ม.'+r.grade,String(r.classroom_label),...metrics.map(k=>Number(r[k]||0))
+  ]),
+  ['','รวม',...metrics.map(k=>Number(report.summary?.[k]||0))]
+ ];
+ const students=[
+  ['เลขประจำตัว','ชื่อ-สกุล','ห้องเรียน','ระดับชั้น',
+   'ความผิดในช่วง','ปรับพฤติกรรมในช่วง','ความดีในช่วง',
+   'ความผิดสะสม','ปรับพฤติกรรมสะสม','ความผิดคงเหลือปัจจุบัน',
+   'ภาคทัณฑ์','ทัณฑ์บน','กำลังติดตาม','เสร็จสิ้น','ยกเลิก'],
+  ...report.students.map(s=>[
+   String(s.student_no),String(s.full_name),String(s.classroom_label),'ม.'+s.grade,
+   ...['conduct_period','adjustment_period','merit_period','conduct_all',
+   'adjustment_all','remaining_all','reprimand_count','probation_count',
+   'active_cases','resolved_cases','cancelled_cases'].map(k=>Number(s[k]||0))
+  ])
+ ];
+ const f=report.filters||{};
+ const notes=[
+  ['RD CONNECT — รายงานฝ่ายกิจการนักเรียน','รายละเอียด'],
+  ['โรงเรียน','โรงเรียนรัษฎา'],
+  ['ช่วงวันที่',''+f.from+' ถึง '+f.to],
+  ['ระดับชั้น',f.grade?'ม.'+f.grade:'ทุกระดับชั้น'],
+  ['ห้องเรียน',f.classroom_id||'ทุกห้องเรียน (ตามตัวกรอง)'],
+  ['นักเรียน','นับจากบัญชีนักเรียนที่ยังอยู่ในทะเบียนปัจจุบัน'],
+  ['ห้องเรียน','อิงห้องเรียนปัจจุบันของนักเรียน (ไม่ใช่ประวัติย้ายห้อง)'],
+  ['คะแนนในช่วงวันที่','อิงวันที่บันทึก score_entries.created_at ตามเวลาฐานข้อมูล'],
+  ['ความผิดคงเหลือปัจจุบัน','คะแนนความผิดสะสม - คะแนนปรับพฤติกรรมสะสม (ไม่นำความดีมาหักลบ)'],
+  ['ภาคทัณฑ์ / ทัณฑ์บน','อิงวันที่เกิดเหตุที่บันทึก affairs_cases.school_date ในช่วงที่เลือก'],
+  ['สถานะการติดตาม','สถานะล่าสุดของมาตรการที่เกิดในช่วงวันที่เลือก'],
+  ['คำเตือน','มีข้อมูลส่วนบุคคลนักเรียน ใช้เพื่อการปฏิบัติงานตามสิทธิ์เท่านั้น'],
+  ['ต้นทาง','RD CONNECT / MariaDB (ข้อมูลจริง ณ เวลาดึงรายงาน)'],
+  ['จัดทำเมื่อ',String(report.generated_at||'')]
+ ];
+ const types='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+  '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+
+  '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'+
+  '<Default Extension="xml" ContentType="application/xml"/>'+
+  '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+
+  '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+
+  [1,2,3].map(n=>'<Override PartName="/xl/worksheets/sheet'+n+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>';
+ const relations='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+  '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+  '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+ const workbook='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+  '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'+
+  '<sheets><sheet name="Classrooms" sheetId="1" r:id="rId1"/>'+
+  '<sheet name="Students" sheetId="2" r:id="rId2"/>'+
+  '<sheet name="Notes" sheetId="3" r:id="rId3"/></sheets></workbook>';
+ const bookRelations='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+  '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+  [1,2,3].map(n=>'<Relationship Id="rId'+n+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+n+'.xml"/>').join('')+
+  '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+ const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+  '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+  '<fonts count="2"><font><sz val="11"/><name val="Tahoma"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Tahoma"/></font></fonts>'+
+  '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF17694C"/><bgColor indexed="64"/></patternFill></fill></fills>'+
+  '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'+
+  '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+  '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
+  '<xf numFmtId="0" fontId="1" fillId="1" borderId="0" xfId="0" applyFont="1" applyFill="1"/>'+
+  '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>'+
+  '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+ return zip({
+  '[Content_Types].xml':types,'_rels/.rels':relations,
+  'xl/workbook.xml':workbook,'xl/_rels/workbook.xml.rels':bookRelations,
+  'xl/styles.xml':styles,
+  'xl/worksheets/sheet1.xml':sheet(rooms,[17,25,12,18,20,17,24,15,15,16,16,14]),
+  'xl/worksheets/sheet2.xml':sheet(students,[20,38,22,14,19,20,17,18,20,23,15,15,17,16,14]),
+  'xl/worksheets/sheet3.xml':sheet(notes,[36,88])
+ });
+}
+export function downloadAffairsReportXlsx(report){
+ const data=buildAffairsReportXlsx(report);
+ const url=URL.createObjectURL(new Blob([data],{type:MIME}));
+ const anchor=document.createElement('a');
+ anchor.href=url;
+ anchor.download='RD_CONNECT_Affairs_'+String(report.filters?.from||'')+
+  '_to_'+String(report.filters?.to||'')+'.xlsx';
+ document.body.appendChild(anchor);
+ anchor.click();anchor.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),3000);
+}
