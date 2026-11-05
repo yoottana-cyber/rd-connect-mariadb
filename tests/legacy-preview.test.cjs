@@ -11,7 +11,9 @@ test('legacy preview denies writes and path traversal',()=>{assert.equal(reply({
 test('legacy original files are immutable source of truth when imported',{skip:!fs.existsSync(path.join(root,'app.js'))},()=>{
  const a=fs.readFileSync(path.join(root,'app.js'));
  assert.equal(sourceMatches(a,'89e3ec965adae78213ee2bc1e791aab7f253474fb6250073ff557ab21f46236e'),true,'Original app.js differs beyond Git line-ending normalization');
- const files=[];const collect=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){if(e.isDirectory())collect(path.join(d,e.name));else if(e.isFile())files.push(path.join(d,e.name))}};collect(root);assert.equal(files.length,108);
+ const files=[];const collect=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){if(e.isDirectory())collect(path.join(d,e.name));else if(e.isFile())files.push(path.join(d,e.name))}};collect(root);const extra=new Set(['affairs-report.js','affairs-report-xlsx.js']);
+  assert.equal(files.length,110,'108 immutable RAR sources plus 2 additive report modules');
+  assert.equal(files.filter(f=>extra.has(path.basename(f))).length,2);
  for(const f of files)assert.equal(/\.(sqlite|db|env)$/i.test(f),false,'forbidden source '+f);
 });
 

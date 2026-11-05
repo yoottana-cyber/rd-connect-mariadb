@@ -329,6 +329,26 @@ function patchAdvisorInboxUi(source){
  text=text.replace(cardAnchor,"    <section class=\"card stack\"><h3>📨 งานประสานจากฝ่ายกิจการนักเรียน</h3>\n     <p class=\"muted\">แสดงเฉพาะข้อความที่ส่งถึงบัญชีปัจจุบัน ไม่แสดงชื่อนักเรียนหรือรายละเอียดมาตรการใน Push</p>\n     ${advisorInbox===null?'<p class=\"warn\">ไม่สามารถอ่านรายการแจ้งเตือนจากเซิร์ฟเวอร์ได้</p>':\n      (advisorInbox.items||[]).filter(x=>x.event_key===\"behavior\"&&x.title===\"แจ้งงานติดตามจากฝ่ายกิจการนักเรียน\").length?\n      (advisorInbox.items||[]).filter(x=>x.event_key===\"behavior\"&&x.title===\"แจ้งงานติดตามจากฝ่ายกิจการนักเรียน\")\n       .slice(0,20).map(x=>`<article class=\"rd-affairs-advisor-inbox\"><strong>${esc(x.title)}</strong>\n       <p>${esc(x.body)}</p><small>${esc(x.created_at)} • ${esc(x.state===\"sent\"?\"ส่งเข้าผู้ให้บริการแล้ว\":x.state===\"failed\"?\"ยังส่ง Push ไม่สำเร็จ\":\"อยู่ในคิวแจ้งเตือน\")}</small></article>`).join(\"\"):\n      '<p class=\"muted\">ยังไม่มีรายการประสานจากฝ่ายกิจการนักเรียน</p>'}\n     <p class=\"muted\">รายการอาจปรากฏในแอปก่อนส่ง Push ถึงมือถือ กรุณาติดต่อฝ่ายกิจการนักเรียนเพื่อขอรายละเอียดตามสิทธิ์</p>\n    </section>"+'\n'+cardAnchor);
  return text+'\n/* RD_AFFAIRS_ADVISOR_INBOX_V24 */\n';
 }
+// Add the report tab to the original Student Affairs module without changing
+// any original source file or the already working behavior score/detail tabs.
+function patchAffairsReportUi(source){
+ let text=String(source);
+ if(text.includes('RD_AFFAIRS_REPORT_V25'))return text;
+ const importAnchor="import {scoreHistoryTables} from './score-history.js';";
+ const tabAnchor="['messages','✉️','ส่งข้อความนักเรียน']";
+
+ const routeAnchor="  if(tab==='messages')return messages();";
+ if(![importAnchor,tabAnchor,routeAnchor].every(x=>text.includes(x))){
+  console.warn('RD_AFFAIRS_REPORT_LAYOUT_VARIANT');return text;
+ }
+ text=text.replace(importAnchor,importAnchor+
+  "\nimport {createAffairsReportPanel} from './affairs-report.js';");
+ text=text.replace(tabAnchor,tabAnchor+",['reports','🧾','รายงานฝ่ายกิจการ']");
+
+ text=text.replace(routeAnchor,routeAnchor+"\n  if(tab==='reports')return createAffairsReportPanel({api,frame,bind,rooms,toast}).load();");
+undefined
+ return text+'\n/* RD_AFFAIRS_REPORT_V25 */\n';
+}
 function cleanLiveUi(name,source){
  let text=String(source);
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
@@ -361,7 +381,7 @@ function cleanLiveUi(name,source){
   ]);
   // Force a new browser module URL after the score detail bugfix.
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
-   "from './student-affairs.js?rd_affairs_notice=20261105_v24';");
+   "from './student-affairs.js?rd_affairs_report=20261105_v25';");
   text=text.replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
    "from './notification-settings.js?rd_affairs_inbox=20261105_v24';");
   return text;
@@ -373,7 +393,7 @@ function cleanLiveUi(name,source){
   // duplicate template fragments; it must never break the JS response.
   if(text.includes('กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง')&&
      text.includes("api('/api/affairs/behavior/monitor/summary')"))
-   return patchAffairsCaseAdvisorNotice(patchAffairsCasesUi(ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(text)))))));
+   return patchAffairsReportUi(patchAffairsCaseAdvisorNotice(patchAffairsCasesUi(ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(text))))))));
   // The first live release enables real attendance monitoring and
   // advisor/grade-head maintenance. Do not pretend that Push/Cron/holidays
   // are active: remove their controls until that module has a real backend.
@@ -392,7 +412,7 @@ function cleanLiveUi(name,source){
   if(start<0||end<=start)console.warn('RD_AFFAIRS_ATTENDANCE_LAYOUT_VARIANT');
   const cleaned=start>=0&&end>start?text.slice(0,start)+text.slice(end):text;
   const base=replaceAll(cleaned,[["${criteria.markup(kind)}",""],["api('/api/affairs/behavior/rules'),","api('/api/affairs/behavior/conduct-policy'),"],["<form id=\"affairsRuleForm\" class=\"stack\">","<form id=\"affairsRuleForm\" class=\"stack\" ${isGood||isAdjustment?'hidden':''}>"],["<h3>${title}</h3>","<h3>${title}</h3>${isGood||isAdjustment?'<p class=\"muted\">จัดการเกณฑ์หมวดนี้ที่เมนูจัดการเกณฑ์คะแนน</p>':'<p class=\"muted\">กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง ปานกลางเตือน 1 ครั้ง ร้ายแรงและร้ายแรงมากหักตั้งแต่ครั้งแรก</p>'}"],["if(target)target.innerHTML=criteriaTableMarkup(items,{\n    mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n    pageSize:state.rulePageSize,page:state.rulePage});","if(target){target.innerHTML=criteriaTableMarkup(items,{\n     mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n     pageSize:state.rulePageSize,page:state.rulePage});\n     if(isGood||isAdjustment)target.querySelectorAll('[data-affairs-rule-edit],[data-affairs-rule-delete]').forEach(button=>button.remove());}"]]);
-  return patchAffairsCaseAdvisorNotice(patchAffairsCasesUi(ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(base)))))));
+  return patchAffairsReportUi(patchAffairsCaseAdvisorNotice(patchAffairsCasesUi(ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(base))))))));
  }
  if(name==='affairs-attendance-table.js'){
   // Manual/automatic reminders are not wired in this release. Present
