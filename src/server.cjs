@@ -19,6 +19,7 @@ const LegacyCases=require('./legacy-affairs-cases-live.cjs');
 const LegacyAffairsReport=require('./legacy-affairs-report-live.cjs');
 const LegacyMenus=require('./legacy-menu-repairs-live.cjs');
 const LegacyLate=require('./legacy-late-qr-live.cjs');
+const LegacyAdvisorAlerts=require('./legacy-advisor-alerts-live.cjs');
 const LegacyConduct=require('./legacy-conduct-policy-live.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
@@ -213,6 +214,10 @@ async function api(req,uri,p,res,cfg){
    return LegacyLate.print(u,cfg);
   if(uri.pathname==='/api/legacy-preview/late/qr/queue')
    return LegacyLate.queue(db,u,uri.searchParams.get('date'));
+  if(uri.pathname==='/api/legacy-preview/advisor/alerts')
+   return LegacyAdvisorAlerts.alerts(db,u,uri.searchParams.get('classroom_id'));
+  if(uri.pathname==='/api/legacy-preview/advisor/truancy')
+   return LegacyAdvisorAlerts.truancyAdvisor(db,u);
   if(uri.pathname==='/api/legacy-preview/affairs/attendance')
    return LegacyAffairs.attendance(db,u,uri.searchParams.get('date'));
   if(uri.pathname==='/api/legacy-preview/affairs/people')
@@ -272,6 +277,12 @@ async function api(req,uri,p,res,cfg){
    return LegacyScore.createMeritRule(p,u,await reqBody(req));
   return LegacyScore.submit(p,u,await reqBody(req));
  }
+ // Legacy advisor review uses only a revision-scoped audit log; it never updates scores,
+ // attendance or queues new Push notifications.
+ const legacyReview=uri.pathname.match(/^\/api\/legacy-preview\/advisor\/alerts\/([1-9]\d*)\/review$/);
+ if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
+    req.method==='POST'&&legacyReview)
+  return LegacyAdvisorAlerts.review(p,u,legacyReview[1],await reqBody(req));
  // Behavior-adjustment preview uses read-only SQL and never triggers scores.
  // The commit uses the independently gated, audit-logged LAB path only.
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
