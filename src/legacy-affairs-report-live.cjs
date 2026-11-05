@@ -181,8 +181,8 @@ async function trends(db,u,params={}){
   LEFT JOIN conduct_rules cr ON cr.id=b.rule_id
   WHERE b.is_void=0 AND b.school_date BETWEEN ? AND ?
    AND (?=0 OR c.grade=?) AND (? IS NULL OR c.id=?)
-  GROUP BY ym,category,rule_title
-  ORDER BY ym,events DESC,category
+  GROUP BY 1,2,3
+  ORDER BY 1,events DESC,2
   LIMIT 10001`;
  const rows=await D.rows(db,sql,[f.from,f.to,f.grade,f.grade,
   f.classroom_id,f.classroom_id]);
