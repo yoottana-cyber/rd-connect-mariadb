@@ -346,6 +346,11 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    "export async function offerPushIntro({role,id,check,enable,isCurrent=()=>true}){",
    "export async function offerPushIntro({role,id,check,enable,isCurrent=()=>true}){ return false; // No push prompts in LAB preview."));
  }
+ // Account form passwords must match MariaDB's policy in both LAB and live modes.
+ // Live mode applies this adapter below to all original JS modules.
+ if(compat&&cfg.env.RD_OPERATION_MODE!=='live'&&
+    ['portal-admin.js','portal-roster-import.js'].includes(name))
+  data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&path.extname(file).toLowerCase()==='.js')
   data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
  const headers=baseHeaders();

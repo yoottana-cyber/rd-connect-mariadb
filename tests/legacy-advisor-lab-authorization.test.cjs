@@ -6,7 +6,7 @@ test('LAB advisor-room endpoint requires both preview flags and existing authent
  const auth=source.indexOf('const u=await activeAccount(db,req)');
  const query=source.indexOf("uri.pathname==='/api/legacy-preview/advisor-rooms'");
  assert.ok(query>auth,'advisor-room route must be after cookie authorization');
- const block=source.slice(query,source.indexOf("if(uri.pathname==='/api/dashboard'",query));
+ const block=source.slice(query,source.indexOf("// Explicit LAB-only legacy daily attendance bridge",query));
  assert.match(block,/S\.staff\(u\)/);
  assert.match(block,/const selectedDate=C\.ymd\(/);
  assert.match(block,/WHERE a\.teacher_id=\?/);

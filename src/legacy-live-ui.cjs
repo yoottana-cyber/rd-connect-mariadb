@@ -445,6 +445,34 @@ function cleanLiveUi(name,source){
    ["Push ทดสอบไม่สร้างรายการนักเรียน",""]
   ]);
  }
+ if(name==='portal-admin.js'){
+  // The MariaDB account hashing policy requires 8+ characters; never claim
+  // that 4-character passwords can be saved. Keep old menu layouts intact.
+  return replaceAll(text,[
+   ['minlength="4" maxlength="128"','minlength="8" maxlength="128"'],
+   ['อย่างน้อย 4 ตัวอักษร','อย่างน้อย 8 ตัวอักษร'],
+   ['placeholder="ตั้งรหัสผู้ปกครอง"','placeholder="อย่างน้อย 8 ตัวอักษร"'],
+   ['>ลบบัญชี</button>','>นำบัญชีออก</button>'],
+   ['ลบบัญชี '+"'+account.display_name+'"+' พร้อมยกเลิกเซสชัน/สิทธิ์ที่เชื่อมโยง?',
+    'นำบัญชีออก '+"'+account.display_name+'"+' พร้อมยกเลิกเซสชัน/สิทธิ์ที่เชื่อมโยง?'],
+   ['ลบบัญชีแล้ว ข้อมูลการเช็กชื่อและคะแนนนักเรียนยังอยู่',
+    'นำบัญชีออกจากระบบแล้ว ประวัติเช็กชื่อและคะแนนยังอยู่']
+  ]);
+ }
+ if(name==='portal-roster-import.js'){
+  return replaceAll(text,[
+   ['r.student_password.length<4','r.student_password.length<8'],
+   ['r.guardian_password.length<4','r.guardian_password.length<8'],
+   ['4–128 ตัว','8–128 ตัว'],
+   ['Worker ใช้ทรัพยากรเกิน','ระบบใช้ทรัพยากรเกิน'],
+   ['หนึ่งรหัสผ่านต่อ Worker','หนึ่งรหัสผ่านต่อคำขอ'],
+   ['ปัญหาการเชื่อมต่อ Worker','ปัญหาการเชื่อมต่อระบบ'],
+   ['กรุณาตรวจสอบ Worker Logs','กรุณาตรวจสอบบันทึกระบบ'],
+   ['Worker Logs','บันทึกระบบ'],
+   ['Cloudflare Pages','ระบบ'],
+   ['Worker','ระบบ']
+  ]);
+ }
  if(name==='unified-import.js'){
   // Keep the RAR source intact. Patch only the served live import interface:
   // student_no is the student identity; roll_no is not a uniqueness key.
