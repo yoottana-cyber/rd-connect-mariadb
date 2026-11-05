@@ -159,7 +159,16 @@
   invalid_portal_limit:'จำนวนแถวต่อหน้าไม่ถูกต้อง',
   invalid_portal_search:'คำค้นหายาวเกินกำหนด',
   invalid_portal_status:'สถานะบัญชีไม่ถูกต้อง',
-    portal_messages_not_available:'ระบบข้อความของนักเรียนกำลังอยู่ระหว่างเชื่อมต่อกับ MariaDB',
+  student_messages_schema_not_installed:'ยังไม่ได้ติดตั้งตารางข้อความนักเรียน กรุณาสำรองฐานและติดตั้ง db/008_student_messages_live.sql ก่อน',
+  invalid_student_message:'รูปแบบข้อความไม่ถูกต้อง',
+  invalid_message_subject:'หัวข้อความยาว 2–80 ตัวอักษร และต้องไม่มีอักขระพิเศษที่ไม่รองรับ',
+  invalid_message_body:'รายละเอียดต้องมีความยาว 5–500 ตัวอักษร',
+  invalid_message_request_id:'ไม่สามารถสร้างรหัสคำขอข้อความได้ กรุณาโหลดหน้าใหม่',
+  student_message_request_conflict:'พบคำขอส่งข้อความที่ซ้ำหรือข้อมูลไม่ตรงกัน',
+  student_message_recipient_unavailable:'นักเรียนยังไม่มีบัญชีที่เปิดใช้งาน ไม่สามารถส่งข้อความได้',
+  student_message_not_found:'ไม่พบข้อความที่บัญชีนักเรียนนี้มีสิทธิ์อ่าน',
+  student_only:'เมนูข้อความส่วนตัวนี้สำหรับนักเรียนเจ้าของบัญชีเท่านั้น',
+  affairs_only:'การส่งข้อความถึงนักเรียนสำหรับฝ่ายกิจการนักเรียนและผู้ดูแลระบบเท่านั้น',
   invalid_late_qr:'กรุณาสแกน QR ลงชื่อมาสายถาวรของโรงเรียนอีกครั้ง',
   late_reason_not_persisted:'ระบบยังไม่รองรับการเก็บสาเหตุที่มาสายใน MariaDB กรุณาลบข้อความสาเหตุแล้วกดยืนยัน',
   late_already_recorded:'วันนี้นักเรียนลงชื่อมาสายแล้ว ไม่สามารถลงชื่อซ้ำได้',
@@ -383,6 +392,36 @@
    return r;
   }
 
+  // Student-only private message inbox. Never substitute a guardian account.
+  if(method==='GET'&&route==='portal/messages')
+   return upstream('legacy-preview/portal/messages');
+  const studentMessageRead=route.match(/^portal\/messages\/([1-9]\d*)\/read$/);
+  if(method==='POST'&&studentMessageRead){
+   const check=await upstream('portal/auth/me');if(!check.ok)return check;
+   const info=await check.json(),account=asPortal(info.account);
+   if(!account||account.role!=='student')return problem('student_only',403);
+   csrf=info.csrf||null;
+   if(!csrf)return problem('csrf_required',403);
+   return upstream('legacy-preview/portal/messages/'+studentMessageRead[1]+'/read','POST',{
+    headers:{'Content-Type':'application/json'},body:'{}'
+   });
+  }
+  // Staff-only sent history; the server enforces sender ownership.
+  if(method==='GET'&&route==='affairs/messages/sent')
+   return upstream('legacy-preview/affairs/messages/sent');
+  if(method==='POST'&&route==='affairs/messages/send'){
+   const check=await upstream('me');if(!check.ok)return check;
+   const data=await check.json(),user=asStaff(data.account);
+   if(!user||!['admin','staff'].includes(user.role))return problem('affairs_only',403);
+   csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
+   if(!csrf)return problem('csrf_required',403);
+   let body;try{body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||typeof body!=='object')throw Error('invalid')}
+   catch{return problem('invalid_student_message',400)}
+   return upstream('legacy-preview/affairs/messages/send','POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
+  }
   // Notification inbox is scoped by the MariaDB session, never by a
   // client-supplied recipient ID; teachers only see their own messages.
   if(method==='GET'&&route==='notifications')
