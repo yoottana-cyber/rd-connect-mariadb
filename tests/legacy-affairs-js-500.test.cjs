@@ -39,8 +39,8 @@ test('older school source differing in monitor layout never throws; core APIs re
  assert.doesNotThrow(()=>{served=cleanLiveUi('student-affairs.js',variant)});
  assert.match(served,/api\('\/api\/affairs\/behavior\/monitor\/summary'\)/);
  assert.match(served,/api\('\/api\/behavior\?student_id=/);
- assert.doesNotMatch(served,/id="affairsMonitorRoom"/,
-  'do not inject half of optional filter layout into a different source');
+ assert.match(served,/id="affairsMonitorRoom"/,
+  'the complete classroom filter must be applied even with differing original layout');
  jsValid(served);
 });
 test('missing old reminder section does not crash the entire staff module',()=>{
