@@ -342,7 +342,7 @@ function patchAffairsReportUi(source){
   console.warn('RD_AFFAIRS_REPORT_LAYOUT_VARIANT');return text;
  }
  text=text.replace(importAnchor,importAnchor+
-  "\nimport {createAffairsReportPanel} from './affairs-report.js';");
+  "\nimport {createAffairsReportPanel} from './affairs-report.js?rd_affairs_trends=20261105_v26';");
  text=text.replace(tabAnchor,tabAnchor+",['reports','🧾','รายงานฝ่ายกิจการ']");
 
  text=text.replace(routeAnchor,routeAnchor+"\n  if(tab==='reports')return createAffairsReportPanel({api,frame,bind,rooms,toast}).load();");
@@ -381,7 +381,7 @@ function cleanLiveUi(name,source){
   ]);
   // Force a new browser module URL after the score detail bugfix.
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
-   "from './student-affairs.js?rd_affairs_report=20261105_v25';");
+   "from './student-affairs.js?rd_affairs_trends=20261105_v26';");
   text=text.replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
    "from './notification-settings.js?rd_affairs_inbox=20261105_v24';");
   return text;
