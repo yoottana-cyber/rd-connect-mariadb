@@ -2,7 +2,7 @@
 export const NAV_GROUPS=[
  {id:'overview',label:'ภาพรวม',icon:'◈',pages:['dashboard']},
  {id:'attendance',label:'การเช็กชื่อและติดตาม',icon:'◷',
-  pages:['attendance','periodAttendance','myTimetable','advisorCenter','late','lateGate','alerts','notifications']},
+  pages:['attendance','periodAttendance','myTimetable','advisorCenter','late','lateGate','alerts']},
  {id:'care',label:'ดูแลและส่งเสริม',icon:'✦',pages:['behavior','scoreMonitor','adjustment','good','studentAffairs']},
  {id:'management',label:'งานบริหารระบบ',icon:'▦',pages:['studentStatistics','adminStudents','portalStudentAccounts','portalGuardianAccounts','portalGuardianLinks' ,'portalAccounts','admin','schoolSettings','termSnapshots','timetableAudit']}
 ];
