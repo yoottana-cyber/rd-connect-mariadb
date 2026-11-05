@@ -50,8 +50,8 @@ const incidentLabels={
  minor:'เล็กน้อย',moderate:'ปานกลาง',serious:'ร้ายแรง',
  very_serious:'ร้ายแรงมาก',truancy:'หนีเรียน',unclassified:'ไม่ระบุประเภท'
 };
-const trendColumns=['เดือน','เหตุการณ์','ตักเตือน (0 คะแนน)','คะแนนที่หัก'];
-const typeColumns=['ประเภทความผิด','เหตุการณ์','ตักเตือน (0 คะแนน)','คะแนนที่หัก'];
+const trendColumns=['เดือน','เหตุการณ์','เหตุการณ์ 0 คะแนน','คะแนนที่หัก'];
+const typeColumns=['ประเภทความผิด','เหตุการณ์','เหตุการณ์ 0 คะแนน','คะแนนที่หัก'];
 const ruleColumns=['เกณฑ์หรือสาเหตุ','ประเภท','เหตุการณ์','ตักเตือน','คะแนนที่หัก'];
 function trendMonthRow(r,max=1){
  return '<tr><td>'+esc(r.month)+'</td><td>'+num(r.events)+
@@ -80,10 +80,10 @@ export function trendSection(trends,{print=false}={}){
  const end=print?'':'</section>';
  return section+'<h2>สถิติเหตุการณ์พฤติกรรม (ช่วงวันที่เลือก)</h2>'+
   '<p>นับเหตุการณ์ที่ไม่ถูกยกเลิกตามวันที่เกิดเหตุ ไม่ใช่จำนวนครั้งที่หักคะแนน'+
-  ' • ตักเตือน 0 คะแนนนับเป็นเหตุการณ์ แต่ไม่หักคะแนน'+
+  ' • เหตุการณ์ 0 คะแนนนับรวม แต่ไม่หักคะแนน'+
   ' • ห้องเรียนยึดตามทะเบียนนักเรียนปัจจุบัน</p>'+
   '<div class="rd-affairs-metrics"><div><span>เหตุการณ์ทั้งหมด</span><strong>'+
-  num(trends.summary?.events)+'</strong></div><div><span>ตักเตือน 0 คะแนน</span><strong>'+
+  num(trends.summary?.events)+'</strong></div><div><span>เหตุการณ์ 0 คะแนน</span><strong>'+
   num(trends.summary?.warnings)+'</strong></div><div><span>คะแนนหักจากเหตุการณ์</span><strong>'+
   num(trends.summary?.points_deducted)+'</strong></div></div>'+
   '<h3>แนวโน้มรายเดือน</h3>'+
