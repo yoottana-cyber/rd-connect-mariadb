@@ -22,15 +22,13 @@ function patchPortalUi(input){
  }
  const inbox=/state\.account\?\.role\s*===\s*['"]student['"]\s*\?\s*call\s*\(\s*['"]\/api\/portal\/messages['"]\s*\)\s*:\s*Promise\.resolve\(\s*\{\s*items\s*:\s*\[\s*\]\s*,\s*unread\s*:\s*0\s*\}\s*\)/;
  if(inbox.test(js)){
-  js=js.replace(inbox,"state.account?.role==='student'?call('/api/portal/messages').catch(()=>({items:[],unread:0,not_supported:true})):Promise.resolve({items:[],unread:0})");
-  fixes.push('messages-graceful');
+  // Student inbox is implemented in MariaDB. Preserve errors instead of
+  // silently rendering an empty inbox when the backend cannot load.
+  fixes.push('messages-native');
  }
  const render=/state\.messages\s*=\s*inbox\.items\s*\|\|\s*\[\s*\]\s*;\s*state\.messageUnread\s*=\s*Number\(\s*inbox\.unread\s*\)\s*\|\|\s*0\s*;\s*renderDashboard\(\s*\)\s*;/;
- if(render.test(js)){
-  js=js.replace(render,match=>match+"\n   if(inbox.not_supported)message('ระบบข้อความนักเรียนยังไม่รองรับใน MariaDB รุ่นนี้',true);");
-  fixes.push('message-notice');
- }
- return {text:js,complete:fixes.includes('logout-error')&&fixes.includes('messages-graceful')&&fixes.includes('message-notice')&&fixes.filter(x=>x==='disable-push').length>=2};
+ if(render.test(js))fixes.push('message-render');
+ return {text:js,complete:fixes.includes('logout-error')&&fixes.includes('messages-native')&&fixes.includes('message-render')&&fixes.filter(x=>x==='disable-push').length>=2};
 }
 
 
