@@ -318,6 +318,11 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   // in the old logout can hang indefinitely before the session is revoked.
   if(!js.includes(oldLogout))throw Error('legacy_logout_anchor_changed');
   js=js.replace(oldLogout,labLogout);
+  // Pass the active tab into the notification panel; late network results
+  // must not overwrite a different menu. Live-mode source receives the
+  // same change in cleanLiveUi without modifying the RAR source file.
+  js=js.replace("getAlerts:()=>state.stats?.alerts||0});",
+   "getAlerts:()=>state.stats?.alerts||0,getTab:()=>state.tab});");
   data=Buffer.from(js);
  }
  let portalCompat='not_applicable';
@@ -348,6 +353,12 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    "export async function offerPushIntro({role,id,check,enable,isCurrent=()=>true}){",
    "export async function offerPushIntro({role,id,check,enable,isCurrent=()=>true}){ return false; // No push prompts in LAB preview."));
  }
+ // Keep notification checks non-blocking even in compatibility/LAB mode,
+ // where SW installation is intentionally disabled. The live router applies
+ // the same served UI adapter below.
+ if(compat&&cfg.env.RD_OPERATION_MODE!=='live'&&
+    ['pwa-client.js','notification-settings.js'].includes(name))
+  data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
  // The exact RAR UI is immutable. Ensure the already existing notification
  // center is visible on both desktop and mobile menus in LAB and live mode.
  if(compat&&['app.js','navigation-ui.js','mobile-nav.js'].includes(name))
