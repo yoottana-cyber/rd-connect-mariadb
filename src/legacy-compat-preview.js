@@ -129,6 +129,11 @@
   term_snapshot_too_large:'ข้อมูลอ้างอิงมีขนาดเกินกำหนด ไม่ได้บันทึกบางส่วน',
   term_snapshot_empty_source:'ยังไม่มีข้อมูลทะเบียนนักเรียนและห้องเรียนปัจจุบัน ระบบไม่สร้างชุดข้อมูลว่าง',
   term_snapshot_integrity_failed:'ข้อมูลอ้างอิงตรวจสอบความถูกต้องไม่ผ่าน โปรดแจ้งผู้ดูแลระบบ',
+  invalid_subscription:'ข้อมูลสมัครรับแจ้งเตือนของอุปกรณ์ไม่ถูกต้อง กรุณาลองเปิดรับใหม่',
+  invalid_push_endpoint:'ที่อยู่การแจ้งเตือนของอุปกรณ์ไม่ถูกต้อง',
+  invalid_subscription_keys:'ข้อมูลกุญแจการแจ้งเตือนของอุปกรณ์ไม่ครบ กรุณาสมัครใหม่',
+  push_vapid_not_ready:'เซิร์ฟเวอร์ยังไม่ได้กำหนดกุญแจ VAPID ที่ใช้งานได้',
+  push_account_required:'กรุณาเข้าสู่ระบบด้วยบัญชีของตนเองก่อนตั้งค่า Push',
   invalid_push_policy_request:'ประเภทหรือสถานะการแจ้งเตือนกลางไม่ถูกต้อง',
   invalid_push_policy_key:'ไม่พบประเภทการแจ้งเตือนนี้ในระบบ MariaDB',
   invalid_school_settings:'ข้อมูลการตั้งค่าโรงเรียนไม่ครบหรือมีช่องที่ไม่ถูกต้อง',
@@ -433,6 +438,39 @@
      return problem(failure.error,response.status);
    }
    return response;
+  }
+  // Original staff PWA and student/guardian Push settings use the same
+  // account-scoped MariaDB registry. A registered device is not a delivered Push.
+  const portalPush=route.match(/^portal\/(student-push|push)\/(config|status|subscribe|unsubscribe|test)$/);
+  const staffPush=route.match(/^push\/(config|diagnostics|status|subscribe|unsubscribe|test)$/);
+  if(portalPush||staffPush){
+   const action=portalPush?portalPush[2]:staffPush[1];
+   if(method==='GET'){
+    if(action!=='config'&&action!=='diagnostics')return problem('method_not_allowed',405);
+    if(portalPush&&action!=='config')return problem('method_not_allowed',405);
+    return upstream('legacy-preview/push/'+action);
+   }
+   if(method!=='POST'||!['status','subscribe','unsubscribe','test'].includes(action))
+    return problem('method_not_allowed',405);
+   // Re-fetch identity on a write/status operation so a stale UI marker from
+   // another portal login never registers a device to the wrong account.
+   const check=await upstream(portalPush?'portal/auth/me':'me');
+   if(!check.ok)return check;
+   const info=await check.json();
+   if(portalPush){
+    const account=asPortal(info.account);
+    if(!account||account.role!==(portalPush[1]==='student-push'?'student':'guardian'))
+     return problem('invalid_portal_role',403);
+   }else if(!asStaff(info.account))return problem('staff_role_required',403);
+   csrf=info.csrf||null;
+   if(!csrf)return problem('csrf_required',403);
+   let body;
+   try{body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||typeof body!=='object')throw Error()}
+   catch{return problem('invalid_subscription',400)}
+   return upstream('legacy-preview/push/'+action,'POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
   }
   // Notification inbox is scoped by the MariaDB session, never by a
   // client-supplied recipient ID; teachers only see their own messages.
