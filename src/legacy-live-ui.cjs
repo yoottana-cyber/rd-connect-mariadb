@@ -163,6 +163,62 @@ function stabilizeAffairsDetailHistory(source){
   text+='\n/* RD_AFFAIRS_SCORE_DETAIL_V21 */\n';
  return text;
 }
+// Independently add the classroom selector to Student Affairs > Score Monitor.
+// Unlike the earlier all-or-nothing UI patch, this only requires the monitor
+// function's stable semantic anchors, so minor school UI variations still work.
+function ensureAffairsMonitorRoomDropdown(source){
+ let text=String(source);
+ const marker='RD_AFFAIRS_MONITOR_ROOM_V22';
+ const start=text.indexOf('async function monitor(refresh=true){');
+ const end=start>=0?text.indexOf('const improvementStatus=',start):-1;
+ if(start<0||end<=start){
+  console.warn('RD_AFFAIRS_MONITOR_ROOM_FUNCTION_NOT_FOUND');
+  return text;
+ }
+ let body=text.slice(start,end);
+ // Preserve the working student-name modal and history API unchanged.
+ if(!body.includes('id="affairsMonitorRoom"')){
+  const gradeAnchor=/const\s+byGrade\s*=\s*state\.grade\?all\.filter\(x=>Number\(x\.grade\)===state\.grade\):all;/;
+  if(!/const\s+roomOptions\s*=/.test(body)){
+   if(!gradeAnchor.test(body))return text;
+   body=body.replace(gradeAnchor,match=>match+'\n'+("  const roomOptions=[...new Map(byGrade.filter(x=>x.classroom_id!=null)\n   .map(x=>[String(x.classroom_id),{id:String(x.classroom_id),label:String(x.classroom_label||'')}])).values()]\n   .sort((a,b)=>a.label.localeCompare(b.label,'th',{numeric:true}));\n  if(state.monitorRoomId&&!roomOptions.some(room=>String(room.id)===String(state.monitorRoomId)))\n   state.monitorRoomId=0;\n  const byRoom=state.monitorRoomId?\n   byGrade.filter(x=>String(x.classroom_id)===String(state.monitorRoomId)):byGrade;"));
+  }
+  if(!/const\s+byRoom\s*=/.test(body))return text;
+  body=body.replace(/const\s+visible\s*=\s*byGrade\.filter/,'const visible=byRoom.filter');
+  body=body.replace(/const\s+sum\s*=\s*key\s*=>\s*byGrade\.reduce/,'const sum=key=>visible.reduce');
+  const queryLabel='<div class="field smallbox"><label for="affairsMonitorQuery">';
+  if(!body.includes(queryLabel))return text;
+  body=body.replace(queryLabel,("     <div class=\"field smallbox\"><label for=\"affairsMonitorRoom\">เลือกห้องเรียน</label>\n      <select id=\"affairsMonitorRoom\"><option value=\"0\">ทุกห้องเรียน</option>\n       ${roomOptions.map(room=>`<option value=\"${esc(room.id)}\" ${String(room.id)===String(state.monitorRoomId||0)?'selected':''}>${esc(room.label)}</option>`).join('')}\n      </select></div>\n     ")+queryLabel);
+ }
+ // Update the count label independently too: older school layouts may
+ // have skipped the earlier optional all-or-nothing metrics patch.
+ body=body.replace(
+  '<span>นักเรียนในระดับที่เลือก</span><strong>${byGrade.length}</strong>',
+  '<span>นักเรียนที่พบ</span><strong>${visible.length}</strong>');
+ // A selected room must filter the register AND its summary, not only the UI.
+ if(/const\s+visible\s*=\s*byGrade\.filter/.test(body))
+  body=body.replace(/const\s+visible\s*=\s*byGrade\.filter/,'const visible=byRoom.filter');
+ if(/const\s+sum\s*=\s*key\s*=>\s*byGrade\.reduce/.test(body))
+  body=body.replace(/const\s+sum\s*=\s*key\s*=>\s*byGrade\.reduce/,'const sum=key=>visible.reduce');
+ const gradeBind=/bind\('#affairsGradeSelect','change',\(_,el\)=>\{state\.grade=Number\(el\.value\);(?:state\.monitorRoomId=0;)?return monitor\(false\)\}\);/;
+ if(!gradeBind.test(body))return text;
+ body=body.replace(gradeBind,"bind('#affairsGradeSelect','change',(_,el)=>{state.grade=Number(el.value);state.monitorRoomId=0;return monitor(false)});");
+ if(!body.includes("bind('#affairsMonitorRoom','change'")){
+  const gradeLine="bind('#affairsGradeSelect','change',(_,el)=>{state.grade=Number(el.value);state.monitorRoomId=0;return monitor(false)});";
+  body=body.replace(gradeLine,gradeLine+'\n  '+"bind('#affairsMonitorRoom','change',(_,el)=>{state.monitorRoomId=Number(el.value)||0;return monitor(false)});");
+ }
+ const ready=/const\s+byRoom\s*=/.test(body)&&
+  body.includes('const visible=byRoom.filter')&&
+  body.includes('const sum=key=>visible.reduce')&&
+  body.includes('id="affairsMonitorRoom"')&&
+  body.includes("bind('#affairsMonitorRoom','change'");
+ if(!ready){console.warn('RD_AFFAIRS_MONITOR_ROOM_INCOMPLETE');return text;}
+ text=text.slice(0,start)+body+text.slice(end);
+ if(!text.includes('monitorRoomId:'))
+  text=text.replace(/grade:\s*0,\s*monitorQuery:/,'grade:0,monitorRoomId:0,monitorQuery:');
+ if(!text.includes(marker))text+='\n/* '+marker+' */\n';
+ return text;
+}
 function cleanLiveUi(name,source){
  let text=String(source);
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
@@ -195,7 +251,7 @@ function cleanLiveUi(name,source){
   ]);
   // Force a new browser module URL after the score detail bugfix.
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
-   "from './student-affairs.js?rd_score_detail=20261105_v21';");
+   "from './student-affairs.js?rd_monitor_room=20261105_v22';");
   return text;
  }
  if(name==='student-affairs.js'){
@@ -204,7 +260,7 @@ function cleanLiveUi(name,source){
   // duplicate template fragments; it must never break the JS response.
   if(text.includes('กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง')&&
      text.includes("api('/api/affairs/behavior/monitor/summary')"))
-   return stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(text))));
+   return ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(text)))));
   // The first live release enables real attendance monitoring and
   // advisor/grade-head maintenance. Do not pretend that Push/Cron/holidays
   // are active: remove their controls until that module has a real backend.
@@ -223,7 +279,7 @@ function cleanLiveUi(name,source){
   if(start<0||end<=start)console.warn('RD_AFFAIRS_ATTENDANCE_LAYOUT_VARIANT');
   const cleaned=start>=0&&end>start?text.slice(0,start)+text.slice(end):text;
   const base=replaceAll(cleaned,[["${criteria.markup(kind)}",""],["api('/api/affairs/behavior/rules'),","api('/api/affairs/behavior/conduct-policy'),"],["<form id=\"affairsRuleForm\" class=\"stack\">","<form id=\"affairsRuleForm\" class=\"stack\" ${isGood||isAdjustment?'hidden':''}>"],["<h3>${title}</h3>","<h3>${title}</h3>${isGood||isAdjustment?'<p class=\"muted\">จัดการเกณฑ์หมวดนี้ที่เมนูจัดการเกณฑ์คะแนน</p>':'<p class=\"muted\">กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง ปานกลางเตือน 1 ครั้ง ร้ายแรงและร้ายแรงมากหักตั้งแต่ครั้งแรก</p>'}"],["if(target)target.innerHTML=criteriaTableMarkup(items,{\n    mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n    pageSize:state.rulePageSize,page:state.rulePage});","if(target){target.innerHTML=criteriaTableMarkup(items,{\n     mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n     pageSize:state.rulePageSize,page:state.rulePage});\n     if(isGood||isAdjustment)target.querySelectorAll('[data-affairs-rule-edit],[data-affairs-rule-delete]').forEach(button=>button.remove());}"]]);
-  return stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(base))));
+  return ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(base)))));
  }
  if(name==='affairs-attendance-table.js'){
   // Manual/automatic reminders are not wired in this release. Present
