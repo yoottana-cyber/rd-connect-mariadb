@@ -445,6 +445,14 @@ function cleanLiveUi(name,source){
    ["Push ทดสอบไม่สร้างรายการนักเรียน",""]
   ]);
  }
+ if(name==='admin-notification-policy.js'){
+  return replaceAll(text,[
+   ['เฉพาะอุปกรณ์ที่สมัครรับ Push ด้วยตนเองเท่านั้นที่จะรับแจ้งเตือนได้',
+    'สวิตช์นี้ตั้งค่าสิทธิ์ส่ง Push ของโรงเรียน ไม่รับรองว่าระบบจัดส่ง Push กำลังทำงาน ต้องเปิดบริการจัดส่งแยกต่างหาก และส่งเฉพาะอุปกรณ์ที่ยินยอม'],
+   ['การแจ้งเตือนคะแนนจะไม่ส่งย้อนหลัง',
+    'รายการคิวที่ถูกปิดจะไม่ถูกส่งย้อนหลังเมื่อเปิดใช้งานอีกครั้ง']
+  ]);
+ }
  if(name==='school-settings.js'){
   // The existing audit_logs table records actor/time but no old/new JSON.
   // Do not make the original UI claim a detailed setting diff was stored.
