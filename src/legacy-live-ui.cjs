@@ -18,6 +18,51 @@ function patchAffairsRecipientStatusUi(source){
  for(const [needle,replacement] of pairs)text=text.replace(needle,replacement);
  return text+'\n/* RD_AFFAIRS_RECIPIENT_STATUS_V37 */\n';
 }
+function patchPushClientUi(source){
+ let text=String(source);
+ if(text.includes('RD_PUSH_DEVICE_OWNERSHIP_V38'))return text;
+ const lookup="  if(canPush)try{subscribed=Boolean(await (await sw()).pushManager.getSubscription())}catch{}";
+ const own="  if(canPush)try{const sub=await (await sw()).pushManager.getSubscription();\n"+
+  "   if(sub){const res=await api('/api/push/status',{method:'POST',body:{endpoint:sub.endpoint}});\n"+
+  "    subscribed=res.subscribed===true}}\n  catch{}";
+ const disable="  // Always unsubscribe locally, even if the user is offline during logout.";
+ const safe="  // A browser subscription can belong to another login on this origin.\n"+
+  "  const mine=await api('/api/push/status',{method:'POST',body:{endpoint:subscription.endpoint}});\n"+
+  "  if(!mine.subscribed){if(!silent)toast('อุปกรณ์นี้ไม่ได้สมัครรับ Push ด้วยบัญชีปัจจุบัน');return false}\n";
+ const read="   enabled:remote.enabled===true,publicKey:remote.publicKey||''};";
+ const status="   enabled:remote.enabled===true,deliveryReady:remote.delivery_ready===true,publicKey:remote.publicKey||''};";
+ if(![lookup,disable,read].every(x=>text.includes(x)))return text;
+ text=text.replace(lookup,own).replace(disable,safe+disable).replace(read,status);
+ return text+'\n/* RD_PUSH_DEVICE_OWNERSHIP_V38 */\n';
+}
+function patchPushPortalUi(source){
+ let text=String(source);
+ if(text.includes('RD_PUSH_PORTAL_DISPATCH_STATUS_V38'))return text;
+ const found="   target.textContent=!config.enabled?'เซิร์ฟเวอร์ยังไม่พร้อมส่ง Push':";
+ const status="   target.textContent=!config.enabled?'เซิร์ฟเวอร์ยังไม่พร้อมรับสมัคร Push':\n"+
+  "    !config.delivery_ready&&owned.subscribed?'อุปกรณ์นี้สมัครรับ Push แล้ว • รอเปิดบริการจัดส่ง':";
+ const test="   const test=select('#'+dom('Test'));if(test)test.disabled=!owned.subscribed||!config.enabled;";
+ const disabled="   const test=select('#'+dom('Test'));if(test)test.disabled=!owned.subscribed||!config.delivery_ready;";
+ if(!text.includes(found)||!text.includes(test))return text;
+ text=text.replace(found,status).replace(test,disabled)
+  .replace("   network_or_crypto_error:'เครือข่ายหรือการเข้ารหัสแจ้งเตือนมีปัญหา'",
+   "   network_or_crypto_error:'เครือข่ายหรือการเข้ารหัสแจ้งเตือนมีปัญหา',\n   dispatcher_not_active:'ยังไม่ได้เปิดบริการจัดส่ง Push ของ MariaDB'");
+ return text+'\n/* RD_PUSH_PORTAL_DISPATCH_STATUS_V38 */\n';
+}
+function patchPushStaffSettings(source){
+ let text=String(source);
+ if(text.includes('RD_PUSH_STAFF_STATUS_V38'))return text;
+ const status="   st.subscribed?'อุปกรณ์นี้เปิดรับการแจ้งเตือนแล้ว':'ยังไม่ได้เปิด Push บนอุปกรณ์นี้';";
+ const info="   st.subscribed&&!st.deliveryReady?'อุปกรณ์นี้สมัครรับไว้แล้ว แต่บริการจัดส่ง Push ยังไม่เปิด':\n"+
+  "   st.subscribed?'อุปกรณ์นี้สมัครรับการแจ้งเตือนแล้ว':'ยังไม่ได้เปิด Push บนอุปกรณ์นี้';";
+ if(!text.includes(status)||!text.includes("!diag?.ready?'disabled'"))return text;
+ text=text.replace(status,info)
+  .replace("!diag?.ready?'disabled'","!diag?.ready||!diagnostics?.dispatcher?.ready?'disabled'")
+  .replace("     network_or_crypto_error:'เครือข่ายขัดข้องหรือเข้ารหัส Push ไม่สำเร็จ',",
+   "     network_or_crypto_error:'เครือข่ายขัดข้องหรือเข้ารหัส Push ไม่สำเร็จ',\n     dispatcher_not_active:'บริการจัดส่ง Push ของ MariaDB ยังไม่เปิดใช้งาน',")
+  .replace('ผลแจ้งเตือนหนีเรียนล่าสุด: ', 'สถานะคิวแจ้งเตือนล่าสุด: ');
+ return text+'\n/* RD_PUSH_STAFF_STATUS_V38 */\n';
+}
 function replaceAll(source,pairs){
  let output=source;
  for(const [before,after] of pairs)output=output.split(before).join(after);
@@ -401,7 +446,9 @@ function cleanLiveUi(name,source){
    "from './notification-settings.js?rd_affairs_inbox=20261105_v24';");
   return text;
  }
- if(name==='notification-settings.js')return patchAdvisorInboxUi(text);
+ if(name==='notification-settings.js')return patchPushStaffSettings(patchAdvisorInboxUi(text));
+ if(name==='pwa-client.js')return patchPushClientUi(text);
+ if(name==='guardian-push.js')return patchPushPortalUi(text);
  if(name==='student-affairs.js'){
   text=patchAffairsRecipientStatusUi(text);
   // Idempotent per-submit UUID prevents accidental duplicate private messages.

@@ -23,6 +23,7 @@ const LegacyAdvisorAlerts=require('./legacy-advisor-alerts-live.cjs');
 const LegacyPortalAdmin=require('./legacy-portal-admin-live.cjs');
 const LegacySchoolSettings=require('./legacy-school-settings-live.cjs');
 const LegacyNotificationPolicy=require('./legacy-notification-policy-live.cjs');
+const PushDevices=require('./legacy-push-devices-live.cjs');
 const LegacyTermSnapshots=require('./legacy-term-snapshots-live.cjs');
 const LegacyStudentMessages=require('./legacy-student-messages-live.cjs');
 const LegacyConduct=require('./legacy-conduct-policy-live.cjs');
@@ -542,14 +543,30 @@ async function api(req,uri,p,res,cfg){
  if(m&&req.method==='POST')return S.setAdvisors(p,u,m[1],(await reqBody(req)).teacher_ids);
  if(uri.pathname==='/api/admin/settings'&&req.method==='GET'){S.admin(u);return {items:await D.rows(db,"SELECT setting_key,setting_value FROM app_settings WHERE setting_key<>'schema_sha256'")}}
  if(uri.pathname==='/api/admin/settings'&&req.method==='POST'){S.admin(u);const b=await reqBody(req);if(!/^school_[a-z0-9_]{1,40}$/.test(b.key||''))throw C.err(400,'invalid_setting');await db.execute('INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',[b.key,C.saneString(b.value,400)]);return {ok:true}}
- if(uri.pathname==='/api/push/key'&&req.method==='GET')return {key:cfg.env.RD_VAPID_PUBLIC||null};
- if(uri.pathname==='/api/push/subscribe'&&req.method==='POST'){
-  const b=await reqBody(req);if(typeof b.endpoint!=='string'||!b.endpoint.startsWith('https://')||b.endpoint.length>2000||typeof b.keys?.p256dh!=='string'||typeof b.keys?.auth!=='string'||b.keys.p256dh.length>256||b.keys.auth.length>256)throw C.err(400,'invalid_subscription');
-  await db.execute('INSERT INTO push_subscriptions(account_id,endpoint_hash,endpoint,p256dh,auth) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE account_id=VALUES(account_id),endpoint=VALUES(endpoint),p256dh=VALUES(p256dh),auth=VALUES(auth),active=1',[u.id,C.sha(b.endpoint),b.endpoint,b.keys.p256dh,b.keys.auth]);return {ok:true};
+ // Original PWA and MariaDB-native Push device menu share the same account-scoped
+ // handlers. Session cookie and CSRF were validated at API entry.
+ const pushRoute=uri.pathname.match(/^\/api\/(legacy-preview\/)?push\/(config|diagnostics|subscribe|unsubscribe|status|test)$/);
+ if(pushRoute){
+  if(pushRoute[1]&&(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'))
+   throw C.err(404,'unknown_api');
+  const action=pushRoute[2];
+  if(req.method==='GET'){
+   if(action==='config')return PushDevices.config(u,cfg.env);
+   if(action==='diagnostics')return PushDevices.diagnostics(db,u,cfg.env);
+   throw C.err(405,'method_not_allowed');
+  }
+  if(action==='status')return PushDevices.status(db,u,await reqBody(req));
+  if(action==='subscribe')return PushDevices.subscribe(db,u,await reqBody(req),cfg.env);
+  if(action==='unsubscribe')return PushDevices.unsubscribe(db,u,await reqBody(req));
+  if(action==='test')return PushDevices.test(db,u,await reqBody(req));
+  throw C.err(405,'method_not_allowed');
  }
- if(uri.pathname==='/api/push/unsubscribe'&&req.method==='POST'){const b=await reqBody(req);if(typeof b.endpoint!=='string')throw C.err(400,'invalid_subscription');await db.execute('UPDATE push_subscriptions SET active=0 WHERE account_id=? AND endpoint_hash=?',[u.id,C.sha(b.endpoint)]);return {ok:true}}
+ if(uri.pathname==='/api/push/key'&&req.method==='GET'){
+  const setup=PushDevices.config(u,cfg.env);
+  return {key:setup.enabled?setup.publicKey:null};
+ }
  if(uri.pathname==='/api/notification-preferences'&&req.method==='GET')return {items:await D.rows(db,'SELECT event_key,enabled FROM notification_preferences WHERE account_id=?',[u.id])};
- if(uri.pathname==='/api/notification-preferences'&&req.method==='POST'){const b=await reqBody(req);if(!['attendance_daily','truancy','late','behavior','score'].includes(b.event_key)||typeof b.enabled!=='boolean')throw C.err(400,'invalid_notification_preference');await db.execute('INSERT INTO notification_preferences(account_id,event_key,enabled) VALUES(?,?,?) ON DUPLICATE KEY UPDATE enabled=VALUES(enabled)',[u.id,b.event_key,b.enabled?1:0]);return {ok:true}}
+ if(uri.pathname==='/api/notification-preferences'&&req.method==='POST'){const b=await reqBody(req);if(!['attendance_daily','truancy','late','behavior','score','message'].includes(b.event_key)||typeof b.enabled!=='boolean')throw C.err(400,'invalid_notification_preference');await db.execute('INSERT INTO notification_preferences(account_id,event_key,enabled) VALUES(?,?,?) ON DUPLICATE KEY UPDATE enabled=VALUES(enabled)',[u.id,b.event_key,b.enabled?1:0]);return {ok:true}}
  if(uri.pathname==='/api/notifications'&&req.method==='GET')return {items:await D.rows(db,'SELECT id,event_key,title,body,created_at,state FROM notification_outbox WHERE recipient_id=? ORDER BY id DESC LIMIT 50',[u.id])};
  throw C.err(404,'unknown_api');
  }finally{db.release()}}
