@@ -453,6 +453,13 @@ function cleanLiveUi(name,source){
     'รายการคิวที่ถูกปิดจะไม่ถูกส่งย้อนหลังเมื่อเปิดใช้งานอีกครั้ง']
   ]);
  }
+ if(name==='term-snapshots.js'){
+  // Read-only preview works before 007 is installed, but capture requires storage.
+  return replaceAll(text,[
+   ["     <button class=\"button\" type=\"button\" id=\"termCapture\" ${busy?'disabled':''}>",
+    "     ${v.setup_required?'<p class=\"warn\">ยังไม่ได้ติดตั้งตารางข้อมูลอ้างอิงภาคเรียน กรุณาสำรองฐานข้อมูลและติดตั้ง db/007_term_snapshots_live.sql ก่อน</p>':''}\n     <button class=\"button\" type=\"button\" id=\"termCapture\" ${busy||!v.capture_allowed?'disabled':''}>"]
+  ]);
+ }
  if(name==='school-settings.js'){
   // The existing audit_logs table records actor/time but no old/new JSON.
   // Do not make the original UI claim a detailed setting diff was stored.
