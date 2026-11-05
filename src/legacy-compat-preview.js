@@ -166,6 +166,10 @@
   invalid_message_request_id:'ไม่สามารถสร้างรหัสคำขอข้อความได้ กรุณาโหลดหน้าใหม่',
   student_message_request_conflict:'พบคำขอส่งข้อความที่ซ้ำหรือข้อมูลไม่ตรงกัน',
   student_message_recipient_unavailable:'นักเรียนยังไม่มีบัญชีที่เปิดใช้งาน ไม่สามารถส่งข้อความได้',
+  student_account_not_linked:'ยังไม่ได้เชื่อมบัญชีนักเรียนกับรายชื่อนี้ กรุณาจัดการที่เมนูบัญชีนักเรียน',
+  student_account_inactive:'บัญชีนักเรียนถูกปิดใช้งาน กรุณาตรวจสอบที่เมนูบัญชีนักเรียน',
+  student_account_wrong_role:'บัญชีที่เชื่อมอยู่ไม่ใช่บัญชีนักเรียน กรุณาให้ผู้ดูแลตรวจสอบความสัมพันธ์',
+  student_inactive:'นักเรียนรายนี้ถูกปิดใช้งานในทะเบียน กรุณาตรวจสอบทะเบียนก่อนส่งข้อความ',
   student_message_not_found:'ไม่พบข้อความที่บัญชีนักเรียนนี้มีสิทธิ์อ่าน',
   student_only:'เมนูข้อความส่วนตัวนี้สำหรับนักเรียนเจ้าของบัญชีเท่านั้น',
   affairs_only:'การส่งข้อความถึงนักเรียนสำหรับฝ่ายกิจการนักเรียนและผู้ดูแลระบบเท่านั้น',
@@ -409,6 +413,8 @@
   // Staff-only sent history; the server enforces sender ownership.
   if(method==='GET'&&route==='affairs/messages/sent')
    return upstream('legacy-preview/affairs/messages/sent');
+  if(method==='GET'&&route==='affairs/messages/recipient-status')
+   return upstream('legacy-preview/affairs/messages/recipient-status'+url.search);
   if(method==='POST'&&route==='affairs/messages/send'){
    const check=await upstream('me');if(!check.ok)return check;
    const data=await check.json(),user=asStaff(data.account);
@@ -418,9 +424,15 @@
    let body;try{body=JSON.parse(init.body||'{}');
     if(!body||Array.isArray(body)||typeof body!=='object')throw Error('invalid')}
    catch{return problem('invalid_student_message',400)}
-   return upstream('legacy-preview/affairs/messages/send','POST',{
+   const response=await upstream('legacy-preview/affairs/messages/send','POST',{
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
    });
+   if(!response.ok){
+    const failure=await response.clone().json().catch(()=>({}));
+    if(typeof failure.error==='string'&&Object.hasOwn(reasons,failure.error))
+     return problem(failure.error,response.status);
+   }
+   return response;
   }
   // Notification inbox is scoped by the MariaDB session, never by a
   // client-supplied recipient ID; teachers only see their own messages.
