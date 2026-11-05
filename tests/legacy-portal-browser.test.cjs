@@ -73,20 +73,21 @@ test('old portal UI keeps original 108-file source and bypasses disabled Push lo
  assert.equal(status,200);
  assert.equal(sent.includes("await guardianPush.disable({silent:true})"),false);
  assert.equal(sent.includes("await studentPush.disable({silent:true})"),false);
- assert.ok(sent.includes('not_supported:true'));
+ assert.equal(sent.includes('not_supported:true'),false);
  assert.ok(sent.includes('ออกจากระบบยังไม่สำเร็จ'));
- assert.ok(sent.includes('ระบบข้อความนักเรียนยังไม่รองรับ'));
+ assert.equal(sent.includes('ระบบข้อความนักเรียนยังไม่รองรับ'),false);
 });
-test('student messages stay blocked while QR requires a validated gate token',async()=>{
+test('student inbox now loads through MariaDB while unsupported POST stays blocked and QR stays validated',async()=>{
  const {fetch,calls}=setup('student');
- for(const [route,method] of [['portal/messages','GET'],['portal/messages','POST']]){
-  const r=await fetch(base+'api/'+route,{method,body:method==='POST'?'{}':undefined});
-  assert.equal(r.status,501,route);
- }
+ const inbox=await fetch(base+'api/portal/messages');
+ assert.equal(inbox.status,200);
+ assert.equal(calls[0].route,'legacy-preview/portal/messages');
+ const unsupported=await fetch(base+'api/portal/messages',{method:'POST',body:'{}'});
+ assert.equal(unsupported.status,501);
  const missingToken=await fetch(base+'api/portal/late/qr',{method:'POST',body:'{}'});
  assert.equal(missingToken.status,400);
  assert.equal((await missingToken.json()).error_code,'invalid_late_qr');
- assert.equal(calls.length,0); // Unsupported requests never reach MariaDB.
+ assert.equal(calls.length,1);
 });
 
 test('older portal-ui.js variants never trigger an HTTP 500 in static module loader',()=>{
@@ -104,8 +105,8 @@ test('older portal-ui.js variants never trigger an HTTP 500 in static module loa
  const current=patchPortalUi(original);
  assert.equal(current.complete,true);
  assert.match(current.text,/ออกจากระบบยังไม่สำเร็จ/);
- assert.match(current.text,/not_supported:true/);
- assert.match(current.text,/ระบบข้อความนักเรียนยังไม่รองรับ/);
+ assert.doesNotMatch(current.text,/not_supported:true/);
+ assert.doesNotMatch(current.text,/ระบบข้อความนักเรียนยังไม่รองรับ/);
  assert.doesNotMatch(current.text,/await guardianPush\.disable/);
  assert.doesNotMatch(current.text,/await studentPush\.disable/);
 });
