@@ -9,7 +9,7 @@ const oldApp=fs.readFileSync(
 const convert=js=>js.replace(/^import .*;$/gm,'').replace(/^export /gm,'');
 function createPreview(source=oldAffairs){
  const code=Live.cleanLiveUi('student-affairs.js',source);
- const handlers=new Map(),requests=[];
+ const handlers=new Map(),nodes=new Map(),requests=[];
  let markup='';
  const document={
   body:{classList:{toggle(){}}},
@@ -18,7 +18,9 @@ function createPreview(source=oldAffairs){
    if(!selector.startsWith('#'))return [];
    const id=selector.slice(1);
    if(!markup.includes('id="'+id+'"'))return [];
-   return [{addEventListener(type,fn){handlers.set(selector+':'+type,fn)}}];
+   const node={value:'',addEventListener(type,fn){handlers.set(selector+':'+type,fn)}};
+   nodes.set(selector,node);
+   return [node];
   },
   querySelector(){return null}
  };
@@ -45,14 +47,16 @@ function createPreview(source=oldAffairs){
   if(url==='/api/affairs/behavior/monitor/summary')return {items:summary};
   throw Error('Unexpected request '+url);
  };
- const app=create({api,mount:html=>{markup=html;handlers.clear()},
+ const app=create({api,mount:html=>{markup=html;handlers.clear();nodes.clear()},
   safeRun:fn=>fn(),toast:()=>{},rooms:()=>[]});
  return {app,requests,code,
   get html(){return markup},
   change(selector,value){
    const handler=handlers.get(selector+':change');
    assert.ok(handler,'Missing change listener for '+selector);
-   return handler({}, {value});
+   const node=nodes.get(selector);assert.ok(node);
+   node.value=value;
+   return handler({target:node});
   }};
 }
 test('dropdown appears, filters by grade and room, and totals follow the visible roster',async()=>{
