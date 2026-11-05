@@ -241,3 +241,45 @@ test('server registers term GET & POST behind preview/auth and admin write-gates
  assert.match(server,/LegacyTermSnapshots\.capture\(p,u,await reqBody\(req\)\)/);
  assert.match(server,/writeEnabled\(cfg,'admin'\)/);
 });
+
+test('schema verification accepts complete optional affairs and term snapshot migrations without changing base checksum',async()=>{
+ const Schema=require('../scripts/schema.cjs');
+ const baseNames=Schema.TABLES;
+ function mock({affairs=true,term=true,brokenUnique=false,brokenColumn=false,wrongFk=false}={}){
+  const tables=[...baseNames,...(affairs?['affairs_cases','affairs_case_reviews']:[]),
+   ...(term?['term_snapshots']:[])];
+  return {async execute(sql,args=[]){
+   if(sql.includes('FROM information_schema.TABLES'))
+    return [tables.map(TABLE_NAME=>({TABLE_NAME}))];
+   if(sql.includes('FROM information_schema.TABLE_CONSTRAINTS'))
+    return [[{n:Schema.FK+(affairs?4:0)+(term?1:0)+(wrongFk?1:0)}]];
+   if(sql.includes("FROM app_settings WHERE setting_key='schema_sha256'"))
+    return [[{setting_value:Schema.SHA}]];
+   if(sql.includes('FROM information_schema.COLUMNS')){
+    assert.equal(args[0],'term_snapshots');
+    const names=['id','academic_year','semester','source_date','captured_by',
+     'captured_name','captured_at','rooms_json','students_json','lessons_json','content_sha256'];
+    return [(brokenColumn?names.slice(0,-1):names).map(COLUMN_NAME=>({COLUMN_NAME}))];
+   }
+   if(sql.includes('FROM information_schema.STATISTICS')){
+    assert.equal(args[0],'term_snapshots');
+    return [(brokenUnique?['semester','academic_year']:
+     ['academic_year','semester']).map(COLUMN_NAME=>({COLUMN_NAME}))];
+   }
+   throw Error('unexpected schema query: '+sql);
+  }};
+ }
+ const out=await Schema.verify(mock());
+ assert.equal(out.tables,Schema.TABLES.length+3);
+ assert.equal(out.fks,Schema.FK+5);
+ assert.equal(out.affairs_cases_installed,true);
+ assert.equal(out.term_snapshots_installed,true);
+ assert.equal(out.checksum_valid,true);
+ await assert.rejects(()=>Schema.verify(mock({brokenUnique:true})),/term_snapshot_unique_key_missing/);
+ await assert.rejects(()=>Schema.verify(mock({brokenColumn:true})),/term_snapshot_schema_mismatch/);
+ await assert.rejects(()=>Schema.verify(mock({wrongFk:true})),/schema_inventory_mismatch/);
+ const termOnly=await Schema.verify(mock({affairs:false,term:true}));
+ assert.equal(termOnly.term_snapshots_installed,true);
+ assert.equal(termOnly.affairs_cases_installed,false);
+
+});
