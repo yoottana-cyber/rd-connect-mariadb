@@ -178,23 +178,23 @@ function ensureAffairsMonitorRoomDropdown(source){
  let body=text.slice(start,end);
  // Preserve the working student-name modal and history API unchanged.
  if(!body.includes('id="affairsMonitorRoom"')){
-  const gradeAnchor='const byGrade=state.grade?all.filter(x=>Number(x.grade)===state.grade):all;';
-  if(!body.includes('const roomOptions=')){
-   if(!body.includes(gradeAnchor))return text;
-   body=body.replace(gradeAnchor,gradeAnchor+'\n'+("  const roomOptions=[...new Map(byGrade.filter(x=>x.classroom_id!=null)\n   .map(x=>[String(x.classroom_id),{id:String(x.classroom_id),label:String(x.classroom_label||'')}])).values()]\n   .sort((a,b)=>a.label.localeCompare(b.label,'th',{numeric:true}));\n  if(state.monitorRoomId&&!roomOptions.some(room=>String(room.id)===String(state.monitorRoomId)))\n   state.monitorRoomId=0;\n  const byRoom=state.monitorRoomId?\n   byGrade.filter(x=>String(x.classroom_id)===String(state.monitorRoomId)):byGrade;"));
+  const gradeAnchor=/const\s+byGrade\s*=\s*state\.grade\?all\.filter\(x=>Number\(x\.grade\)===state\.grade\):all;/;
+  if(!/const\s+roomOptions\s*=/.test(body)){
+   if(!gradeAnchor.test(body))return text;
+   body=body.replace(gradeAnchor,match=>match+'\n'+("  const roomOptions=[...new Map(byGrade.filter(x=>x.classroom_id!=null)\n   .map(x=>[String(x.classroom_id),{id:String(x.classroom_id),label:String(x.classroom_label||'')}])).values()]\n   .sort((a,b)=>a.label.localeCompare(b.label,'th',{numeric:true}));\n  if(state.monitorRoomId&&!roomOptions.some(room=>String(room.id)===String(state.monitorRoomId)))\n   state.monitorRoomId=0;\n  const byRoom=state.monitorRoomId?\n   byGrade.filter(x=>String(x.classroom_id)===String(state.monitorRoomId)):byGrade;"));
   }
-  if(!body.includes('const byRoom='))return text;
-  body=body.replace('const visible=byGrade.filter','const visible=byRoom.filter');
-  body=body.replace('const sum=key=>byGrade.reduce','const sum=key=>visible.reduce');
+  if(!/const\s+byRoom\s*=/.test(body))return text;
+  body=body.replace(/const\s+visible\s*=\s*byGrade\.filter/,'const visible=byRoom.filter');
+  body=body.replace(/const\s+sum\s*=\s*key\s*=>\s*byGrade\.reduce/,'const sum=key=>visible.reduce');
   const queryLabel='<div class="field smallbox"><label for="affairsMonitorQuery">';
   if(!body.includes(queryLabel))return text;
   body=body.replace(queryLabel,("     <div class=\"field smallbox\"><label for=\"affairsMonitorRoom\">เลือกห้องเรียน</label>\n      <select id=\"affairsMonitorRoom\"><option value=\"0\">ทุกห้องเรียน</option>\n       ${roomOptions.map(room=>`<option value=\"${esc(room.id)}\" ${String(room.id)===String(state.monitorRoomId||0)?'selected':''}>${esc(room.label)}</option>`).join('')}\n      </select></div>\n     ")+queryLabel);
  }
  // A selected room must filter the register AND its summary, not only the UI.
- if(body.includes('const visible=byGrade.filter'))
-  body=body.replace('const visible=byGrade.filter','const visible=byRoom.filter');
- if(body.includes('const sum=key=>byGrade.reduce'))
-  body=body.replace('const sum=key=>byGrade.reduce','const sum=key=>visible.reduce');
+ if(/const\s+visible\s*=\s*byGrade\.filter/.test(body))
+  body=body.replace(/const\s+visible\s*=\s*byGrade\.filter/,'const visible=byRoom.filter');
+ if(/const\s+sum\s*=\s*key\s*=>\s*byGrade\.reduce/.test(body))
+  body=body.replace(/const\s+sum\s*=\s*key\s*=>\s*byGrade\.reduce/,'const sum=key=>visible.reduce');
  const gradeBind=/bind\('#affairsGradeSelect','change',\(_,el\)=>\{state\.grade=Number\(el\.value\);(?:state\.monitorRoomId=0;)?return monitor\(false\)\}\);/;
  if(!gradeBind.test(body))return text;
  body=body.replace(gradeBind,"bind('#affairsGradeSelect','change',(_,el)=>{state.grade=Number(el.value);state.monitorRoomId=0;return monitor(false)});");
@@ -202,7 +202,7 @@ function ensureAffairsMonitorRoomDropdown(source){
   const gradeLine="bind('#affairsGradeSelect','change',(_,el)=>{state.grade=Number(el.value);state.monitorRoomId=0;return monitor(false)});";
   body=body.replace(gradeLine,gradeLine+'\n  '+"bind('#affairsMonitorRoom','change',(_,el)=>{state.monitorRoomId=Number(el.value)||0;return monitor(false)});");
  }
- const ready=body.includes('const byRoom=')&&
+ const ready=/const\s+byRoom\s*=/.test(body)&&
   body.includes('const visible=byRoom.filter')&&
   body.includes('const sum=key=>visible.reduce')&&
   body.includes('id="affairsMonitorRoom"')&&
