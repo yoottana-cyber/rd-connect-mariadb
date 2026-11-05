@@ -44,7 +44,7 @@ test('a previously served script using a newer unsupported history route is norm
 test('original app imports score detail with unique module URL to bypass old browser cache',()=>{
  const app=read('app.js');
  const fresh=cleanLiveUi('app.js',app);
- assert.match(fresh,/from '\.\/student-affairs\.js\?rd_monitor_room=20261105_v22';/);
+ assert.match(fresh,/from '\.\/student-affairs\.js\?rd_affairs_cases=20261105_v23';/);
  assert.ok(!fresh.includes("from './student-affairs.js';"));
  assert.equal(cleanLiveUi('app.js',fresh),fresh);
  validJS(fresh);
