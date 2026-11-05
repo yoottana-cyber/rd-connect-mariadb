@@ -34,7 +34,9 @@ test('student affairs monitoring keeps original UI while providing room filter a
   js.indexOf('async function monitor(refresh=true)'));
  assert.match(detail,/api\('\/api\/affairs\/behavior\/monitor\/history\?student_id=/);
  assert.doesNotMatch(detail,/affairs\/cases|Promise\.all/);
- assert.match(js,/scoreHistoryTables\(\{items:state\.monitorScore\?\.items\|\|\[],mode:'all',esc,readOnly:true\}\)/);
+ assert.match(js,/scoreHistoryTables\(\{items:state\.monitorScore\.items\|\|\[],mode:'all',esc,readOnly:true\}\)/);
+ assert.match(js,/กำลังโหลดประวัติคะแนนจากระบบ/);
+ assert.match(js,/id="affairsMonitorRetry"/);
  assert.doesNotMatch(js,/<h4>มาตรการภาคทัณฑ์และทัณฑ์บน<\/h4>/);
  assert.match(js,/<th>รายการ<\/th>/);
  assert.match(js,/Number\(row\.events\)\|\|0/);
