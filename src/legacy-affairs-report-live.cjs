@@ -1,0 +1,118 @@
+'use strict';
+// Read-only, current-roster Student Affairs report. Historical case statuses
+// are displayed as their CURRENT status; score balances are lifetime totals.
+const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs');
+const MAX_DAYS=366;
+function authorize(u){S.deny(['admin','affairs'],u)}
+function filters(input={}){
+ const today=C.bkkNow().day,first=today.slice(0,8)+'01';
+ const from=C.ymd(input.from||first),to=C.ymd(input.to||today);
+ if(from>to||to>today||
+  (Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000>MAX_DAYS)
+  throw C.err(400,'invalid_report_period');
+ const grade=String(input.grade||'0');
+ if(!/^[0-6]$/.test(grade))throw C.err(400,'invalid_report_grade');
+ const classroom_id=input.classroom_id&&String(input.classroom_id)!=='0'?C.id(input.classroom_id):null;
+ return {from,to,grade:Number(grade),classroom_id};
+}
+const keys=[
+ 'students','conduct_period','adjustment_period','merit_period',
+ 'conduct_all','adjustment_all','remaining_all',
+ 'reprimand_count','probation_count','active_cases','resolved_cases','cancelled_cases'
+];
+function addStats(stats,row){
+ stats.students++;
+ for(const key of keys.slice(1))stats[key]+=Number(row[key]||0);
+ if(row.conduct_period>0)stats.students_with_conduct++;
+ if(row.reprimand_count+row.probation_count>0)stats.students_with_cases++;
+ return stats;
+}
+function emptyTotals(){
+ return Object.fromEntries([...keys,'students_with_conduct','students_with_cases'].map(k=>[k,0]));
+}
+function normalized(row){
+ const next={
+  student_id:String(row.student_id),
+  student_no:String(row.student_no),
+  full_name:String(row.full_name),
+  classroom_id:String(row.classroom_id),
+  classroom_label:String(row.classroom_label),
+  grade:Number(row.grade),
+  room:Number(row.room)
+ };
+ for(const key of keys.slice(1))next[key]=Number(row[key]||0);
+ return next;
+}
+async function report(db,u,params={}){
+ authorize(u);
+ const f=filters(params);
+ if(f.classroom_id){
+  const cls=await D.one(db,'SELECT id,grade FROM classrooms WHERE id=? AND active=1',[f.classroom_id]);
+  if(!cls)throw C.err(404,'report_classroom_not_found');
+  if(f.grade&&Number(cls.grade)!==f.grade)throw C.err(400,'report_classroom_grade_mismatch');
+ }
+ // 'score_entries.created_at' is interpreted in the DB session timezone.
+ // The UI labels it "recorded during the selected period", not school_date.
+ const sql=`SELECT s.id AS student_id,s.student_no,s.full_name,
+  s.classroom_id,c.label AS classroom_label,c.grade,c.room,
+  COALESCE(sc.conduct_period,0) AS conduct_period,
+  COALESCE(sc.adjustment_period,0) AS adjustment_period,
+  COALESCE(sc.merit_period,0) AS merit_period,
+  COALESCE(sc.conduct_all,0) AS conduct_all,
+  COALESCE(sc.adjustment_all,0) AS adjustment_all,
+  GREATEST(0,COALESCE(sc.conduct_all,0)-COALESCE(sc.adjustment_all,0)) AS remaining_all,
+  COALESCE(ac.reprimand_count,0) AS reprimand_count,
+  COALESCE(ac.probation_count,0) AS probation_count,
+  COALESCE(ac.active_cases,0) AS active_cases,
+  COALESCE(ac.resolved_cases,0) AS resolved_cases,
+  COALESCE(ac.cancelled_cases,0) AS cancelled_cases
+ FROM students s JOIN classrooms c ON c.id=s.classroom_id AND c.active=1
+ LEFT JOIN (
+  SELECT student_id,
+   SUM(CASE WHEN score_type='conduct' AND created_at>=? AND created_at<DATE_ADD(?,INTERVAL 1 DAY)
+    THEN points ELSE 0 END) AS conduct_period,
+   SUM(CASE WHEN score_type='adjustment' AND created_at>=? AND created_at<DATE_ADD(?,INTERVAL 1 DAY)
+    THEN points ELSE 0 END) AS adjustment_period,
+   SUM(CASE WHEN score_type='merit' AND created_at>=? AND created_at<DATE_ADD(?,INTERVAL 1 DAY)
+    THEN points ELSE 0 END) AS merit_period,
+   SUM(CASE WHEN score_type='conduct' THEN points ELSE 0 END) AS conduct_all,
+   SUM(CASE WHEN score_type='adjustment' THEN points ELSE 0 END) AS adjustment_all
+  FROM score_entries WHERE is_void=0 GROUP BY student_id
+ ) sc ON sc.student_id=s.id
+ LEFT JOIN (
+  SELECT student_id,
+   SUM(CASE WHEN measure='reprimand' THEN 1 ELSE 0 END) AS reprimand_count,
+   SUM(CASE WHEN measure='probation' THEN 1 ELSE 0 END) AS probation_count,
+   SUM(CASE WHEN state='active' THEN 1 ELSE 0 END) AS active_cases,
+   SUM(CASE WHEN state='resolved' THEN 1 ELSE 0 END) AS resolved_cases,
+   SUM(CASE WHEN state='cancelled' THEN 1 ELSE 0 END) AS cancelled_cases
+  FROM affairs_cases WHERE school_date BETWEEN ? AND ?
+  GROUP BY student_id
+ ) ac ON ac.student_id=s.id
+ WHERE s.active=1 AND (?=0 OR c.grade=?) AND (? IS NULL OR s.classroom_id=?)
+ ORDER BY c.grade,c.room,s.roll_no,s.student_no,s.id LIMIT 5001`;
+ const args=[f.from,f.to,f.from,f.to,f.from,f.to,f.from,f.to,
+  f.grade,f.grade,f.classroom_id,f.classroom_id];
+ const fetched=await D.rows(db,sql,args);
+ if(fetched.length>5000)throw C.err(413,'affairs_report_too_large');
+ const students=fetched.map(normalized);
+ const rooms=new Map(),summary=emptyTotals();
+ for(const row of students){
+  addStats(summary,row);
+  if(!rooms.has(row.classroom_id))rooms.set(row.classroom_id,{
+   classroom_id:row.classroom_id,classroom_label:row.classroom_label,
+   grade:row.grade,room:row.room,...emptyTotals()
+  });
+  addStats(rooms.get(row.classroom_id),row);
+ }
+ return {
+  read_only:true,filters:f,
+  generated_at:new Date().toISOString(),
+  score_period_basis:'score_entries.created_at (database session time)',
+  case_period_basis:'affairs_cases.school_date',
+  classroom_basis:'current_student_classroom',
+  case_state_basis:'current_case_state',
+  summary,rooms:[...rooms.values()],students
+ };
+}
+module.exports={authorize,filters,emptyTotals,addStats,report};
