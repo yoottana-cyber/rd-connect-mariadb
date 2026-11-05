@@ -125,7 +125,7 @@ function zipEntry(bytes,name){
  throw Error('File not in XLSX: '+name);
 }
 test('report exports a real three-sheet XLSX, keeps leading-zero numbers and escapes formulas',()=>{
- const source=fs.readFileSync(path.join(originalRoot,'template-xlsx.js'),'utf8');
+ const source=fs.readFileSync(path.join(originalRoot,'affairs-report-xlsx.js'),'utf8');
  const exported=new Function(transpile(source)+'\nreturn buildAffairsReportXlsx;')();
  const report={read_only:true,filters:{from:'2026-11-01',to:'2026-11-05',grade:3},
   generated_at:'2026-11-05T12:00:00Z',
