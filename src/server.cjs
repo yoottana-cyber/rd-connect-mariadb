@@ -278,12 +278,18 @@ async function api(req,uri,p,res,cfg){
  // score entries. Writes require authenticated CSRF and school role.
  const legacyCaseReview=uri.pathname.match(
   /^\/api\/legacy-preview\/affairs\/cases\/([1-9]\d*)\/review$/);
+ const legacyCaseNotice=uri.pathname.match(
+  /^\/api\/legacy-preview\/affairs\/cases\/([1-9]\d*)\/notify-advisors$/);
  if(req.method==='POST'&&(
-    uri.pathname==='/api/legacy-preview/affairs/cases'||legacyCaseReview)){
+    uri.pathname==='/api/legacy-preview/affairs/cases'||legacyCaseReview||legacyCaseNotice)){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
      !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
   const body=await reqBody(req);
   if(legacyCaseReview)return LegacyCases.review(p,u,legacyCaseReview[1],body);
+  if(legacyCaseNotice){
+   if(Object.keys(body).length)throw C.err(400,'invalid_case_notice_request');
+   return LegacyCases.notifyAdvisors(p,u,legacyCaseNotice[1],cfg.mount);
+  }
   return LegacyCases.create(p,u,body);
  }
  // Original student-affairs staffing: requires an affairs/admin account
