@@ -807,6 +807,65 @@ function patchPortalSelfPasswordUi(source){
   return original;
  }
 }
+
+// Do not rely on an exact RAR profile HTML string: production copies can vary.
+// Insert the self-service password button into a *rendered* account panel when
+// absent, with an explicit handler. Only the current signed-in portal can see it.
+function patchPortalPasswordButtonRuntime(source){
+ const original=String(source);
+ if(original.includes('RD_PORTAL_PASSWORD_RUNTIME_V55'))return original;
+ const frameHook="  bindThemeButtons();\n  select('#portalInstallApp')?.addEventListener('click',onInstallApp);";
+ const fnHook=" function showLogin(role=state.role){";
+ if(!original.includes(frameHook)||!original.includes(fnHook)||
+    !original.includes('function showPasswordChange(){')){
+  console.warn('RD_PORTAL_PASSWORD_RUNTIME_LAYOUT_SKIPPED');
+  return original;
+ }
+ const helper=[
+  " function ensurePortalPasswordButton(){",
+  "  try{",
+  "   if(!['student','guardian'].includes(state.account?.role))return;",
+  "   const account=root.querySelector('[data-portal-panel=\"account\"]');",
+  "   if(!account||account.querySelector('#portalChangePasswordOpen'))return;",
+  "   const doc=root.ownerDocument||document;",
+  "   const panel=doc.createElement('section');",
+  "   panel.className='rd-portal-card rd-portal-password-settings';",
+  "   const title=doc.createElement('h2');",
+  "   title.textContent='ความปลอดภัยบัญชี';",
+  "   const detail=doc.createElement('p');",
+  "   detail.textContent='เปลี่ยนรหัสผ่านของคุณได้ด้วยตนเอง';",
+  "   const button=doc.createElement('button');",
+  "   button.type='button';button.id='portalChangePasswordOpen';",
+  "   button.className='rd-portal-outline';",
+  "   button.textContent='เปลี่ยนรหัสผ่าน';",
+  "   button.addEventListener('click',()=>showPasswordChange());",
+  "   panel.append(title,detail,button);",
+  "   const profile=account.querySelector('.rd-portal-profile');",
+  "   if(profile?.insertAdjacentElement)profile.insertAdjacentElement('afterend',panel);",
+  "   else account.append(panel);",
+  "  }catch(error){",
+  "   console.warn('RD_PORTAL_PASSWORD_BUTTON_SKIPPED',",
+  "    String(error?.message||'dom_unavailable').slice(0,90));",
+  "  }",
+  " }"
+ ].join('\n')+'\n';
+ try{
+  let text=original.replace(fnHook,helper+fnHook);
+  text=text.replace(frameHook,
+   "  bindThemeButtons();\n  ensurePortalPasswordButton();\n  select('#portalInstallApp')?.addEventListener('click',onInstallApp);");
+  // The older UI may retain a 4-character minimum even though MariaDB
+  // requires 8. Match only the existing password-change form fields.
+  text=text.replace('รหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร)','รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)');
+  text=text.replace('name="new_password" minlength="4"','name="new_password" minlength="8"');
+  text=text.replace('name="confirm" minlength="4"','name="confirm" minlength="8"');
+  return text+'\n/* RD_PORTAL_PASSWORD_RUNTIME_V55 */\n';
+ }catch(error){
+  console.warn('RD_PORTAL_PASSWORD_RUNTIME_PATCH_SKIPPED',
+   String(error?.message||'unknown').slice(0,90));
+  return original;
+ }
+}
+
 function cleanLiveUi(name,source){
  let text=addNotificationsNavigation(name,source);
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
@@ -846,7 +905,7 @@ function cleanLiveUi(name,source){
   text=text.replace(/from (['"])\.\/portal-admin\.js(?:\?[^'"]*)?\1;/,
    "from './portal-admin.js?rd_reset=20261106_v52';");
   text=text.replace(/from (['"])\.\/portal-ui\.js(?:\?[^'"]*)?\1;/,
-   "from './portal-ui.js?rd_password=20261106_v53';");
+   "from './portal-ui.js?rd_password=20261106_v55';");
   // Force a new browser module URL after the score detail bugfix.
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
    "from './student-affairs.js?rd_affairs_trends=20261105_v26';");
@@ -915,7 +974,7 @@ function cleanLiveUi(name,source){
   ]);
  }
  if(name==='portal-ui.js'){
-  text=patchPortalSelfPasswordUi(text);
+  text=patchPortalPasswordButtonRuntime(patchPortalSelfPasswordUi(text));
   // Leave the original RAR UI unchanged. Explain authentication failures
   // without revealing whether a named account exists in school records.
   const loginStart=text.indexOf("select('#portalLoginForm').addEventListener('submit'");
