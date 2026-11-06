@@ -126,3 +126,42 @@ test('portal-ui.js served at main URL carries compatibility diagnostic and never
  assert.ok(body.length>200);
  assert.ok(fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8').includes('await guardianPush.disable({silent:true})'));
 });
+
+
+test('guardian/student account menus expose the existing secure password-change flow in LIVE UI',()=>{
+ const Live=require('../src/legacy-live-ui.cjs');
+ const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
+ const served=Live.cleanLiveUi('portal-ui.js',original);
+ assert.match(served,/RD_PORTAL_SELF_PASSWORD_V53/);
+ assert.equal(Live.cleanLiveUi('portal-ui.js',served),served);
+ assert.doesNotThrow(()=>new Function(served.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')));
+ assert.match(served,/id="portalChangePasswordOpen"/);
+ assert.match(served,/data-portal-panel="account"/);
+ assert.match(served,/select\('#portalChangePasswordOpen'\)\?\.addEventListener\('click',\(\)=>showPasswordChange\(\)\)/);
+ assert.match(served,/portalChangeForm/);
+ assert.match(served,/name="current_password"/);
+ assert.match(served,/name="new_password" minlength="8"/);
+ assert.match(served,/name="confirm" minlength="8"/);
+ assert.match(served,/id="portalChangeCancel"/);
+ assert.match(served,/select\('#portalChangeCancel'\)\?\.addEventListener\('click',\(\)=>renderDashboard\(\)\)/);
+ assert.match(served,/\/api\/portal\/auth\/change-password/);
+ assert.match(served,/clearAuthSession\(activeTokenKey\);showLogin\(state.role\)/);
+ assert.match(original,/minlength="4"/,
+  'immutable original portal reference must remain untouched');
+ const app=Live.cleanLiveUi('app.js',
+  fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8'));
+ assert.match(app,/portal-ui\.js\?rd_password=20261106_v53/);
+});
+
+test('self password changes remain bound to current session and password verification',()=>{
+ const Server=require('../src/server.cjs');
+ const content=fs.readFileSync(path.resolve(__dirname,'../src/server.cjs'),'utf8');
+ const bridge=fs.readFileSync(path.resolve(__dirname,'../src/legacy-compat-preview.js'),'utf8');
+ assert.match(bridge,/portal\/auth\/change-password/);
+ assert.match(bridge,/const target=isLogout\?'portal\/auth\/logout':'auth\/change-password'/);
+ assert.match(content,/uri.pathname==='\/api\/auth\/change-password'/);
+ assert.match(content,/password_minimum_8/);
+ assert.match(content,/C.verifyPassword\(b.current_password,a.password_salt,a.password_hash\)/);
+ assert.match(content,/DELETE FROM sessions WHERE account_id=\?/);
+ assert.equal(typeof Server.handle,'function');
+});
