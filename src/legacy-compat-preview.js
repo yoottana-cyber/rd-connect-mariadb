@@ -941,63 +941,56 @@
   if(method==='GET'&&route==='dashboard/advisor-rooms'){
    return upstream('legacy-preview/advisor-rooms'+url.search);
   }
+  // Historical views are READ ONLY. Never interpret the current roster as
+  // proof of past enrollment, and never synthesize Dashboard totals.
   if(method==='GET'&&route==='students'){
-   if(url.searchParams.has('date')&&url.searchParams.get('date')!==todayBkk())
-    return problem('historical_roster_not_supported_in_lab',409);
+   const date=url.searchParams.get('date')||todayBkk();
    const classroomId=url.searchParams.get('classroom_id')||'';
    if(!/^[1-9]\d{0,9}$/.test(classroomId))return problem('invalid_classroom_id',400);
-   const r=await upstream('students?classroom_id='+encodeURIComponent(classroomId));
+   const r=await upstream('legacy-preview/history/roster?classroom_id='+
+    encodeURIComponent(classroomId)+'&date='+encodeURIComponent(date));
    if(!r.ok)return r;
    const d=await r.json();
-   return make(200,{items:d.items||[]});
+   return make(200,{items:d.items||[],roster_info:d.roster_info||null});
   }
   if(method==='GET'&&route==='attendance'){
    const kind=url.searchParams.get('kind');
-   if(!['daily','period'].includes(kind))return problem('period_attendance_not_yet_mapped');
+   if(!['daily','period'].includes(kind))
+    return problem('period_attendance_not_yet_mapped',400);
    const date=url.searchParams.get('date')||'';
-   if(date!==todayBkk())return problem('historical_roster_not_supported_in_lab',409);
    const classroomId=url.searchParams.get('classroom_id')||'';
    if(!/^[1-9]\d{0,9}$/.test(classroomId))return problem('invalid_classroom_id',400);
+   let routeName='legacy-preview/history/daily?classroom_id='+
+    encodeURIComponent(classroomId)+'&date='+encodeURIComponent(date);
    if(kind==='period'){
     const slot=url.searchParams.get('timetable_id')||'';
     if(!/^[1-9]\d{0,9}$/.test(slot))return problem('invalid_timetable_id',400);
-    const r=await upstream('legacy-preview/attendance/period?timetable_id='+encodeURIComponent(slot)+'&date='+encodeURIComponent(date));
-    if(!r.ok)return r;
-    const d=await r.json();
-    const statuses=new Set(['present','absent','leave','truancy']);
-    const daily=new Set(['present','absent','leave','late']);
-    return make(200,{items:(d.items||[]).filter(x=>statuses.has(x.status)).map(x=>({
-     student_id:x.student_id,status:x.status
-    })),daily_items:(d.items||[]).filter(x=>daily.has(x.daily_status)).map(x=>({
-     student_id:x.student_id,status:x.daily_status
-    })),teaching_note:d.teaching_note||'',
-     teaching_note_updated_at:d.teaching_note_updated_at||null,
-     teaching_note_available:d.teaching_note_available===true});
+    routeName='legacy-preview/history/period?classroom_id='+
+     encodeURIComponent(classroomId)+'&date='+encodeURIComponent(date)+
+     '&timetable_id='+encodeURIComponent(slot);
    }
-   const r=await upstream('attendance/daily?classroom_id='+encodeURIComponent(classroomId)+'&date='+encodeURIComponent(date));
+   const r=await upstream(routeName);
    if(!r.ok)return r;
    const d=await r.json();
-   const statuses=new Set(['present','absent','leave','late']);
-   return make(200,{items:(d.items||[]).filter(x=>statuses.has(x.status)).map(x=>({
+   const statuses=new Set(['present','absent','leave','truancy']);
+   const daily=new Set(['present','absent','leave','late']);
+   return kind==='period'?make(200,{
+    items:(d.items||[]).filter(x=>statuses.has(x.status)).map(x=>({
+     student_id:x.student_id,status:x.status
+    })),
+    daily_items:(d.daily_items||[]).filter(x=>daily.has(x.status)).map(x=>({
+     student_id:x.student_id,status:x.status
+    })),
+    teaching_note:d.teaching_note||'',
+    teaching_note_updated_at:d.teaching_note_updated_at||null,
+    teaching_note_available:d.teaching_note_available===true
+   }):make(200,{items:(d.items||[]).filter(x=>daily.has(x.status)).map(x=>({
     student_id:x.student_id,status:x.status
    }))});
   }
   if(method==='GET'&&route==='dashboard'){
-   // Never claim a historical dashboard is "today". Only the supported date is allowed.
-   const r=await upstream('dashboard');
-   if(!r.ok)return r;
-   const d=await r.json();
-   if(url.searchParams.has('date')&&url.searchParams.get('date')!==d.day)
-    return problem('historical_dashboard_not_supported_in_lab',409);
-   const rr=await upstream('classrooms');
-   if(!rr.ok)return rr;
-   const rooms=(await rr.json()).items||[];
-   const tally=Object.values(d.attendance||{}).reduce((a,b)=>a+Number(b||0),0);
-   // Unsupported metrics are never treated as real data. Avoid data writes.
-   return make(200,{rooms:rooms.length,students:Number(d.students||0),daily:tally,
-    period:0,absent_period:0,alerts:0,late:0,daily_statuses:d.attendance||{},
-    graph_unavailable:true,lab_partial_metrics:true,
-    unsupported_metrics:['period','absent_period','alerts','late','daily_trend']});
+   const date=url.searchParams.get('date')||todayBkk();
+   return upstream('legacy-preview/history/dashboard?date='+encodeURIComponent(date));
   }
   // Hard deny all other routes, especially any write/action. No DB mutation.
   return problem('legacy_api_not_yet_mapped');
