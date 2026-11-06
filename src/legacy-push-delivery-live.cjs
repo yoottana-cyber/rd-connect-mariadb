@@ -7,9 +7,9 @@ const PushDevices=require('./legacy-push-devices-live.cjs');
 const CONFIRM='ENABLE_SCHOOL_REBUILD_DELIVERY';
 const ALLOWED=new Set(Policy.EVENTS.map(x=>x.key));
 const PAYLOAD=JSON.stringify({
- title:'RD CONNECT — มีการแจ้งเตือน',
- body:'เข้าสู่ระบบ RD CONNECT เพื่อดูรายละเอียด',
- url:'/'
+ // The original school's sw.js renders unknown kind as a generic notice.
+ // No identifiable student data or invented test/attendance event is sent.
+ kind:'school_notice',audience:'school'
 });
 const MAX_JOBS=5,MAX_DEVICES=10;
 function readiness(env={}){
@@ -154,6 +154,12 @@ async function run({env=process.env,db=null,sendNotification=null,logger=console
    summary.providerRejected+=result.failed;
    summary.skipped+=result.skipped||0;
   }
+  // The dashboard reports when the job processor last completed, not proof
+  // that a recipient's mobile displayed a notification.
+  await pool.execute([
+   'INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?)',
+   'ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)'
+  ].join(' '),['school_push_dispatch_last_run',new Date().toISOString()]);
   // Never log recipient identifiers, endpoints, auth keys or message bodies.
   logger.log('RD_CONNECT_PUSH_DELIVERY '+JSON.stringify(summary));
   return summary;
