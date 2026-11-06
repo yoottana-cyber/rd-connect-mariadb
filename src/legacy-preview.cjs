@@ -359,6 +359,10 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  if(compat&&cfg.env.RD_OPERATION_MODE!=='live'&&
     ['pwa-client.js','notification-settings.js'].includes(name))
   data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
+ // The original staff app cannot silently hang on a notification click.
+ // Also use a fresh versioned ES-module URL after the previous live updates.
+ if(compat&&cfg.env.RD_OPERATION_MODE!=='live'&&name==='app.js')
+  data=Buffer.from(LiveUI.patchNotificationOpenInStaffApp(data.toString('utf8')));
  // The exact RAR UI is immutable. Ensure the already existing notification
  // center is visible on both desktop and mobile menus in LAB and live mode.
  if(compat&&['app.js','navigation-ui.js','mobile-nav.js'].includes(name))
