@@ -305,9 +305,10 @@ test('live portal Push enrolls a student even when no Service Worker had registe
    return device;
   }
  }};
+ let installedRegistration=null;
  const navigator={userAgent:'Android',serviceWorker:{
-  async getRegistration(){events.push('get-registration');return null},
-  async register(path){events.push('register:'+path);return registration},
+  async getRegistration(){events.push('get-registration');return installedRegistration},
+  async register(path){events.push('register:'+path);installedRegistration=registration;return registration},
   ready:new Promise(()=>{})
  }};
  const notification={permission:'default',async requestPermission(){
