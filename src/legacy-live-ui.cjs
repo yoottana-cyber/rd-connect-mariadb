@@ -66,7 +66,45 @@ function patchPortalPushEnrollment(source){
  if(![start,registrationRead,registrationWrite,permission,config,persist,click].every(x=>text.includes(x))){
   console.warn('RD_PORTAL_PUSH_ENROLL_LAYOUT_VARIANT');return text;
  }
- const helper=String.raw
+ const helper=[
+  " // Permission approval is not subscription approval: always show the stage.",
+  " const progress=(status)=>{",
+  "  const output=select('#'+dom('Status'));",
+  "  if(output)output.textContent=status;",
+  " };",
+  " async function workerRegistration(install=false){",
+  "  const worker=navigator.serviceWorker;",
+  "  let registration;",
+  "  try{registration=await worker.getRegistration?.()||null}",
+  "  catch(error){if(!install)return null;throw Error('ตรวจสอบ Service Worker ไม่สำเร็จ: '+String(error?.message||error))}",
+  "  if(!registration&&install){",
+  "   progress('กำลังลงทะเบียนบริการ Push...');",
+  "   try{registration=await worker.register('./sw.js',{updateViaCache:'none'})}",
+  "   catch(error){throw Error('ลงทะเบียน Service Worker ไม่สำเร็จ: '+String(error?.message||error))}",
+  "  }",
+  "  if(!registration)return null;",
+  "  if(registration.active)return registration;",
+  "  if(!install)return null;",
+  "  progress('กำลังรอให้บริการแจ้งเตือนพร้อมใช้งาน...');",
+  "  return Promise.race([",
+  "   worker.ready,",
+  "   new Promise((_,reject)=>setTimeout(()=>reject(",
+  "    Error('Service Worker ยังไม่พร้อม กรุณาโหลดหน้าเว็บใหม่แล้วลองอีกครั้ง')),8000))",
+  "  ]);",
+  " }"
+ ].join('\n')+'\n';
+ text=text.replace(start,helper+start);
+ text=text.replace(registrationRead,
+  "  const registration=await workerRegistration(false);\n  return registration?.pushManager?registration.pushManager.getSubscription():null;");
+ text=text.replace(registrationWrite,
+  "  const registration=await workerRegistration(true);\n  if(!registration?.pushManager)throw Error('อุปกรณ์นี้ยังไม่พร้อมสมัคร Push');\n  progress('กำลังสมัครรับ Push กับอุปกรณ์...');\n  let sub=await registration.pushManager.getSubscription();");
+ text=text.replace(permission,"  progress('กำลังขออนุญาตการแจ้งเตือน...');\n"+permission);
+ text=text.replace(config,"  progress('อนุญาตแล้ว • กำลังตรวจสอบระบบ Push...');\n"+config);
+ text=text.replace(persist,"  progress('กำลังบันทึกการสมัครรับ Push ของบัญชีนี้...');\n"+persist);
+ text=text.replace(click,
+  "   enable().catch(error=>{\n    const reason='เปิดรับ Push ไม่สำเร็จ: '+String(error?.message||error);\n    progress(reason);message(reason,true);\n    const button=select('#'+dom('Enable'));if(button)button.disabled=false;\n   });");
+ return text+'\n/* RD_PORTAL_PUSH_ENROLL_V48 */\n';
+}
 function patchPushPortalUi(source){
  let text=String(source);
  if(text.includes('RD_PUSH_PORTAL_DISPATCH_STATUS_V38'))return text;
