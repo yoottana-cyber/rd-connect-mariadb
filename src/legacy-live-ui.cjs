@@ -78,9 +78,9 @@ function patchPushStaffSettings(source){
   .replace('ผลแจ้งเตือนหนีเรียนล่าสุด: ', 'สถานะคิวแจ้งเตือนล่าสุด: ')
   // A HTTP 2xx is provider acceptance, not confirmed phone display.
   .replace("   last?.state==='delivered'?'ผู้ให้บริการรับ Push ล่าสุดแล้ว (ยังไม่รับประกันว่ามือถือแสดง)':",
-   "   last?.receiptState==='accepted'?'ผู้ให้บริการรับคำขอ Push แล้ว (ยังไม่ยืนยันว่ามือถือแสดง)':\\n   last?.state==='sent'?'คิวระบุว่าส่งแล้ว แต่ยังไม่มีหลักฐานตอบรับรายอุปกรณ์':")
+   "   last?.receiptState==='accepted'?'ผู้ให้บริการรับคำขอ Push แล้ว (ยังไม่ยืนยันว่ามือถือแสดง)':\n   last?.state==='sent'?'คิวระบุว่าส่งแล้ว แต่ยังไม่มีหลักฐานตอบรับรายอุปกรณ์':")
   .replace("'ส่ง Push ล่าสุดไม่สำเร็จ': 'ยังไม่มีผลส่ง Push ที่บันทึกไว้'",
-   "'ส่ง Push ล่าสุดไม่สำเร็จ':\\n   last?.state==='processing'?'กำลังดำเนินการส่ง':\\n   last?.state==='queued'?'อยู่ในคิวรอส่ง': 'ยังไม่มีผลส่ง Push ที่บันทึกไว้'");
+   "'ส่ง Push ล่าสุดไม่สำเร็จ':\n   last?.state==='processing'?'กำลังดำเนินการส่ง':\n   last?.state==='queued'?'อยู่ในคิวรอส่ง': 'ยังไม่มีผลส่ง Push ที่บันทึกไว้'");
  const signature="export function createNotificationSettings({api,pwaTools,mount,toast,safeRun,showTab,getAlerts}){";
  const entry=" async function load(){\n  const st=await pwaTools.check();";
  const pending="  const pending=Math.max(0,Number(snapshot?.alerts||0));";
