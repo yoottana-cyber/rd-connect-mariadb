@@ -28,6 +28,7 @@ const LegacyTermSnapshots=require('./legacy-term-snapshots-live.cjs');
 const LegacyStudentMessages=require('./legacy-student-messages-live.cjs');
 const LegacyConduct=require('./legacy-conduct-policy-live.cjs');
 const PushDelivery=require('./legacy-push-delivery-live.cjs');
+const WebRelease=require('./web-release.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 const operationMode=env=>env.RD_OPERATION_MODE==='live'?'live':'lab';
@@ -103,6 +104,7 @@ async function signIn(p,req,res,cfg,body,requiredRole=null){
 function csrf(req,u){const provided=req.headers['x-rd-csrf'];if(typeof provided!=='string'||!(/^[0-9a-f]{64}$/.test(provided))||C.sha(provided)!==u.csrf_hash)throw C.err(403,'csrf_required')}
 async function api(req,uri,p,res,cfg){
  if(uri.pathname==='/api/health'&&req.method==='GET')return {ok:true,service:'RD CONNECT REBUILD',operational_mode:operationMode(cfg.env),production_ready:false};
+ if(uri.pathname==='/api/app-version'&&req.method==='GET')return {version:WebRelease.version};
  if(uri.pathname==='/api/auth/login'&&req.method==='POST')return signIn(p,req,res,cfg,await reqBody(req));
  if(uri.pathname==='/api/portal/auth/login'&&req.method==='POST'){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1')throw C.err(404,'unknown_api');
