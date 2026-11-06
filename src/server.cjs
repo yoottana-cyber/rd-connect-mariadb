@@ -27,6 +27,7 @@ const PushDevices=require('./legacy-push-devices-live.cjs');
 const LegacyTermSnapshots=require('./legacy-term-snapshots-live.cjs');
 const LegacyStudentMessages=require('./legacy-student-messages-live.cjs');
 const LegacyConduct=require('./legacy-conduct-policy-live.cjs');
+const PushDelivery=require('./legacy-push-delivery-live.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 const operationMode=env=>env.RD_OPERATION_MODE==='live'?'live':'lab';
@@ -579,12 +580,40 @@ async function handle(req,res,{p,cfg}){
  return await staticFile(req,res,uri,cfg);
  }catch(e){const x=D.sqlError(e);if(x.status===500)console.error('RD_REBUILD_ERROR_CATEGORY',e.code&&/^[A-Z_]+$/.test(e.code)?e.code:'internal_error');return answer(res,x.status||500,{ok:false,error:x.code||'server_error'})}
 }
+// The real Push worker runs inside the existing Node.js app only when all
+// explicit PR #44 flags, verified VAPID and UTC cutover are configured.
+// It never dispatches historical items before the cutover, and only one tick
+// per process may run at a time. Database row locks arbitrate multiple workers.
+function startLivePushWorker(pool,env,delivery=PushDelivery,logger=console){
+ if(!delivery.readiness(env).ready)return null;
+ let stopped=false,active=null,timer=null;
+ const schedule=(ms)=>{
+  if(stopped)return;
+  timer=setTimeout(()=>{timer=null;active=dispatch()},ms);
+  timer.unref?.();
+ };
+ const dispatch=async()=>{
+  let delay=10000;
+  try{
+   const summary=await delivery.run({env,db:pool,logger});
+   // Drain a backlog in small bounded batches, not an unbounded burst.
+   if(summary?.claimed>=delivery.MAX_JOBS)delay=1500;
+  }catch(error){
+   const value=String(error?.code||error?.message||'');
+   logger.error?.('RD_CONNECT_PUSH_AUTO_ERROR '+(/^[a-z_]{3,80}$/.test(value)?value:'delivery_error'));
+   delay=60000;
+  }finally{active=null;schedule(delay)}
+ };
+ schedule(1000);
+ logger.log('RD_CONNECT_PUSH_AUTO_ENABLED');
+ return async()=>{stopped=true;if(timer)clearTimeout(timer);if(active)await active};
+}
 async function start(env=process.env){const cfg=config(env);const p=D.pool(env);try{
  const {SHA}=require('../scripts/schema.cjs');
  const state=await D.one(p,"SELECT setting_value FROM app_settings WHERE setting_key='schema_sha256'");
  if(state?.setting_value!==SHA)throw Error('schema_not_verified');
  const room=await D.one(p,'SELECT COUNT(*) AS n FROM classrooms');
  if(Number(room?.n)!==48)throw Error('school_catalog_incomplete');
- const server=http.createServer((req,res)=>void handle(req,res,{p,cfg}));const port=Number(env.PORT||3000);if(!Number.isInteger(port)||port<1||port>65535)throw Error('invalid_port');server.listen(port,()=>console.log('RD CONNECT REBUILD '+operationMode(env).toUpperCase()+' SERVER — PARTIAL FEATURES'));server.on('close',()=>void p.end());return server}catch(e){await p.end();throw e}}
+ const server=http.createServer((req,res)=>void handle(req,res,{p,cfg}));const port=Number(env.PORT||3000);if(!Number.isInteger(port)||port<1||port>65535)throw Error('invalid_port');let stopPush=null;server.listen(port,()=>{console.log('RD CONNECT REBUILD '+operationMode(env).toUpperCase()+' SERVER — PARTIAL FEATURES');stopPush=startLivePushWorker(p,env)});server.on('close',()=>{void (async()=>{if(stopPush)await stopPush();await p.end()})().catch(()=>console.error('RD_CONNECT_DB_CLOSE_ERROR'))});return server}catch(e){await p.end();throw e}}
 if(require.main===module)start().catch(e=>{console.error('RD_REBUILD_START_STOPPED',/^[a-z_]+$/.test(e.message)?e.message:'configuration_or_database');process.exitCode=1});
-module.exports={operationMode,writeEnabled,config,answer,reqBody,cookie,normalized,activeAccount,csrf,handle,start};
+module.exports={operationMode,writeEnabled,config,answer,reqBody,cookie,normalized,activeAccount,csrf,handle,startLivePushWorker,start};
