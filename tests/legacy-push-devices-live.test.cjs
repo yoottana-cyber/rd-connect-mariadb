@@ -219,3 +219,62 @@ test('server connects native and legacy Push routes without enabling automatic l
  const worker=fs.readFileSync(path.resolve(__dirname,'../scripts/push-dispatch.cjs'),'utf8');
  assert.match(worker,/RD_PUSH_DISPATCH_CONFIRM!=='ALLOW_LAB_SYNTHETIC_PUSH_ONLY'/);
 });
+
+
+test('enabled self-device Push test sends a real provider request once without student data',async()=>{
+ const original={one:D.one,log:D.log};const calls=[];let rate=false;
+ const live={...env,RD_DB_NAME:'ratsadaa_rebuild_lab',RD_OPERATION_MODE:'live',
+  RD_PUSH_DELIVERY_ENABLED:'1',RD_PUSH_DISPATCH_CONFIRM:'ENABLE_SCHOOL_REBUILD_DELIVERY',
+  RD_PUSH_CUTOVER_AFTER_UTC:'2026-11-06T03:24:56Z'};
+ const db={async execute(sql,args){calls.push({kind:'write',sql,args});return [{affectedRows:1}]}};
+ D.one=async(_db,sql,args)=>{
+  calls.push({kind:'read',sql,args});
+  if(sql.includes('FROM push_subscriptions WHERE account_id'))return {
+   id:99,endpoint,p256dh:subscription.keys.p256dh,auth:subscription.keys.auth};
+  if(sql.includes('FROM audit_logs'))return rate?{id:1}:null;
+  if(sql.includes('JOIN accounts a ON a.id=s.account_id'))return {id:99};
+  throw Error('unexpected query '+sql);
+ };
+ D.log=async()=>{calls.push({kind:'audit'});rate=true};
+ try{
+  let sends=0;
+  const send=async(sub,payload,options)=>{
+   sends++;
+   assert.equal(sub.endpoint,endpoint);
+   assert.deepEqual(JSON.parse(payload),{kind:'push_test',audience:'student'});
+   assert.equal(options.TTL,60);
+   return {statusCode:201};
+  };
+  const first=await P.test(db,student,{endpoint},live,send);
+  assert.deepEqual(first,{accepted:true,code:'provider_accepted',providerStatus:201});
+  assert.equal(sends,1);
+  assert.equal(calls.filter(x=>x.kind==='audit').length,1);
+  const again=await P.test(db,student,{endpoint},live,send);
+  assert.deepEqual(again,{accepted:false,code:'push_test_rate_limited',providerStatus:null});
+  assert.equal(sends,1);
+  assert.equal(calls.some(x=>x.kind==='write'),false,'self-test must not mutate attendance or scores');
+ }finally{D.one=original.one;D.log=original.log}
+});
+test('self-device Push test handles expired endpoints without affecting other accounts',async()=>{
+ const original={one:D.one,log:D.log};
+ const live={...env,RD_DB_NAME:'ratsadaa_rebuild_lab',RD_OPERATION_MODE:'live',
+  RD_PUSH_DELIVERY_ENABLED:'1',RD_PUSH_DISPATCH_CONFIRM:'ENABLE_SCHOOL_REBUILD_DELIVERY',
+  RD_PUSH_CUTOVER_AFTER_UTC:'2026-11-06T03:24:56Z'};
+ const sqls=[];
+ const db={async execute(sql,args){sqls.push({sql,args});return [{affectedRows:1}]}};
+ D.one=async(_db,sql)=>{
+  if(sql.includes('FROM push_subscriptions WHERE account_id'))return {id:99,endpoint,
+   p256dh:subscription.keys.p256dh,auth:subscription.keys.auth};
+  if(sql.includes('FROM audit_logs'))return null;
+  if(sql.includes('JOIN accounts a'))return {id:99};
+  throw Error('unexpected query '+sql);
+ };
+ D.log=async()=>{};
+ try{
+  const r=await P.test(db,guardian,{endpoint},live,async()=>{throw Object.assign(Error('gone'),{statusCode:410})});
+  assert.equal(r.accepted,false);
+  assert.equal(r.providerStatus,410);
+  const revoked=sqls.find(x=>x.sql.includes('UPDATE push_subscriptions SET active=0'));
+  assert.deepEqual(revoked.args,[99,'12']);
+ }finally{D.one=original.one;D.log=original.log}
+});
