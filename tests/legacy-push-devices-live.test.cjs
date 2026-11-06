@@ -278,3 +278,87 @@ test('self-device Push test handles expired endpoints without affecting other ac
   assert.deepEqual(revoked.args,[99,'12']);
  }finally{D.one=original.one;D.log=original.log}
 });
+
+
+test('live portal Push enrolls a student even when no Service Worker had registered',async()=>{
+ const Live=require('../src/legacy-live-ui.cjs');
+ const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/guardian-push.js'),'utf8');
+ const served=Live.cleanLiveUi('guardian-push.js',original);
+ assert.match(served,/RD_PORTAL_PUSH_ENROLL_V48/);
+ assert.equal(Live.cleanLiveUi('guardian-push.js',served),served);
+ assert.doesNotThrow(()=>new Function(served.replace(/^export /gm,'')));
+ const events=[],messages=[],elements={};
+ for(const key of ['Status','Enable','Disable','Test'])elements['#studentPush'+key]={
+  textContent:'',disabled:false,addEventListener(type,callback){this.listener=callback}
+ };
+ const device={
+  endpoint,keys:subscription.keys,toJSON(){return subscription}
+ };
+ const registration={active:{},pushManager:{
+  async getSubscription(){events.push('subscription-check');return null},
+  async subscribe({userVisibleOnly,applicationServerKey}){
+   events.push('browser-subscribe');
+   assert.equal(userVisibleOnly,true);
+   assert.equal(applicationServerKey.length,65);
+   return device;
+  }
+ }};
+ const navigator={userAgent:'Android',serviceWorker:{
+  async getRegistration(){events.push('get-registration');return null},
+  async register(path){events.push('register:'+path);return registration},
+  ready:new Promise(()=>{})
+ }};
+ const notification={permission:'default',async requestPermission(){
+  events.push('permission-request');this.permission='granted';return 'granted';
+ }};
+ const calls=[];
+ const call=async(route,options={})=>{
+  calls.push({route,options});
+  if(route.endsWith('/config'))return {enabled:true,publicKey:env.RD_VAPID_PUBLIC};
+  if(route.endsWith('/subscribe'))return {ok:true};
+  if(route.endsWith('/status'))return {subscribed:true};
+  throw Error('unexpected '+route);
+ };
+ const context={window:{isSecureContext:true,PushManager:{},Notification:notification},
+  navigator,Notification:notification,matchMedia:()=>({matches:false}),atob:x=>Buffer.from(x,'base64').toString('binary'),
+  console,setTimeout};
+ vm.runInNewContext(served.replace(/^export /gm,''),context);
+ const push=context.createPortalPush({call,select:id=>elements[id]||null,
+  message:(m,bad)=>messages.push({m,bad}),role:'student'});
+ await push.enable();
+ assert.ok(events.includes('register:./sw.js'),'missing worker is registered on demand');
+ assert.ok(events.indexOf('permission-request')<events.indexOf('register:./sw.js'));
+ assert.equal(events.filter(x=>x==='browser-subscribe').length,1);
+ assert.equal(calls.filter(x=>x.route==='/api/portal/student-push/subscribe').length,1);
+ assert.equal(elements['#studentPushStatus'].textContent.includes('เปิดรับ Push'),true);
+ assert.ok(messages.some(x=>x.m.includes('เปิดรับ Push สำหรับนักเรียน')));
+});
+
+test('live portal Push registration failure ends with visible error instead of hanging',async()=>{
+ const Live=require('../src/legacy-live-ui.cjs');
+ const source=Live.cleanLiveUi('guardian-push.js',
+  fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/guardian-push.js'),'utf8'));
+ const status={textContent:''},events=[];
+ const navigator={userAgent:'Android',serviceWorker:{
+  async getRegistration(){return null},
+  async register(){events.push('attempt-registration');return {active:null,pushManager:{}}},
+  ready:new Promise(()=>{})
+ }};
+ const notification={permission:'granted',async requestPermission(){return 'granted'}};
+ const context={window:{isSecureContext:true,PushManager:{},Notification:notification},
+  navigator,Notification:notification,matchMedia:()=>({matches:false}),
+  atob:x=>Buffer.from(x,'base64').toString('binary'),
+  setTimeout(fn){fn();return 1},console};
+ vm.runInNewContext(source.replace(/^export /gm,''),context);
+ const push=context.createPortalPush({
+  call:async route=>{events.push(route);if(route.endsWith('/config'))
+   return {enabled:true,publicKey:env.RD_VAPID_PUBLIC};
+   throw Error('unexpected request');},
+  select:id=>id==='#guardianPushStatus'?status:null,
+  message:()=>{},role:'guardian'
+ });
+ await assert.rejects(()=>push.enable(),/Service Worker ยังไม่พร้อม/);
+ assert.equal(events.filter(x=>x==='attempt-registration').length,1);
+ assert.ok(!events.includes('/api/portal/push/subscribe'));
+ assert.match(status.textContent,/กำลังรอให้บริการแจ้งเตือน/);
+});
