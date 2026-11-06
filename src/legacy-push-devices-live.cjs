@@ -42,6 +42,20 @@ function config(u,env){
   delivery_configured:require('./legacy-push-delivery-live.cjs').readiness(env).ready,
   reason:v.ready?'dispatcher_not_active':v.code};
 }
+// Report actual worker activity, not merely configured VAPID/flags. A recent
+// heartbeat is shared by all account roles; no recipient metadata is exposed.
+async function configLive(db,u,env){
+ const result=config(u,env);
+ const delivery=require('./legacy-push-delivery-live.cjs').readiness(env);
+ if(!delivery.ready)return {...result,reason:delivery.code};
+ const row=await D.one(db,
+  "SELECT setting_value FROM app_settings WHERE setting_key='school_push_dispatch_last_run'");
+ const last=Date.parse(String(row?.setting_value||''));
+ const running=Number.isFinite(last)&&last<=Date.now()+60000&&
+  Date.now()-last<900000;
+ return {...result,delivery_ready:running,dispatcher_ready:running,
+  delivery_configured:true,reason:running?'recent_dispatch_run':'dispatcher_not_active'};
+}
 function endpoint(value){
  if(typeof value!=='string'||value.length>2000||value.length<18)
   throw C.err(400,'invalid_push_endpoint');
@@ -159,5 +173,5 @@ async function diagnostics(db,u,env){
    reasonCode:receipt?.error_code||null,
    providerStatus:receipt?.http_status==null?null:Number(receipt.http_status)}:null};
 }
-module.exports={vapid,config,endpoint,bodyEndpoint,bodySubscription,status,subscribe,
+module.exports={vapid,config,configLive,endpoint,bodyEndpoint,bodySubscription,status,subscribe,
  unsubscribe,test,diagnostics};
