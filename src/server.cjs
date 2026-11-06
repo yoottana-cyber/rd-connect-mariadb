@@ -6,7 +6,6 @@ const V=require('./advisor-center.cjs');
 const LegacyPreview=require('./legacy-preview.cjs');
 const LegacyPeriod=require('./legacy-period-lab.cjs');
 const LegacyPeriodAttendance=require('./legacy-period-attendance.cjs');
-const LegacyHistorical=require('./legacy-historical-live.cjs');
 const LegacyRead=require('./legacy-read-features.cjs');
 const LegacyScore=require('./legacy-score-bulk.cjs');
 const LegacyAdjust=require('./legacy-adjustment-lab.cjs');
@@ -502,6 +501,8 @@ async function api(req,uri,p,res,cfg){
  // Explicit read-only routes: existing account cookie, role and room checks.
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
     req.method==='GET'){
+  // Defer optional module loading so partial file uploads cannot stop Passenger.
+  const LegacyHistorical=require('./legacy-historical-live.cjs');
   const date=uri.searchParams.get('date');
   const room=uri.searchParams.get('classroom_id');
   const lesson=uri.searchParams.get('timetable_id');
