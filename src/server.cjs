@@ -491,7 +491,9 @@ async function api(req,uri,p,res,cfg){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
      !writeEnabled(cfg,'period'))throw C.err(403,'lab_period_write_disabled');
   S.staff(u);
-  return LegacyPeriodAttendance.write(p,u,await reqBody(req));
+  return LegacyPeriodAttendance.write(p,u,await reqBody(req),{
+   livePush:PushDelivery.readiness(cfg.env).ready
+  });
  }
  // Original Excel/CSV student import now writes to the same persistent MariaDB.
  // Read/preview: authorized school admins only. Commit: additional write gate.
