@@ -117,3 +117,19 @@ test('the public QR SVG and protected school backend agree on gate URL',()=>{
  assert.match(server,/LegacyLate\.submit\(p,db,u,await reqBody\(req\)\)/);
  assert.match(server,/LegacyLate\.queue\(db,u,uri\.searchParams\.get\('date'\)\)/);
 });
+
+
+test('existing staff late menu opens the working permanent-QR station in live mode',()=>{
+ const source=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8');
+ assert.match(source,/if\(tab==='late'\)return loadLate\(\)/);
+ const served=Live.cleanLiveUi('app.js',source);
+ assert.match(served,/if\(tab==='late'\)return lateGate\.load\(\{noticeId:null\}\)/);
+ assert.doesNotMatch(served,/if\(tab==='late'\)return loadLate\(\)/);
+ assert.match(served,/if\(tab==='lateGate'\)/);
+ assert.match(served,/return lateGate\.load\(\{noticeId\}\)/);
+ // Ensure the fix is idempotent and does not edit the original reference UI.
+ assert.equal(Live.cleanLiveUi('app.js',served),served);
+ assert.match(fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8'),
+  /if\(tab==='late'\)return loadLate\(\)/);
+ assert.doesNotThrow(()=>new Function(served.replace(/^import .*?;\s*$/gm,'')));
+});
