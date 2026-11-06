@@ -201,6 +201,17 @@ test('provider 403/429/offline errors map to existing failed enum, never invent 
   }finally{r.restore()}
  }
 });
+test('provider reply without a confirmed 2xx is not labelled accepted',async()=>{
+ const r=rig();
+ try{
+  const outcome=await Delivery.processJob(r.pool,job,async()=>({}));
+  assert.deepEqual(outcome,{accepted:0,failed:1,skipped:0});
+  const receipt=r.calls.find(x=>x.sql?.startsWith('UPDATE push_delivery_receipts'));
+  assert.deepEqual(receipt.args.slice(0,3),['failed',null,'network_or_crypto_error']);
+  const outbox=r.calls.find(x=>x.sql?.startsWith('UPDATE notification_outbox SET state=?'));
+  assert.deepEqual(outbox.args,['failed',job.id]);
+ }finally{r.restore()}
+});
 test('if recording a provider 2xx fails, never misreport provider failure or attempt automatic replay',async()=>{
  const r=rig({breakReceipt:true});
  let calls=0;
