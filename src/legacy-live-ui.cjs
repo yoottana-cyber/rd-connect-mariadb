@@ -105,6 +105,121 @@ function patchPortalPushEnrollment(source){
   "   enable().catch(error=>{\n    const reason='เปิดรับ Push ไม่สำเร็จ: '+String(error?.message||error);\n    progress(reason);message(reason,true);\n    const button=select('#'+dom('Enable'));if(button)button.disabled=false;\n   });");
  return text+'\n/* RD_PORTAL_PUSH_ENROLL_V48 */\n';
 }
+
+// In iOS standalone mode, status initialization (not just the enable action)
+// may hang on a pending service-worker lookup, subscription check or fetch.
+// Keep all stages observable; permission granted != registered device.
+function patchPortalPushStatusRecovery(source){
+ let text=String(source);
+ if(text.includes('RD_PORTAL_PUSH_STATUS_V49'))return text;
+ const refreshStart=text.indexOf(' async function refresh(){');
+ const refreshEnd=text.indexOf(' async function enable(){',refreshStart);
+ const introStart=text.indexOf(' async function introStatus(){');
+ const introEnd=text.indexOf(' async function refresh(){',introStart);
+ const enableStart=text.indexOf(' async function enable(){');
+ const enableEnd=text.indexOf(' async function disable(',enableStart);
+ const testStart=text.indexOf(' async function testPush(){');
+ const testEnd=text.indexOf(' function bind(){',testStart);
+ if(refreshStart<0||refreshEnd<0||introStart<0||introEnd<0||
+    enableStart<0||enableEnd<0||testStart<0||testEnd<0||
+    !text.includes('async function workerRegistration(install=false)')){
+   console.warn('RD_PORTAL_PUSH_STATUS_LAYOUT_VARIANT');return text;
+ }
+ const timeout=[
+  " const bounded=(job,ms,label)=>Promise.race([",
+  "  Promise.resolve(job),",
+  "  new Promise((_,reject)=>setTimeout(()=>{",
+  "   const error=Error(label);error.code='push_enroll_timeout';reject(error)",
+  "  },ms))",
+  " ]);"
+ ].join('\n')+'\n';
+ const intro=[
+  " async function introStatus(){",
+  "  if(!supported())return {canPush:false,enabled:false,permission:'unsupported',subscribed:false};",
+  "  try{",
+  "   const [config,sub]=await bounded(Promise.all([call(base+'/config'),subscription()]),",
+  "    8000,'ตรวจสอบ Push หมดเวลา');",
+  "   const owned=sub?await bounded(call(base+'/status',{method:'POST',body:{endpoint:sub.endpoint}}),",
+  "    8000,'ตรวจสอบสิทธิ์อุปกรณ์หมดเวลา'):{subscribed:false};",
+  "   return {canPush:true,enabled:config.enabled===true,",
+  "    permission:Notification.permission,subscribed:owned.subscribed===true};",
+  "  }catch{return {canPush:true,enabled:false,permission:Notification.permission,subscribed:false}}",
+  " }"
+ ].join('\n')+'\n';
+ const refresh=[
+  " async function refresh(){",
+  "  const target=select('#'+dom('Status')),enable=select('#'+dom('Enable'));",
+  "  const disable=select('#'+dom('Disable')),test=select('#'+dom('Test'));",
+  "  if(!target)return;",
+  "  if(!supported()){",
+  "   target.textContent='อุปกรณ์หรือเบราว์เซอร์นี้ยังไม่รองรับ Push';",
+  "   if(enable)enable.disabled=true;if(disable)disable.disabled=true;if(test)test.disabled=true;",
+  "   return;",
+  "  }",
+  "  progress('กำลังตรวจสอบการสมัครรับ Push ของบัญชีนี้...');",
+  "  if(test)test.disabled=true;",
+  "  try{",
+  "   const [config,sub]=await bounded(Promise.all([call(base+'/config'),subscription()]),",
+  "    8000,'การตรวจสอบสถานะ Push ใช้เวลานานเกินไป');",
+  "   const owned=sub?await bounded(call(base+'/status',{method:'POST',body:{endpoint:sub.endpoint}}),",
+  "    8000,'ตรวจสอบสิทธิ์อุปกรณ์ไม่สำเร็จภายในเวลาที่กำหนด'):{subscribed:false};",
+  "   const enrolled=owned.subscribed===true;",
+  "   target.textContent=!config.enabled?'เซิร์ฟเวอร์ยังไม่พร้อมสมัครรับ Push':",
+  "    Notification.permission==='denied'?'ต้องอนุญาตการแจ้งเตือนในตั้งค่า iPhone':",
+  "    enrolled&&!config.delivery_ready?'อุปกรณ์สมัครรับ Push แล้ว • รอตัวส่งแจ้งเตือน':",
+  "    enrolled?'อุปกรณ์นี้เปิดรับ Push '+(student?'นักเรียน':'ผู้ปกครอง')+'แล้ว':",
+  "    Notification.permission==='granted'?'อนุญาตแล้ว แต่ยังไม่ได้สมัครรับ Push กับบัญชีนี้':",
+  "    'ยังไม่ได้เปิดรับ Push สำหรับบัญชีนี้';",
+  "   if(enable)enable.disabled=!config.enabled||Notification.permission==='denied'||enrolled;",
+  "   if(disable)disable.disabled=!enrolled;",
+  "   if(test)test.disabled=!enrolled||!config.delivery_ready;",
+  "  }catch(error){",
+  "   progress('ตรวจสอบ Push ไม่สำเร็จ: '+String(error?.message||error));",
+  "   if(enable)enable.disabled=Notification.permission==='denied';",
+  "   if(disable)disable.disabled=true;if(test)test.disabled=true;",
+  "  }",
+  " }"
+ ].join('\n')+'\n';
+ text=text.slice(0,refreshStart)+refresh+text.slice(refreshEnd);
+ const p=text.indexOf(' async function introStatus(){'),q=text.indexOf(' async function refresh(){',p);
+ text=text.slice(0,p)+intro+text.slice(q);
+ const e=text.indexOf(' async function enable(){'),h=text.indexOf(' async function disable(',e);
+ let enableText=text.slice(e,h);
+ const swap=(a,b)=>{
+  if(!enableText.includes(a))throw Error('RD_PORTAL_PUSH_STATUS_ENABLE_ANCHOR_MISSING: '+a.slice(0,60));
+  enableText=enableText.replace(a,b);
+ };
+ swap("const config=await call(base+'/config');",
+  "const config=await bounded(call(base+'/config'),8000,'ตรวจสอบการตั้งค่า Push ไม่สำเร็จ');");
+ swap("const registration=await workerRegistration(true);",
+  "const registration=await bounded(workerRegistration(true),10000,'Service Worker ไม่พร้อมในเวลาที่กำหนด');");
+ swap("let sub=await registration.pushManager.getSubscription();",
+  "let sub=await bounded(registration.pushManager.getSubscription(),8000,'ตรวจสอบอุปกรณ์ Push หมดเวลา');");
+ swap("if(!sub)sub=await registration.pushManager.subscribe({\n   userVisibleOnly:true,applicationServerKey:keyBytes(config.publicKey)\n  });",
+  "if(!sub)sub=await bounded(registration.pushManager.subscribe({\n   userVisibleOnly:true,applicationServerKey:keyBytes(config.publicKey)\n  }),15000,'สมัครรับ Push กับ iPhone ใช้เวลานานเกินไป');");
+ swap("try{await call(base+'/subscribe',{method:'POST',body:sub.toJSON()})}",
+  "try{await bounded(call(base+'/subscribe',{method:'POST',body:sub.toJSON()}),10000,\n   'บันทึกอุปกรณ์กับเซิร์ฟเวอร์หมดเวลา กรุณากดตรวจสถานะอีกครั้ง')}");
+ // On ambiguous HTTP timeout the server may have committed. Keep browser
+ // subscription for retry instead of deleting it and creating a stale row.
+ swap("catch(error){if(wasNew)await sub.unsubscribe().catch(()=>{});throw error}",
+  "catch(error){if(wasNew&&error?.code!=='push_enroll_timeout')await sub.unsubscribe().catch(()=>{});throw error}");
+ text=text.slice(0,e)+enableText+text.slice(h);
+ const k=text.indexOf(' async function testPush(){'),l=text.indexOf(' function bind(){',k);
+ let testText=text.slice(k,l);
+ if(!testText.includes("const result=await call(base+'/test',{method:'POST',body:{endpoint:sub.endpoint}});"))
+  throw Error("test action anchor missing");
+ testText=testText.replace("const result=await call(base+'/test',{method:'POST',body:{endpoint:sub.endpoint}});",
+  "const result=await bounded(call(base+'/test',{method:'POST',body:{endpoint:sub.endpoint}}),15000,\n   'ส่ง Push ทดสอบไม่ตอบกลับภายในเวลาที่กำหนด');");
+ testText=testText.replace("network_or_crypto_error:'เครือข่ายหรือการเข้ารหัสแจ้งเตือนมีปัญหา'",
+  "network_or_crypto_error:'เครือข่ายหรือการเข้ารหัสแจ้งเตือนมีปัญหา',\n   push_test_rate_limited:'ทดสอบได้อีกครั้งหลัง 1 นาที'");
+ text=text.slice(0,k)+testText+text.slice(l);
+ const wrapper="export function createPortalPush({call,select,message,role='guardian'}){";
+ if(!text.includes(wrapper))throw Error("portal factory missing");
+ // Bounded helper lives in factory scope, including both student and guardian.
+ text=text.replace(wrapper,wrapper+'\n'+timeout);
+ return text+'\n/* RD_PORTAL_PUSH_STATUS_V49 */\n';
+}
+
 function patchPushPortalUi(source){
  let text=String(source);
  if(text.includes('RD_PUSH_PORTAL_DISPATCH_STATUS_V38'))return text;
@@ -630,7 +745,7 @@ function cleanLiveUi(name,source){
  }
  if(name==='notification-settings.js')return patchNotificationSettingsTimeout(patchPushStaffSettings(patchAdvisorInboxUi(text)));
  if(name==='pwa-client.js')return patchPushClientUi(text);
- if(name==='guardian-push.js')return patchPortalPushEnrollment(patchPushPortalUi(text));
+ if(name==='guardian-push.js')return patchPortalPushStatusRecovery(patchPortalPushEnrollment(patchPushPortalUi(text)));
  if(name==='student-affairs.js'){
   text=patchAffairsRecipientStatusUi(text);
   // Idempotent per-submit UUID prevents accidental duplicate private messages.
@@ -688,6 +803,7 @@ function cleanLiveUi(name,source){
   ]);
  }
  if(name==='portal-ui.js'){
+  text=text.replace("from './guardian-push.js';","from './guardian-push.js?rd_push=20261106_v49';");
   return replaceAll(text,[
    ["<div class=\"field\"><label for=\"lateQrReason\">สาเหตุที่มาสาย (ไม่บังคับ)</label>",
     "<p class=\"rd-portal-help\">ระบบบันทึกเวลาจากเซิร์ฟเวอร์ ส่วนสาเหตุยังไม่รองรับการจัดเก็บในฐานข้อมูลรุ่นนี้</p>"],
