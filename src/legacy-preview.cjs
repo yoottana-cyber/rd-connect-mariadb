@@ -3,6 +3,7 @@
 // This does NOT make the old Worker/SQLite API compatible with MariaDB.
 const fs=require('node:fs'),path=require('node:path');
 const LiveUI=require('./legacy-live-ui.cjs');
+const WebRelease=require('./web-release.cjs');
 const root=path.resolve(__dirname,'../legacy-original-web');
 const LEGACY_RECOVERY_VERSION='20261104-adjustment-lazy-v1';
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.csv':'text/csv; charset=utf-8','.txt':'text/plain; charset=utf-8','.ico':'image/x-icon','.woff2':'font/woff2','.woff':'font/woff'};
@@ -217,7 +218,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    periodWrite?'LAB • รายวัน/รายคาบบันทึกลงฐานทดสอบได้ • รายคาบยังไม่ส่ง Push':
    dailyWrite?'LAB • เช็กชื่อรายวันบันทึกลงฐานทดสอบได้ • เมนูอื่นยังไม่ครบ':
    'LAB • UI ต้นฉบับ • อ่านข้อมูลเท่านั้น • ฟังก์ชันยังไม่ครบ';
-  let output=html.replace('</head>',overlay+'\n<meta name="mobile-web-app-capable" content="yes">\n</head>')
+  let output=html.replace('</head>',overlay+'\n<meta name="mobile-web-app-capable" content="yes">'+
+   (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
    .replace(entry,shim+'\n'+entry);
   // No development banner or synthetic readiness label in the live app.
   if(!live)output=output.replace('<body>','<body><aside class="rd-compat-banner" role="status">'+label+'</aside>');
