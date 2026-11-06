@@ -105,7 +105,7 @@
    pushSection.insertAdjacentElement('afterend',section);
   else account.append(section);
   const base=endpoint(role);
-  let busy=false;
+  let busy=false,enrolled=false,deliveryReady=false;
   const setStatus=value=>{status.textContent=String(value)};
   const stateButtons=value=>{
    verify.disabled=value;enable.disabled=value;test.disabled=value;
@@ -128,9 +128,10 @@
      method:'POST',body:{endpoint:subscription.endpoint}
     }):{subscribed:false};
    const isOwned=owned.subscribed===true;
+   enrolled=isOwned;deliveryReady=config.delivery_ready===true;
    enable.disabled=!config.enabled||isOwned||
     Notification.permission==='denied';
-   test.disabled=!isOwned||!config.delivery_ready;
+   test.disabled=!enrolled||!deliveryReady;
    if(!config.enabled)
     setStatus('เซิร์ฟเวอร์ยังไม่พร้อมสมัครรับ Push');
    else if(Notification.permission==='denied')
@@ -199,7 +200,8 @@
      throw Error('ยังตรวจไม่พบอุปกรณ์ที่บันทึกกับบัญชีนี้');
     setStatus('สมัครรับ Push กับบัญชีนี้สำเร็จ'+
      (config.delivery_ready?' • พร้อมส่งทดสอบ':' • รอตัวส่งแจ้งเตือน'));
-    test.disabled=!config.delivery_ready;enable.disabled=true;
+    enrolled=true;deliveryReady=config.delivery_ready===true;
+    test.disabled=!deliveryReady;enable.disabled=true;
    })().catch(error=>{
     setStatus('สมัครรับ Push ไม่สำเร็จ: '+String(error?.message||error));
     enable.disabled=false;
@@ -229,7 +231,7 @@
     setStatus('ทดสอบ Push ไม่สำเร็จ: '+String(error?.message||error));
    }).finally(()=>{busy=false;verify.disabled=false;
     // Fetch the account-scoped ownership/dispatch state again on demand.
-    enable.disabled=false;test.disabled=false;
+    enable.disabled=enrolled;test.disabled=!enrolled||!deliveryReady;
    });
   });
  }
