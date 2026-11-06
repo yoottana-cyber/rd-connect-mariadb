@@ -39,6 +39,7 @@ function config(u,env){
  return {enabled:v.ready,publicKey:v.ready?env.RD_VAPID_PUBLIC:null,
   // Registration readiness must never be confused with dispatch readiness.
   delivery_ready:false,dispatcher_ready:false,
+  delivery_configured:require('./legacy-push-delivery-live.cjs').readiness(env).ready,
   reason:v.ready?'dispatcher_not_active':v.code};
 }
 function endpoint(value){
@@ -120,13 +121,41 @@ async function diagnostics(db,u,env){
  const v=vapid(env),uid=allowed(u);
  const [count,recent]=await Promise.all([
   D.one(db,'SELECT COUNT(*) AS n FROM push_subscriptions WHERE account_id=? AND active=1',[uid]),
-  D.one(db,'SELECT event_key,state,created_at FROM notification_outbox WHERE recipient_id=? ORDER BY id DESC LIMIT 1',[uid])
+  D.one(db,'SELECT id,event_key,state,created_at FROM notification_outbox WHERE recipient_id=? ORDER BY id DESC LIMIT 1',[uid])
  ]);
+ const delivery=require('./legacy-push-delivery-live.cjs').readiness(env);
+ let lastRun=null;
+ if(delivery.ready){
+  const heartbeat=await D.one(db,
+   "SELECT setting_value FROM app_settings WHERE setting_key='school_push_dispatch_last_run'");
+  lastRun=heartbeat?.setting_value||null;
+ }
+ const recentAt=lastRun?Date.parse(String(lastRun)):NaN;
+ const runningRecently=delivery.ready&&Number.isFinite(recentAt)&&
+  recentAt<=Date.now()+60000&&Date.now()-recentAt<900000;
+ let receipt=null;
+ // Only look up a receipt belonging to the current user and current outbox.
+ if(recent?.id){
+  const table=await D.one(db,
+   "SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='push_delivery_receipts'");
+  if(Number(table?.n)===1){
+   receipt=await D.one(db,[
+    'SELECT state,provider_status,reason_code,updated_at',
+    'FROM push_delivery_receipts WHERE recipient_id=? AND outbox_id=?',
+    "ORDER BY (state='accepted') DESC,id DESC LIMIT 1"
+   ].join(' '),[uid,recent.id]);
+  }
+ }
  return {vapid:v,registeredDevices:Number(count?.n||0),
-  dispatcher:{ready:false,code:'dispatcher_not_active',scope:'not_enabled'},
-  delivery_ready:false,
+  dispatcher:{ready:runningRecently,configured:delivery.ready,
+   code:runningRecently?'recent_dispatch_run':delivery.code,
+   lastRun:lastRun||null,scope:'explicit_rebuild_delivery'},
+  delivery_ready:runningRecently,
   recent:recent?{event_key:recent.event_key,state:recent.state,
-   created_at:recent.created_at,providerStatus:null}:null};
+   created_at:recent.created_at,
+   receiptState:receipt?.state||null,
+   reasonCode:receipt?.reason_code||null,
+   providerStatus:receipt?.provider_status==null?null:Number(receipt.provider_status)}:null};
 }
 module.exports={vapid,config,endpoint,bodyEndpoint,bodySubscription,status,subscribe,
  unsubscribe,test,diagnostics};
