@@ -45,3 +45,13 @@ self.addEventListener('notificationclick',event=>{
  event.waitUntil(self.clients.openWindow(target.href));
 });
 // Deliberately no offline caching of authenticated school data.
+
+/* RD_CONNECT_WEB_RELEASE_NOTIFY_20261106 */
+ // This worker does not cache the school app. Claiming the new scope only
+ // triggers the existing user-facing update notice; it never reloads a form.
+self.addEventListener('install',event=>{
+ event.waitUntil(self.skipWaiting());
+});
+self.addEventListener('activate',event=>{
+ event.waitUntil(self.clients.claim());
+});
