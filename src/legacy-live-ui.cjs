@@ -126,12 +126,17 @@ function patchPortalPushStatusRecovery(source){
    console.warn('RD_PORTAL_PUSH_STATUS_LAYOUT_VARIANT');return text;
  }
  const timeout=[
-  " const bounded=(job,ms,label)=>Promise.race([",
-  "  Promise.resolve(job),",
-  "  new Promise((_,reject)=>setTimeout(()=>{",
+  " const bounded=(job,ms,label)=>new Promise((resolve,reject)=>{",
+  "  const timer=setTimeout(()=>{",
   "   const error=Error(label);error.code='push_enroll_timeout';reject(error)",
-  "  },ms))",
-  " ]);"
+  "  },ms);",
+  "  timer?.unref?.();",
+  "  Promise.resolve(job).then(value=>{",
+  "   if(typeof clearTimeout==='function')clearTimeout(timer);resolve(value)",
+  "  },error=>{",
+  "   if(typeof clearTimeout==='function')clearTimeout(timer);reject(error)",
+  "  });",
+  " });"
  ].join('\n')+'\n';
  const intro=[
   " async function introStatus(){",
