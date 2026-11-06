@@ -89,6 +89,64 @@ function patchPushStaffSettings(source){
  }
  return text+'\n/* RD_PUSH_STAFF_STATUS_V38 */\n';
 }
+
+// Keep the existing original UI byte-identical, and add a visible fallback
+// when Notification Center cannot load (e.g. old PWA/browser module caching).
+function patchNotificationOpenInStaffApp(source){
+ let text=String(source);
+ if(text.includes('RD_NOTIFY_OPEN_V42'))return text;
+ const open=" if(tab==='notifications')return notificationSettings.load();";
+ const handler=[
+  " if(tab==='notifications'){",
+  "  // RD_NOTIFY_OPEN_V42: show the selected page before waiting on Push.",
+  "  mount('<section class=\"card stack\" role=\"status\"><h2>🔔 ศูนย์แจ้งเตือน</h2><p>กำลังเปิดศูนย์แจ้งเตือน...</p></section>');",
+  "  let done=false;",
+  "  const retry=()=>{",
+  "   if(state.tab!=='notifications')return;",
+  "   const button=$('#rdNotificationRetry');",
+  "   button?.addEventListener('click',()=>safeRun(()=>showTab('notifications')));",
+  "  };",
+  "  const warning=(details)=>{",
+  "   if(state.tab!=='notifications')return;",
+  "   mount('<section class=\"card stack\" role=\"alert\"><h2>🔔 ศูนย์แจ้งเตือน</h2><p>'+esc(details)+'</p><button type=\"button\" id=\"rdNotificationRetry\" class=\"button secondary\">ลองเปิดอีกครั้ง</button></section>');",
+  "   retry();",
+  "  };",
+  "  const timer=setTimeout(()=>{",
+  "   if(!done)warning('ตรวจสอบสถานะการแจ้งเตือนนานเกินไป กรุณาลองเปิดอีกครั้ง หรือแจ้งผู้ดูแลระบบ');",
+  "  },6500);",
+  "  try{await notificationSettings.load()}",
+  "  catch(error){warning('เปิดศูนย์แจ้งเตือนไม่สำเร็จ: '+String(error?.message||error))}",
+  "  finally{done=true;clearTimeout(timer)}",
+  "  return;",
+  " }"
+ ].join('\n');
+ if(!text.includes(open))return text;
+ text=text.replace(open,handler)
+  .replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
+   "from './notification-settings.js?rd_notify_open=20261106_v42';")
+  .replace(/from (['"])\.\/pwa-client\.js(?:\?[^'"]*)?\1;/,
+   "from './pwa-client.js?rd_notify_open=20261106_v42';");
+ return text;
+}
+function patchNotificationSettingsTimeout(source){
+ let text=String(source);
+ if(text.includes('RD_NOTIFY_SETTINGS_TIMEOUT_V42'))return text;
+ const old="  const st=await pwaTools.check();";
+ const replacement=[
+  "  // RD_NOTIFY_SETTINGS_TIMEOUT_V42: device registration must never block the page.",
+  "  const st=await Promise.race([",
+  "   Promise.resolve(pwaTools.check()).catch(()=>null),",
+  "   new Promise(resolve=>setTimeout(()=>resolve(null),2200))",
+  "  ])||{installed:false,canInstall:false,canPush:false,permission:'unsupported',",
+  "   subscribed:false,enabled:false,checkUnavailable:true};"
+ ].join('\n');
+ if(!text.includes(old))return text;
+ text=text.replace(old,replacement);
+ const infoOld="  const info=!st.canPush?";
+ const infoNew="  const info=st.checkUnavailable?'ยังตรวจสอบสถานะ Push ไม่สำเร็จ แต่ศูนย์แจ้งเตือนยังเปิดใช้งานได้':!st.canPush?";
+ if(text.includes(infoOld))text=text.replace(infoOld,infoNew);
+ return text;
+}
 function replaceAll(source,pairs){
  let output=source;
  for(const [before,after] of pairs)output=output.split(before).join(after);
@@ -495,10 +553,10 @@ function cleanLiveUi(name,source){
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
    "from './student-affairs.js?rd_affairs_trends=20261105_v26';");
   text=text.replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
-   "from './notification-settings.js?rd_affairs_inbox=20261105_v24';");
-  return text;
+   "from './notification-settings.js?rd_notify_open=20261106_v42';");
+  return patchNotificationOpenInStaffApp(text);
  }
- if(name==='notification-settings.js')return patchPushStaffSettings(patchAdvisorInboxUi(text));
+ if(name==='notification-settings.js')return patchNotificationSettingsTimeout(patchPushStaffSettings(patchAdvisorInboxUi(text)));
  if(name==='pwa-client.js')return patchPushClientUi(text);
  if(name==='guardian-push.js')return patchPushPortalUi(text);
  if(name==='student-affairs.js'){
@@ -664,4 +722,4 @@ function cleanLiveUi(name,source){
 const liveCss=css=>css+"\n/* Hide old pilot controls and inactive test actions, but keep read-only Push diagnostics visible. */\n"+
  "#pilotImportHolder,#unifiedCheckApi,#studentPushTest,#guardianPushTest,"+
  "#studentPushTestStatus,#guardianPushTestStatus{display:none!important}\n";
-module.exports={cleanLiveUi,addNotificationsNavigation,liveCss};
+module.exports={cleanLiveUi,addNotificationsNavigation,patchNotificationOpenInStaffApp,patchNotificationSettingsTimeout,liveCss};
