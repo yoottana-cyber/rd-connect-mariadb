@@ -114,6 +114,9 @@ async function reset(p,u,id){
   const a=await account(db,id),pass=secret(),h=C.freshPassword(pass);
   await db.execute('UPDATE accounts SET password_salt=?,password_hash=? WHERE id=?',[h.salt,h.hash,a.id]);
   await db.execute('DELETE FROM sessions WHERE account_id=?',[a.id]);
+  // Authenticated admin password resets should clear only this account's
+  // previous login lock; otherwise the new password still cannot be used.
+  await db.execute('DELETE FROM login_attempts WHERE username=?',[a.username]);
   await D.log(db,u.id,'portal_password_reset','accounts',a.id);
   return {ok:true,username:a.username,temporary_password:pass};
  });
@@ -194,6 +197,7 @@ async function importRow(p,u,b){
     const h=C.freshPassword(password(r.student_password));
     await db.execute('UPDATE accounts SET password_salt=?,password_hash=? WHERE id=?',[h.salt,h.hash,id]);
     await db.execute('DELETE FROM sessions WHERE account_id=?',[id]);
+    await db.execute('DELETE FROM login_attempts WHERE username=?',[studentUser]);
    }
    await D.log(db,u.id,created?'portal_student_import_created':'portal_student_import_updated','accounts',id);
    return {ok:true,items:[{student_no:no,role:'student',created}]};
@@ -213,6 +217,7 @@ async function importRow(p,u,b){
     const h=C.freshPassword(password(r.guardian_password));
     await db.execute('UPDATE accounts SET password_salt=?,password_hash=? WHERE id=?',[h.salt,h.hash,gid]);
     await db.execute('DELETE FROM sessions WHERE account_id=?',[gid]);
+    await db.execute('DELETE FROM login_attempts WHERE username=?',[guardianUser]);
    }
   }
   const linked=await D.one(db,'SELECT guardian_id FROM guardian_student_links WHERE guardian_id=? AND student_id=? FOR UPDATE',[gid,s.id]);

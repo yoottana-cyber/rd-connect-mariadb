@@ -129,6 +129,10 @@ test('password reset revokes sessions, status disables access and archive preser
  try{
   const pw=await Portal.reset({},admin,3);
   assert.ok(pw.temporary_password.length>=8);
+  const unlock=x.calls.find(c=>c.type==='write'&&
+   c.sql==='DELETE FROM login_attempts WHERE username=?');
+  assert.deepEqual(unlock?.args,['guardian01'],
+   'administrator password reset must clear the affected account lock');
   const status=await Portal.status({},admin,3,{active:0});
   assert.equal(status.active,0);
   const deleted=await Portal.archive({},admin,3,{confirm:'guardian01'});
@@ -195,4 +199,44 @@ test('served original portal forms use valid password lengths and honest archive
  const importUi=source.cleanLiveUi('portal-roster-import.js',roster);
  assert.match(importUi,/student_password.length<8/);
  assert.match(importUi,/guardian_password.length<8/);
+});
+
+test('guardian import replaces password and clears only guardian login lock',async()=>{
+ const x=stub({one(sql){
+  if(sql.includes('FROM students WHERE student_no'))return {id:99,full_name:'นักเรียน'};
+  if(sql.includes('FROM accounts WHERE username=? FOR UPDATE'))return {id:31,role:'guardian'};
+  if(sql.includes('FROM guardian_student_links'))return {guardian_id:31};
+ }});
+ try{
+  const out=await Portal.importRow({},admin,{phase:'guardian',relationships_verified:true,
+   rows:[{student_no:'019460',guardian_username:'guardian-demo',
+    guardian_name:'ผู้ปกครอง',guardian_password:'new-secure-password'}]});
+  assert.equal(out.ok,true);
+  const unlock=x.calls.filter(c=>c.type==='write'&&c.sql==='DELETE FROM login_attempts WHERE username=?');
+  assert.deepEqual(unlock.map(c=>c.args),[['guardian-demo']]);
+  assert.ok(!x.calls.some(c=>c.sql?.includes('DELETE FROM guardian_student_links')));
+ }finally{x.restore()}
+});
+test('normal guardian import without password preserves existing lock and password',async()=>{
+ const x=stub({one(sql){
+  if(sql.includes('FROM students WHERE student_no'))return {id:99,full_name:'นักเรียน'};
+  if(sql.includes('FROM accounts WHERE username=? FOR UPDATE'))return {id:31,role:'guardian'};
+  if(sql.includes('FROM guardian_student_links'))return {guardian_id:31};
+ }});
+ try{
+  await Portal.importRow({},admin,{phase:'guardian',relationships_verified:true,
+   rows:[{student_no:'019460',guardian_username:'guardian-demo',
+    guardian_name:'ผู้ปกครอง',guardian_password:''}]});
+  assert.equal(x.calls.some(c=>c.sql==='DELETE FROM login_attempts WHERE username=?'),false);
+  assert.equal(x.calls.some(c=>c.sql?.includes('SET password_salt=')),false);
+ }finally{x.restore()}
+});
+test('guardian login failure in live portal is explained without account enumeration',()=>{
+ const Live=require('../src/legacy-live-ui.cjs');
+ const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
+ const served=Live.cleanLiveUi('portal-ui.js',original);
+ assert.doesNotThrow(()=>new Function(served.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')));
+ assert.match(served,/บัญชีถูกพักการเข้าสู่ระบบชั่วคราว/);
+ assert.match(served,/ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือบัญชีไม่พร้อมใช้งาน/);
+ assert.ok(original.includes('}catch(error){message(error.message,true)}'));
 });
