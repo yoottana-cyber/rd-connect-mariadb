@@ -53,6 +53,7 @@
   form.id='rdStandalonePasswordForm';
   form.className='stack';
   form.hidden=true;
+  form.style.display='none';
   const current=field(form,'rdCurrentPassword','รหัสผ่านปัจจุบันหรือรหัสชั่วคราว','password','current-password');
   const next=field(form,'rdNewPassword','รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)','password','new-password');
   const confirm=field(form,'rdConfirmPassword','ยืนยันรหัสผ่านใหม่','password','new-password');
@@ -75,10 +76,11 @@
   else account.prepend(panel);
   toggle.addEventListener('click',()=>{
    form.hidden=!form.hidden;
+   form.style.display=form.hidden?'none':'grid';
    if(!form.hidden)current.focus();
   });
   cancel.addEventListener('click',()=>{
-   form.reset();form.hidden=true;feedback.textContent='';
+   form.reset();form.hidden=true;form.style.display='none';feedback.textContent='';
   });
   form.addEventListener('submit',async event=>{
    event.preventDefault();
@@ -105,6 +107,7 @@
     if(!reply.ok)throw Error(data.error||data.error_code||'ไม่สามารถเปลี่ยนรหัสผ่านได้');
     form.reset();
     form.hidden=true;
+    form.style.display='none';
     toggle.hidden=true;
     const success=document.createElement('p');
     success.setAttribute('role','status');
