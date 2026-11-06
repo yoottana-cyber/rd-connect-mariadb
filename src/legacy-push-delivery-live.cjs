@@ -8,6 +8,13 @@ const CONFIRM='ENABLE_SCHOOL_REBUILD_DELIVERY';
 const ALLOWED=Object.freeze(Policy.EVENTS.map(x=>x.key));
 const MAX_JOBS=5,MAX_DEVICES=10;
 const PAYLOAD=JSON.stringify({kind:'school_notice',audience:'school'});
+function payloadFor(job){
+ // No student names, attendance detail, message bodies or PII in Push payloads.
+ const roles=['admin','teacher','affairs','student','guardian'];
+ if(!roles.includes(job?.recipient_role)||!ALLOWED.includes(job?.event_key))return PAYLOAD;
+ return JSON.stringify({kind:'school_notice',audience:job.recipient_role,
+  event_key:job.event_key});
+}
 function cutoverUtc(value){
  if(typeof value!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(value))return null;
  const date=new Date(value);
@@ -60,7 +67,8 @@ async function claim(pool,cutover){
  if(!cutover)throw Error('cutover_required');
  return D.tx(pool,async db=>{
   const row=await D.one(db,[
-   'SELECT o.id,o.recipient_id,o.event_key FROM notification_outbox o',
+   'SELECT o.id,o.recipient_id,o.event_key,a.role AS recipient_role FROM notification_outbox o',
+   'LEFT JOIN accounts a ON a.id=o.recipient_id',
    "WHERE o.state='queued' AND UNIX_TIMESTAMP(o.created_at)>=? AND o.event_key IN ("+
     ALLOWED.map(()=>'?').join(',')+')',
    // A prior receipt, including accepted historical records, prevents a
@@ -158,7 +166,7 @@ async function processJob(pool,job,sendNotification,{beforeSend}={}){
   try{
    response=await sendNotification(
     {endpoint:device.endpoint,keys:{p256dh:device.p256dh,auth:device.auth}},
-    PAYLOAD,{TTL:300,timeout:10000,urgency:'normal'});
+    payloadFor(job),{TTL:300,timeout:10000,urgency:'normal'});
   }catch(e){providerError=e}
   const status=providerError?
    Number(providerError.statusCode):Number(response?.statusCode);
@@ -209,5 +217,5 @@ async function run({env=process.env,db=null,sendNotification=null,logger=console
   return summary;
  }finally{if(ownPool)await pool.end()}
 }
-module.exports={CONFIRM,PAYLOAD,MAX_JOBS,MAX_DEVICES,ALLOWED,cutoverUtc,readiness,
+module.exports={CONFIRM,PAYLOAD,payloadFor,MAX_JOBS,MAX_DEVICES,ALLOWED,cutoverUtc,readiness,
  schemaReady,claim,recordState,updateReceipt,processJob,run};
