@@ -135,7 +135,7 @@ function patchNotificationSettingsTimeout(source){
  const replacement=[
   "  // RD_NOTIFY_SETTINGS_TIMEOUT_V42: device registration must never block the page.",
   "  const st=await Promise.race([",
-  "   Promise.resolve().then(()=>pwaTools.check()).catch(()=>null),",
+  "   Promise.resolve(pwaTools.check()).catch(()=>null),",
   "   new Promise(resolve=>setTimeout(()=>resolve(null),2200))",
   "  ])||{installed:false,canInstall:false,canPush:false,permission:'unsupported',",
   "   subscribed:false,enabled:false,checkUnavailable:true};"
@@ -553,7 +553,7 @@ function cleanLiveUi(name,source){
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
    "from './student-affairs.js?rd_affairs_trends=20261105_v26';");
   text=text.replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
-   "from './notification-settings.js?rd_affairs_inbox=20261105_v24';");
+   "from './notification-settings.js?rd_notify_open=20261106_v42';");
   return patchNotificationOpenInStaffApp(text);
  }
  if(name==='notification-settings.js')return patchNotificationSettingsTimeout(patchPushStaffSettings(patchAdvisorInboxUi(text)));
