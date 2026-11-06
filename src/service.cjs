@@ -108,8 +108,14 @@ async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.
  const shouldTruant=(legacySplit?e.status==='truancy':e.status==='absent')&&daily?.status!=='absent';
  const prior=await one(db,"SELECT id,is_void FROM behavior_incidents WHERE student_id=? AND timetable_id=? AND school_date=? AND source='truancy' FOR UPDATE",[sid,tid,date]);
  if(!shouldTruant&&prior&&!prior.is_void){truancyReversed++;await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=?',[prior.id]);await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=?',[prior.id])}
- else if(shouldTruant){let incidentId=prior?.id;if(prior&&prior.is_void){truancyNew++;await db.execute('UPDATE behavior_incidents SET is_void=0 WHERE id=?',[prior.id]);await db.execute('UPDATE score_entries SET is_void=0 WHERE incident_id=?',[prior.id])}
- else if(!prior){truancyNew++;const [ins]=await db.execute("INSERT INTO behavior_incidents(student_id,rule_id,recorded_by,reason,school_date,warning_number,points_applied,source,timetable_id) VALUES(?,NULL,?,'หนีเรียนรายคาบ',?,0,10,'truancy',?)",[sid,u.id,date,tid]);incidentId=ins.insertId;await db.execute("INSERT INTO score_entries(student_id,actor_id,score_type,points,reason,incident_id) VALUES(?,?,'conduct',10,'หนีเรียนรายคาบ',?)",[sid,u.id,incidentId]);if(!opts.suppressNotifications){await notifyStudent(db,sid,'truancy','แจ้งหนีเรียน',`หนีเรียนรายคาบ วันที่ ${date}`);await notifyAdvisors(db,sid,'truancy','แจ้งหนีเรียนรายคาบ',`นักเรียนในห้องที่ปรึกษามีรายการหนีเรียนวันที่ ${date}`)}}}
+ else if(shouldTruant){let incidentId=prior?.id;
+ const freshOrRestored=!prior||!!prior.is_void;
+ if(prior&&prior.is_void){truancyNew++;await db.execute('UPDATE behavior_incidents SET is_void=0 WHERE id=?',[prior.id]);await db.execute('UPDATE score_entries SET is_void=0 WHERE incident_id=?',[prior.id])}
+ else if(!prior){truancyNew++;const [ins]=await db.execute("INSERT INTO behavior_incidents(student_id,rule_id,recorded_by,reason,school_date,warning_number,points_applied,source,timetable_id) VALUES(?,NULL,?,'หนีเรียนรายคาบ',?,0,10,'truancy',?)",[sid,u.id,date,tid]);incidentId=ins.insertId;await db.execute("INSERT INTO score_entries(student_id,actor_id,score_type,points,reason,incident_id) VALUES(?,?,'conduct',10,'หนีเรียนรายคาบ',?)",[sid,u.id,incidentId])}
+ // Notify once for a newly recorded OR restored truancy. Repeated unchanged
+ // check-ins never enqueue a second notification or create a score entry.
+ if(freshOrRestored&&!opts.suppressNotifications){await notifyStudent(db,sid,'truancy','แจ้งหนีเรียน',`หนีเรียนรายคาบ วันที่ ${date}`);await notifyAdvisors(db,sid,'truancy','แจ้งหนีเรียนรายคาบ',`นักเรียนในห้องที่ปรึกษามีรายการหนีเรียนวันที่ ${date}`)}
+}
  }
  let teachingNoteSaved=false;
  if(Object.hasOwn(opts,'teachingNote')){
