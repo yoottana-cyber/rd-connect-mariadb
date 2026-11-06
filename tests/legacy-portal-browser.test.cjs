@@ -165,3 +165,35 @@ test('self password changes remain bound to current session and password verific
  assert.match(content,/DELETE FROM sessions WHERE account_id=\?/);
  assert.equal(typeof Server.handle,'function');
 });
+
+
+test('LIVE portal-ui.js returns HTTP 200 with latest password adapter and preserves login',()=>{
+ const Preview=require('../src/legacy-preview.cjs');
+ const Live=require('../src/legacy-live-ui.cjs');
+ let status=0,headers={},body='';
+ const result=Preview.preview({method:'GET'},{
+  writeHead(code,h){status=code;headers=h},
+  end(data){body=String(data)}
+ },{pathname:'/original-ui/portal-ui.js'},
+ {mount:'/web/rd-connect-rebuild-lab',env:{
+  RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1',RD_OPERATION_MODE:'live'
+ }},
+ ()=>({'Content-Security-Policy':"default-src 'self'; img-src 'self' data:"}),
+ ()=>{throw Error('must not return error for portal module')});
+ assert.equal(result,true);
+ assert.equal(status,200);
+ assert.equal(headers['Content-Type'],'application/javascript; charset=utf-8');
+ assert.match(body,/function showPasswordChange\(\)/);
+ assert.match(body,/portalChangePasswordOpen/);
+ assert.match(body,/portalLoginForm/);
+ assert.doesNotThrow(()=>new Function(body.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')));
+ const variant=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8')
+  .replace(' • โรงเรียนรัษฎา</p></section>',' — โรงเรียนรัษฎา</p></section>');
+ assert.ok(variant.includes(' — โรงเรียนรัษฎา</p></section>'));
+ const transformed=Live.cleanLiveUi('portal-ui.js',variant);
+ assert.match(transformed,/portalLoginForm/);
+ assert.match(transformed,/showPasswordChange/);
+ assert.doesNotMatch(transformed,/portalChangePasswordOpen/,
+  'unsupported layout should safely skip optional button, never break login');
+ assert.doesNotThrow(()=>new Function(transformed.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')));
+});
