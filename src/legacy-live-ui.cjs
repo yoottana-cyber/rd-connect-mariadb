@@ -519,6 +519,18 @@ function addNotificationsNavigation(name,source){
  }
  return text;
 }
+// The old 'มาสาย' menu still calls endpoints for temporary codes and manual
+// requests that do not exist in the MariaDB bridge. Reuse the existing
+// authorized permanent-QR station for that menu instead of displaying 501.
+// This changes only the served live UI; source RAR assets remain untouched.
+function patchOriginalLateMenuUi(source){
+ const text=String(source);
+ const old=" if(tab==='late')return loadLate();";
+ const next=" if(tab==='late')return lateGate.load({noticeId:null});";
+ if(text.includes(next))return text;
+ if(!text.includes(old))return text;
+ return text.replace(old,next);
+}
 function cleanLiveUi(name,source){
  let text=addNotificationsNavigation(name,source);
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
@@ -559,7 +571,7 @@ function cleanLiveUi(name,source){
    "from './student-affairs.js?rd_affairs_trends=20261105_v26';");
   text=text.replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
    "from './notification-settings.js?rd_notify_open=20261106_v42';");
-  return patchNotificationOpenInStaffApp(text);
+  return patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(text));
  }
  if(name==='notification-settings.js')return patchNotificationSettingsTimeout(patchPushStaffSettings(patchAdvisorInboxUi(text)));
  if(name==='pwa-client.js')return patchPushClientUi(text);
