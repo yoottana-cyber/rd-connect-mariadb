@@ -715,6 +715,59 @@ function patchPwaUpdateNotifier(source){
  if(start<0)return text;
  return text.slice(0,start)+"export async function registerPwaUpdates({\n navigatorRef=typeof navigator!=='undefined'?navigator:null,\n windowRef=typeof window!=='undefined'?window:null,\n documentRef=typeof document!=='undefined'?document:null,\n onUpdate=()=>showPwaUpdateNotice(),\n onError=()=>{}\n}={}){\n if(!navigatorRef?.serviceWorker||!windowRef||!documentRef)return null;\n const location=windowRef.location;\n if(location.protocol!=='https:'&&\n  !(location.hostname==='localhost'||location.hostname==='127.0.0.1'))return null;\n const serviceWorker=navigatorRef.serviceWorker;\n const loadedVersion=documentRef.querySelector?.('meta[name=\"rd-connect-release\"]')?.content||'';\n // The loaded HTML pins the running frontend version. A newer backend alone\n // must not silently replace a user's unsaved school attendance form.\n let hadController=Boolean(serviceWorker.controller);\n let notified=false;\n const notify=()=>{if(notified)return;notified=true;onUpdate()};\n const handleControllerChange=()=>{\n  if(!hadController){hadController=true;return}\n  notify();\n };\n serviceWorker.addEventListener('controllerchange',handleControllerChange);\n try{\n  const registration=await serviceWorker.register('./sw.js',{updateViaCache:'none'});\n  // Both waiting workers and server-side UI patches count as a new release.\n  // Changes to Node adapters do not necessarily change the worker script.\n  const lookForWorker=worker=>{\n   if(!worker)return;\n   if(worker.state==='installed'&&hadController){notify();return}\n   worker.addEventListener?.('statechange',()=>{\n    if(worker.state==='installed'&&hadController)notify();\n   });\n  };\n  if(hadController&&registration.waiting)notify();\n  lookForWorker(registration.installing);\n  registration.addEventListener?.('updatefound',()=>lookForWorker(registration.installing));\n  async function checkVersion(){\n   if(!loadedVersion||typeof windowRef.fetch!=='function')return;\n   // This endpoint contains a code fingerprint only, never account data.\n   const url=new URL('api/app-version',registration.scope||location.href);\n   const response=await windowRef.fetch(url.href,{\n    method:'GET',cache:'no-store',credentials:'same-origin'\n   });\n   if(!response.ok)return;\n   const result=await response.json();\n   if(/^[a-f0-9]{20}$/.test(result?.version||'')&&\n     result.version!==loadedVersion)notify();\n  }\n  let lastCheck=0;\n  const check=()=>{\n   if(documentRef.visibilityState==='hidden'||navigatorRef.onLine===false)return;\n   const current=Date.now();\n   if(current-lastCheck<CHECK_INTERVAL_MS)return;\n   lastCheck=current;\n   Promise.resolve(registration.update()).catch(onError);\n   Promise.resolve(checkVersion()).catch(onError);\n  };\n  windowRef.addEventListener('online',()=>{lastCheck=0;check()});\n  windowRef.addEventListener('pageshow',check);\n  windowRef.addEventListener('focus',()=>{lastCheck=0;check()});\n  documentRef.addEventListener('visibilitychange',check);\n  // Updates are checked only while the PWA is open. Never auto-reload.\n  const interval=windowRef.setInterval(check,CHECK_INTERVAL_MS);\n  windowRef.addEventListener('pagehide',()=>windowRef.clearInterval(interval),{once:true});\n  check();\n  return registration;\n }catch(error){\n  serviceWorker.removeEventListener?.('controllerchange',handleControllerChange);\n  onError(error);\n  return null;\n }\n}\n\n/* RD_PWA_RELEASE_V50 */\n";
 }
+// Show a newly reset password immediately, before any asynchronous refresh can
+// remove the one-time secret. The immutable original RAR is never modified.
+function patchPortalResetCredentialDisplay(source){
+ let text=String(source);
+ if(text.includes('RD_RESET_SECRET_VISIBLE_V52'))return text;
+ const factory="export function createPortalAdmin({api,mount,toast,rooms,safeRun,navigate=()=>{},view='student'}){";
+ const original="toast('รีเซ็ตรหัสผ่านสำเร็จ');await load({username:account.username,temporary_password:r.temporary_password});";
+ if(!text.includes(factory)||!text.includes(original)){
+  console.warn('RD_RESET_SECRET_LAYOUT_VARIANT');return text;
+ }
+ const helper=[
+  " function showResetCredentialOnce(response){",
+  "  const username=String(response?.username||'');",
+  "  const secret=response?.temporary_password;",
+  "  if(typeof secret!=='string'||!secret)throw Error('รีเซ็ตรหัสผ่านแล้ว แต่เซิร์ฟเวอร์ไม่ส่งรหัสชั่วคราวกลับมา กรุณารีเซ็ตอีกครั้ง');",
+  "  const workspace=document.querySelector('.portal-accounts-workspace');",
+  "  if(!workspace)throw Error('ไม่พบพื้นที่แสดงรหัสชั่วคราว กรุณารีเซ็ตใหม่อีกครั้ง');",
+  "  const old=document.getElementById('portalResetCredentialNotice');",
+  "  if(old){const previous=old.querySelector('[data-reset-secret]');if(previous)previous.value='';old.remove()}",
+  "  const panel=document.createElement('section');",
+  "  panel.id='portalResetCredentialNotice';panel.className='card stack';",
+  "  panel.setAttribute('role','status');panel.setAttribute('aria-live','polite');",
+  "  panel.innerHTML='<h3>รหัสผ่านใหม่ (แสดงครั้งเดียว)</h3>'+",
+  "   '<p class=\"warn\">กรุณาคัดลอกรหัสนี้ก่อนกดปิด รหัสผ่านจะไม่แสดงย้อนหลัง และห้ามแชร์ในกลุ่ม</p>'+",
+  "   '<div class=\"field\"><label>Username</label><input data-reset-username readonly autocomplete=\"off\"></div>'+",
+  "   '<div class=\"field\"><label>รหัสผ่านชั่วคราว</label><input data-reset-secret type=\"text\" readonly autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\"></div>'+",
+  "   '<div class=\"row\" style=\"gap:8px;flex-wrap:wrap\">'+",
+  "    '<button type=\"button\" class=\"button\" data-reset-copy>คัดลอกรหัสผ่าน</button>'+",
+  "    '<button type=\"button\" class=\"button secondary\" data-reset-close>ปิดการแสดงรหัส</button></div>'+",
+  "   '<p data-reset-copy-status role=\"status\"></p>';",
+  "  const userField=panel.querySelector('[data-reset-username]');",
+  "  const secretField=panel.querySelector('[data-reset-secret]');",
+  "  const status=panel.querySelector('[data-reset-copy-status]');",
+  "  userField.value=username;secretField.value=secret;",
+  "  workspace.prepend(panel);",
+  "  panel.scrollIntoView?.({block:'start'});",
+  "  panel.querySelector('[data-reset-copy]').addEventListener('click',async()=>{",
+  "   try{if(!navigator.clipboard?.writeText)throw Error('clipboard unavailable');",
+  "    await navigator.clipboard.writeText(secretField.value);status.textContent='คัดลอกรหัสผ่านแล้ว';",
+  "   }catch{secretField.focus();secretField.select();",
+  "    status.textContent='เลือกรหัสผ่านแล้ว กรุณากดคัดลอกด้วยตนเอง'}",
+  "  });",
+  "  panel.querySelector('[data-reset-close]').addEventListener('click',()=>{",
+  "   secretField.value='';userField.value='';panel.remove();",
+  "  });",
+  " }"
+ ].join('\n')+'\n';
+ text=text.replace(factory,factory+'\n'+helper);
+ text=text.replace(original,
+  "showResetCredentialOnce(r);toast('รีเซ็ตรหัสผ่านสำเร็จ กรุณาคัดลอกรหัสก่อนปิด');");
+ return text+'\n/* RD_RESET_SECRET_VISIBLE_V52 */\n';
+}
+
 function cleanLiveUi(name,source){
  let text=addNotificationsNavigation(name,source);
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
@@ -750,6 +803,9 @@ function cleanLiveUi(name,source){
    ["feedback.textContent=response.items.length?'พบ ${response.items.length} รายการ (แสดงสูงสุด 20 รายการ)'",
     "feedback.textContent=response.items.length?`พบ ${response.items.length} รายการ (แสดงสูงสุด 20 รายการ)`"]
   ]);
+  // Invalidate cached admin accounts JS after the one-time reset-display fix.
+  text=text.replace(/from (['"])\.\/portal-admin\.js(?:\?[^'"]*)?\1;/,
+   "from './portal-admin.js?rd_reset=20261106_v52';");
   // Force a new browser module URL after the score detail bugfix.
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
    "from './student-affairs.js?rd_affairs_trends=20261105_v26';");
@@ -878,6 +934,7 @@ function cleanLiveUi(name,source){
   ]);
  }
  if(name==='portal-admin.js'){
+  text=patchPortalResetCredentialDisplay(text);
   // The MariaDB account hashing policy requires 8+ characters; never claim
   // that 4-character passwords can be saved. Keep old menu layouts intact.
   return replaceAll(text,[
