@@ -1,24 +1,38 @@
--- RD CONNECT: additive provider-response receipts for real MariaDB Push delivery.
--- Backup ratsadaa_rebuild_lab and execute ONCE in that database using phpMyAdmin.
--- Provider accepted is NOT proof of presentation on a student's mobile device.
-USE ratsadaa_rebuild_lab;
+-- RD CONNECT: existing-school Push receipts inventory (read-only).
+-- IMPORTANT: ratsadaa_rebuild_lab already contains this table, with historical
+-- provider receipts. DO NOT CREATE, DROP, REPLACE, TRUNCATE or ALTER it.
+-- The actual existing layout uses:
+--   UNIQUE uq_push_receipt(outbox_id,subscription_id)
+--   attempts, http_status, error_code, next_attempt_at, last_attempt_at
+--   state ENUM including pending, retry, accepted, invalid, failed.
+-- PR #43's proposed recipient_id/provider_status/reason_code table was NOT
+-- installed; the running DB is authoritative. The code must adapt to it.
+-- This file contains ONLY read-only inspection statements.
 
-CREATE TABLE push_delivery_receipts (
- id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
- outbox_id BIGINT UNSIGNED NOT NULL,
- subscription_id BIGINT UNSIGNED NOT NULL,
- recipient_id BIGINT UNSIGNED NOT NULL,
- state ENUM('pending','accepted','rejected','expired','error','skipped') NOT NULL DEFAULT 'pending',
- provider_status SMALLINT UNSIGNED NULL,
- reason_code VARCHAR(70) NOT NULL DEFAULT 'pending',
- created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
- updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
- CONSTRAINT fk_push_receipt_outbox FOREIGN KEY (outbox_id)
-  REFERENCES notification_outbox(id) ON DELETE RESTRICT,
- UNIQUE KEY uq_push_receipt_outbox_device (outbox_id,subscription_id),
- INDEX ix_push_receipt_account_time (recipient_id,updated_at),
- INDEX ix_push_receipt_state_time (state,updated_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+SELECT DATABASE() AS current_database;
 
--- Read-only confirmation:
-SHOW CREATE TABLE push_delivery_receipts;
+SHOW FULL COLUMNS FROM push_delivery_receipts;
+SHOW INDEX FROM push_delivery_receipts;
+
+SELECT
+  k.COLUMN_NAME AS local_column,
+  k.REFERENCED_TABLE_NAME AS referenced_table,
+  k.REFERENCED_COLUMN_NAME AS referenced_column
+FROM information_schema.KEY_COLUMN_USAGE AS k
+WHERE k.TABLE_SCHEMA=DATABASE()
+  AND k.TABLE_NAME='push_delivery_receipts'
+  AND k.REFERENCED_TABLE_NAME IS NOT NULL
+ORDER BY k.COLUMN_NAME;
+
+SELECT state, COUNT(*) AS total
+FROM push_delivery_receipts
+GROUP BY state;
+
+SELECT event_key,state,COUNT(*) AS total
+FROM notification_outbox
+GROUP BY event_key,state
+ORDER BY event_key,state;
+
+-- Policy: never automatically replay old queued or retry records.
+-- A separate, explicit RD_PUSH_CUTOVER_AFTER_UTC is required by the
+-- opted-in live dispatcher. Before activating any cron, check existing jobs.
