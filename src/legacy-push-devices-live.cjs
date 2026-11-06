@@ -140,9 +140,11 @@ async function diagnostics(db,u,env){
    "SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='push_delivery_receipts'");
   if(Number(table?.n)===1){
    receipt=await D.one(db,[
-    'SELECT state,provider_status,reason_code,updated_at',
-    'FROM push_delivery_receipts WHERE recipient_id=? AND outbox_id=?',
-    "ORDER BY (state='accepted') DESC,id DESC LIMIT 1"
+    'SELECT r.state,r.http_status,r.error_code,r.updated_at',
+    'FROM push_delivery_receipts r',
+    'JOIN notification_outbox o ON o.id=r.outbox_id',
+    'WHERE o.recipient_id=? AND r.outbox_id=?',
+    "ORDER BY (r.state='accepted') DESC,r.id DESC LIMIT 1"
    ].join(' '),[uid,recent.id]);
   }
  }
@@ -154,8 +156,8 @@ async function diagnostics(db,u,env){
   recent:recent?{event_key:recent.event_key,state:recent.state,
    created_at:recent.created_at,
    receiptState:receipt?.state||null,
-   reasonCode:receipt?.reason_code||null,
-   providerStatus:receipt?.provider_status==null?null:Number(receipt.provider_status)}:null};
+   reasonCode:receipt?.error_code||null,
+   providerStatus:receipt?.http_status==null?null:Number(receipt.http_status)}:null};
 }
 module.exports={vapid,config,endpoint,bodyEndpoint,bodySubscription,status,subscribe,
  unsubscribe,test,diagnostics};
