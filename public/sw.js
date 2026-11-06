@@ -13,11 +13,14 @@ self.addEventListener('push',event=>{
  try{data=event.data?.json()||{}}catch{}
  const safe=data?.kind==='school_notice'&&
   Object.prototype.hasOwnProperty.call(TITLES,data.event_key);
+ const test=data?.kind==='push_test';
  const role=['student','guardian','teacher','affairs','admin'].includes(data.audience)
   ?data.audience:'';
- const title=safe?'RD CONNECT • '+TITLES[data.event_key]:
+ const title=test?'RD CONNECT • ทดสอบการแจ้งเตือน':
+  safe?'RD CONNECT • '+TITLES[data.event_key]:
   String(data.title||'RD CONNECT').slice(0,100);
- const body=safe?'มีข้อมูลใหม่ในระบบการดูแลช่วยเหลือนักเรียน กรุณาเข้าสู่ระบบเพื่อตรวจสอบ':
+ const body=test?'นี่คือ Push ทดสอบสำหรับอุปกรณ์ของคุณ ไม่ใช่เหตุการณ์ของนักเรียน':
+  safe?'มีข้อมูลใหม่ในระบบการดูแลช่วยเหลือนักเรียน กรุณาเข้าสู่ระบบเพื่อตรวจสอบ':
   String(data.body||'มีการแจ้งเตือนใหม่').slice(0,180);
  const path=role==='student'?'./?login=student':role==='guardian'?'./?login=guardian':
   './?tab=notifications';
