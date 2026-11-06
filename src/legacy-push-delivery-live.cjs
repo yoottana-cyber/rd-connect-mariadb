@@ -12,7 +12,8 @@ function cutoverUtc(value){
  if(typeof value!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(value))return null;
  const date=new Date(value);
  if(!Number.isFinite(date.getTime())||date.toISOString().replace('.000Z','Z')!==value)return null;
- return value.slice(0,19).replace('T',' ');
+ // UNIX_TIMESTAMP(TIMESTAMP column) is timezone-safe across DB sessions.
+ return Math.floor(date.getTime()/1000);
 }
 function readiness(env={}){
  const vapid=PushDevices.vapid(env);
@@ -60,7 +61,7 @@ async function claim(pool,cutover){
  return D.tx(pool,async db=>{
   const row=await D.one(db,[
    'SELECT o.id,o.recipient_id,o.event_key FROM notification_outbox o',
-   "WHERE o.state='queued' AND o.created_at>=? AND o.event_key IN ("+
+   "WHERE o.state='queued' AND UNIX_TIMESTAMP(o.created_at)>=? AND o.event_key IN ("+
     ALLOWED.map(()=>'?').join(',')+')',
    // A prior receipt, including accepted historical records, prevents a
    // second dispatcher from treating the old job as unsent.
