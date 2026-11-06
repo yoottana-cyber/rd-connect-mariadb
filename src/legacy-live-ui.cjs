@@ -835,7 +835,7 @@ function cleanLiveUi(name,source){
     " };",
     " message(safe[reason]||reason,true)",
     "}finally{if(button.isConnected)button.disabled=false}"
-   ].join('\\n');
+   ].join('\n');
    if(fragment.includes(catchClause))
     text=text.slice(0,loginStart)+fragment.replace(catchClause,explanation)+text.slice(loginEnd);
   }
