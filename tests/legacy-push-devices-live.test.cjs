@@ -294,12 +294,14 @@ test('live portal Push enrolls a student even when no Service Worker had registe
  const device={
   endpoint,keys:subscription.keys,toJSON(){return subscription}
  };
+ let installedSubscription=null;
  const registration={active:{},pushManager:{
-  async getSubscription(){events.push('subscription-check');return null},
+  async getSubscription(){events.push('subscription-check');return installedSubscription},
   async subscribe({userVisibleOnly,applicationServerKey}){
    events.push('browser-subscribe');
    assert.equal(userVisibleOnly,true);
    assert.equal(applicationServerKey.length,65);
+   installedSubscription=device;
    return device;
   }
  }};
