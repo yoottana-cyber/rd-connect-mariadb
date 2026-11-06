@@ -43,6 +43,8 @@ function rig(notesInstalled=false){
    if(sql.startsWith('SELECT student_id FROM behavior_incidents')){
     return [[...state.incidents].filter(([,x])=>!x.is_void).map(([id])=>({student_id:id}))];
    }
+   if(sql.startsWith('SELECT sl.account_id AS id'))return [[{id:100},{id:101}]];
+   if(sql.startsWith('SELECT DISTINCT a.teacher_id'))return [[{teacher_id:22}]];
    if(sql.startsWith('SELECT s.id AS student_id'))return [state.roster.map(id=>({
     student_id:id,status:state.period.get(String(id))||null,
     daily_status:state.daily.get(String(id))||null
@@ -179,4 +181,24 @@ test('note validation enforces at most 2000 characters without affecting existin
   {code:'invalid_teaching_note'});
  assert.equal(r.state.notes.size,0);
  assert.equal(r.state.period.size,0);
+});
+
+
+test('opted-in LIVE period enqueues truancy notices once for new or restored cases',async()=>{
+ const r=rig();
+ let x=await P.write(r.p,r.teacher,r.body(['truancy','absent']),{livePush:true});
+ assert.equal(x.truancy_new,1);
+ assert.equal(x.push.events,1);
+ assert.equal(x.push.reason,'queued_for_dispatch');
+ assert.equal(x.push.ready,false,'outbox commit is not provider acceptance');
+ assert.deepEqual(r.state.outbox.map(n=>n.args[1]),['truancy','truancy','truancy']);
+ const first=r.state.outbox.length;
+ await P.write(r.p,r.teacher,r.body(['truancy','absent']),{livePush:true});
+ assert.equal(r.state.outbox.length,first,'unchanged truancy cannot send twice');
+ await P.write(r.p,r.teacher,r.body(['present','absent']),{livePush:true});
+ assert.equal(r.state.outbox.length,first,'voiding incident does not alert again');
+ x=await P.write(r.p,r.teacher,r.body(['truancy','absent']),{livePush:true});
+ assert.equal(x.truancy_new,1);
+ assert.equal(r.state.outbox.length,first*2,'restoring a voided incident creates one new notice per recipient');
+ assert.equal(r.state.scores.size,1,'restoring never duplicates score entries');
 });
