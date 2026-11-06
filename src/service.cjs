@@ -24,6 +24,13 @@ async function rooms(db,u){
  const marks=studentIds.map(()=>'?').join(',');
  return rows(db,`SELECT DISTINCT c.id,c.grade,c.room,c.label FROM classrooms c JOIN students s ON s.classroom_id=c.id WHERE s.id IN (${marks}) ORDER BY c.grade,c.room`,studentIds);
 }
+async function dailyRooms(db,u){
+ staff(u);
+ if(u.role==='admin')return rows(db,'SELECT id,grade,room,label FROM classrooms WHERE active=1 ORDER BY grade,room');
+ return rows(db,`SELECT DISTINCT c.id,c.grade,c.room,c.label
+ FROM classrooms c JOIN classroom_advisors a ON a.classroom_id=c.id AND a.teacher_id=?
+ WHERE c.active=1 ORDER BY c.grade,c.room`,[u.id]);
+}
 async function visibleStudents(db,u){
  if(u.role==='student'){const v=await one(db,'SELECT student_id FROM student_account_links WHERE account_id=?',[u.id]);return v?[String(v.student_id)]:[]}
  if(u.role==='guardian'){const v=await rows(db,'SELECT student_id FROM guardian_student_links WHERE guardian_id=?',[u.id]);return v.map(x=>String(x.student_id))}
@@ -146,4 +153,4 @@ async function dashboard(db,u){
  const [present]=await db.execute('SELECT status,COUNT(*) AS n FROM daily_attendance WHERE school_date=? GROUP BY status',[day]);
  return {students:Number(students[0].n),day,attendance:Object.fromEntries(present.map(x=>[x.status,Number(x.n)]))};
 }
-module.exports={deny,staff,admin,dateWindow,notifyStudent,rooms,visibleStudents,studentAllowed,teacherRoom,students,advisers,setAdvisors,timetableList,scheduleWrite,dailyRead,dailyWrite,periodRead,periodWrite,scores,addIncident,scoreAdd,voidIncident,lateSelf,lateQueue,records,dashboard};
+module.exports={deny,staff,admin,dateWindow,notifyStudent,rooms,dailyRooms,visibleStudents,studentAllowed,teacherRoom,students,advisers,setAdvisors,timetableList,scheduleWrite,dailyRead,dailyWrite,periodRead,periodWrite,scores,addIncident,scoreAdd,voidIncident,lateSelf,lateQueue,records,dashboard};
