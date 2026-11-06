@@ -818,6 +818,27 @@ function cleanLiveUi(name,source){
   ]);
  }
  if(name==='portal-ui.js'){
+  // Leave the original RAR UI unchanged. Explain authentication failures
+  // without revealing whether a named account exists in school records.
+  const loginStart=text.indexOf("select('#portalLoginForm').addEventListener('submit'");
+  const loginEnd=text.indexOf(' function showPasswordChange()',loginStart);
+  if(loginStart>=0&&loginEnd>loginStart){
+   const fragment=text.slice(loginStart,loginEnd);
+   const catchClause="}catch(error){message(error.message,true)}finally{if(button.isConnected)button.disabled=false}";
+   const explanation=[
+    "}catch(error){",
+    " const reason=String(error?.message||'');",
+    " const safe={",
+    "  invalid_credentials:'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือบัญชีไม่พร้อมใช้งาน กรุณาตรวจสอบข้อมูลที่โรงเรียนออกให้',",
+    "  login_temporarily_locked:'บัญชีถูกพักการเข้าสู่ระบบชั่วคราว กรุณารอประมาณ 15 นาที หรือติดต่อผู้ดูแลระบบเพื่อรีเซ็ตรหัสผ่าน',",
+    "  invalid_login:'รูปแบบชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'",
+    " };",
+    " message(safe[reason]||reason,true)",
+    "}finally{if(button.isConnected)button.disabled=false}"
+   ].join('\\n');
+   if(fragment.includes(catchClause))
+    text=text.slice(0,loginStart)+fragment.replace(catchClause,explanation)+text.slice(loginEnd);
+  }
   text=text.replace("from './guardian-push.js';","from './guardian-push.js?rd_push=20261106_v49';");
   return replaceAll(text,[
    ["<div class=\"field\"><label for=\"lateQrReason\">สาเหตุที่มาสาย (ไม่บังคับ)</label>",
