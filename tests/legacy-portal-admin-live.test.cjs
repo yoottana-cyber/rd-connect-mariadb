@@ -240,3 +240,66 @@ test('guardian login failure in live portal is explained without account enumera
  assert.match(served,/ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือบัญชีไม่พร้อมใช้งาน/);
  assert.ok(original.includes('}catch(error){message(error.message,true)}'));
 });
+
+
+test('live guardian password reset reveals the one-time secret before any table refresh',async()=>{
+ const Live=require('../src/legacy-live-ui.cjs');
+ const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-admin.js'),'utf8');
+ const rendered=Live.cleanLiveUi('portal-admin.js',original);
+ assert.match(rendered,/RD_RESET_SECRET_VISIBLE_V52/);
+ assert.doesNotMatch(rendered,/toast\('รีเซ็ตรหัสผ่านสำเร็จ'\);await load\(/);
+ assert.match(rendered,/showResetCredentialOnce\(r\);toast/);
+ assert.equal(Live.cleanLiveUi('portal-admin.js',rendered),rendered,
+  'already served JS must not be transformed twice');
+ assert.doesNotThrow(()=>new Function(rendered.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')));
+ const app=Live.cleanLiveUi('app.js',
+  fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8'));
+ assert.match(app,/portal-admin\.js\?rd_reset=20261106_v52/);
+ assert.match(original,/await load\(\{username:account.username,temporary_password:r.temporary_password\}\)/,
+  'immutable original RAR asset was not modified');
+});
+
+test('one-time reset credential display supports copy and erases the visible password on close',async()=>{
+ const Live=require('../src/legacy-live-ui.cjs');
+ const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-admin.js'),'utf8');
+ const live=Live.cleanLiveUi('portal-admin.js',original);
+ const start=live.indexOf('function showResetCredentialOnce(response){');
+ const end=live.indexOf('function cancel(){',start);
+ assert.ok(start>=0&&end>start,'live credential UI helper must exist');
+ const snippet=live.slice(start,end);
+ const events={copied:[],created:0,closed:0};
+ const workspace={prepend(panel){this.panel=panel}};
+ const inputs={},buttons={};
+ const fakeElement=()=>({value:'',textContent:'',listener:null,
+  addEventListener(event,fn){if(event==='click')this.listener=fn},
+  focus(){this.focused=true},select(){this.selected=true}});
+ const nodes=['[data-reset-username]','[data-reset-secret]','[data-reset-copy-status]',
+  '[data-reset-copy]','[data-reset-close]'];
+ const panel={innerHTML:'',attributes:{},className:'',id:'',
+  setAttribute(k,v){this.attributes[k]=v},
+  querySelector(k){return inputs[k]||buttons[k]||null},
+  remove(){events.closed++},scrollIntoView(){}};
+ for(const n of nodes){
+  if(n.endsWith('copy]')||n.endsWith('close]'))buttons[n]=fakeElement();
+  else inputs[n]=fakeElement();
+ }
+ const document={querySelector:()=>workspace, getElementById:()=>null,
+  createElement(){events.created++;return panel}};
+ const navigator={clipboard:{async writeText(value){events.copied.push(value)}}};
+ const show=new Function('document','navigator',snippet+'; return showResetCredentialOnce')(document,navigator);
+ assert.throws(()=>show({username:'guardian-demo'}),/เซิร์ฟเวอร์ไม่ส่งรหัสชั่วคราว/);
+ assert.equal(events.created,0,'an absent password must not create a misleading success panel');
+ show({username:'guardian-demo',temporary_password:'temporary-example-only'});
+ assert.equal(events.created,1);
+ assert.equal(workspace.panel,panel);
+ assert.equal(panel.attributes.role,'status');
+ assert.equal(inputs['[data-reset-secret]'].value,'temporary-example-only');
+ assert.doesNotMatch(panel.innerHTML,/temporary-example-only/,
+  'the secret must be added as an input value, never injected as HTML');
+ await buttons['[data-reset-copy]'].listener();
+ assert.deepEqual(events.copied,['temporary-example-only']);
+ buttons['[data-reset-close]'].listener();
+ assert.equal(inputs['[data-reset-secret]'].value,'');
+ assert.equal(inputs['[data-reset-username]'].value,'');
+ assert.equal(events.closed,1);
+});
