@@ -37,3 +37,16 @@ test('server whitelists only the four existing UI assets',()=>{
  for(const name of ['index.html','app.js','style.css','brand.png','rd-connect.svg'])assert.ok(server.includes(name),name);
  assert.match(server,/Content-Security-Policy/);
 });
+
+
+test('attendance daily room filter and score input match assigned room/student lists',()=>{
+ const service=read('src/service.cjs');
+ assert.match(js,/API\('\/api\/classrooms\/daily'\)/);
+ assert.match(js,/selection\(true,allowedRooms\)/);
+ assert.match(js,/studentChoices=items/);
+ assert.match(js,/<select name=\\?"student_id\\?" required>/);
+ assert.doesNotMatch(js,/ID ของนักเรียน/);
+ assert.match(js,/เปลี่ยนห้องเรียนแล้ว กรุณากด/);
+ assert.match(js,/<button type=\\?"button\\?" class=\\?"btn/);
+ assert.match(service,/async function dailyRooms\(/);
+});
