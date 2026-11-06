@@ -1,0 +1,68 @@
+'use strict';
+// Student/guardian MariaDB portal views for existing original UI.
+// No JWT/bearer secrets, school-wide query, messaging claims or schema writes.
+const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs');
+const portal=u=>{S.deny(['student','guardian'],u);return u};
+const day=v=>C.ymd(v);
+function range(from,to){
+ const start=day(from),end=day(to),today=C.bkkNow().day;
+ const d=(Date.parse(end+'T00:00:00Z')-Date.parse(start+'T00:00:00Z'))/86400000;
+ if(d<0||d>89||end>today)throw C.err(400,'invalid_portal_date_range');
+ return {start,end};
+}
+const date=v=>v instanceof Date?v.toISOString().slice(0,10):String(v).slice(0,10);
+async function children(db,u){
+ portal(u);
+ const ids=await S.visibleStudents(db,u);
+ if(!ids.length)return {items:[]};
+ const bind=ids.map(()=>'?').join(',');
+ const rows=await D.rows(db,'SELECT s.id,s.student_no,s.full_name,s.classroom_id,c.label AS classroom_label '+
+ 'FROM students s JOIN classrooms c ON c.id=s.classroom_id WHERE s.active=1 AND s.id IN ('+bind+') ORDER BY s.full_name,s.id',ids);
+ return {items:rows.map(s=>({...s,id:Number(s.id)}))};
+}
+async function records(db,u,studentId,from,to){
+ portal(u);
+ const sid=C.id(studentId),span=range(from,to);
+ if(!await S.studentAllowed(db,u,sid))throw C.err(403,'student_link_required');
+ const args=[sid,span.start,span.end];
+ const queries=[
+  D.rows(db,'SELECT school_date,status FROM daily_attendance WHERE student_id=? AND school_date BETWEEN ? AND ? ORDER BY school_date DESC',args),
+  D.rows(db,'SELECT p.school_date,p.status,t.subject,t.period_start AS period FROM period_attendance p '+
+   'JOIN timetables t ON t.id=p.timetable_id WHERE p.student_id=? AND p.school_date BETWEEN ? AND ? ORDER BY p.school_date DESC,t.period_start',args),
+  D.rows(db,'SELECT school_date,arrived_at,state FROM late_records WHERE student_id=? AND school_date BETWEEN ? AND ? ORDER BY school_date DESC',args),
+  D.rows(db,'SELECT bi.school_date,t.period_start AS period,t.subject FROM behavior_incidents bi '+
+   'JOIN timetables t ON t.id=bi.timetable_id WHERE bi.student_id=? AND bi.school_date BETWEEN ? AND ? '+
+   "AND bi.source='truancy' AND bi.is_void=0 ORDER BY bi.school_date DESC,t.period_start",args),
+  D.rows(db,'SELECT score_type,points,reason,created_at FROM score_entries '+
+   'WHERE student_id=? AND is_void=0 AND DATE(created_at) BETWEEN ? AND ? ORDER BY created_at DESC,id DESC LIMIT 500',args),
+  D.rows(db,'SELECT score_type,SUM(points) AS amount FROM score_entries '+
+   'WHERE student_id=? AND is_void=0 AND DATE(created_at) BETWEEN ? AND ? GROUP BY score_type',args)
+ ];
+ const [daily,period,late,truancy,entries,totals]=await Promise.all(queries);
+ const good=entries.filter(x=>x.score_type==='merit').map(x=>({record_date:date(x.created_at),points:Number(x.points),reason:x.reason}));
+ const behavior=entries.filter(x=>x.score_type!=='merit').map(x=>({record_date:date(x.created_at),
+  score_type:x.score_type,points:Number(x.points),reason:x.reason,warning_no:0}));
+ const sums={conduct:0,adjustment:0,merit:0};
+ for(const e of totals)if(Object.hasOwn(sums,e.score_type))sums[e.score_type]=Number(e.amount)||0;
+ return {daily:daily.map(x=>({...x,school_date:date(x.school_date)})),
+  period:period.map(x=>({...x,school_date:date(x.school_date)})),
+  late:late.map(x=>({...x,school_date:date(x.school_date)})),
+  truancy:truancy.map(x=>({...x,school_date:date(x.school_date),status:'truancy'})),
+  good,behavior,good_total:sums.merit,behavior_deducted:sums.conduct,
+  behavior_adjusted:sums.adjustment,behavior_remaining:Math.max(0,sums.conduct-sums.adjustment),
+  partial_history:entries.length===500,read_only:true};
+}
+async function guardianTruancy(db,u,from,to){
+ portal(u);
+ if(u.role!=='guardian')throw C.err(403,'guardian_required');
+ const span=range(from,to);
+ const items=await D.rows(db,'SELECT s.id AS student_id,s.full_name,c.label AS classroom_label,'+
+ 'bi.school_date,t.period_start AS period,t.subject '+
+ 'FROM behavior_incidents bi JOIN guardian_student_links g ON g.student_id=bi.student_id AND g.guardian_id=? '+
+ 'JOIN students s ON s.id=bi.student_id AND s.active=1 '+
+ 'JOIN classrooms c ON c.id=s.classroom_id JOIN timetables t ON t.id=bi.timetable_id '+
+ "WHERE bi.source='truancy' AND bi.is_void=0 AND bi.school_date BETWEEN ? AND ? "+
+ 'ORDER BY bi.school_date DESC,t.period_start',[u.id,span.start,span.end]);
+ return {items:items.map(x=>({...x,school_date:date(x.school_date)}))};
+}
+module.exports={portal,range,children,records,guardianTruancy};

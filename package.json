@@ -17,10 +17,12 @@
     "admin:create": "node scripts/admin.cjs",
     "release:gate": "node scripts/release-gate.cjs",
     "push:dispatch": "node scripts/push-dispatch.cjs",
+    "push:dispatch:live": "node scripts/push-live-dispatch.cjs",
     "db:diagnose-offline": "node --test tests/rd-db-diagnose.test.cjs",
     "db:diagnose": "node scripts/rd-db-diagnose.cjs",
     "live:check-offline": "node --test tests/rd-live-check.test.cjs",
-    "live:check": "node scripts/rd-live-check.cjs"
+    "live:check": "node scripts/rd-live-check.cjs",
+    "ui:parity-audit": "node scripts/legacy-ui-contract-audit.cjs"
   },
   "dependencies": {
     "mysql2": "^3.15.3",

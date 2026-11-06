@@ -1,0 +1,418 @@
+'use strict';
+// Optional LAB-only static reference viewer for the exact UI from rd-care.rar.
+// This does NOT make the old Worker/SQLite API compatible with MariaDB.
+const fs=require('node:fs'),path=require('node:path');
+const LiveUI=require('./legacy-live-ui.cjs');
+const WebRelease=require('./web-release.cjs');
+const root=path.resolve(__dirname,'../legacy-original-web');
+const LEGACY_RECOVERY_VERSION='20261104-adjustment-lazy-v1';
+const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.csv':'text/csv; charset=utf-8','.txt':'text/plain; charset=utf-8','.ico':'image/x-icon','.woff2':'font/woff2','.woff':'font/woff'};
+
+function patchPortalUi(input){
+ // Old RAR revisions differ slightly in whitespace and optional modules.
+ // A missing optional patch must NEVER turn this JS import into an HTTP 500.
+ let js=input;
+ const fixes=[];
+ js=js.replace(/\bawait\s+(?:guardianPush|studentPush)\.disable\s*\([^;\n]*\)/g,()=>{
+  fixes.push('disable-push');return 'await Promise.resolve()';
+ });
+ const logout=/try\s*\{\s*if\s*\(\s*state\.token\s*\)\s*await\s+call\s*\(\s*['"]\/api\/portal\/auth\/logout['"]\s*,\s*\{\s*method\s*:\s*['"]POST['"]\s*,\s*body\s*:\s*\{\s*\}\s*\}\s*\)\s*;?\s*\}\s*catch\s*\{\s*\}/;
+ if(logout.test(js)){
+  js=js.replace(logout,"try{if(state.token)await call('/api/portal/auth/logout',{method:'POST',body:{}})}catch(error){if(!state.token){showLogin(state.role);return}message('ออกจากระบบยังไม่สำเร็จ: '+error.message,true);return}");
+  fixes.push('logout-error');
+ }
+ const inbox=/state\.account\?\.role\s*===\s*['"]student['"]\s*\?\s*call\s*\(\s*['"]\/api\/portal\/messages['"]\s*\)\s*:\s*Promise\.resolve\(\s*\{\s*items\s*:\s*\[\s*\]\s*,\s*unread\s*:\s*0\s*\}\s*\)/;
+ if(inbox.test(js)){
+  // A partial deployment must not block the student's attendance records.
+  // Show the real inbox error instead of treating it as no messages.
+  js=js.replace(inbox,"state.account?.role==='student'?call('/api/portal/messages').catch(error=>({items:[],unread:0,load_error:String(error?.message||'ไม่สามารถโหลดกล่องข้อความได้')})):Promise.resolve({items:[],unread:0})");
+  fixes.push('messages-graceful-real');
+ }
+ const render=/state\.messages\s*=\s*inbox\.items\s*\|\|\s*\[\s*\]\s*;\s*state\.messageUnread\s*=\s*Number\(\s*inbox\.unread\s*\)\s*\|\|\s*0\s*;\s*renderDashboard\(\s*\)\s*;/;
+ if(render.test(js)){
+  js=js.replace(render,match=>match+"\n   if(inbox.load_error)message('โหลดกล่องข้อความไม่สำเร็จ: '+inbox.load_error,true);");
+  fixes.push('message-render-error');
+ }
+ return {text:js,complete:fixes.includes('logout-error')&&fixes.includes('messages-graceful-real')&&fixes.includes('message-render-error')&&fixes.filter(x=>x==='disable-push').length>=2};
+}
+
+
+// Optional scoring menu is an additive UI enhancement. Older RAR versions
+// and partially uploaded LAB releases must keep login/attendance working.
+// Apply all four insertions atomically, or none; never throw HTTP 500.
+
+// Adjustment is an optional LAB UI adaptation. The school may be running a
+// slightly different original RAR copy; never take down all ESM imports when
+// the one-time code injection cannot find the expected source anchors.
+// Crucially, the MariaDB API still REQUIRES a UUID for writes, so a skipped
+// adaptation fails closed rather than creating duplicate adjustment credits.
+
+function patchScoreRecordingUi(source){
+ const js=String(source).replace(/\r\n?/g,'\n');
+ const old="getUser()?.role==='teacher'&&Number(getUser()?.student_affairs)===1";
+ const fixed="['teacher','staff'].includes(getUser()?.role)&&Number(getUser()?.student_affairs)===1";
+ if(!js.includes(old))return {text:js,enabled:false,reason:'original_ui_variant'};
+ return {text:js.replace(old,()=>fixed),enabled:true,reason:'installed'};
+}
+function patchScoreHistoryUi(source){
+ const js=String(source).replace(/\r\n?/g,'\n');
+ const old='scoreDate(row.created_at)';
+ const warningMarker='Number(row.warning_no)>0';
+ if(!js.includes(old)||!js.includes(warningMarker))
+  return {text:js,enabled:false,reason:'original_ui_variant'};
+ // Keep date conversion and warnings as a paired optional change.
+ const fixed='row.record_date?scoreSchoolDate(row.record_date):scoreDate(row.created_at)';
+ const format="const scoreSchoolDate=value=>{const d=String(value||'').slice(0,10);"+
+  "if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(d))return scoreDate(value);"+
+  "return new Intl.DateTimeFormat('th-TH',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}).format(new Date(d+'T00:00:00.000Z'))};\n";
+ const text=format+js.replaceAll(warningMarker,'(Number(row.warning_no)>0&&Number(row.points)===0)')
+  .replace(old,()=>fixed);
+ return {text,enabled:true,reason:'installed'};
+}
+
+function patchAdjustmentUi(source){
+ const js=String(source).replace(/\r\n?/g,'\n');
+ const oldState="rules:[],picked:new Map(),reason:'',ruleId:'',preview:null";
+ const newState="rules:[],picked:new Map(),reason:'',ruleId:'',preview:null,pendingFingerprint:'',pendingRequestId:null";
+ const oldSubmit="    const result=await api('/api/affairs/behavior/adjust/bulk',{method:'POST',\n     body:{student_ids:ids,adjustment_rule_id:ruleId,reason:state.reason},timeoutMs:30000});";
+ const newSubmit="    const fingerprint=JSON.stringify([ids.slice().sort((a,b)=>a-b),ruleId,state.reason]);\n"+
+  "    if(state.pendingFingerprint!==fingerprint||!state.pendingRequestId){state.pendingFingerprint=fingerprint;state.pendingRequestId=crypto.randomUUID()}\n"+
+  "    const result=await api('/api/affairs/behavior/adjust/bulk',{method:'POST',\n"+
+  "     body:{student_ids:ids,adjustment_rule_id:ruleId,reason:state.reason,request_id:state.pendingRequestId},timeoutMs:30000});\n"+
+  "    state.pendingFingerprint='';state.pendingRequestId=null;";
+ if(!js.includes(oldState)||!js.includes(oldSubmit)){
+  return {text:js,enabled:false,reason:'original_ui_variant'};
+ }
+ // Apply BOTH changes or NEITHER, so no unpaired UI edit breaks startup.
+ const text=js.replace(oldState,()=>newState).replace(oldSubmit,()=>newSubmit);
+ return {text,enabled:true,reason:'installed'};
+}
+
+
+function patchAdjustmentLoaderApp(source){
+ // A static ES import is part of the browser's startup dependency graph.
+ // It must not block Login/Daily/Period when the optional adjustment module
+ // fails with 500 or was not uploaded. Load only after opening its menu.
+ const js=String(source).replace(/\r\n?/g,'\n');
+ const importAnchor="import {createBehaviorAdjustment} from './behavior-adjustment.js';";
+ const instanceAnchor="const behaviorAdjustment=createBehaviorAdjustment({api,mount,safeRun,toast,rooms:()=>state.rooms,\n getRoomId:()=>state.roomId,setRoomId:id=>{state.roomId=id},getTab:()=>state.tab,escapeHtml:esc,scorePopup});";
+ if(!js.includes(importAnchor)||!js.includes(instanceAnchor))
+  return {text:js,enabled:false,reason:'original_ui_variant'};
+ const safeInstance=[
+  'let adjustmentInstance=null;',
+  'const behaviorAdjustment={async load(){',
+  ' try{',
+  "  if(!adjustmentInstance){const module=await import('./behavior-adjustment.js');",
+  '   adjustmentInstance=module.createBehaviorAdjustment({api,mount,safeRun,toast,rooms:()=>state.rooms,',
+  '    getRoomId:()=>state.roomId,setRoomId:id=>{state.roomId=id},getTab:()=>state.tab,escapeHtml:esc,scorePopup});}',
+  '  return await adjustmentInstance.load();',
+  ' }catch(error){',
+  "  console.error('[RD_CONNECT_LAB] adjustment module lazy load failed',error);",
+  "  mount('<section class=\"card stack\"><h2>ยังไม่สามารถเปิดเมนูปรับพฤติกรรม (LAB)</h2><p>โมดูลปรับพฤติกรรมโหลดไม่สำเร็จ แต่เมนูเช็กชื่อและระบบอื่นยังใช้งานได้</p></section>');",
+  "  toast('ยังไม่สามารถเปิดเมนูปรับพฤติกรรมได้ กรุณาตรวจสอบไฟล์บนเซิร์ฟเวอร์',true);",
+  ' }',
+  '}};'
+ ].join('\n');
+ return {text:js.replace(importAnchor,'').replace(instanceAnchor,()=>safeInstance),
+  enabled:true,reason:'lazy'};
+}
+
+function patchScorePolicyApp(source,available=true,live=false){
+ const js=String(source).replace(/\r\n?/g,'\n');
+ const anchors=[
+  "const adminStudentState={",
+  "['adjustment','บันทึกการปรับพฤติกรรม','🌱'],['good','คะแนนความดี','⭐']",
+  " if(tab==='adjustment')return behaviorAdjustment.load();"
+ ];
+ if(!available)return {text:js,enabled:false,reason:'module_missing'};
+ if(!anchors.every(value=>js.includes(value)))
+  return {text:js,enabled:false,reason:'original_ui_variant'};
+ const [instanceAnchor,navAnchor,showAnchor]=anchors;
+ let out=js;
+ // Never add a static ESM import or execute optional policy UI during app.js
+ // startup: a missing/incomplete upload must NOT strand the login screen.
+ // Load the module only when an authorized user opens its menu.
+ out=out.replace(instanceAnchor,value=>
+  "let scorePolicyLab=null;\n"+
+  "async function loadScorePolicyLab(){\n"+
+  " try{\n"+
+  "  if(!scorePolicyLab){const module=await import('./score-policy-lab.js');\n"+
+  "   scorePolicyLab=module.createLabScorePolicy({api,mount,safeRun,toast,getTab:()=>state.tab});}\n"+
+  "  return await scorePolicyLab.load();\n"+
+  " }catch(error){\n"+
+  "  mount('<section class=\"card stack\"><h2>ยังไม่สามารถเปิดจัดการเกณฑ์คะแนน (LAB)</h2><p>โมดูลเสริมนี้ยังโหลดไม่สำเร็จ โปรดตรวจสอบไฟล์ score-policy-lab.js แล้วลองอีกครั้ง</p></section>');\n"+
+  "  console.error('[RD_CONNECT_LAB] score policy lazy load failed',error);\n"+
+  " }\n"+
+  "}\n"+value);
+ out=out.replace(navAnchor,()=> "['adjustment','บันทึกการปรับพฤติกรรม','🌱'],...((state.user?.role==='admin'||Number(state.user?.student_affairs)===1)?[['scorePolicyLab','จัดการเกณฑ์คะแนน"+(live?'':' (LAB)')+"','⚙️']]:[]),['good','คะแนนความดี','⭐']");
+ out=out.replace(showAnchor,value=>value+
+  "\n if(tab==='scorePolicyLab'){\n  if(state.user?.role!=='admin'&&Number(state.user?.student_affairs)!==1){state.tab='dashboard';toast('เฉพาะฝ่ายกิจการและผู้ดูแลระบบ',true);return loadDashboard()}\n  return loadScorePolicyLab();\n }");
+ return {text:out,enabled:true,reason:'installed'};
+}
+
+function preview(req,res,uri,cfg,baseHeaders,answer){
+ if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1')return answer(res,404,{ok:false,error:'not_found'});
+ if(req.method!=='GET'&&req.method!=='HEAD')return answer(res,405,{ok:false,error:'method_not_allowed'});
+ const pathname=uri.pathname;
+ // A trailing slash is needed so original relative CSS and ES module URLs stay under the preview route.
+ if(pathname==='/original-ui'){res.writeHead(308,{...baseHeaders(),Location:(cfg.mount==='/'?'':cfg.mount)+'/original-ui/','Cache-Control':'no-store'});res.end();return true}
+ if(pathname!=='/original-ui'&&pathname!=='/original-ui/'&&!pathname.startsWith('/original-ui/'))return false;
+ let name=pathname.slice('/original-ui/'.length);
+ if(pathname==='/original-ui'||pathname==='/original-ui/'||name==='')name='index.html';
+ if(!/^[a-zA-Z0-9_./-]+$/.test(name)||name.split('/').some(s=>s===''||s==='.'||s==='..'||s.startsWith('.')))return answer(res,404,{ok:false,error:'not_found'});
+ const compat=cfg.env.RD_LEGACY_AUTH_PREVIEW==='1';
+ if(name==='compat-status.json'){
+  if(cfg.env.RD_OPERATION_MODE==='live')return answer(res,404,{ok:false,error:'not_found'});
+  // Public LAB-only operational probe: no credentials, environment values,
+  // student data, database information or paths are disclosed.
+  let source='missing',adapter='unknown';
+  try{
+   const raw=fs.readFileSync(path.resolve(root,'behavior-adjustment.js'),'utf8');
+   source='present';
+   adapter=patchAdjustmentUi(raw).reason;
+  }catch{adapter='unavailable'}
+  const data=Buffer.from(JSON.stringify({ok:true,version:LEGACY_RECOVERY_VERSION,
+   adjustment_source:source,adjustment_adapter:adapter,
+   adjustment_app_dependency:'lazy'}));
+  res.writeHead(200,{...baseHeaders(),'Content-Type':'application/json; charset=utf-8',
+   'X-RD-Legacy-Recovery':LEGACY_RECOVERY_VERSION,
+   'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
+ // Isolated optional account password UI: not imported by the Login module.
+ // Missing/failed add-on must leave the rest of RD CONNECT fully operable.
+ if(name==='account-password-addon.js'){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
+   return answer(res,404,{ok:false,error:'not_found'});
+  let data;try{data=fs.readFileSync(path.resolve(__dirname,'legacy-account-password-addon.js'))}
+  catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types['.js'],
+   'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
+ // Optional mobile Push recovery module is isolated from all required
+ // Login imports. Missing partial upload returns 404, never Passenger 500.
+ if(name==='account-push-recovery.js'){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
+   return answer(res,404,{ok:false,error:'not_found'});
+  let data;try{data=fs.readFileSync(path.resolve(__dirname,'legacy-account-push-recovery.js'))}
+  catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types['.js'],
+   'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
+ if(name==='score-policy-lab.js'){
+  if(!compat)return answer(res,404,{ok:false,error:'not_found'});
+  const policyFile=path.resolve(__dirname,'legacy-score-policy-ui.js');
+  if(!fs.existsSync(policyFile))return answer(res,404,{ok:false,error:'lab_score_policy_module_not_uploaded'});
+  let data=fs.readFileSync(policyFile);
+  if(cfg.env.RD_OPERATION_MODE==='live')
+   data=Buffer.from(LiveUI.cleanLiveUi('score-policy-lab.js',data.toString('utf8')));
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types['.js'],'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
+ if(name==='compat-preview.js'||name==='compat-preview.css'){
+  if(!compat)return answer(res,404,{ok:false,error:'not_found'});
+  const ext=path.extname(name);
+  let data=fs.readFileSync(path.resolve(__dirname,'legacy-'+name));
+  if(cfg.env.RD_OPERATION_MODE==='live')
+   data=Buffer.from(name.endsWith('.css')?LiveUI.liveCss(data.toString('utf8')):
+    LiveUI.cleanLiveUi(name,data.toString('utf8')));
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types[ext],'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
+ const file=path.resolve(root,name);
+ if(!file.startsWith(root+path.sep)||!Object.hasOwn(types,path.extname(file).toLowerCase()))return answer(res,404,{ok:false,error:'not_found'});
+ let st,real;try{st=fs.statSync(file);real=fs.realpathSync(file)}catch{return answer(res,404,{ok:false,error:'legacy_source_not_imported'})}
+ if(!st.isFile()||(!real.startsWith(root+path.sep)))return answer(res,404,{ok:false,error:'not_found'});
+ let data=fs.readFileSync(real);
+ if(compat&&name==='index.html'){
+  const html=data.toString('utf8');
+  const entry='<script type="module" src="./app.js"></script>';
+  if(!html.includes(entry))throw Error('legacy_html_entry_changed');
+  const overlay='<link rel="stylesheet" href="./compat-preview.css">';
+  const shim='<script src="./compat-preview.js"></script>';
+  const live=cfg.env.RD_OPERATION_MODE==='live';
+  const dailyWrite=live||cfg.env.RD_LEGACY_DAILY_WRITE_LAB==='1';
+  const periodWrite=live||cfg.env.RD_LEGACY_PERIOD_WRITE_LAB==='1';
+  const label=live?
+   'RD CONNECT • จัดเก็บข้อมูลจริงใน MariaDB • ฟังก์ชัน Push บางส่วนยังไม่พร้อม':
+   periodWrite?'LAB • รายวัน/รายคาบบันทึกลงฐานทดสอบได้ • รายคาบยังไม่ส่ง Push':
+   dailyWrite?'LAB • เช็กชื่อรายวันบันทึกลงฐานทดสอบได้ • เมนูอื่นยังไม่ครบ':
+   'LAB • UI ต้นฉบับ • อ่านข้อมูลเท่านั้น • ฟังก์ชันยังไม่ครบ';
+  let output=html.replace('</head>',overlay+'\n<meta name="mobile-web-app-capable" content="yes">'+
+   (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
+   .replace(entry,shim+'\n'+entry+(live?'\n<script defer src="./account-password-addon.js?rd_pwd=20261106_iso1"></script>\n<script defer src="./account-push-recovery.js?rd_push=20261107_iso2"></script>':''));
+  // No development banner or synthetic readiness label in the live app.
+  if(!live)output=output.replace('<body>','<body><aside class="rd-compat-banner" role="status">'+label+'</aside>');
+  data=Buffer.from(output);
+ }
+ // The school's original XLSX/CSV import page is kept intact on disk.
+ // For live MariaDB, batch efficiently and show the real backend labels.
+ if(compat&&name==='unified-import.js'&&cfg.env.RD_OPERATION_MODE==='live'){
+  let js=data.toString('utf8');
+  js=js.replace('export const ROSTER_PREVIEW_CHUNK=25;','export const ROSTER_PREVIEW_CHUNK=200;')
+       .replace('export const ROSTER_COMMIT_CHUNK=1;','export const ROSTER_COMMIT_CHUNK=20;')
+       .replace('values.password.length<4','values.password.length<8')
+       .replace('Password ต้องยาว 4–128 ตัว','Password ต้องยาว 8–128 ตัว')
+       .replaceAll('Worker/D1','MariaDB')
+       .replaceAll('Worker Free','MariaDB')
+       .replaceAll('Cloudflare Worker Logs / Service Binding','DirectAdmin Node.js Logs')
+       .replaceAll('Worker และโครงสร้างฐานข้อมูล','MariaDB และโครงสร้างฐานข้อมูล')
+       .replaceAll('Worker/Pages','MariaDB')
+       .replaceAll('Worker Logs','Node.js Logs');
+  data=Buffer.from(js);
+ }
+ let scoreCompatStatus='not_applicable';
+ if(compat&&(name==='score-recording.js'||name==='score-history.js')){
+  const result=name==='score-recording.js'?patchScoreRecordingUi(data.toString('utf8')):
+   patchScoreHistoryUi(data.toString('utf8'));
+  scoreCompatStatus=result.reason;
+  if(!result.enabled)console.warn('[RD_CONNECT_LAB] optional '+name+' patch skipped: '+result.reason);
+  data=Buffer.from(result.text);
+ }
+ let adjustmentCompatStatus='not_applicable';
+ if(compat&&name==='behavior-adjustment.js'){
+  const result=patchAdjustmentUi(data.toString('utf8'));
+  adjustmentCompatStatus=result.reason;
+  if(!result.enabled)
+   console.warn('[RD_CONNECT_LAB] optional adjustment UI adapter skipped: '+result.reason);
+  data=Buffer.from(result.text);
+ }
+
+ let appAdjustmentLoaderStatus='not_applicable';
+ let appPolicyStatus='not_applicable';
+ if(compat&&name==='app.js'){
+  // Only the LAB-served copy changes. Keep original-web/app.js immutable.
+  // Period reading is available, but legacy save has not passed behavior/push parity.
+  let js=data.toString('utf8');
+  const adjustmentLoader=patchAdjustmentLoaderApp(js);
+  js=adjustmentLoader.text;
+  appAdjustmentLoaderStatus=adjustmentLoader.reason;
+  if(!adjustmentLoader.enabled)
+   console.warn('[RD_CONNECT_LAB] adjustment lazy loader skipped: '+adjustmentLoader.reason);
+  const policy=patchScorePolicyApp(js,fs.existsSync(path.resolve(__dirname,'legacy-score-policy-ui.js')),cfg.env.RD_OPERATION_MODE==='live');
+  js=policy.text;
+  appPolicyStatus=policy.reason;
+  if(!policy.enabled)console.warn('[RD_CONNECT_LAB] optional score policy menu skipped: '+policy.reason);
+  // RAR app.js uses $=querySelector (one element), while the save handler
+  // iterates all inputs. The original typo throws before entering try/finally:
+  // no POST is sent and the Save button stays disabled. Patch served LAB JS
+  // only, using the existing $=querySelectorAll helper.
+  const controlsSource="const controls=$('#room,#day,#periodDay,#slot,#markAll,#teachingNote,[data-student]');";
+  const controlsFixed="const controls="+ '$'+'$'+"('#room,#day,#periodDay,#slot,#markAll,#teachingNote,[data-student]');";
+  if(!js.includes(controlsSource))throw Error('legacy_attendance_controls_anchor_changed');
+  js=js.replace(controlsSource,()=>controlsFixed); // Literal double-dollar must not be interpreted as JS replace token.
+  const attach=" $('#saveAttendance')?.addEventListener('click',()=>safeRun(saveAttendance));";
+  if(!js.includes(attach))throw Error('legacy_period_save_anchor_changed');
+  const periodWriteEnabled=cfg.env.RD_OPERATION_MODE==='live'||cfg.env.RD_LEGACY_PERIOD_WRITE_LAB==='1';
+  if(!periodWriteEnabled)js=js.replace(attach,
+   " if(state.kind==='period'){const btn=$('#saveAttendance');if(btn){btn.disabled=true;btn.textContent='LAB • รายคาบดูข้อมูลอย่างเดียว';}}else $('#saveAttendance')?.addEventListener('click',()=>safeRun(saveAttendance));");
+  else{
+   // Keep original click behavior only for today's validated and opt-in LAB API.
+   js=js.replace('และระบบจะตรวจอุปกรณ์ของครูที่ปรึกษาและผู้ปกครองที่เปิดรับ Push แล้ว และแสดงผลตรวจสอบหลังบันทึก',
+    'ยังไม่ส่ง Push ไปยังผู้ปกครองหรือครูที่ปรึกษา');
+   js=js.replace('พร้อมแจ้ง Push ไปยังอุปกรณ์ที่เปิดรับ',
+    'แต่ยังไม่ส่ง Push ไปยังอุปกรณ์');
+   js=js.replace("state.pushFeedback=state.kind==='period'?result.push||null:null;",
+    "state.pushFeedback=state.kind==='period'&&result.push?.reason!=='lab_push_disabled'?result.push||null:null;");
+  }
+  const oldLogout="async function logout(){if(!confirmAttendanceExit())return;try{await pwaTools.disable({silent:true})}catch{}try{await api('/api/auth/logout',{method:'POST'})}catch{}unifiedImport.clear();advisorImporter.clear();referenceCache.clear();state.token='';state.user=null;clearAuthSession('rd_token');renderLogin();}";
+  const labLogout=[
+   'async function logout(){',
+   ' if(!confirmAttendanceExit())return;',
+   ' const button=$(\'#logout\');',
+   " if(button){button.disabled=true;button.textContent='กำลังออกจากระบบ...'}",
+   ' try{',
+   "  await api('/api/auth/logout',{method:'POST'});",
+   ' }catch(error){',
+   '  if(error?.httpStatus===401){',
+   "   clearAuthSession('rd_token');state.token='';state.user=null;renderLogin();return;",
+   '  }',
+   "  toast('ยังออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง: '+String(error?.message||error),true);",
+   '  return;',
+   ' }finally{',
+   "  if(button?.isConnected){button.disabled=false;button.textContent='ออกจากระบบ'}",
+   ' }',
+   " unifiedImport.clear();advisorImporter.clear();referenceCache.clear();",
+   " state.token='';state.user=null;clearAuthSession('rd_token');renderLogin();",
+   '}'
+  ].join('\n');
+  // In preview Push is never registered. Awaiting navigator.serviceWorker.ready
+  // in the old logout can hang indefinitely before the session is revoked.
+  if(!js.includes(oldLogout))throw Error('legacy_logout_anchor_changed');
+  js=js.replace(oldLogout,labLogout);
+  // Pass the active tab into the notification panel; late network results
+  // must not overwrite a different menu. Live-mode source receives the
+  // same change in cleanLiveUi without modifying the RAR source file.
+  js=js.replace("getAlerts:()=>state.stats?.alerts||0});",
+   "getAlerts:()=>state.stats?.alerts||0,getTab:()=>state.tab});");
+  data=Buffer.from(js);
+ }
+ let portalCompat='not_applicable';
+ if(compat&&name==='portal-ui.js'){
+  const patched=patchPortalUi(data.toString('utf8'));
+  data=Buffer.from(patched.text);
+  portalCompat=patched.complete?'complete':'partial';
+ }
+ if(compat&&name==='auth-session.js'){
+  let js=data.toString('utf8');
+  // Critical isolation: never overwrite/restore original rd-connect-fast auth tokens in this origin.
+  js=js.replace("const persistentKey=name=>name+'_remember_v1';",
+   "const previewKey=name=>'rd_preview_'+name;\nconst persistentKey=name=>previewKey(name)+'_remember_v1';")
+   .replace(/sessionStorage\.(getItem|setItem|removeItem)\(name\b/g,'sessionStorage.$1(previewKey(name)')
+   .replaceAll("'rd_last_login_area'","'rd_preview_last_login_area'");
+  data=Buffer.from(js);
+ }
+ if(compat&&name==='pwa-role.js'){
+  data=Buffer.from(data.toString('utf8').replace("'rd_connect_last_app_role'","'rd_preview_last_app_role'"));
+ }
+ if(compat&&name==='pwa-updates.js'&&
+    !(cfg.env.RD_OPERATION_MODE==='live'&&cfg.env.RD_PUSH_DELIVERY_ENABLED==='1')){
+  data=Buffer.from(data.toString('utf8').replace(
+   "if(!navigatorRef?.serviceWorker||!windowRef||!documentRef)return null;",
+   "return null; // Disable service-worker installation inside the read-only LAB preview."));
+ }
+ if(compat&&name==='push-intro.js'&&
+    !(cfg.env.RD_OPERATION_MODE==='live'&&cfg.env.RD_PUSH_DELIVERY_ENABLED==='1')){
+  data=Buffer.from(data.toString('utf8').replace(
+   "export async function offerPushIntro({role,id,check,enable,isCurrent=()=>true}){",
+   "export async function offerPushIntro({role,id,check,enable,isCurrent=()=>true}){ return false; // No push prompts in LAB preview."));
+ }
+ // Keep notification checks non-blocking even in compatibility/LAB mode,
+ // where SW installation is intentionally disabled. The live router applies
+ // the same served UI adapter below.
+ if(compat&&cfg.env.RD_OPERATION_MODE!=='live'&&
+    ['pwa-client.js','notification-settings.js'].includes(name))
+  data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
+ // The original staff app cannot silently hang on a notification click.
+ // Also use a fresh versioned ES-module URL after the previous live updates.
+ if(compat&&cfg.env.RD_OPERATION_MODE!=='live'&&name==='app.js')
+  data=Buffer.from(LiveUI.patchNotificationOpenInStaffApp(data.toString('utf8')));
+ // The exact RAR UI is immutable. Ensure the already existing notification
+ // center is visible on both desktop and mobile menus in LAB and live mode.
+ if(compat&&['app.js','navigation-ui.js','mobile-nav.js'].includes(name))
+  data=Buffer.from(LiveUI.addNotificationsNavigation(name,data.toString('utf8')));
+ // Account form passwords must match MariaDB's policy in both LAB and live modes.
+ // Live mode applies this adapter below to all original JS modules.
+ if(compat&&cfg.env.RD_OPERATION_MODE!=='live'&&
+    ['portal-admin.js','portal-roster-import.js'].includes(name))
+  data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
+ if(cfg.env.RD_OPERATION_MODE==='live'&&path.extname(file).toLowerCase()==='.js')
+  data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
+ const headers=baseHeaders();
+ // The exact old login points to the school crest on the school's separate WWW host.
+ // Restrict the exception to this read-only LAB preview; do not loosen the main app CSP.
+ headers['Content-Security-Policy']=headers['Content-Security-Policy'].replace("img-src 'self' data:","img-src 'self' data: https://www.ratsada.ac.th");
+ const diagnostics=cfg.env.RD_OPERATION_MODE==='live'?{}:{
+  ...(name==='portal-ui.js'?{'X-RD-Portal-Compat':portalCompat}:{}),
+  ...(name==='app.js'?{'X-RD-App-Policy':appPolicyStatus,'X-RD-Adjustment-Loader':appAdjustmentLoaderStatus}:{}),
+  ...(name==='behavior-adjustment.js'?{'X-RD-Adjustment-Compat':adjustmentCompatStatus}:{}),
+  ...(['score-recording.js','score-history.js'].includes(name)?{'X-RD-Score-Compat':scoreCompatStatus}:{}),
+  'X-RD-Legacy-Recovery':LEGACY_RECOVERY_VERSION};
+ res.writeHead(200,{...headers,...diagnostics,'Content-Type':types[path.extname(file).toLowerCase()],
+  'Cache-Control':'no-store','Content-Length':data.length});
+ res.end(req.method==='HEAD'?undefined:data);
+ return true;
+}
+module.exports={preview,patchPortalUi,patchScorePolicyApp,patchAdjustmentUi,patchAdjustmentLoaderApp,patchScoreRecordingUi,patchScoreHistoryUi,LEGACY_RECOVERY_VERSION};

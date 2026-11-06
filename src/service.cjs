@@ -1,12 +1,16 @@
 'use strict';
 const C=require('./core.cjs');
+const TeachingNotes=require('./period-teaching-notes.cjs');
 const D=require('./database.cjs');
 const {tx,one,rows,log}=D;
 const deny=(roles,user)=>{if(!roles.includes(user?.role))throw C.err(403,'forbidden')};
 const staff=u=>deny(['admin','teacher','affairs'],u);
 const admin=u=>deny(['admin'],u);
 function dateWindow(date){const v=C.ymd(date);const now=C.bkkNow().day;const age=(Date.parse(now+'T00:00:00Z')-Date.parse(v+'T00:00:00Z'))/86400000;if(age<0||age>14)throw C.err(400,'date_out_of_write_window');return v}
-const insertOutbox=async(db,accountId,key,title,body)=>{await db.execute('INSERT INTO notification_outbox(recipient_id,event_key,title,body,url) VALUES(?,?,?,?,?)',[accountId,key,title,body,'/'])};
+const insertOutbox=async(db,accountId,key,title,body)=>{
+ await db.execute("INSERT INTO notification_outbox(recipient_id,event_key,title,body,url) SELECT ?,?,?,?,? WHERE COALESCE((SELECT setting_value FROM app_settings WHERE setting_key=?),'1')<>'0'",
+  [accountId,key,title,body,'/','school_push_'+key]);
+};
 async function notifyAdvisors(db,studentId,key,title,body){
  const advisors=await rows(db,'SELECT DISTINCT a.teacher_id FROM classroom_advisors a JOIN students s ON s.classroom_id=a.classroom_id WHERE s.id=?',[studentId]);
  for(const x of advisors)await insertOutbox(db,x.teacher_id,key,title,body);
@@ -32,8 +36,8 @@ async function dailyRooms(db,u){
  WHERE c.active=1 ORDER BY c.grade,c.room`,[u.id]);
 }
 async function visibleStudents(db,u){
- if(u.role==='student'){const v=await one(db,'SELECT student_id FROM student_account_links WHERE account_id=?',[u.id]);return v?[String(v.student_id)]:[]}
- if(u.role==='guardian'){const v=await rows(db,'SELECT student_id FROM guardian_student_links WHERE guardian_id=?',[u.id]);return v.map(x=>String(x.student_id))}
+ if(u.role==='student'){const v=await one(db,'SELECT sl.student_id FROM student_account_links sl JOIN students s ON s.id=sl.student_id AND s.active=1 WHERE sl.account_id=?',[u.id]);return v?[String(v.student_id)]:[]}
+ if(u.role==='guardian'){const v=await rows(db,'SELECT gl.student_id FROM guardian_student_links gl JOIN students s ON s.id=gl.student_id AND s.active=1 WHERE gl.guardian_id=?',[u.id]);return v.map(x=>String(x.student_id))}
  return [];
 }
 async function studentAllowed(db,u,studentId){
@@ -94,17 +98,39 @@ async function dailyWrite(pool,u,data){staff(u);const roomId=C.id(data.classroom
  await log(db,u.id,'daily_attendance_saved','classrooms',roomId);return {ok:true,count:data.entries.length};
 })}
 async function periodRead(db,u,id,date){staff(u);const t=await one(db,'SELECT * FROM timetables WHERE id=? AND active=1',[C.id(id)]);if(!t)throw C.err(404,'not_found');if(u.role!=='admin'&&String(t.teacher_id)!==String(u.id))throw C.err(403,'not_owner');return rows(db,`SELECT s.id AS student_id,s.student_no,s.full_name,s.roll_no,p.status,d.status AS daily_status FROM students s LEFT JOIN period_attendance p ON p.student_id=s.id AND p.timetable_id=? AND p.school_date=? LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=? WHERE s.classroom_id=? AND s.active=1 ORDER BY s.roll_no`,[t.id,C.ymd(date),C.ymd(date),t.classroom_id])}
-async function periodWrite(pool,u,data){staff(u);const tid=C.id(data.timetable_id),date=dateWindow(data.school_date);if(!Array.isArray(data.entries)||data.entries.length<1||data.entries.length>120)throw C.err(400,'invalid_period_entries');if(new Set(data.entries.map(x=>String(x.student_id))).size!==data.entries.length)throw C.err(400,'duplicate_student');return tx(pool,async db=>{
+async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.legacySplit===true;const tid=C.id(data.timetable_id),date=dateWindow(data.school_date);if(!Array.isArray(data.entries)||data.entries.length<1||data.entries.length>120)throw C.err(400,'invalid_period_entries');if(new Set(data.entries.map(x=>String(x.student_id))).size!==data.entries.length)throw C.err(400,'duplicate_student');return tx(pool,async db=>{
  const t=await one(db,'SELECT * FROM timetables WHERE id=? AND active=1 FOR UPDATE',[tid]);if(!t)throw C.err(404,'timetable_not_found');if(u.role!=='admin'&&String(t.teacher_id)!==String(u.id))throw C.err(403,'not_owner');if(C.weekday(date)!==Number(t.day_of_week))throw C.err(400,'wrong_weekday');
- for(const e of data.entries){const sid=C.id(e.student_id);if(!C.PERIOD.includes(e.status))throw C.err(400,'invalid_status');const s=await one(db,'SELECT id FROM students WHERE id=? AND classroom_id=? AND active=1 FOR UPDATE',[sid,t.classroom_id]);if(!s)throw C.err(403,'student_not_in_room');await db.execute('INSERT INTO period_attendance(student_id,timetable_id,school_date,status,recorded_by) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE status=VALUES(status),recorded_by=VALUES(recorded_by)',[sid,tid,date,e.status,u.id]);
- // Reverse a prior truancy event when marked present/leave or daily absent.
- const daily=await one(db,'SELECT status FROM daily_attendance WHERE student_id=? AND school_date=?',[sid,date]);const shouldTruant=e.status==='absent'&&daily?.status!=='absent';
- const prior=await one(db,"SELECT id,is_void FROM behavior_incidents WHERE student_id=? AND timetable_id=? AND school_date=? AND source='truancy' FOR UPDATE",[sid,tid,date]);
- if(!shouldTruant&&prior&&!prior.is_void){await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=?',[prior.id]);await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=?',[prior.id])}
- else if(shouldTruant){let incidentId=prior?.id;if(prior&&prior.is_void){await db.execute('UPDATE behavior_incidents SET is_void=0 WHERE id=?',[prior.id]);await db.execute('UPDATE score_entries SET is_void=0 WHERE incident_id=?',[prior.id])}
- else if(!prior){const [ins]=await db.execute("INSERT INTO behavior_incidents(student_id,rule_id,recorded_by,reason,school_date,warning_number,points_applied,source,timetable_id) VALUES(?,NULL,?,'หนีเรียนรายคาบ',?,0,10,'truancy',?)",[sid,u.id,date,tid]);incidentId=ins.insertId;await db.execute("INSERT INTO score_entries(student_id,actor_id,score_type,points,reason,incident_id) VALUES(?,?,'conduct',10,'หนีเรียนรายคาบ',?)",[sid,u.id,incidentId]);await notifyStudent(db,sid,'truancy','แจ้งหนีเรียน',`หนีเรียนรายคาบ วันที่ ${date}`);await notifyAdvisors(db,sid,'truancy','แจ้งหนีเรียนรายคาบ',`นักเรียนในห้องที่ปรึกษามีรายการหนีเรียนวันที่ ${date}`)}}
+ if(opts.requiredRoomId&&String(t.classroom_id)!==String(opts.requiredRoomId))throw C.err(403,'period_room_mismatch');
+ if(opts.requireCompleteRoster){
+  const active=await rows(db,'SELECT id FROM students WHERE classroom_id=? AND active=1 FOR UPDATE',[t.classroom_id]);
+  const expected=new Set(active.map(x=>String(x.id)));
+  if(expected.size!==data.entries.length||data.entries.some(x=>!expected.has(String(x.student_id))))
+   throw C.err(409,'stale_lab_period_roster');
  }
- await log(db,u.id,'period_attendance_saved','timetables',tid);return {ok:true,count:data.entries.length};
+ let truancyNew=0,truancyReversed=0;
+ for(const e of data.entries){const sid=C.id(e.student_id);if(!(legacySplit?['present','absent','leave','truancy']:C.PERIOD).includes(e.status))throw C.err(400,'invalid_status');const s=await one(db,'SELECT id FROM students WHERE id=? AND classroom_id=? AND active=1 FOR UPDATE',[sid,t.classroom_id]);if(!s)throw C.err(403,'student_not_in_room');await db.execute('INSERT INTO period_attendance(student_id,timetable_id,school_date,status,recorded_by) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE status=VALUES(status),recorded_by=VALUES(recorded_by)',[sid,tid,date,e.status==='truancy'?'absent':e.status,u.id]);
+ // Reverse a prior truancy event when marked present/leave or daily absent.
+ const daily=await one(db,'SELECT status FROM daily_attendance WHERE student_id=? AND school_date=?',[sid,date]);if(legacySplit&&e.status==='truancy'&&daily?.status==='absent')
+  throw C.err(409,'daily_absent_truancy_conflict');
+ const shouldTruant=(legacySplit?e.status==='truancy':e.status==='absent')&&daily?.status!=='absent';
+ const prior=await one(db,"SELECT id,is_void FROM behavior_incidents WHERE student_id=? AND timetable_id=? AND school_date=? AND source='truancy' FOR UPDATE",[sid,tid,date]);
+ if(!shouldTruant&&prior&&!prior.is_void){truancyReversed++;await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=?',[prior.id]);await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=?',[prior.id])}
+ else if(shouldTruant){let incidentId=prior?.id;
+ const freshOrRestored=!prior||!!prior.is_void;
+ if(prior&&prior.is_void){truancyNew++;await db.execute('UPDATE behavior_incidents SET is_void=0 WHERE id=?',[prior.id]);await db.execute('UPDATE score_entries SET is_void=0 WHERE incident_id=?',[prior.id])}
+ else if(!prior){truancyNew++;const [ins]=await db.execute("INSERT INTO behavior_incidents(student_id,rule_id,recorded_by,reason,school_date,warning_number,points_applied,source,timetable_id) VALUES(?,NULL,?,'หนีเรียนรายคาบ',?,0,10,'truancy',?)",[sid,u.id,date,tid]);incidentId=ins.insertId;await db.execute("INSERT INTO score_entries(student_id,actor_id,score_type,points,reason,incident_id) VALUES(?,?,'conduct',10,'หนีเรียนรายคาบ',?)",[sid,u.id,incidentId])}
+ // Notify once for a newly recorded OR restored truancy. Repeated unchanged
+ // check-ins never enqueue a second notification or create a score entry.
+ if(freshOrRestored&&!opts.suppressNotifications){await notifyStudent(db,sid,'truancy','แจ้งหนีเรียน',`หนีเรียนรายคาบ วันที่ ${date}`);await notifyAdvisors(db,sid,'truancy','แจ้งหนีเรียนรายคาบ',`นักเรียนในห้องที่ปรึกษามีรายการหนีเรียนวันที่ ${date}`)}
+}
+ }
+ let teachingNoteSaved=false;
+ if(Object.hasOwn(opts,'teachingNote')){
+  const result=await TeachingNotes.write(db,u.id,tid,date,opts.teachingNote);
+  teachingNoteSaved=result.saved;
+ }
+ await log(db,u.id,'period_attendance_saved','timetables',tid);
+ return {ok:true,count:data.entries.length,truancyNew,truancyReversed,teachingNoteSaved};
 })}
 async function scores(db,u,studentId){const sid=C.id(studentId);if(!await studentAllowed(db,u,sid))throw C.err(403,'forbidden');const [ledger,incidents,allSums]=await Promise.all([rows(db,'SELECT score_type,points,is_void,reason,created_at FROM score_entries WHERE student_id=? ORDER BY id DESC LIMIT 300',[sid]),rows(db,'SELECT id,reason,warning_number,points_applied,school_date,is_void,recorded_by,source FROM behavior_incidents WHERE student_id=? ORDER BY id DESC LIMIT 150',[sid]),rows(db,`SELECT score_type,SUM(points) AS n FROM score_entries WHERE student_id=? AND is_void=0 GROUP BY score_type`,[sid])]);const sums=Object.fromEntries(allSums.map(x=>[x.score_type,Number(x.n)]));return {totals:{merit:sums.merit||0,conduct:sums.conduct||0,adjustment:sums.adjustment||0,remaining:Math.max(0,(sums.conduct||0)-(sums.adjustment||0))},ledger,incidents}}
 async function addIncident(pool,u,data){staff(u);const sid=C.id(data.student_id),rid=C.id(data.rule_id),date=dateWindow(data.school_date);return tx(pool,async db=>{
@@ -136,7 +162,10 @@ async function scoreAdd(pool,u,data){staff(u);
  })
 }
 async function voidIncident(pool,u,incidentId){staff(u);return tx(pool,async db=>{const item=await one(db,'SELECT * FROM behavior_incidents WHERE id=? FOR UPDATE',[C.id(incidentId)]);if(!item||item.is_void)throw C.err(404,'not_found');if(u.role!=='admin'&&u.role!=='affairs'&&String(item.recorded_by)!==String(u.id))throw C.err(403,'forbidden');if(item.source==='truancy'&&u.role!=='admin')throw C.err(403,'system_record');await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=?',[item.id]);await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=?',[item.id]);await log(db,u.id,'incident_voided','behavior_incidents',item.id);return {ok:true}})}
-async function lateSelf(pool,u){deny(['student'],u);const now=C.bkkNow();if(now.mins<480)throw C.err(400,'late_gate_not_open');return tx(pool,async db=>{
+async function lateSelf(pool,u){deny(['student'],u);const now=C.bkkNow();return tx(pool,async db=>{
+ const cutoff=await require('./legacy-school-settings-live.cjs').lateCutoff(db);
+ const [hour,minute]=cutoff.split(':').map(Number);
+ if(now.mins<hour*60+minute)throw C.err(400,'late_gate_not_open');
  const link=await one(db,'SELECT student_id FROM student_account_links WHERE account_id=?',[u.id]);if(!link)throw C.err(403,'student_account_missing');const sid=link.student_id;
  const existing=await one(db,'SELECT id FROM late_records WHERE student_id=? AND school_date=? FOR UPDATE',[sid,now.day]);if(existing)throw C.err(409,'late_already_recorded');
  await db.execute("INSERT INTO late_records(student_id,school_date,arrived_at,state) VALUES(?,?,UTC_TIMESTAMP(),'approved')",[sid,now.day]);
