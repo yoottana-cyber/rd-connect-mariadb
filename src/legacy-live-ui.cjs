@@ -706,6 +706,15 @@ function patchOriginalLateMenuUi(source){
  if(!text.includes(old))return text;
  return text.replace(old,next);
 }
+// Keep the immutable original RAR module unchanged; only the served LIVE
+// module receives release-aware PWA notices and non-disruptive refresh checks.
+function patchPwaUpdateNotifier(source){
+ const text=String(source);
+ if(text.includes('RD_PWA_RELEASE_V50'))return text;
+ const start=text.indexOf('export async function registerPwaUpdates(');
+ if(start<0)return text;
+ return text.slice(0,start)+"export async function registerPwaUpdates({\n navigatorRef=typeof navigator!=='undefined'?navigator:null,\n windowRef=typeof window!=='undefined'?window:null,\n documentRef=typeof document!=='undefined'?document:null,\n onUpdate=()=>showPwaUpdateNotice(),\n onError=()=>{}\n}={}){\n if(!navigatorRef?.serviceWorker||!windowRef||!documentRef)return null;\n const location=windowRef.location;\n if(location.protocol!=='https:'&&\n  !(location.hostname==='localhost'||location.hostname==='127.0.0.1'))return null;\n const serviceWorker=navigatorRef.serviceWorker;\n const loadedVersion=documentRef.querySelector?.('meta[name=\"rd-connect-release\"]')?.content||'';\n // The loaded HTML pins the running frontend version. A newer backend alone\n // must not silently replace a user's unsaved school attendance form.\n let hadController=Boolean(serviceWorker.controller);\n let notified=false;\n const notify=()=>{if(notified)return;notified=true;onUpdate()};\n const handleControllerChange=()=>{\n  if(!hadController){hadController=true;return}\n  notify();\n };\n serviceWorker.addEventListener('controllerchange',handleControllerChange);\n try{\n  const registration=await serviceWorker.register('./sw.js',{updateViaCache:'none'});\n  // Both waiting workers and server-side UI patches count as a new release.\n  // Changes to Node adapters do not necessarily change the worker script.\n  const lookForWorker=worker=>{\n   if(!worker)return;\n   if(worker.state==='installed'&&hadController){notify();return}\n   worker.addEventListener?.('statechange',()=>{\n    if(worker.state==='installed'&&hadController)notify();\n   });\n  };\n  if(hadController&&registration.waiting)notify();\n  lookForWorker(registration.installing);\n  registration.addEventListener?.('updatefound',()=>lookForWorker(registration.installing));\n  async function checkVersion(){\n   if(!loadedVersion||typeof windowRef.fetch!=='function')return;\n   // This endpoint contains a code fingerprint only, never account data.\n   const url=new URL('api/app-version',registration.scope||location.href);\n   const response=await windowRef.fetch(url.href,{\n    method:'GET',cache:'no-store',credentials:'same-origin'\n   });\n   if(!response.ok)return;\n   const result=await response.json();\n   if(/^[a-f0-9]{20}$/.test(result?.version||'')&&\n     result.version!==loadedVersion)notify();\n  }\n  let lastCheck=0;\n  const check=()=>{\n   if(documentRef.visibilityState==='hidden'||navigatorRef.onLine===false)return;\n   const current=Date.now();\n   if(current-lastCheck<CHECK_INTERVAL_MS)return;\n   lastCheck=current;\n   Promise.resolve(registration.update()).catch(onError);\n   Promise.resolve(checkVersion()).catch(onError);\n  };\n  windowRef.addEventListener('online',()=>{lastCheck=0;check()});\n  windowRef.addEventListener('pageshow',check);\n  windowRef.addEventListener('focus',()=>{lastCheck=0;check()});\n  documentRef.addEventListener('visibilitychange',check);\n  // Updates are checked only while the PWA is open. Never auto-reload.\n  const interval=windowRef.setInterval(check,CHECK_INTERVAL_MS);\n  windowRef.addEventListener('pagehide',()=>windowRef.clearInterval(interval),{once:true});\n  check();\n  return registration;\n }catch(error){\n  serviceWorker.removeEventListener?.('controllerchange',handleControllerChange);\n  onError(error);\n  return null;\n }\n}\n\\n/* RD_PWA_RELEASE_V50 */\\n";
+}
 function cleanLiveUi(name,source){
  let text=addNotificationsNavigation(name,source);
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
@@ -750,6 +759,7 @@ function cleanLiveUi(name,source){
  }
  if(name==='notification-settings.js')return patchNotificationSettingsTimeout(patchPushStaffSettings(patchAdvisorInboxUi(text)));
  if(name==='pwa-client.js')return patchPushClientUi(text);
+ if(name==='pwa-updates.js')return patchPwaUpdateNotifier(text);
  if(name==='guardian-push.js')return patchPortalPushStatusRecovery(patchPortalPushEnrollment(patchPushPortalUi(text)));
  if(name==='student-affairs.js'){
   text=patchAffairsRecipientStatusUi(text);
