@@ -105,3 +105,23 @@ t('unified import writes synthetic student and guardian links in one transaction
  assert.ok(p.actions.some(x=>x.sql?.includes('INSERT INTO student_account_links')));
  assert.ok(p.actions.includes('COMMIT'));
 });
+
+
+t('daily attendance room menu uses advisor assignments for teacher and affairs, not teaching rooms',async()=>{
+ const S=require('../src/service.cjs');
+ const queries=[];
+ const db=mock((sql,args)=>{queries.push({sql,args});return [{id:7,grade:1,room:1,label:'ม.1/1'}]});
+ assert.equal((await S.dailyRooms(db,admin)).length,1);
+ assert.equal((await S.dailyRooms(db,teacher)).length,1);
+ assert.equal((await S.dailyRooms(db,affairs)).length,1);
+ assert.match(queries[0].sql,/FROM classrooms WHERE active=1/);
+ for(const q of queries.slice(1)){
+  assert.match(q.sql,/JOIN classroom_advisors a ON a.classroom_id=c.id/);
+  assert.doesNotMatch(q.sql,/JOIN timetables/);
+ }
+ assert.deepEqual(queries[1].args,[teacher.id]);
+ assert.deepEqual(queries[2].args,[affairs.id]);
+ await assert.rejects(()=>S.dailyRooms(db,guardian),/forbidden/);
+ const server=fs.readFileSync(path.join(__dirname,'../src/server.cjs'),'utf8');
+ assert.match(server,/\/api\/classrooms\/daily/);
+});
