@@ -497,6 +497,24 @@ async function api(req,uri,p,res,cfg){
    livePush:PushDelivery.readiness(cfg.env).ready
   });
  }
+ // Original staff UI: historical roster/attendance reads and real Dashboard.
+ // Explicit read-only routes: existing account cookie, role and room checks.
+ if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
+    req.method==='GET'){
+  // Defer optional module loading so partial file uploads cannot stop Passenger.
+  const LegacyHistorical=require('./legacy-historical-live.cjs');
+  const date=uri.searchParams.get('date');
+  const room=uri.searchParams.get('classroom_id');
+  const lesson=uri.searchParams.get('timetable_id');
+  if(uri.pathname==='/api/legacy-preview/history/roster')
+   return LegacyHistorical.historicalRoster(db,u,room,date);
+  if(uri.pathname==='/api/legacy-preview/history/daily')
+   return LegacyHistorical.historicalDaily(db,u,room,date);
+  if(uri.pathname==='/api/legacy-preview/history/period')
+   return LegacyHistorical.historicalPeriod(db,u,lesson,room,date);
+  if(uri.pathname==='/api/legacy-preview/history/dashboard')
+   return LegacyHistorical.dashboard(db,u,date);
+ }
  // Original Excel/CSV student import now writes to the same persistent MariaDB.
  // Read/preview: authorized school admins only. Commit: additional write gate.
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'){

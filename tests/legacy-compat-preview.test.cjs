@@ -13,6 +13,11 @@ function setup(role='teacher',labOptions={}){
   if(route==='auth/login')result={ok:true,account:{id:3,username:'lab_teacher',display_name:'LAB TEST',role},csrf};
   else if(route==='me')result={ok:true,account:{id:3,username:'lab_teacher',display_name:'LAB TEST',role},csrf};
   else if(route==='dashboard')result={students:3,day:'2026-11-04',attendance:{present:2,absent:1}};
+  else if(route.startsWith('legacy-preview/history/dashboard?date='))result={
+   rooms:1,students:3,daily:3,period:2,absent_period:1,alerts:1,late:1,
+   day:route.split('date=')[1],daily_statuses:{present:2,absent:1,late:0,leave:0},
+   daily_trend:[],verified_source:'mariadb_committed_records',lab_partial_metrics:false
+  };
   else if(route==='classrooms')result={items:[{id:1,label:'ม.1/1'}]};
   else if(route==='timetable')result={items:[{id:55,teacher_id:3,classroom_id:1,day_of_week:3,period_start:2,period_end:3,subject_code:'T101',subject:'Computer',classroom_label:'ม.1/1'}]};
   else if(route==='legacy-preview/classrooms/catalog'){
@@ -25,8 +30,9 @@ function setup(role='teacher',labOptions={}){
   }
   else if(route.startsWith('legacy-preview/period-week-status'))result={items:[{timetable_id:55,school_date:'2026-11-04',recorded:2,absent:1}]};
   else if(route==='legacy-preview/period-clock')result={first_period_start_time:'08:30',period_duration_minutes:50,lunch_after_period:0,lunch_break_minutes:0,between_period_break_minutes:0,lab_clock_defaults_used:false};
-  else if(route.startsWith('legacy-preview/attendance/period?timetable_id=55&date='))result={
-   items:[{student_id:11,status:'present',daily_status:'late'},{student_id:12,status:'absent',daily_status:'absent'}],
+  else if(route.startsWith('legacy-preview/history/period?classroom_id=1&date='))result={
+   items:[{student_id:11,status:'present'},{student_id:12,status:'absent'}],
+   daily_items:[{student_id:11,status:'late'},{student_id:12,status:'absent'}],
    teaching_note:labOptions.savedNote||'',teaching_note_updated_at:labOptions.savedNote?'2026-11-04T02:00:00.000Z':null,
    teaching_note_available:labOptions.notesInstalled!==false};
   else if(route==='legacy-preview/attendance/period'){
@@ -40,8 +46,8 @@ function setup(role='teacher',labOptions={}){
    return new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}});
   }
   else if(route.startsWith('legacy-preview/advisor-rooms'))result={items:[{id:1,label:'ม.1/1',students:3,checked:2}]};
-  else if(route==='students?classroom_id=1')result={items:[{id:11,full_name:'LAB A',student_no:'1',roll_no:1,classroom_id:1},{id:12,full_name:'LAB B',student_no:'2',roll_no:2,classroom_id:1}]};
-  else if(route.startsWith('attendance/daily?classroom_id=1&date='))result={items:[{student_id:11,status:'present'},{student_id:12,status:null}]};
+  else if(route.startsWith('legacy-preview/history/roster?classroom_id=1&date='))result={items:[{id:11,full_name:'LAB A',student_no:'1',roll_no:1,classroom_id:1},{id:12,full_name:'LAB B',student_no:'2',roll_no:2,classroom_id:1}],roster_info:{source:'student_enrollments'}};
+  else if(route.startsWith('legacy-preview/history/daily?classroom_id=1&date='))result={items:[{student_id:11,status:'present'},{student_id:12,status:null}]};
   else if(route==='legacy-preview/attendance/daily'){
    const status=labOptions.writeEnabled?200:403;
    return new Response(JSON.stringify(labOptions.writeEnabled?{ok:true,saved:2,lab_only:true}:{ok:false,error:'lab_daily_write_disabled'}),{status,headers:{'Content-Type':'application/json'}});
@@ -93,17 +99,23 @@ test('student must not gain staff preview access even with successful session cr
  assert.equal(r.status,403);
  assert.equal(calls.length,2);assert.equal(calls[1].url,base+'api/auth/logout');
 });
-test('dashboard allows only actual LAB date and flags partial counters',async()=>{
+test('Dashboard selects real dated MariaDB metrics instead of synthetic zero placeholders',async()=>{
  const {fetch,calls}=setup();
  const yes=await fetch(old+'dashboard?date=2026-11-04'),data=await yes.json();
  assert.equal(yes.status,200);assert.equal(data.students,3);
  assert.equal(data.rooms,1);assert.equal(data.daily,3);
+ assert.equal(data.period,2);assert.equal(data.absent_period,1);
+ assert.equal(data.alerts,1);assert.equal(data.late,1);
  assert.equal(data.daily_statuses.present,2);
- assert.ok(data.unsupported_metrics.includes('late'));
- assert.equal(data.lab_partial_metrics,true);
- const no=await fetch(old+'dashboard?date=2026-11-03');
- assert.equal(no.status,409);
- assert.equal(calls.length,3);
+ assert.equal(data.verified_source,'mariadb_committed_records');
+ assert.equal(data.lab_partial_metrics,false);
+ const history=await fetch(old+'dashboard?date=2026-11-03');
+ assert.equal(history.status,200);
+ assert.equal((await history.json()).day,'2026-11-03');
+ assert.deepEqual(calls.map(x=>x.url),[
+  base+'api/legacy-preview/history/dashboard?date=2026-11-04',
+  base+'api/legacy-preview/history/dashboard?date=2026-11-03'
+ ]);
 });
 test('preview login shim is opt-in, source file stays unchanged',()=>{
  const response=(name,auth,dailySave=false)=>{
@@ -163,23 +175,25 @@ test('daily attendance and roster are read-only, preserve only recorded statuses
  assert.equal(register.status,200);
  assert.deepEqual(await register.json(),{items:[{student_id:11,status:'present'}]});
  assert.equal(calls.length,2);
- assert.equal(calls[0].url,base+'api/students?classroom_id=1');
- assert.equal(calls[1].url,base+'api/attendance/daily?classroom_id=1&date='+date);
+ assert.equal(calls[0].url,base+'api/legacy-preview/history/roster?classroom_id=1&date='+date);
+ assert.equal(calls[1].url,base+'api/legacy-preview/history/daily?classroom_id=1&date='+date);
  assert.ok(calls.every(c=>c.method==='GET'));
 });
-test('historical rosters and attendance writes remain denied, with Thai-facing error',async()=>{
+test('historical rosters are read-only and old-date writes remain denied',async()=>{
  const {fetch,calls}=setup('teacher');
  const oldRoster=await fetch(old+'students?classroom_id=1&date=2020-01-01');
- assert.equal(oldRoster.status,409);
- assert.match((await oldRoster.json()).error,/ระบบทดสอบ/);
+ assert.equal(oldRoster.status,200);
+ assert.equal((await oldRoster.json()).roster_info.source,'student_enrollments');
+ const oldAttendance=await fetch(old+'attendance?kind=daily&classroom_id=1&date=2020-01-01');
+ assert.equal(oldAttendance.status,200);
  const blocked=await fetch(old+'attendance',{method:'POST',body:'{}'});
  assert.equal(blocked.status,400);
  const msg=await blocked.json();
  assert.equal(msg.error_code,'invalid_lab_daily_attendance');
- assert.match(msg.error,/ข้อมูลเช็กชื่อไม่ถูกต้อง/);
  const q=await fetch(old+'students?classroom_id=1%20OR%201%3D1');
  assert.equal(q.status,400);
- assert.equal(calls.length,0);
+ assert.equal(calls.length,2);
+ assert.ok(calls.every(x=>x.method==='GET'));
 });
 
 test('opt-in daily save uses existing HttpOnly cookie, CSRF and precise LAB endpoint',async()=>{
@@ -256,7 +270,7 @@ test('period register today reads recorded statuses; write is disabled by defaul
  assert.equal(saved.status,403);
  assert.equal((await saved.json()).error_code,'lab_period_write_disabled');
  assert.equal(calls.filter(x=>x.method==='POST').length,1);
- assert.equal(calls[1].url,base+'api/legacy-preview/attendance/period?timetable_id=55&date='+day);
+ assert.equal(calls[1].url,base+'api/legacy-preview/history/period?classroom_id=1&date='+day+'&timetable_id=55');
  assert.equal(calls.at(-1).url,base+'api/legacy-preview/attendance/period');
 });
 
