@@ -41,7 +41,10 @@ test('original live HTML pins release while preserving exact school UI, LAB rema
  assert.doesNotMatch(lab,/rd-connect-release/);
 });
 function runUpdate({loaded='a'.repeat(20),served='b'.repeat(20),controller=true}={}){
- const src=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/pwa-updates.js'),'utf8');
+ const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/pwa-updates.js'),'utf8');
+ const src=require('../src/legacy-live-ui.cjs').cleanLiveUi('pwa-updates.js',original);
+ assert.match(src,/RD_PWA_RELEASE_V50/);
+ assert.doesNotThrow(()=>new Function(src.replace(/^export /gm,'')));
  const events={listeners:{},updates:0,fetches:[],notices:0,reloads:0};
  const baseUrl='https://ratsada.ac.th'+base+'/';
  const registration={scope:baseUrl,waiting:null,installing:null,
