@@ -203,3 +203,38 @@ test('diagnostics never claims provider accepted means mobile displayed it',()=>
  assert.match(source,/ยังไม่ยืนยันว่ามือถือแสดง/);
  assert.match(source,/receiptState==='accepted'/);
 });
+
+test('schema verification accepts optional 009 receipts and validates its FK, columns and unique key',async()=>{
+ const Schema=require('../scripts/schema.cjs');
+ function mock({missing=false,badColumn=false,badIndex=false,wrongFk=false}={}){
+  return {async execute(sql,args=[]){
+   if(sql.includes('FROM information_schema.TABLES'))
+    return [[...Schema.TABLES,...(missing?[]:['push_delivery_receipts'])].map(TABLE_NAME=>({TABLE_NAME}))];
+   if(sql.includes('FROM information_schema.TABLE_CONSTRAINTS'))
+    return [[{n:Schema.FK+(missing?0:1)+(wrongFk?1:0)}]];
+   if(sql.includes("FROM app_settings WHERE setting_key='schema_sha256'"))
+    return [[{setting_value:Schema.SHA}]];
+   if(sql.includes('FROM information_schema.COLUMNS')){
+    assert.deepEqual(args,['push_delivery_receipts']);
+    const keys=['id','outbox_id','subscription_id','recipient_id','state',
+     'provider_status','reason_code','created_at','updated_at'];
+    return [(badColumn?keys.slice(0,-1):keys).map(COLUMN_NAME=>({COLUMN_NAME}))];
+   }
+   if(sql.includes('FROM information_schema.STATISTICS')){
+    assert.deepEqual(args,['push_delivery_receipts']);
+    return [(badIndex?['subscription_id','outbox_id']:['outbox_id','subscription_id'])
+     .map(COLUMN_NAME=>({COLUMN_NAME}))];
+   }
+   throw Error('Unexpected schema SQL '+sql);
+  }};
+ }
+ const installed=await Schema.verify(mock());
+ assert.equal(installed.push_delivery_receipts_installed,true);
+ assert.equal(installed.tables,Schema.TABLES.length+1);
+ assert.equal(installed.fks,Schema.FK+1);
+ assert.equal(installed.checksum_valid,true);
+ assert.equal((await Schema.verify(mock({missing:true}))).push_delivery_receipts_installed,false);
+ await assert.rejects(()=>Schema.verify(mock({badColumn:true})),/push_receipt_schema_mismatch/);
+ await assert.rejects(()=>Schema.verify(mock({badIndex:true})),/push_receipt_unique_key_missing/);
+ await assert.rejects(()=>Schema.verify(mock({wrongFk:true})),/schema_inventory_mismatch/);
+});
