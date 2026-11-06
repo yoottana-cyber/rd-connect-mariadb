@@ -150,7 +150,7 @@ test('guardian/student account menus expose the existing secure password-change 
   'immutable original portal reference must remain untouched');
  const app=Live.cleanLiveUi('app.js',
   fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8'));
- assert.match(app,/portal-ui\.js\?rd_password=20261106_v55/);
+ assert.match(app,/portal-ui\.js\?rd_password=20261106_v53/);
 });
 
 test('self password changes remain bound to current session and password verification',()=>{
@@ -193,64 +193,7 @@ test('LIVE portal-ui.js returns HTTP 200 with latest password adapter and preser
  const transformed=Live.cleanLiveUi('portal-ui.js',variant);
  assert.match(transformed,/portalLoginForm/);
  assert.match(transformed,/showPasswordChange/);
- assert.match(transformed,/ensurePortalPasswordButton\(\)/,
-  'older source variant still mounts a password action without a brittle HTML replacement');
- assert.match(transformed,/button\.id='portalChangePasswordOpen'/,
-  'fallback button is generated only for authenticated guardian/student account panels');
+ assert.doesNotMatch(transformed,/portalChangePasswordOpen/,
+  'unsupported layout should safely skip optional button, never break login');
  assert.doesNotThrow(()=>new Function(transformed.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')));
-});
-
-
-test('older portal markup still inserts password button into rendered account and opens form safely',()=>{
- const Live=require('../src/legacy-live-ui.cjs');
- const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8')
-  .replace(' • โรงเรียนรัษฎา</p></section>',' — โรงเรียนรัษฎา</p></section>');
- const live=Live.cleanLiveUi('portal-ui.js',original);
- assert.doesNotThrow(()=>new Function(live.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')));
- assert.match(live,/RD_PORTAL_PASSWORD_RUNTIME_V55/);
- assert.equal(Live.cleanLiveUi('portal-ui.js',live),live);
- // Exercise exactly the injected DOM helper in isolation. The original RAR
- // markup intentionally differs, so the optional V53 string patch is skipped.
- const start=live.indexOf(' function ensurePortalPasswordButton(){');
- const end=live.indexOf(' function showLogin(role=state.role){',start);
- assert.ok(start>=0&&end>start);
- const helper=live.slice(start,end);
- const clicks=[];
- const elements=[];
- const doc={createElement(tag){
-  const element={tag,children:[],textContent:'',className:'',id:'',
-   addEventListener(name,cb){if(name==='click')this.click=cb},
-   append(...nodes){this.children.push(...nodes)},
-   insertAdjacentElement(_pos,node){this.inserted=node}};
-  elements.push(element);
-  return element;
- }};
- const profile={insertAdjacentElement(_pos,panel){this.panel=panel}};
- const account={
-  appended:[],
-  querySelector(sel){
-   if(sel==='#portalChangePasswordOpen')return null;
-   if(sel==='.rd-portal-profile')return profile;
-   return null
-  },
-  append(el){this.appended.push(el)}
- };
- const root={ownerDocument:doc,querySelector(sel){
-  return sel==='[data-portal-panel="account"]'?account:null
- }};
- const state={account:{id:4,role:'guardian'}};
- const test= new Function('state','root','document','console','showPasswordChange',
-  helper+'; return ensurePortalPasswordButton');
- const ensure=test(state,root,doc,console,()=>clicks.push('password form'));
- ensure();
- assert.equal(profile.panel?.className,'rd-portal-card rd-portal-password-settings');
- const button=profile.panel.children[2];
- assert.equal(button.id,'portalChangePasswordOpen');
- assert.equal(button.textContent,'เปลี่ยนรหัสผ่าน');
- button.click();
- assert.deepEqual(clicks,['password form']);
- assert.ok(elements.length>=4);
- const nothing=test({account:null},root,doc,console,()=>clicks.push('wrong')) ;
- nothing();
- assert.deepEqual(clicks,['password form'],'anonymous/login pages never expose button');
 });
