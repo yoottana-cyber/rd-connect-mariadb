@@ -768,6 +768,36 @@ function patchPortalResetCredentialDisplay(source){
  return text+'\n/* RD_RESET_SECRET_VISIBLE_V52 */\n';
 }
 
+// Existing MariaDB portal password-change API works, but the ordinary account
+// page never exposes the first-login-only form. Adapt only LIVE-served UI.
+function patchPortalSelfPasswordUi(source){
+ let text=String(source);
+ if(text.includes('RD_PORTAL_SELF_PASSWORD_V53'))return text;
+ const profile=' • โรงเรียนรัษฎา</p></section>\n    ${!guardian?';
+ const secure=' • โรงเรียนรัษฎา</p></section>\n    <section class="rd-portal-card rd-portal-password-settings"><h2>ความปลอดภัยบัญชี</h2><p>เปลี่ยนรหัสผ่านของคุณได้ด้วยตนเอง</p><button type="button" class="rd-portal-outline" id="portalChangePasswordOpen">เปลี่ยนรหัสผ่าน</button></section>\n    ${!guardian?';
+ const bind="  if(state.account.role==='student'){\n   studentPush.bind();";
+ if(!text.includes(profile)||!text.includes(bind))throw Error('portal_password_account_layout_mismatch');
+ text=text.replace(profile,secure);
+ text=text.replace(bind,
+  "  select('#portalChangePasswordOpen')?.addEventListener('click',()=>showPasswordChange());\n"+bind);
+ const start=text.indexOf(' function showPasswordChange(){');
+ const end=text.indexOf(' async function logout(){',start);
+ if(start<0||end<start)throw Error('portal_password_form_layout_mismatch');
+ let form=text.slice(start,end);
+ if(!form.includes('id="portalChangeForm"'))throw Error('portal_password_form_missing');
+ form=form.replace('บัญชีนี้ยังใช้รหัสผ่านชั่วคราว กรุณาเปลี่ยนก่อนดูข้อมูล',
+  'กรอกรหัสผ่านปัจจุบัน (หรือรหัสชั่วคราวที่เพิ่งรีเซ็ต) แล้วตั้งรหัสใหม่');
+ form=form.replace('รหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร)', 'รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)');
+ form=form.replaceAll('minlength="4"','minlength="8"');
+ const logoutButton='<button type="button" class="button secondary full" id="portalLogout">ออกจากระบบ</button>';
+ if(!form.includes(logoutButton))throw Error('portal_password_cancel_anchor_missing');
+ form=form.replace(logoutButton,
+  '<button type="button" class="button secondary full" id="portalChangeCancel">กลับไปบัญชีของฉัน</button>\n   '+logoutButton);
+ form=form.replace("  select('#portalLogout').addEventListener('click',logout);",
+  "  select('#portalLogout').addEventListener('click',logout);\n  select('#portalChangeCancel')?.addEventListener('click',()=>renderDashboard());");
+ text=text.slice(0,start)+form+text.slice(end);
+ return text+'\n/* RD_PORTAL_SELF_PASSWORD_V53 */\n';
+}
 function cleanLiveUi(name,source){
  let text=addNotificationsNavigation(name,source);
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
@@ -806,6 +836,8 @@ function cleanLiveUi(name,source){
   // Invalidate cached admin accounts JS after the one-time reset-display fix.
   text=text.replace(/from (['"])\.\/portal-admin\.js(?:\?[^'"]*)?\1;/,
    "from './portal-admin.js?rd_reset=20261106_v52';");
+  text=text.replace(/from (['"])\.\/portal-ui\.js(?:\?[^'"]*)?\1;/,
+   "from './portal-ui.js?rd_password=20261106_v53';");
   // Force a new browser module URL after the score detail bugfix.
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
    "from './student-affairs.js?rd_affairs_trends=20261105_v26';");
@@ -874,6 +906,7 @@ function cleanLiveUi(name,source){
   ]);
  }
  if(name==='portal-ui.js'){
+  text=patchPortalSelfPasswordUi(text);
   // Leave the original RAR UI unchanged. Explain authentication failures
   // without revealing whether a named account exists in school records.
   const loginStart=text.indexOf("select('#portalLoginForm').addEventListener('submit'");
