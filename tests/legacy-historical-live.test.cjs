@@ -125,7 +125,7 @@ test('dated Dashboard counts real committed rows, not invented zeros, with 7 cal
   assert.match(pending.sql,/advisor_review_confirmed/);
   assert.match(pending.sql,/source='truancy'/);
   assert.match(pending.sql,/a.created_at>=p.updated_at/);
-  assert.equal(x.calls.every(y=>!/INSERT|UPDATE|DELETE/i.test(y.sql||'')),true);
+  assert.equal(x.calls.every(y=>!/\b(INSERT|UPDATE|DELETE)\b/i.test(y.sql||'')),true);
   assert.equal(x.calls.filter(y=>y.type==='one'&&y.sql?.includes('COUNT')).length,7);
  }finally{x.restore()}
 });
