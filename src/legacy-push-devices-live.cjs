@@ -42,6 +42,20 @@ function config(u,env){
   delivery_configured:require('./legacy-push-delivery-live.cjs').readiness(env).ready,
   reason:v.ready?'dispatcher_not_active':v.code};
 }
+// Report actual worker activity, not merely configured VAPID/flags. A recent
+// heartbeat is shared by all account roles; no recipient metadata is exposed.
+async function configLive(db,u,env){
+ const result=config(u,env);
+ const delivery=require('./legacy-push-delivery-live.cjs').readiness(env);
+ if(!delivery.ready)return {...result,reason:delivery.code};
+ const row=await D.one(db,
+  "SELECT setting_value FROM app_settings WHERE setting_key='school_push_dispatch_last_run'");
+ const last=Date.parse(String(row?.setting_value||''));
+ const running=Number.isFinite(last)&&last<=Date.now()+60000&&
+  Date.now()-last<900000;
+ return {...result,delivery_ready:running,dispatcher_ready:running,
+  delivery_configured:true,reason:running?'recent_dispatch_run':'dispatcher_not_active'};
+}
 function endpoint(value){
  if(typeof value!=='string'||value.length>2000||value.length<18)
   throw C.err(400,'invalid_push_endpoint');
@@ -110,11 +124,49 @@ async function unsubscribe(db,u,b){
   await D.log(db,uid,'push_device_unsubscribed','push_subscriptions',C.sha(ep).slice(0,24));
  return {ok:true,subscribed:false,changed:Number(result?.affectedRows||0)>0};
 }
-async function test(db,u,b){
- const mine=await status(db,u,b);
- return mine.subscribed?
-  {accepted:false,code:'dispatcher_not_active',providerStatus:null}:
-  {accepted:false,code:'device_not_registered',providerStatus:null};
+async function test(db,u,b,env={},sendNotification=null){
+ const uid=allowed(u),ep=bodyEndpoint(b);
+ const device=await D.one(db,[
+  'SELECT id,endpoint,p256dh,auth FROM push_subscriptions',
+  'WHERE account_id=? AND endpoint_hash=? AND active=1 LIMIT 1'
+ ].join(' '),[uid,C.sha(ep)]);
+ if(!device)return {accepted:false,code:'device_not_registered',providerStatus:null};
+ const delivery=require('./legacy-push-delivery-live.cjs').readiness(env);
+ if(!delivery.ready)return {accepted:false,code:delivery.code,providerStatus:null};
+ // One opted-in test per account per minute, no student event or outbox item.
+ const recent=await D.one(db,[
+  'SELECT id FROM audit_logs WHERE actor_id=? AND action=?',
+  'AND created_at>DATE_SUB(NOW(),INTERVAL 60 SECOND) LIMIT 1'
+ ].join(' '),[uid,'push_test_requested']);
+ if(recent)return {accepted:false,code:'push_test_rate_limited',providerStatus:null};
+ await D.log(db,uid,'push_test_requested','push_subscriptions',device.id);
+ // Recheck ownership after the async audit step. Never test another account.
+ const stillOwned=await D.one(db,[
+  'SELECT s.id FROM push_subscriptions s',
+  'JOIN accounts a ON a.id=s.account_id AND a.active=1',
+  'WHERE s.id=? AND s.account_id=? AND s.active=1 LIMIT 1'
+ ].join(' '),[device.id,uid]);
+ if(!stillOwned)return {accepted:false,code:'device_not_registered',providerStatus:null};
+ let send=sendNotification;
+ if(!send){
+  const wp=require('web-push');
+  wp.setVapidDetails(env.RD_VAPID_SUBJECT,env.RD_VAPID_PUBLIC,env.RD_VAPID_PRIVATE);
+  send=wp.sendNotification;
+ }
+ let result,failed;
+ try{
+  result=await send({endpoint:device.endpoint,keys:{p256dh:device.p256dh,auth:device.auth}},
+   JSON.stringify({kind:'push_test',audience:u.role}),{TTL:60,timeout:10000});
+ }catch(e){failed=e}
+ const code=Number(failed?.statusCode??result?.statusCode);
+ const statusCode=Number.isInteger(code)&&code>=100&&code<=599?code:null;
+ if(!failed&&statusCode>=200&&statusCode<300)
+  return {accepted:true,code:'provider_accepted',providerStatus:statusCode};
+ if([404,410].includes(statusCode))
+  await db.execute('UPDATE push_subscriptions SET active=0 WHERE id=? AND account_id=?',
+   [device.id,uid]);
+ return {accepted:false,code:statusCode?'provider_rejected':'network_or_crypto_error',
+  providerStatus:statusCode};
 }
 async function diagnostics(db,u,env){
  S.staff(u);
@@ -159,5 +211,5 @@ async function diagnostics(db,u,env){
    reasonCode:receipt?.error_code||null,
    providerStatus:receipt?.http_status==null?null:Number(receipt.http_status)}:null};
 }
-module.exports={vapid,config,endpoint,bodyEndpoint,bodySubscription,status,subscribe,
+module.exports={vapid,config,configLive,endpoint,bodyEndpoint,bodySubscription,status,subscribe,
  unsubscribe,test,diagnostics};

@@ -83,14 +83,14 @@ test('main live UI server serves the notification entry without a new route or S
  assert.match(mobile.body,/navs\.some\(\(\[id\]\)=>id==='notifications'\)/);
 });
 
-test('existing read-only Push diagnostics remains visible in live CSS while unready test controls stay hidden',()=>{
+test('existing Push diagnostics remain visible and real self-device test controls are not hidden',()=>{
  const Live=require('../src/legacy-live-ui.cjs');
  const css=Live.liveCss('');
  const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/notification-settings.js'),'utf8');
  assert.match(original,/id="rdPushDiagnostics"/);
  assert.match(original,/ตรวจสอบปัญหาการแจ้งเตือน/);
  assert.doesNotMatch(css,/#rdPushDiagnostics/);
- assert.match(css,/#studentPushTest/);
+ assert.doesNotMatch(css,/#studentPushTest[^\n]*display:none/);
  assert.match(css,/display:none!important/);
  const patch=Live.cleanLiveUi('notification-settings.js',original);
  assert.match(patch,/id="rdPushDiagnostics"/);

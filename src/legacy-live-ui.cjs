@@ -736,7 +736,6 @@ function cleanLiveUi(name,source){
  }
  return text;
 }
-const liveCss=css=>css+"\n/* Hide old pilot controls and inactive test actions, but keep read-only Push diagnostics visible. */\n"+
- "#pilotImportHolder,#unifiedCheckApi,#studentPushTest,#guardianPushTest,"+
- "#studentPushTestStatus,#guardianPushTestStatus{display:none!important}\n";
+const liveCss=css=>css+"\n/* Hide obsolete import diagnostics only; allow real, self-owned Push tests. */\n"+
+ "#pilotImportHolder,#unifiedCheckApi{display:none!important}\n";
 module.exports={cleanLiveUi,addNotificationsNavigation,patchNotificationOpenInStaffApp,patchNotificationSettingsTimeout,liveCss};

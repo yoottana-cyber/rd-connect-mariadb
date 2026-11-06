@@ -13,7 +13,7 @@ async function read(db,u,timetableId,schoolDate){
   ...x,status:x.status==='absent'&&marked.has(String(x.student_id))?'truancy':x.status
  })),...note,lab_only:true,read_only:true};
 }
-async function write(pool,u,body){
+async function write(pool,u,body,{livePush=false}={}){
  if(!['teacher','affairs'].includes(u?.role))throw C.err(403,'teacher_account_required');
  if(!body||body.kind!=='period'||body.date!==C.bkkNow().day)throw C.err(400,'invalid_lab_period_attendance');
  if(Object.keys(body).some(key=>!['kind','date','classroom_id','timetable_id','entries','teaching_note'].includes(key)))
@@ -31,11 +31,13 @@ async function write(pool,u,body){
   seen.add(sid);return {student_id:sid,status:x.status};
  });
  const saved=await S.periodWrite(pool,u,{timetable_id:tid,school_date:body.date,entries},{
-  legacySplit:true,requireCompleteRoster:true,requiredRoomId:room,suppressNotifications:true,
+  legacySplit:true,requireCompleteRoster:true,requiredRoomId:room,suppressNotifications:!livePush,
   ...(Object.hasOwn(body,'teaching_note')?{teachingNote:body.teaching_note}:{})
  });
- return {ok:true,saved:saved.count,lab_only:true,
-  push:{ready:false,reason:'lab_push_disabled',events:0},
+ return {ok:true,saved:saved.count,lab_only:!livePush,
+  // A committed outbox event is NOT proof of provider acceptance or phone display.
+  push:{ready:false,reason:livePush?'queued_for_dispatch':'lab_push_disabled',
+   events:livePush?saved.truancyNew:0},
   truancy_new:saved.truancyNew||0,truancy_reversed:saved.truancyReversed||0,
   teaching_note_saved:saved.teachingNoteSaved===true};
 }

@@ -335,3 +335,59 @@ test('service worker registration requires explicit live config and does not aut
  assert.match(source,/name==='pwa-updates\.js'&&\s*!\(cfg\.env\.RD_OPERATION_MODE==='live'&&cfg\.env\.RD_PUSH_DELIVERY_ENABLED==='1'\)/);
  assert.match(source,/name==='push-intro\.js'&&\s*!\(cfg\.env\.RD_OPERATION_MODE==='live'&&cfg\.env\.RD_PUSH_DELIVERY_ENABLED==='1'\)/);
 });
+
+
+test('live delivery sends only event category + account role, never student details',()=>{
+ const safe=JSON.parse(Delivery.payloadFor({...job,recipient_role:'guardian'}));
+ assert.deepEqual(safe,{kind:'school_notice',audience:'guardian',event_key:'truancy'});
+ assert.equal(Delivery.payloadFor({...job,recipient_role:'unexpected'}),Delivery.PAYLOAD);
+ assert.equal(JSON.stringify(safe).includes('student_name'),false);
+ const sw=fs.readFileSync(path.resolve(__dirname,'../public/sw.js'),'utf8');
+ assert.match(sw,/data\.event_key/);
+ assert.match(sw,/\?login=student/);
+ assert.match(sw,/\?login=guardian/);
+ assert.match(sw,/\?tab=notifications/);
+ assert.doesNotThrow(()=>new Function('self',sw));
+});
+test('Push config reports active dispatcher only after a recent heartbeat',async()=>{
+ const old=D.one;
+ const staff={id:6,role:'teacher'};
+ try{
+  D.one=async()=>({setting_value:new Date().toISOString()});
+  let state=await Devices.configLive({},staff,env);
+  assert.equal(state.delivery_ready,true);
+  assert.equal(state.dispatcher_ready,true);
+  assert.equal(state.delivery_configured,true);
+  assert.equal(state.publicKey,env.RD_VAPID_PUBLIC);
+  assert.equal(JSON.stringify(state).includes(env.RD_VAPID_PRIVATE),false);
+  D.one=async()=>null;
+  state=await Devices.configLive({},staff,env);
+  assert.equal(state.delivery_ready,false);
+  assert.equal(state.delivery_configured,true);
+  D.one=async()=>{throw Error('disabled configuration must not read heartbeat')};
+  state=await Devices.configLive({},staff,{...env,RD_PUSH_DELIVERY_ENABLED:'0'});
+  assert.equal(state.delivery_ready,false);
+  assert.equal(state.reason,'dispatcher_not_active');
+ }finally{D.one=old}
+});
+test('in-app live Push sender is opt-in, runs one bounded pass, and stops cleanly',async()=>{
+ const T=require('../src/server.cjs');
+ const envDisabled={...env,RD_PUSH_DELIVERY_ENABLED:'0'};
+ assert.equal(T.startLivePushWorker({},envDisabled),null);
+ let passes=0;
+ const fake={
+  MAX_JOBS:5,
+  readiness:()=>({ready:true}),
+  run:async()=>{passes++;return {claimed:0}}
+ };
+ const logs=[];
+ const stop=T.startLivePushWorker({},env,fake,{log:x=>logs.push(x),error:x=>logs.push(x)});
+ assert.equal(typeof stop,'function');
+ await new Promise(resolve=>setTimeout(resolve,1100));
+ assert.equal(passes,1);
+ await stop();
+ assert.ok(logs.includes('RD_CONNECT_PUSH_AUTO_ENABLED'));
+ const old=passes;
+ await new Promise(resolve=>setTimeout(resolve,20));
+ assert.equal(passes,old);
+});
