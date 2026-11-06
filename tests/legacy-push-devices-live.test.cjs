@@ -348,7 +348,7 @@ test('live portal Push registration failure ends with visible error instead of h
  const context={window:{isSecureContext:true,PushManager:{},Notification:notification},
   navigator,Notification:notification,matchMedia:()=>({matches:false}),
   atob:x=>Buffer.from(x,'base64').toString('binary'),
-  setTimeout(fn){fn();return 1},console};
+  setTimeout(fn,ms){return setTimeout(fn,Math.min(ms,20))},clearTimeout,console};
  vm.runInNewContext(source.replace(/^export /gm,''),context);
  const push=context.createPortalPush({
   call:async route=>{events.push(route);if(route.endsWith('/config'))
