@@ -771,7 +771,11 @@ function patchPortalResetCredentialDisplay(source){
 // Existing MariaDB portal password-change API works, but the ordinary account
 // page never exposes the first-login-only form. Adapt only LIVE-served UI.
 function patchPortalSelfPasswordUi(source){
- let text=String(source);
+ // This enhancement must NEVER make the core student/guardian login
+ // JavaScript return HTTP 500, even if the server has older original UI.
+ const original=String(source);
+ try{
+ let text=original;
  if(text.includes('RD_PORTAL_SELF_PASSWORD_V53'))return text;
  const profile=' • โรงเรียนรัษฎา</p></section>\n    ${!guardian?';
  const secure=' • โรงเรียนรัษฎา</p></section>\n    <section class="rd-portal-card rd-portal-password-settings"><h2>ความปลอดภัยบัญชี</h2><p>เปลี่ยนรหัสผ่านของคุณได้ด้วยตนเอง</p><button type="button" class="rd-portal-outline" id="portalChangePasswordOpen">เปลี่ยนรหัสผ่าน</button></section>\n    ${!guardian?';
@@ -797,6 +801,11 @@ function patchPortalSelfPasswordUi(source){
   "  select('#portalLogout').addEventListener('click',logout);\n  select('#portalChangeCancel')?.addEventListener('click',()=>renderDashboard());");
  text=text.slice(0,start)+form+text.slice(end);
  return text+'\n/* RD_PORTAL_SELF_PASSWORD_V53 */\n';
+ }catch(error){
+  console.warn('RD_PORTAL_PASSWORD_ENHANCEMENT_SKIPPED',
+   String(error?.message||'source_layout_mismatch').slice(0,100));
+  return original;
+ }
 }
 function cleanLiveUi(name,source){
  let text=addNotificationsNavigation(name,source);
