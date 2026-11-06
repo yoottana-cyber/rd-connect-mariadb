@@ -47,7 +47,7 @@ test('staff notification panel renders the existing page title immediately befor
  let resolveCheck;
  const pwa={check:()=>new Promise(r=>resolveCheck=r),install:async()=>{},enable:async()=>{},
   disable:async()=>{},testPush:async()=>({accepted:false})};
- const context={Intl,console,document:{querySelector:()=>null}};
+ const context={Intl,console,setTimeout:()=>0,document:{querySelector:()=>null}};
  vm.runInNewContext(script.replace(/\bexport /g,'')+'\nthis.create=createNotificationSettings;',context);
  let tab='notifications';
  const panel=context.create({api:async()=>({alerts:0,items:[],vapid:{ready:false,code:'missing_settings',missing:['RD_VAPID_PUBLIC']}}),
@@ -65,7 +65,7 @@ test('staff notification panel renders the existing page title immediately befor
 });
 test('late Notification Center network replies cannot overwrite a different active menu',async()=>{
  const script=transformed('notification-settings.js');
- const context={Intl,console,document:{querySelector:()=>null}};
+ const context={Intl,console,setTimeout:()=>0,document:{querySelector:()=>null}};
  vm.runInNewContext(script.replace(/\bexport /g,'')+'\nthis.create=createNotificationSettings;',context);
  let resolveCheck,active='notifications',html=[];
  const panel=context.create({
