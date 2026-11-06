@@ -50,6 +50,61 @@ function patchPushClientUi(source){
  // registration. getRegistration() resolves with null and never blocks a menu.
  return text+'\n/* RD_PUSH_DEVICE_OWNERSHIP_V38 */\n';
 }
+// Make the live student/guardian Push enrollment responsive even when the
+// initial PWA registration failed. The unmodified original UI waits forever on
+// serviceWorker.ready after permission is granted; never leave the user stuck.
+function patchPortalPushEnrollment(source){
+ let text=String(source);
+ if(text.includes('RD_PORTAL_PUSH_ENROLL_V48'))return text;
+ const start=" async function subscription(){";
+ const registrationRead="  const registration=await navigator.serviceWorker.ready;\n  return registration.pushManager.getSubscription();";
+ const registrationWrite="  const registration=await navigator.serviceWorker.ready;\n  let sub=await registration.pushManager.getSubscription();";
+ const permission="  const permitted=await Notification.requestPermission();";
+ const config="  const config=await call(base+'/config');\n  if(!config.enabled||!config.publicKey)throw Error('เซิร์ฟเวอร์ยังไม่ได้ตั้งค่า VAPID');";
+ const persist="  try{await call(base+'/subscribe',{method:'POST',body:sub.toJSON()})}";
+ const click="   enable().catch(error=>message(error.message,true));";
+ if(![start,registrationRead,registrationWrite,permission,config,persist,click].every(x=>text.includes(x))){
+  console.warn('RD_PORTAL_PUSH_ENROLL_LAYOUT_VARIANT');return text;
+ }
+ const helper=[
+  " // Permission approval is not subscription approval: always show the stage.",
+  " const progress=(status)=>{",
+  "  const output=select('#'+dom('Status'));",
+  "  if(output)output.textContent=status;",
+  " };",
+  " async function workerRegistration(install=false){",
+  "  const worker=navigator.serviceWorker;",
+  "  let registration;",
+  "  try{registration=await worker.getRegistration?.()||null}",
+  "  catch(error){if(!install)return null;throw Error('ตรวจสอบ Service Worker ไม่สำเร็จ: '+String(error?.message||error))}",
+  "  if(!registration&&install){",
+  "   progress('กำลังลงทะเบียนบริการ Push...');",
+  "   try{registration=await worker.register('./sw.js',{updateViaCache:'none'})}",
+  "   catch(error){throw Error('ลงทะเบียน Service Worker ไม่สำเร็จ: '+String(error?.message||error))}",
+  "  }",
+  "  if(!registration)return null;",
+  "  if(registration.active)return registration;",
+  "  if(!install)return null;",
+  "  progress('กำลังรอให้บริการแจ้งเตือนพร้อมใช้งาน...');",
+  "  return Promise.race([",
+  "   worker.ready,",
+  "   new Promise((_,reject)=>setTimeout(()=>reject(",
+  "    Error('Service Worker ยังไม่พร้อม กรุณาโหลดหน้าเว็บใหม่แล้วลองอีกครั้ง')),8000))",
+  "  ]);",
+  " }"
+ ].join('\n')+'\n';
+ text=text.replace(start,helper+start);
+ text=text.replace(registrationRead,
+  "  const registration=await workerRegistration(false);\n  return registration?.pushManager?registration.pushManager.getSubscription():null;");
+ text=text.replace(registrationWrite,
+  "  const registration=await workerRegistration(true);\n  if(!registration?.pushManager)throw Error('อุปกรณ์นี้ยังไม่พร้อมสมัคร Push');\n  progress('กำลังสมัครรับ Push กับอุปกรณ์...');\n  let sub=await registration.pushManager.getSubscription();");
+ text=text.replace(permission,"  progress('กำลังขออนุญาตการแจ้งเตือน...');\n"+permission);
+ text=text.replace(config,"  progress('อนุญาตแล้ว • กำลังตรวจสอบระบบ Push...');\n"+config);
+ text=text.replace(persist,"  progress('กำลังบันทึกการสมัครรับ Push ของบัญชีนี้...');\n"+persist);
+ text=text.replace(click,
+  "   enable().catch(error=>{\n    const reason='เปิดรับ Push ไม่สำเร็จ: '+String(error?.message||error);\n    progress(reason);message(reason,true);\n    const button=select('#'+dom('Enable'));if(button)button.disabled=false;\n   });");
+ return text+'\n/* RD_PORTAL_PUSH_ENROLL_V48 */\n';
+}
 function patchPushPortalUi(source){
  let text=String(source);
  if(text.includes('RD_PUSH_PORTAL_DISPATCH_STATUS_V38'))return text;
@@ -575,7 +630,7 @@ function cleanLiveUi(name,source){
  }
  if(name==='notification-settings.js')return patchNotificationSettingsTimeout(patchPushStaffSettings(patchAdvisorInboxUi(text)));
  if(name==='pwa-client.js')return patchPushClientUi(text);
- if(name==='guardian-push.js')return patchPushPortalUi(text);
+ if(name==='guardian-push.js')return patchPortalPushEnrollment(patchPushPortalUi(text));
  if(name==='student-affairs.js'){
   text=patchAffairsRecipientStatusUi(text);
   // Idempotent per-submit UUID prevents accidental duplicate private messages.
