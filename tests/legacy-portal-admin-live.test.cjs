@@ -264,7 +264,7 @@ test('one-time reset credential display supports copy and erases the visible pas
  const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-admin.js'),'utf8');
  const live=Live.cleanLiveUi('portal-admin.js',original);
  const start=live.indexOf('function showResetCredentialOnce(response){');
- const end=live.indexOf('function cancel(){',start);
+ const end=live.indexOf('let roomId=rooms?',start);
  assert.ok(start>=0&&end>start,'live credential UI helper must exist');
  const snippet=live.slice(start,end);
  const events={copied:[],created:0,closed:0};
