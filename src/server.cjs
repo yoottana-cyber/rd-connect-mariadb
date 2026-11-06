@@ -561,7 +561,7 @@ async function api(req,uri,p,res,cfg){
   if(action==='status')return PushDevices.status(db,u,await reqBody(req));
   if(action==='subscribe')return PushDevices.subscribe(db,u,await reqBody(req),cfg.env);
   if(action==='unsubscribe')return PushDevices.unsubscribe(db,u,await reqBody(req));
-  if(action==='test')return PushDevices.test(db,u,await reqBody(req));
+  if(action==='test')return PushDevices.test(db,u,await reqBody(req),cfg.env);
   throw C.err(405,'method_not_allowed');
  }
  if(uri.pathname==='/api/push/key'&&req.method==='GET'){
