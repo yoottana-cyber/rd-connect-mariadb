@@ -554,7 +554,7 @@ async function api(req,uri,p,res,cfg){
    throw C.err(404,'unknown_api');
   const action=pushRoute[2];
   if(req.method==='GET'){
-   if(action==='config')return PushDevices.config(u,cfg.env);
+   if(action==='config')return PushDevices.configLive(db,u,cfg.env);
    if(action==='diagnostics')return PushDevices.diagnostics(db,u,cfg.env);
    throw C.err(405,'method_not_allowed');
   }
