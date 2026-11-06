@@ -113,7 +113,7 @@ test('original case screen shows manual advisor button and staff notification ce
  assert.match(n,/RD_AFFAIRS_ADVISOR_INBOX_V24/);
  assert.match(n,/api\('\/api\/notifications'\)/);
  assert.match(n,/rd-affairs-advisor-inbox/);
- assert.match(a,/notification-settings\.js\?rd_affairs_inbox=20261105_v24/);
+ assert.match(a,/notification-settings\.js\?rd_notify_open=20261106_v42/);
  assert.match(a,/student-affairs\.js\?rd_affairs_trends=20261105_v26/);
  for(const [name,js] of [['student-affairs.js',c],['notification-settings.js',n]]){
   assert.equal(Live.cleanLiveUi(name,js),js,'must be idempotent');
