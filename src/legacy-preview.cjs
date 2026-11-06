@@ -343,12 +343,14 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  if(compat&&name==='pwa-role.js'){
   data=Buffer.from(data.toString('utf8').replace("'rd_connect_last_app_role'","'rd_preview_last_app_role'"));
  }
- if(compat&&name==='pwa-updates.js'){
+ if(compat&&name==='pwa-updates.js'&&
+    !(cfg.env.RD_OPERATION_MODE==='live'&&cfg.env.RD_PUSH_DELIVERY_ENABLED==='1')){
   data=Buffer.from(data.toString('utf8').replace(
    "if(!navigatorRef?.serviceWorker||!windowRef||!documentRef)return null;",
    "return null; // Disable service-worker installation inside the read-only LAB preview."));
  }
- if(compat&&name==='push-intro.js'){
+ if(compat&&name==='push-intro.js'&&
+    !(cfg.env.RD_OPERATION_MODE==='live'&&cfg.env.RD_PUSH_DELIVERY_ENABLED==='1')){
   data=Buffer.from(data.toString('utf8').replace(
    "export async function offerPushIntro({role,id,check,enable,isCurrent=()=>true}){",
    "export async function offerPushIntro({role,id,check,enable,isCurrent=()=>true}){ return false; // No push prompts in LAB preview."));
