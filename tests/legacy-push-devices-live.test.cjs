@@ -357,8 +357,67 @@ test('live portal Push registration failure ends with visible error instead of h
   select:id=>id==='#guardianPushStatus'?status:null,
   message:()=>{},role:'guardian'
  });
- await assert.rejects(()=>push.enable(),/Service Worker ยังไม่พร้อม/);
+ await assert.rejects(()=>push.enable(),/Service Worker ไม่พร้อม|Service Worker ยังไม่พร้อม/);
  assert.equal(events.filter(x=>x==='attempt-registration').length,1);
  assert.ok(!events.includes('/api/portal/push/subscribe'));
  assert.match(status.textContent,/กำลังรอให้บริการแจ้งเตือน/);
+});
+
+
+test('student Push status does not hang forever when iPhone subscription lookup stalls',async()=>{
+ const Live=require('../src/legacy-live-ui.cjs');
+ const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/guardian-push.js'),'utf8');
+ const served=Live.cleanLiveUi('guardian-push.js',original);
+ const portal=Live.cleanLiveUi('portal-ui.js',
+  fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8'));
+ assert.match(served,/RD_PORTAL_PUSH_STATUS_V49/);
+ assert.match(portal,/guardian-push\.js\?rd_push=20261106_v49/);
+ assert.doesNotThrow(()=>new Function(served.replace(/^export /gm,'')));
+ let messages=[],timeoutCalls=0;
+ const elements={};
+ for(const key of ['Status','Enable','Disable','Test'])
+  elements['#studentPush'+key]={textContent:'',disabled:false,addEventListener(_type,callback){this.click=callback}};
+ const context={window:{isSecureContext:true,PushManager:{},Notification:{permission:'granted'}},
+  navigator:{userAgent:'iPhone',standalone:true,serviceWorker:{
+   getRegistration:async()=>new Promise(()=>{}),
+   ready:new Promise(()=>{})
+  }},Notification:{permission:'granted',requestPermission:async()=> 'granted'},
+  matchMedia:()=>({matches:true}),atob:x=>Buffer.from(x,'base64').toString('binary'),
+  setTimeout(callback){timeoutCalls++;callback();return 1},clearTimeout(){},console};
+ vm.runInNewContext(served.replace(/^export /gm,''),context);
+ const push=context.createPortalPush({
+  call:async route=>{
+   if(route.endsWith('/config'))return {enabled:true,publicKey:env.RD_VAPID_PUBLIC,delivery_ready:true};
+   throw Error('unexpected route: '+route);
+  },
+  select:id=>elements[id]||null,
+  message:(message,bad)=>messages.push({message,bad}),role:'student'
+ });
+ push.bind();
+ assert.match(elements['#studentPushStatus'].textContent,/กำลังตรวจสอบการสมัครรับ Push/);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.match(elements['#studentPushStatus'].textContent,/ตรวจสอบ Push ไม่สำเร็จ.*ใช้เวลานานเกินไป/);
+ assert.equal(elements['#studentPushTest'].disabled,true);
+ assert.equal(elements['#studentPushEnable'].disabled,false,'user can retry');
+ assert.ok(timeoutCalls>0);
+});
+
+test('iPhone Push enrollment reports an actionable status when VAPID configuration never replies',async()=>{
+ const Live=require('../src/legacy-live-ui.cjs');
+ const served=Live.cleanLiveUi('guardian-push.js',
+  fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/guardian-push.js'),'utf8'));
+ const element={textContent:''},errors=[];
+ const notif={permission:'granted',requestPermission:async()=> 'granted'};
+ const context={window:{isSecureContext:true,PushManager:{},Notification:notif},
+  navigator:{userAgent:'iPhone',standalone:true,serviceWorker:{
+   getRegistration:async()=>({active:{},pushManager:{getSubscription:async()=>null}})
+  }},Notification:notif,matchMedia:()=>({matches:true}),
+  atob:x=>Buffer.from(x,'base64').toString('binary'),
+  setTimeout(callback){callback();return 1},clearTimeout(){},console};
+ vm.runInNewContext(served.replace(/^export /gm,''),context);
+ const push=context.createPortalPush({role:'student',
+  call:async()=>new Promise(()=>{}),select:id=>id==='#studentPushStatus'?element:null,
+  message:(m,bad)=>errors.push([m,bad])});
+ await assert.rejects(()=>push.enable(),/ตรวจสอบการตั้งค่า Push ไม่สำเร็จ/);
+ assert.match(element.textContent,/อนุญาตแล้ว/);
 });
