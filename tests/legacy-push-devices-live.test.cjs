@@ -109,11 +109,11 @@ test('unsubscribe can deactivate only current account device; does not touch oth
   assert.equal(r.calls.filter(x=>x.kind==='audit').length,1);
  }finally{r.restore()}
 });
-test('push test endpoint is intentionally non-sending and returns actual readiness',async()=>{
+test('push test refuses to send when delivery is not explicitly enabled',async()=>{
  const r=rig();
  try{
   const msg=await P.test(r.db,student,{endpoint});
-  assert.deepEqual(msg,{accepted:false,code:'dispatcher_not_active',providerStatus:null});
+  assert.deepEqual(msg,{accepted:false,code:'database_not_allowed',providerStatus:null});
   assert.ok(!r.calls.some(x=>x.kind==='execute'||x.kind==='audit'));
  }finally{r.restore()}
  const notMine=rig({owner:false});
@@ -215,7 +215,7 @@ test('server connects native and legacy Push routes without enabling automatic l
  assert.match(srv,/legacy-preview\\\/\)\?push/);
  assert.match(srv,/PushDevices\.status\(db,u,await reqBody\(req\)\)/);
  assert.match(srv,/PushDevices\.diagnostics\(db,u,cfg\.env\)/);
- assert.match(srv,/PushDevices\.test\(db,u,await reqBody\(req\)\)/);
+ assert.match(srv,/PushDevices\.test\(db,u,await reqBody\(req\),cfg\.env\)/);
  const worker=fs.readFileSync(path.resolve(__dirname,'../scripts/push-dispatch.cjs'),'utf8');
  assert.match(worker,/RD_PUSH_DISPATCH_CONFIRM!=='ALLOW_LAB_SYNTHETIC_PUSH_ONLY'/);
 });
