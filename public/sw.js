@@ -41,4 +41,4 @@ self.addEventListener('notificationclick',event=>{
  }catch{}
  event.waitUntil(self.clients.openWindow(target.href));
 });
-// Never precache authenticated school data.
+// Deliberately no offline caching of authenticated school data.
