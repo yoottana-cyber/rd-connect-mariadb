@@ -171,7 +171,7 @@ function patchPortalPushStatusRecovery(source){
   "   const enrolled=owned.subscribed===true;",
   "   target.textContent=!config.enabled?'เซิร์ฟเวอร์ยังไม่พร้อมสมัครรับ Push':",
   "    Notification.permission==='denied'?'ต้องอนุญาตการแจ้งเตือนในตั้งค่า iPhone':",
-  "    enrolled&&!config.delivery_ready?'อุปกรณ์สมัครรับ Push แล้ว • รอตัวส่งแจ้งเตือน':",
+  "    enrolled&&!config.delivery_ready?'อุปกรณ์นี้เปิดรับ Push แล้ว • รอเปิดบริการจัดส่ง':",
   "    enrolled?'อุปกรณ์นี้เปิดรับ Push '+(student?'นักเรียน':'ผู้ปกครอง')+'แล้ว':",
   "    Notification.permission==='granted'?'อนุญาตแล้ว แต่ยังไม่ได้สมัครรับ Push กับบัญชีนี้':",
   "    'ยังไม่ได้เปิดรับ Push สำหรับบัญชีนี้';",
