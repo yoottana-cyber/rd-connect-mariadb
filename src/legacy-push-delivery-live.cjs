@@ -161,7 +161,7 @@ async function processJob(pool,job,sendNotification,{beforeSend}={}){
     PAYLOAD,{TTL:300,timeout:10000,urgency:'normal'});
   }catch(e){providerError=e}
   const status=providerError?
-   Number(providerError.statusCode):Number(response?.statusCode||201);
+   Number(providerError.statusCode):Number(response?.statusCode);
   const validStatus=Number.isInteger(status)&&status>=100&&status<=599?status:null;
   if(!providerError&&validStatus>=200&&validStatus<300){
    await updateReceipt(pool,job,device,
