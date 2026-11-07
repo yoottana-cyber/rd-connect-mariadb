@@ -4,7 +4,7 @@
 // No plaintext national identifiers or passwords are stored in profiles.
 const crypto=require('node:crypto');
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs');
-const POSITION=new Set('1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 26'.split(' '));
+const POSITION=new Set('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 26'.split(' '));
 const PERSON_TYPE=new Set('1 2 3 4 5'.split(' '));
 const SUBJECT=new Set('0 1 2 3 4 5 6 7 8 9 10'.split(' '));
 const SOURCE_ROLE=new Set(['0','3','4','5']);
