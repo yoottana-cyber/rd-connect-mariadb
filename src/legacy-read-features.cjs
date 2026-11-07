@@ -17,8 +17,8 @@ async function searchStudents(db,u,value){
  const args=['%'+term+'%','%'+term+'%'];
  const sql='SELECT s.id,s.student_no,s.full_name,s.roll_no,s.classroom_id,c.label AS classroom_label,c.grade '+
  'FROM students s JOIN classrooms c ON c.id=s.classroom_id AND c.active=1 '+
- 'WHERE s.active=1 AND (s.student_no LIKE ? OR s.full_name LIKE ?) 
- ' ORDER BY c.grade,c.room,s.roll_no,s.id LIMIT 60';
+ 'WHERE s.active=1 AND (s.student_no LIKE ? OR s.full_name LIKE ?) '+
+ 'ORDER BY c.grade,c.room,s.roll_no,s.id LIMIT 60';
  return {items:await D.rows(db,sql,args)};
 }
 async function monitoringSummary(db,u){
