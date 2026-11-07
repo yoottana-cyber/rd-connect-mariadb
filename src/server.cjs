@@ -24,7 +24,6 @@ const LegacyPortalAdmin=require('./legacy-portal-admin-live.cjs');
 const LegacySchoolSettings=require('./legacy-school-settings-live.cjs');
 const LegacyNotificationPolicy=require('./legacy-notification-policy-live.cjs');
 const PushDevices=require('./legacy-push-devices-live.cjs');
-const PushTarget=require('./legacy-notification-target-live.cjs');
 const LegacyTermSnapshots=require('./legacy-term-snapshots-live.cjs');
 const LegacyStudentMessages=require('./legacy-student-messages-live.cjs');
 const LegacyConduct=require('./legacy-conduct-policy-live.cjs');
@@ -225,7 +224,13 @@ async function api(req,uri,p,res,cfg){
  // A notification link resolves a real row only for the signed-in account.
  // Neither an opaque Push notification ID nor a URL parameter grants access.
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
-    req.method==='GET'){
+    req.method==='GET'&&[
+     '/api/legacy-preview/push/target',
+     '/api/legacy-preview/portal/push/target',
+     '/api/legacy-preview/portal/student-push/target'
+    ].includes(uri.pathname)){
+  // Optional module: incomplete deployments cannot bring down Login/Passenger.
+  const PushTarget=require('./legacy-notification-target-live.cjs');
   const kind=uri.searchParams.get('kind'),targetId=uri.searchParams.get('id');
   if(uri.pathname==='/api/legacy-preview/push/target')
    return PushTarget.staffTarget(db,u,kind,targetId);
