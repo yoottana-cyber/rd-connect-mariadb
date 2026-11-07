@@ -94,6 +94,38 @@ test('affairs sets two advisors transactionally, rejects duplicates, missing rol
  assert.ok(missing.calls.includes('ROLLBACK'));
  await assert.rejects(()=>A.setAdvisor(null,teacher,{classroom_id:1,teacher_user_id:7}),{code:'forbidden'});
 });
+
+test('bulk assignment compare-and-swap rejects stale adviser rosters without overwriting',async()=>{
+ const old={expected_teacher_user_id:7,expected_teacher2_user_id:null};
+ const good=rig({previous:[{teacher_id:7}]});
+ const result=await A.setAdvisor(good.p,affairs,{
+  classroom_id:1,teacher_user_id:7,teacher2_user_id:8,...old
+ });
+ assert.deepEqual(result.advisors,['7','8']);
+ assert.ok(good.calls.includes('COMMIT'));
+ const stale=rig({previous:[{teacher_id:8}]});
+ await assert.rejects(()=>A.setAdvisor(stale.p,affairs,{
+  classroom_id:1,teacher_user_id:7,teacher2_user_id:8,...old
+ }),{code:'advisor_assignment_changed'});
+ assert.ok(stale.calls.includes('ROLLBACK'));
+ assert.equal(stale.calls.filter(x=>x.sql?.startsWith('DELETE FROM classroom_advisors')).length,0);
+ const empty=rig({previous:[]});
+ const newly=await A.setAdvisor(empty.p,affairs,{
+  classroom_id:1,teacher_user_id:7,teacher2_user_id:null,
+  expected_teacher_user_id:null,expected_teacher2_user_id:null
+ });
+ assert.deepEqual(newly.advisors,['7']);
+ const populated=rig({previous:[{teacher_id:7}]});
+ await assert.rejects(()=>A.setAdvisor(populated.p,affairs,{
+  classroom_id:1,teacher_user_id:8,teacher2_user_id:null,
+  expected_teacher_user_id:null,expected_teacher2_user_id:null
+ }),{code:'advisor_assignment_changed'});
+ assert.ok(!populated.calls.some(x=>x.sql?.startsWith('DELETE FROM classroom_advisors')));
+ await assert.rejects(()=>A.setAdvisor(null,affairs,{
+  classroom_id:1,teacher_user_id:7,expected_teacher_user_id:7
+ }),{code:'invalid_expected_advisors'});
+});
+
 function served(name){
  const output={};
  preview({method:'GET'},{writeHead(status){output.status=status},end(bytes){output.js=String(bytes)}},
