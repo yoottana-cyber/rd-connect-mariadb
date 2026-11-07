@@ -129,6 +129,7 @@
     'บัญชีเดิมไม่เปลี่ยนรหัสผ่านหรือบทบาท • เลขบัตรประชาชนเป็นข้อมูลอ่อนไหว ระบบเข้ารหัสก่อนเก็บและไม่แสดงในผลตรวจ • หากใช้ Excel กรุณากำหนดคอลัมน์เลขบัตรเป็นชนิดข้อความ',
     'warn');
    const newForm=elem('form',undefined,'stack');newForm.id='personnelImportForm';
+   newForm.dataset.rdPersonnelEnhanced='1';
    const fileLabel=elem('label','เลือกไฟล์ Excel .xlsx หรือ CSV .csv');
    const file=elem('input');file.type='file';file.name='file';
    file.accept='.csv,.xlsx,text/csv';fileLabel.append(file);
