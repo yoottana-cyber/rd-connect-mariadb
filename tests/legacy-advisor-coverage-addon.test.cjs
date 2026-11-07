@@ -14,7 +14,7 @@ function request(name,mode='live'){
   env:{RD_OPERATION_MODE:mode,RD_LEGACY_UI_PREVIEW:'1',
    RD_LEGACY_AUTH_PREVIEW:'1'}
  },()=>({'Content-Security-Policy':"script-src 'self'"}),
- (_res,status,payload)=>{result.status=status;result.body=JSON.stringify(payload)});
+ (_res,status,payload)=>{result.status=status;result.body=JSON.stringify(payload);return true});
  assert.equal(did,true);
  return result;
 }
