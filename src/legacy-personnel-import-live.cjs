@@ -93,6 +93,15 @@ function validateBatch(body,limit=50){
   !['skip','update'].includes(body.mode)||!Array.isArray(body.people)||
   !body.people.length||body.people.length>limit)
   throw C.err(400,'invalid_personnel_batch');
+ // Only the canonical eleven school personnel columns are accepted by
+ // this endpoint. The old four-field CSV/XLSX import contract is retired.
+ const allowed=new Set([...HEADER_FORM,'source_row']);
+ for(const entry of body.people){
+  if(!entry||typeof entry!=='object'||Array.isArray(entry)||
+    !HEADER_FORM.every(key=>Object.hasOwn(entry,key))||
+    Object.keys(entry).some(key=>!allowed.has(key)))
+   throw C.err(400,'personnel_teacher_xls_required');
+ }
  const items=body.people.map(normalize),seen=new Set();
  for(const item of items){
   if(seen.has(item.username))throw C.err(400,'duplicate_personnel_username');
