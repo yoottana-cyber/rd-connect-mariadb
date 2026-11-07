@@ -461,6 +461,20 @@ async function api(req,uri,p,res,cfg){
   if(uri.pathname==='/api/legacy-preview/admin/portal/links')return LegacyPortalAdmin.attach(p,u,data);
   return LegacyPortalAdmin.importRow(p,u,data);
  }
+ // Existing Admin Settings -> Personnel Import Center (Excel/CSV).
+ // Load lazily: a missing optional import file cannot crash Passenger/Login.
+ if(req.method==='POST'&&[
+  '/api/legacy-preview/admin/personnel-import/preview',
+  '/api/legacy-preview/admin/personnel-import/commit'
+ ].includes(uri.pathname)){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'admin'))throw C.err(403,'personnel_import_write_disabled');
+  S.admin(u);
+  const Personnel=require('./legacy-personnel-import-live.cjs');
+  const input=await reqBody(req);
+  if(uri.pathname.endsWith('/preview'))return Personnel.preview(db,u,input);
+  return Personnel.commit(p,u,input,cfg.env.RD_APP_SECRET);
+ }
  // Original administrator forms: explicit opt-in. All writes retain historical
  // records and use existing MariaDB transactions/ownership checks.
  if(req.method==='POST'&&(uri.pathname==='/api/legacy-preview/admin/students'||

@@ -110,6 +110,9 @@
   student_confirmation_mismatch:'เลขประจำตัวนักเรียนที่พิมพ์ยืนยันไม่ตรงกับรายการ',
   use_student_transfer:'กรุณาใช้เมนูย้ายห้องเพื่อรักษาประวัติการเรียน',
   invalid_student_request:'ข้อมูลนักเรียนไม่ถูกต้อง กรุณาตรวจสอบช่องกรอก',
+  personnel_import_write_disabled:'ศูนย์นำเข้าบุคลากรยังไม่ได้เปิดสิทธิ์บันทึกข้อมูลใน MariaDB',
+  personnel_profile_schema_install_required:'ฐานข้อมูลยังไม่มีตาราง personnel_profiles กรุณาติดตั้ง db/010_personnel_profiles_live.sql ด้วยผู้ดูแลฐานข้อมูล',
+  personnel_import_conflict:'ข้อมูลบุคลากรเปลี่ยนแปลงหรือมี Username ซ้ำ กรุณาตรวจสอบใหม่ก่อนบันทึก',
   password_minimum_8:'รหัสผ่านสำหรับบัญชีใหม่ใน MariaDB ต้องมีอย่างน้อย 8 ตัวอักษร',
   invalid_timetable:'เลือกวัน คาบเดี่ยวหรือคาบคู่ที่ต่อเนื่องกัน คาบ 1–10 ให้ถูกต้อง',
   invalid_classroom:'ไม่พบห้องเรียนที่เปิดใช้งาน โปรดเลือกห้องเรียนใหม่',
@@ -742,6 +745,30 @@
    if(method==='POST'&&!csrf)return problem('csrf_required',403);
    return upstream('legacy-import/'+route.split('/').at(-1),method,
     method==='POST'?{headers:{'Content-Type':'application/json'},body:init.body||'{}'}:{});
+  }
+  // Personnel import was visible in the original Settings UI but had no
+  // MariaDB mapping. Keep authorization on the real account/session/CSRF.
+  if(method==='POST'&&['admin/personnel-import/preview',
+   'admin/personnel-import/commit'].includes(route)){
+   if(!csrf||!staffRole){
+    const check=await upstream('me');
+    if(!check.ok)return check;
+    const data=await check.json(),account=asStaff(data.account);
+    if(!account)return problem('admin_required',403);
+    csrf=data.csrf||null;staffId=account.id;staffRole=account.role;
+   }
+   if(staffRole!=='admin')return problem('admin_required',403);
+   if(!csrf)return problem('csrf_required',403);
+   let body;
+   try{
+    body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||typeof body!=='object'||
+       !Array.isArray(body.people)||!['skip','update'].includes(body.mode))
+     throw Error('invalid');
+   }catch{return problem('invalid_personnel_batch',400)}
+   return upstream('legacy-preview/'+route,'POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
   }
   // Original immutable semester roster/timetable references; admin-only.
   if(method==='GET'&&route==='admin/term-snapshots')
