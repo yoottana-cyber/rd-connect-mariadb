@@ -198,9 +198,14 @@ async function api(req,uri,p,res,cfg){
  // Exact legacy timetable editor: teacher-owned records only, LAB preview only.
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
     uri.pathname==='/api/legacy-preview/classrooms/catalog'&&req.method==='GET'){
-  if(!['teacher','affairs'].includes(u.role))throw C.err(403,'teacher_account_required');
+  S.staff(u);
   return {items:await D.rows(db,'SELECT id,grade,room,label FROM classrooms WHERE active=1 ORDER BY grade,room')};
  }
+ // Schoolwide selection is allowed for behavior/merit; unlike attendance,
+ // this handler cannot update a student's attendance or expose portal accounts.
+ if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
+    uri.pathname==='/api/legacy-preview/score/roster'&&req.method==='GET')
+  return {items:await S.scoreRoster(db,u,uri.searchParams.get('classroom_id'))};
  const legacyEdit=uri.pathname.match(/^\/api\/legacy-preview\/my-timetable\/(\d+)\/(update|archive)$/);
  if(req.method==='POST'&&(uri.pathname==='/api/legacy-preview/my-timetable'||legacyEdit)){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
