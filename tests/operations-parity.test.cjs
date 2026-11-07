@@ -60,9 +60,11 @@ t('new UI route is explicitly allowed and legacy D1 is absent',()=>{
  assert.match(script,/data-form="p:advisors/);
 });
 
-t('teacher cannot apply adjustment points; only authorized affairs/admin can',async()=>{
+t('teacher may reach the approved adjustment workflow, portal roles remain denied',async()=>{
  const S=require('../src/service.cjs');
- await assert.rejects(()=>S.scoreAdd(null,teacher,{student_id:1,score_type:'adjustment',points:5,reason:'test'}),/affairs_only_adjustment/);
+ // Null pool deliberately proves the teacher is no longer rejected by role.
+ // A real pool still enforces active-student authorization and outstanding debt.
+ await assert.rejects(()=>S.scoreAdd(null,teacher,{student_id:1,score_type:'adjustment',points:5,reason:'test'}),/getConnection/);
  await assert.rejects(()=>S.scoreAdd(null,guardian,{student_id:1,score_type:'merit',points:5,reason:'test'}),/forbidden/);
 });
 t('adjustment rejects points greater than outstanding conduct, with rollback',async()=>{
