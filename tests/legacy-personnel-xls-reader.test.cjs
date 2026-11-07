@@ -117,37 +117,44 @@ test('XLS parsing fails closed on untrusted file signatures, truncation and exce
   name:'teacher.xls',size:9_000_000,arrayBuffer:async()=>new Uint8Array(0)
  }),/8 MB/);
 });
-test('original LIVE Admin Settings importer exposes optional XLS parser without Login changes',()=>{
+test('one LIVE-only original .xls importer and two-sheet template route, never loaded by Login',()=>{
  const html=response('index.html');
  assert.equal(html.code,200);
- assert.match(html.body,/personnel-import-addon\.js\?rd_personnel=20261107_v66/);
+ assert.match(html.body,/personnel-import-addon\.js\?rd_personnel=20261107_v67/);
+ const template=response('personnel-template-xls.js');
+ assert.equal(template.code,200);
+ assert.equal(template.headers['Content-Type'],'application/javascript; charset=utf-8');
+ assert.equal(template.headers['Cache-Control'],'no-store');
+ assert.match(template.body,/createPersonnelXlsTemplate/);
+ assert.equal(response('personnel-template-xls.js','lab').code,404);
  const js=response('personnel-xls-reader.js');
  assert.equal(js.code,200);
  assert.equal(js.headers['Content-Type'],'application/javascript; charset=utf-8');
- assert.equal(js.headers['Cache-Control'],'no-store');
- assert.match(js.body,/parseXlsBytes/);
- assert.match(js.body,/readXlsRows/);
  assert.equal(response('personnel-xls-reader.js','lab').code,404);
+ const shell=response('personnel-import.js');
+ assert.equal(shell.code,200);
+ assert.match(shell.body,/นำเข้าบุคลากร — Excel \.xls/);
+ assert.doesNotMatch(shell.body,/\.xlsx|personnelMode|personnelExampleExcel/);
  assert.equal(response('app.js').code,200);
- assert.doesNotMatch(response('app.js').body,/personnel-xls-reader\.js/);
+ assert.doesNotMatch(response('app.js').body,/personnel-template-xls\.js/);
  const ui=response('personnel-import-addon.js');
- assert.match(ui.body,/schoolFields/);
+ assert.match(ui.body,/const HEADERS=/);
  assert.match(ui.body,/ตำแหน่งrole/);
- assert.ok(ui.body.includes(".xls,.xlsx,.csv"));
+ assert.match(ui.body,/input\.accept='\.xls,application\/vnd\.ms-excel'/);
+ assert.match(ui.body,/personnel-template-xls\.js/);
  assert.match(ui.body,/personnel-xls-reader\.js/);
+ assert.doesNotMatch(ui.body,/downloadPersonnelExampleXlsx|\.csv,.xlsx|personnelMode|readCsvFile/);
 });
-test('existing client parser maps original teacher.xls headings to personnel import record fields',()=>{
+test('original teacher.xls columns normalize and preview invalid rows without disclosing sensitive IDs',()=>{
  const src=fs.readFileSync(path.resolve(__dirname,'../src/legacy-personnel-import-addon.js'),'utf8');
- const begin=src.indexOf(' function readRows(raw){'),end=src.indexOf(' async function readFile(file){',begin);
+ const begin=src.indexOf(' function toRow(record,idx){');
+ const end=src.indexOf(' const blocks=(rows,size)',begin);
  assert.ok(begin>=0&&end>begin);
  const setup=[
-  "const extended=['title','firstname','lastname','username2','password','role','national_id','position','person_type','subject','mobile_no'];",
-  "const legacy=['username','full_name','role','password'];",
-  "const school=['username','password','id_national','titlename','name','surname','ตำแหน่งrole','position','person_type','subject','mobile'];",
-  "const schoolFields=['username2','password','national_id','title','firstname','lastname','role','position','person_type','subject','mobile_no'];",
-  "const maxRows=5000;"
+  "const HEADERS=['username','password','id_national','titlename','name','surname','ตำแหน่งrole','position','person_type','subject','mobile'];",
+  "const MAP=['username2','password','national_id','title','firstname','lastname','role','position','person_type','subject','mobile_no'];"
  ].join('\n');
- const fn=new Function(setup+src.slice(begin,end)+';return readRows;')();
+ const fn=new Function(setup+src.slice(begin,end)+';return parseRows;')();
  const raw=[
   ['username','password','id_national','titlename','name','surname',
    'ตำแหน่งROLE','position','person_type','SUBJECT ','MOBILE'],
@@ -155,21 +162,59 @@ test('existing client parser maps original teacher.xls headings to personnel imp
    '3','0','1','2','0811111111']
  ];
  const out=fn(raw);
- assert.equal(out.length,1);
- assert.equal(out[0].username2,'teacher_example');
- assert.equal(out[0].password,'PrivateInput2026');
- assert.equal(out[0].national_id,'0000000000000');
- assert.equal(out[0].title,'นาย');
- assert.equal(out[0].firstname,'สมชาย');
- assert.equal(out[0].lastname,'ตัวอย่าง');
- assert.equal(out[0].role,'3');
- assert.equal(out[0].position,'0');
- assert.equal(out[0].subject,'2');
- assert.equal(out[0].mobile_no,'0811111111');
- assert.throws(()=>fn([raw[0],raw[1],raw[1]]),/Username ซ้ำ/);
+ assert.equal(out.valid.length,1);
+ assert.equal(out.valid[0].username2,'teacher_example');
+ assert.equal(out.valid[0].password,'PrivateInput2026');
+ assert.equal(out.valid[0].national_id,'0000000000000');
+ assert.equal(out.valid[0].title,'นาย');
+ assert.equal(out.valid[0].firstname,'สมชาย');
+ assert.equal(out.valid[0].lastname,'ตัวอย่าง');
+ assert.equal(out.valid[0].role,'3');
+ assert.equal(out.valid[0].position,'0');
+ assert.equal(out.valid[0].subject,'2');
+ assert.equal(out.valid[0].mobile_no,'0811111111');
+ const dupe=fn([raw[0],raw[1],raw[1]]);
+ assert.equal(dupe.valid.length,1);
+ assert.equal(dupe.errors.length,1);
+ assert.match(dupe.errors[0].message,/Username ซ้ำ/);
  const bad=[...raw[1]];bad[2]='000000000000';
- assert.throws(()=>fn([raw[0],bad]),/13 หลัก/);
+ const malformed=fn([raw[0],bad]);
+ assert.equal(malformed.valid.length,0);
+ assert.match(malformed.errors[0].message,/13 หลัก/);
+ assert.doesNotMatch(JSON.stringify(malformed.errors),/000000000000/);
+ const rejected=fn([raw[0],[...raw[1].slice(0,6),'6',...raw[1].slice(7)]]);
+ assert.match(rejected.errors[0].message,/ROLE/);
+ assert.throws(()=>fn([['username','full_name','role','password'],['t','Teacher','teacher','pass']]),/teacher\.xls/);
 });
+test('downloaded native .xls workbook retains original columns and a Thai instructions sheet',async()=>{
+ const file=path.resolve(__dirname,'../src/legacy-personnel-template-xls.js');
+ const module=await import('data:text/javascript;base64,'+
+  fs.readFileSync(file).toString('base64'));
+ const {createPersonnelXlsTemplate,PERSONNEL_COLUMNS,PERSONNEL_GUIDE}=module;
+ const bytes=createPersonnelXlsTemplate();
+ assert.deepEqual([...bytes.slice(0,8)],
+  [0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1]);
+ assert.ok(bytes.length>=512*10);
+ assert.equal(bytes.length%512,0);
+ assert.equal(PERSONNEL_COLUMNS.length,11);
+ assert.deepEqual(PERSONNEL_COLUMNS,[
+  'username','password','id_national','titlename','name','surname',
+  'ตำแหน่งROLE','position','person_type','SUBJECT ','MOBILE'
+ ]);
+ assert.ok(PERSONNEL_GUIDE.length>=30);
+ assert.ok(PERSONNEL_GUIDE.some(x=>x[0]==='ROLE'&&x[1].includes('6')));
+ assert.ok(PERSONNEL_GUIDE.some(x=>x[0]==='id_national'&&x[1].includes('13')));
+ assert.ok(PERSONNEL_GUIDE.some(x=>x[0]==='password'&&x[1].includes('10')));
+ assert.ok(PERSONNEL_GUIDE.some(x=>x[0]==='password'&&x[1].includes('12')));
+ assert.ok(Buffer.from(bytes).includes(Buffer.from('คำแนะนำ','utf16le')));
+ assert.ok(Buffer.from(bytes).includes(Buffer.from('คนที่ปรึกษา','utf16le'))===false);
+ const {parseXlsBytes}=await parser();
+ const sheets=parseXlsBytes(bytes);
+ assert.equal(sheets.length,1,'a blank personnel template has headers only');
+ assert.deepEqual(sheets[0].slice(0,11),PERSONNEL_COLUMNS);
+ assert.doesNotMatch(String(Buffer.from(bytes).toString('latin1')),/SecurePass2026|1234567890123/);
+});
+
 test('old school role=administrator cannot create RD CONNECT administrator',()=>{
  const P=require('../src/legacy-personnel-import-live.cjs');
  assert.ok(P.POSITION.has('0'),'school employees position code supported');

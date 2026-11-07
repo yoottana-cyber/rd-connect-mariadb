@@ -196,6 +196,16 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // Failure or partial upload must never block the required Login module.
  // Optional local BIFF8 parser for the school's unchanged teacher.xls template.
  // Failure/missing partial upload returns 404 and never blocks Login.
+ // Optional single personnel Excel .xls template generator with instructions.
+ if(name==='personnel-template-xls.js'){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
+   return answer(res,404,{ok:false,error:'not_found'});
+  let data;try{data=fs.readFileSync(path.resolve(__dirname,'legacy-personnel-template-xls.js'))}
+  catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types['.js'],
+   'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
  if(name==='personnel-xls-reader.js'){
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
    return answer(res,404,{ok:false,error:'not_found'});
@@ -259,6 +269,20 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  let st,real;try{st=fs.statSync(file);real=fs.realpathSync(file)}catch{return answer(res,404,{ok:false,error:'legacy_source_not_imported'})}
  if(!st.isFile()||(!real.startsWith(root+path.sep)))return answer(res,404,{ok:false,error:'not_found'});
  let data=fs.readFileSync(real);
+ // A single .xls workflow is authoritative for personnel. Remove the
+ // obsolete CSV/XLSX/encoding/mode importer from the served LIVE module;
+ // keep RAR source immutable, and show a clear fallback if the optional
+ // enhancement script is missing (not a second import workflow).
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='personnel-import.js'){
+  data=Buffer.from([
+   "export function createPersonnelImport(){",
+   " return {render(container){",
+   "  if(!container)return;",
+   "  container.innerHTML='<section class=\"card stack\"><h3>นำเข้าบุคลากร — Excel .xls</h3><p class=\"muted\">กำลังเปิดระบบนำเข้าบุคลากรแบบเดียวของโรงเรียน หากหน้านี้ไม่เปลี่ยน กรุณารีเฟรชและตรวจว่าติดตั้งส่วนเสริมศูนย์นำเข้าข้อมูลครบแล้ว</p><form id=\"personnelImportForm\"></form></section>';",
+   " },clear(){}};",
+   "}"
+  ].join('\n'));
+ }
  if(compat&&name==='index.html'){
   const html=data.toString('utf8');
   const entry='<script type="module" src="./app.js"></script>';
@@ -275,7 +299,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    'LAB • UI ต้นฉบับ • อ่านข้อมูลเท่านั้น • ฟังก์ชันยังไม่ครบ';
   let output=html.replace('</head>',overlay+'\n<meta name="mobile-web-app-capable" content="yes">'+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
-   .replace(entry,shim+'\n'+entry+(live?'\n<script defer src="./account-password-addon.js?rd_pwd=20261106_iso1"></script>\n<script defer src="./account-push-recovery.js?rd_push=20261107_iso2"></script>\n<script defer src="./advisor-coverage-addon.js?rd_advisors=20261107_v63"></script>\n<script defer src="./personnel-import-addon.js?rd_personnel=20261107_v66"></script>':''));
+   .replace(entry,shim+'\n'+entry+(live?'\n<script defer src="./account-password-addon.js?rd_pwd=20261106_iso1"></script>\n<script defer src="./account-push-recovery.js?rd_push=20261107_iso2"></script>\n<script defer src="./advisor-coverage-addon.js?rd_advisors=20261107_v63"></script>\n<script defer src="./personnel-import-addon.js?rd_personnel=20261107_v67"></script>':''));
   // No development banner or synthetic readiness label in the live app.
   if(!live)output=output.replace('<body>','<body><aside class="rd-compat-banner" role="status">'+label+'</aside>');
   data=Buffer.from(output);

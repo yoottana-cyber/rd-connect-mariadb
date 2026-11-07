@@ -1,131 +1,111 @@
 'use strict';
-// Enhanced import UI mounts INSIDE the original Admin Settings personnel
-// importer. It is optional, no imported Login dependency or new top-level menu.
+// ONE personnel-import format in the existing Admin Import Center:
+// original school Excel 97–2003 (.xls), Sheet1 + คำแนะนำ.
+// School student/adviser importers and the separate manual Add Account form
+// are intentionally not changed by this importer.
 (()=>{
  const script=document.currentScript,app=document.querySelector('#app');
  if(!script||!app||typeof MutationObserver==='undefined')return;
  const base=new URL('./',script.src),url=route=>new URL('api/'+route,base);
- const extended=['title','firstname','lastname','username2','password','role',
-  'national_id','position','person_type','subject','mobile_no'];
- const legacy=['username','full_name','role','password'];
- // Exact column sequence from the school's Excel 97–2003 "teacher.xls"
- // (the final two headings contain uppercase/trailing spaces in the file).
- const school=['username','password','id_national','titlename','name',
+ const HEADERS=['username','password','id_national','titlename','name',
   'surname','ตำแหน่งrole','position','person_type','subject','mobile'];
- const schoolFields=['username2','password','national_id','title','firstname',
+ const MAP=['username2','password','national_id','title','firstname',
   'lastname','role','position','person_type','subject','mobile_no'];
  let checking=false,tick=false;
- const names={title:'คำนำหน้า',firstname:'ชื่อ',lastname:'นามสกุล',
-  username2:'Username',password:'รหัสผ่าน',role:'ประเภทบุคลากร',
-  national_id:'เลขบัตรประชาชน',position:'ตำแหน่ง',person_type:'ประเภทบุคคล',
-  subject:'กลุ่มสาระ',mobile_no:'เบอร์มือถือ'};
- const statusText={ready:'พร้อมบันทึก',update:'อัปเดตข้อมูลเดิม',
-  skipped:'ข้ามคนเดิม',error:'ตรวจพบข้อผิดพลาด',
-  imported:'เพิ่มเรียบร้อย',updated:'อัปเดตแล้ว'};
- const maxRows=5000;
- const elem=(tag,txt,cls)=>{
-  const x=document.createElement(tag);
-  if(txt!==undefined)x.textContent=String(txt);
-  if(cls)x.className=cls;
-  return x;
+ const elem=(tag,text,css)=>{
+  const n=document.createElement(tag);
+  if(text!==undefined)n.textContent=String(text);
+  if(css)n.className=css;
+  return n;
  };
- function options(select,items){
-  for(const [value,label] of items){
-   const o=elem('option',label);o.value=value;select.append(o);
+ function options(node,pairs){
+  for(const [value,label] of pairs){
+   const opt=elem('option',label);opt.value=value;node.append(opt);
   }
  }
- async function api(route,init={}){
+ async function api(route,options={}){
   const response=await fetch(url(route),{
-   ...init,credentials:'same-origin',cache:'no-store',
-   headers:{'Content-Type':'application/json',...(init.headers||{})}
+   credentials:'same-origin',cache:'no-store',...options,
+   headers:{'Content-Type':'application/json',...(options.headers||{})}
   });
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok||data.ok===false){
-   const code=data.error_code||data.error||'HTTP '+response.status;
-   const friendly={
-    personnel_profile_schema_install_required:'ฐานข้อมูลยังไม่มีตารางบุคลากร กรุณาติดตั้ง db/010_personnel_profiles_live.sql',
-    personnel_import_conflict:'รายการเปลี่ยนแปลงระหว่างตรวจและบันทึก กรุณาตรวจสอบใหม่',
-    personnel_import_write_disabled:'ยังไม่ได้เปิดสิทธิ์ศูนย์นำเข้าบุคลากรบนเซิร์ฟเวอร์',
-    admin_required:'ต้องเป็นผู้ดูแลระบบเท่านั้น'
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||result.ok===false){
+   const code=result.error_code||result.error||'HTTP '+response.status;
+   const messages={
+    personnel_profile_schema_install_required:'ไม่พบตารางทะเบียนบุคลากร กรุณาติดตั้ง db/010_personnel_profiles_live.sql ก่อน',
+    personnel_import_conflict:'ข้อมูลบัญชีเปลี่ยนแปลง กรุณาตรวจสอบ Username อีกครั้ง',
+    personnel_import_write_disabled:'เซิร์ฟเวอร์ยังไม่อนุญาตการนำเข้าบุคลากร',
+    admin_required:'บัญชีนี้ไม่มีสิทธิ์นำเข้าบุคลากร'
    };
-   throw Error(friendly[code]||String(code));
+   throw Error(messages[code]||String(code));
   }
-  return data;
+  return result;
  }
- function readRows(raw){
-  if(!Array.isArray(raw)||!raw.length)throw Error('ไม่มีแถวข้อมูลในไฟล์');
-  const header=raw[0].map(x=>String(x??'').replace(/^\uFEFF/,'').trim().toLowerCase());
-  const format=header.join(',')===extended.join(',')?'full':
-   header.join(',')===legacy.join(',')?'legacy':
-   header.join(',')===school.join(',')?'school':null;
-  const fields=format==='full'?extended:format==='legacy'?legacy:
-   format==='school'?schoolFields:null;
-  if(!fields)throw Error('หัวตารางไม่ตรงกับรูปแบบบุคลากรของโรงเรียน '+
-   '(teacher.xls: username,password,id_national,titlename,name,surname,ตำแหน่งROLE,position,person_type,SUBJECT,MOBILE)'+
-   ' หรือรูปแบบศูนย์นำเข้าเดิม');
-  if(raw.length<2||raw.length>maxRows+1)throw Error('ไฟล์ต้องมี 1–5,000 รายชื่อ');
-  const seen=new Set(),seenNationalIds=new Set();
-  return raw.slice(1).map((cells,i)=>{
-   if(cells.length!==fields.length)throw Error('แถว '+(i+2)+' ต้องมี '+fields.length+' คอลัมน์');
-   const item={source_row:Number(cells.source_row)||i+2};
-   for(let j=0;j<fields.length;j++)item[fields[j]]=String(cells[j]??'').trim();
-   const username=String(item.username||item.username2||'').toLowerCase();
-   if(seen.has(username))throw Error('Username ซ้ำในไฟล์: '+username);
-   seen.add(username);
-   if(!username)throw Error('แถว '+(i+2)+' ยังไม่มี Username');
-   const national=String(item.national_id||'').trim();
-   // Do not show the actual ID in validation errors. Excel numeric cells
-   // can drop leading zeros; reject instead of silently reconstructing it.
-   if(national&&!/^\d{13}$/.test(national))
-    throw Error('แถว '+(Number(item.source_row)||i+2)+
-     ' เลขบัตรประชาชนต้องเป็นข้อความตัวเลข 13 หลัก (ตรวจเลขศูนย์นำหน้า)');
-   if(national&&seenNationalIds.has(national))
-    throw Error('เลขบัตรประชาชนซ้ำภายในไฟล์ที่แถว '+
-     (Number(item.source_row)||i+2));
-   if(national)seenNationalIds.add(national);
-   return item;
-  });
+ function toRow(record,idx){
+  const values=MAP.map((field,i)=>String(record[i]??'').trim());
+  const source_row=Number(record.source_row)||idx+2;
+  const obj={source_row};
+  MAP.forEach((field,i)=>{obj[field]=values[i]});
+  obj.username2=obj.username2.toLowerCase();
+  return obj;
  }
- async function readFile(file){
-  if(!file||!file.size)throw Error('กรุณาเลือกไฟล์หรือวางข้อมูล CSV');
-  if(file.size>8_000_000)throw Error('ไฟล์ใหญ่เกิน 8 MB');
-  if(/\.xls$/i.test(file.name)){
-   const module=await import('./personnel-xls-reader.js');
-   return module.readXlsRows(file);
+ function parseRows(raw){
+  if(!Array.isArray(raw)||!raw.length)throw Error('ไฟล์ไม่มีหัวตาราง');
+  const header=raw[0].map(v=>String(v??'').replace(/^\uFEFF/,'').trim().toLowerCase());
+  if(header.join(',')!==HEADERS.join(','))
+   throw Error('ไฟล์ไม่ตรงกับแบบฟอร์ม teacher.xls ของโรงเรียน (11 คอลัมน์) กรุณาดาวน์โหลดแบบฟอร์มเดียวในหน้านี้');
+  if(raw.length<2)throw Error('ไฟล์ยังไม่มีข้อมูลบุคลากรใน Sheet1');
+  if(raw.length>5001)throw Error('นำเข้าได้ไม่เกิน 5,000 รายชื่อในไฟล์เดียว');
+  const seenUser=new Set(),seenId=new Set(),valid=[],errors=[];
+  for(let i=1;i<raw.length;i++){
+   const input=raw[i],row=toRow(input,i);
+   if(input.length!==11){
+    errors.push({source_row:row.source_row,username:row.username2,
+     status:'error',message:'คอลัมน์ข้อมูลไม่ครบ 11 ช่อง'});continue;
+   }
+   const national=row.national_id;
+   const username=row.username2;
+   let reason='';
+   if(!/^[a-z0-9._-]{3,40}$/.test(username))reason='Username ต้องเป็นภาษาอังกฤษ/ตัวเลข 3–40 ตัว';
+   else if(seenUser.has(username))reason='Username ซ้ำภายในไฟล์';
+   else if(national&&!/^\d{13}$/.test(national))
+    reason='เลขบัตรประชาชนต้องมี 13 หลัก ตั้งเซลล์เป็น Text เพื่อรักษาศูนย์นำหน้า';
+   else if(national&&seenId.has(national))reason='เลขบัตรประชาชนซ้ำภายในไฟล์';
+   else if(!row.title||!row.firstname||!row.lastname)reason='กรุณากรอกคำนำหน้า ชื่อ และนามสกุล';
+   else if(!['0','3','4','5'].includes(row.role))
+    reason='รหัส ROLE นี้ไม่ใช่บุคลากรที่นำเข้าได้ (1,2,6 ใช้ระบบอื่น)';
+   else if(row.password&&/^\d{13}$/.test(row.password))
+    reason='ห้ามใช้เลขบัตรประชาชนเป็นรหัสผ่าน';
+   if(reason)errors.push({source_row:row.source_row,username,status:'error',message:reason});
+   else valid.push(row);
+   seenUser.add(username);
+   if(national)seenId.add(national);
   }
-  if(/\.xlsx$/i.test(file.name)){
-   const module=await import('./xlsx-reader.js');
-   return module.readXlsxRows(file);
-  }
-  if(/\.csv$/i.test(file.name)){
-   const [decode,reader]=await Promise.all([
-    import('./csv-encoding.js'),import('./unified-import.js')
-   ]);
-   const result=await decode.readCsvFile(file,'auto');
-   return reader.csvRows(result.text);
-  }
-  throw Error('รองรับ Excel .xls / .xlsx หรือ CSV .csv เท่านั้น');
+  return {valid,errors};
  }
- async function pasted(text){
-  if(!text.trim())throw Error('กรุณาเลือกไฟล์หรือวาง CSV');
-  const reader=await import('./unified-import.js');
-  return reader.csvRows(text);
+ const blocks=(rows,size)=>Array.from({length:Math.ceil(rows.length/size)},
+  (_,i)=>rows.slice(i*size,(i+1)*size));
+ function clearSecrets(items){
+  for(const item of items){item.password='';item.national_id=''}
  }
- function clearSensitive(items){
-  for(const item of items){
-   if(item){item.password='';item.national_id=''}
+ function renderResults(where,items){
+  where.replaceChildren();
+  const wrapper=elem('div',undefined,'table-wrap'),
+   table=elem('table',undefined,'table'),thead=elem('thead'),
+   tr=elem('tr'),tbody=elem('tbody');
+  for(const title of ['แถว','Username','ชื่อบุคลากร','ประเภท','ผลตรวจ/การบันทึก'])
+   tr.append(elem('th',title));
+  thead.append(tr);
+  for(const item of [...items].sort((x,y)=>x.source_row-y.source_row)){
+   const row=elem('tr');
+   const role=item.role==='teacher'?'ครู':item.role==='affairs'?'ฝ่ายกิจการ':
+    item.role==='profile_only'?'ทะเบียนบุคลากร':item.role||'—';
+   for(const text of [item.source_row,item.username,item.display_name||'—',
+    role,item.message||item.status||'—'])
+    row.append(elem('td',text));
+   tbody.append(row);
   }
- }
- function template(){
-  const rows=[extended,
-   ['นาย','ตัวอย่าง','คุณครู','teacher_sample_1','',
-    '3','','3','1','2',''],
-   ['นางสาว','ตัวอย่าง','ฝ่ายกิจการ','affairs_sample_1','',
-    '4','','12','3','0',''],
-   ['นาย','ตัวอย่าง','ผู้บริหาร','manager_sample','','5','','1','1','0',''],
-   ['นาง','ตัวอย่าง','ครูเดิม','teacher_existing','','3','','3','1','1','']
-  ];
-  return '\uFEFF'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  table.append(thead,tbody);wrapper.append(table);where.append(wrapper);
  }
  async function mount(form){
   if(checking||form.dataset.rdPersonnelEnhanced)return;
@@ -136,217 +116,136 @@
    if(!form.isConnected||form.dataset.rdPersonnelEnhanced)return;
    const section=form.closest('section.card');
    if(!section)return;
-   const previewText=elem('p',
-    'ใช้ไฟล์บุคลากรโรงเรียน teacher.xls ได้โดยตรง • รองรับ .xls, .xlsx และ .csv • ตรวจสอบก่อนเขียน MariaDB',
-    'muted');
-   const heading=elem('h3','นำเข้าครูและบุคลากรจากทะเบียนโรงเรียน');
-   const header=elem('div',undefined,'row');
-   const sample=elem('button','ดาวน์โหลดไฟล์ CSV ตัวอย่าง (11 คอลัมน์)','button secondary');
-   sample.type='button';
-   const schoolTemplate=elem('button','ดาวน์โหลด CSV ตามโครงสร้าง teacher.xls','button secondary');
-   schoolTemplate.type='button';
-   const format=elem('p',
-    'รองรับหัวตารางตามไฟล์ teacher.xls: username, password, id_national, titlename, name, surname, ตำแหน่งROLE, position, person_type, SUBJECT, MOBILE • ค่าประเภทบุคลากร 3=ครู, 4=เจ้าหน้าที่, 5=ผู้บริหาร, 0=บุคคลทั่วไป',
-    'muted');
-   const note=elem('p',
-    'ตำแหน่ง 12=เจ้าหน้าที่กิจการนักเรียน (เปิดบัญชีฝ่ายกิจการสำหรับครู/เจ้าหน้าที่) • ตำแหน่ง 24=หัวหน้าระดับชั้น (ไม่กำหนดระดับชั้นอัตโนมัติ) • เจ้าหน้าที่ทั่วไปและผู้บริหารจะเก็บทะเบียนโดยไม่สร้างบัญชีสิทธิ์สูง',
-    'muted');
-   const warning=elem('p',
-    'บัญชีเดิมไม่เปลี่ยนรหัสผ่านหรือบทบาท • เลขบัตรประชาชนเป็นข้อมูลอ่อนไหว ระบบเข้ารหัสก่อนเก็บและไม่แสดงในผลตรวจ • หากใช้ Excel กรุณากำหนดคอลัมน์เลขบัตรเป็นชนิดข้อความ',
-    'warn');
-   const reference=elem('details');
-   const referenceTitle=elem('summary','ดูรหัสตำแหน่ง / ประเภทบุคคล / กลุ่มสาระ (ตามแบบฟอร์มโรงเรียน)');
-   reference.append(referenceTitle);
-   const dictionaries=[
-    ['ตำแหน่ง/หน้าที่หลัก',[
-     ['0','ลูกจ้าง'],['1','ผู้อำนวยการ'],['2','รองผู้อำนวยการ'],['3','ครู'],
-     ['4','ปฏิบัติหน้าที่รองผู้อำนวยการ'],['5','ครูอัตราจ้าง'],
-     ['6','เจ้าหน้าที่ธุรการ'],['7','เจ้าหน้าที่บุคคล'],['8','เจ้าหน้าที่พัสดุ'],
-     ['9','เจ้าหน้าที่การเงิน'],['20','เจ้าหน้าที่สารบรรณกลุ่มงาน'],
-     ['10','เจ้าหน้าที่แผนงาน'],['11','เจ้าหน้าที่ประกันคุณภาพ'],
-     ['12','เจ้าหน้าที่กิจการนักเรียน'],['13','เจ้าหน้าที่วัดและประเมินผล'],
-     ['14','เจ้าหน้าที่สารสนเทศ'],['15','เจ้าหน้าที่ดูแลช่วยเหลือนักเรียน'],
-     ['16','เจ้าหน้าที่ดูแลสุขภาพนักเรียน'],['17','เจ้าหน้าที่เรียนรวม'],
-     ['18','เจ้าหน้าที่กิจกรรมชุมนุม'],['19','เจ้าหน้าที่ห้องสมุด'],
-     ['21','หัวหน้ากลุ่มงาน'],['22','เจ้าหน้าที่จัดทำเว็บไซต์'],
-     ['23','เจ้าหน้าที่จัดการวิชาเพิ่มเติม'],['24','หัวหน้าระดับชั้น'],
-     ['26','เจ้าหน้าที่ระบบผลการเรียนนักเรียน']]],
-    ['ประเภทบุคคล',[
-     ['1','ข้าราชการครู'],['2','ครูพิเศษ'],['3','เจ้าหน้าที่'],
-     ['4','ลูกจ้างประจำ'],['5','ลูกจ้างชั่วคราว']]],
-    ['กลุ่มสาระ',[
-     ['1','ภาษาไทย'],['2','คณิตศาสตร์'],['3','วิทยาศาสตร์และเทคโนโลยี'],
-     ['4','สังคมศึกษา ศาสนาและวัฒนธรรม'],['5','สุขศึกษาและพลศึกษา'],
-     ['6','ศิลปะ'],['7','การงานอาชีพ'],['8','ภาษาต่างประเทศ'],
-     ['9','กิจกรรมพัฒนาผู้เรียน'],['0','ฝ่ายบริหาร'],['10','อื่นๆ']]]
-   ];
-   for(const [name,codes] of dictionaries){
-    reference.append(elem('p',name+': '+codes.map(([key,label])=>
-     key+'='+label).join(' • '),'muted'));
-   }
-   const newForm=elem('form',undefined,'stack');newForm.id='personnelImportForm';
-   newForm.dataset.rdPersonnelEnhanced='1';
-   const fileLabel=elem('label','เลือกไฟล์บุคลากร Excel .xls / .xlsx หรือ CSV .csv');
-   const file=elem('input');file.type='file';file.name='file';
-   file.accept='.xls,.xlsx,.csv,text/csv,application/vnd.ms-excel';fileLabel.append(file);
-   const pasteLabel=elem('label','หรือวาง CSV (ไม่จำเป็นต้องแนบไฟล์)');
-   const paste=elem('textarea');paste.name='csv';paste.rows=5;
-   paste.placeholder=extended.join(',');
-   pasteLabel.append(paste);
-   const modeLabel=elem('label','เมื่อ Username มีอยู่แล้ว');
-   const mode=elem('select');mode.name='mode';
-   options(mode,[['skip','ข้ามคนเดิม (แนะนำ)'],['update',
-    'อัปเดตชื่อและข้อมูลบุคลากรเดิม (รักษารหัสผ่านและสิทธิ์)']]);
-   modeLabel.append(mode);
-   const previewButton=elem('button','ตรวจสอบข้อมูลทั้งหมด','button full');
-   previewButton.type='submit';
-   newForm.append(fileLabel,pasteLabel,modeLabel,previewButton);
+   const header=elem('h3','นำเข้าบุคลากร — รูปแบบโรงเรียน (.xls)');
+   const intro=elem('p','ใช้ไฟล์ Excel 97–2003 (.xls) รูปแบบเดียวกับ teacher.xls • 11 คอลัมน์ • Sheet1 เป็นรายชื่อ และชีต คำแนะนำ เป็นคู่มือ','muted');
+   const button=elem('button','ดาวน์โหลดแบบฟอร์ม .xls พร้อมชีตคำแนะนำ','button secondary');
+   button.type='button';
+   const label=elem('label','เลือกไฟล์บุคลากร .xls');
+   const input=elem('input');input.type='file';input.name='file';
+   input.accept='.xls,application/vnd.ms-excel';input.required=true;
+   label.append(input);
+   const notice=elem('p','นำเข้าซ้ำ: ใช้ Username จับคู่ • อัปเดตข้อมูลทะเบียน/ชื่อ แต่คงรหัสผ่านและสิทธิ์ของบัญชีเดิม • รายการที่ผิดพลาดจะข้ามพร้อมแจ้งเลขแถว','muted');
+   const formNew=elem('form',undefined,'stack');formNew.id='personnelImportForm';
+   formNew.dataset.rdPersonnelEnhanced='1';
+   const preflight=elem('button','1. ตรวจสอบรายชื่อในไฟล์','button full');
+   preflight.type='submit';formNew.append(label,preflight);
    const info=elem('p','ยังไม่ได้เลือกไฟล์','muted');
-   info.id='personnelImportStatus';info.setAttribute('role','status');
-   const table=elem('div');table.id='personnelImportPreview';
-   const commit=elem('button','ยืนยันนำเข้าบุคลากรตามรายการ','button full');
-   commit.type='button';commit.id='personnelImportCommit';
-   commit.hidden=true;commit.style.display='none';
-   header.append(sample,schoolTemplate);
-   section.replaceChildren(heading,previewText,header,format,note,warning,
-    reference,newForm,info,table,commit);
-   let rows=[],checks=[],busy=false,done=false,finalMessage='';
-   const setBusy=value=>{
-    busy=value;file.disabled=value;paste.disabled=value;mode.disabled=value;
-    previewButton.disabled=value;commit.disabled=value;
-   };
-   const invalidate=()=>{
-    if(busy)return;
-    clearSensitive(rows);rows=[];checks=[];done=false;finalMessage='';
-    table.replaceChildren();commit.hidden=true;commit.style.display='none';
-    info.textContent='ข้อมูลเปลี่ยนแปลง กรุณาตรวจสอบใหม่';
-   };
-   file.addEventListener('change',invalidate);
-   paste.addEventListener('input',invalidate);
-   mode.addEventListener('change',invalidate);
-   sample.addEventListener('click',()=>{
-    const blob=new Blob([template()],{type:'text/csv;charset=utf-8'});
-    const uri=URL.createObjectURL(blob),link=elem('a');
-    link.href=uri;link.download='RD_CONNECT_Personnel_Full_Import.csv';
-    document.body.append(link);link.click();link.remove();
-    setTimeout(()=>URL.revokeObjectURL(uri),1500);
-   });
-   schoolTemplate.addEventListener('click',()=>{
-    // No uploaded personal data, IDs or passwords are included in the blank
-    // downloadable template. The original .xls can also be uploaded as is.
-    const cols=['username','password','id_national','titlename','name','surname',
-     'ตำแหน่งROLE','position','person_type','SUBJECT ','MOBILE'];
-    const blob=new Blob(['\uFEFF'+cols.join(',')+'\r\n'],{type:'text/csv;charset=utf-8'});
-    const uri=URL.createObjectURL(blob),link=elem('a');
-    link.href=uri;link.download='RD_CONNECT_Teacher_Original_Columns.csv';
-    document.body.append(link);link.click();link.remove();
-    setTimeout(()=>URL.revokeObjectURL(uri),1500);
-   });
-   const chunks=(input,n)=>Array.from({length:Math.ceil(input.length/n)},
-    (_,i)=>input.slice(i*n,(i+1)*n));
-   function draw(){
-    table.replaceChildren();
-    const wrapper=elem('div',undefined,'table-wrap');
-    const grid=elem('table',undefined,'table');
-    const head=elem('thead'),headRow=elem('tr');
-    for(const label of ['แถว','Username','ชื่อบุคลากร','บทบาทบัญชี','ผลตรวจ']){
-     headRow.append(elem('th',label));
-    }
-    head.append(headRow);
-    const body=elem('tbody');
-    for(const p of checks){
-     const tr=elem('tr');
-     for(const label of [p.source_row,p.username,p.display_name,
-      p.role==='profile_only'?'ทะเบียนบุคลากร (ไม่สร้างบัญชี)':
-       p.role==='affairs'?'ฝ่ายกิจการ':p.role==='teacher'?'ครู':p.role,
-      p.message||statusText[p.status]||p.status])
-      tr.append(elem('td',label===undefined?'':label));
-     body.append(tr);
-    }
-    grid.append(head,body);wrapper.append(grid);table.append(wrapper);
-    const states={ready:0,update:0,skipped:0,error:0,imported:0,updated:0};
-    for(const c of checks)if(Object.hasOwn(states,c.status))states[c.status]++;
-    info.textContent=done&&finalMessage?finalMessage:
-     'ทั้งหมด '+checks.length+' • เพิ่ม '+states.ready+
-     ' • อัปเดต '+states.update+' • ข้าม '+states.skipped+
-     ' • บันทึกแล้ว '+(states.imported+states.updated)+' • ผิดพลาด '+states.error;
-    commit.hidden=done||states.error>0||states.ready+states.update===0;
-    commit.style.display=commit.hidden?'none':'inline-block';
+   info.setAttribute('role','status');
+   const output=elem('div');
+   const commit=elem('button','2. ยืนยันนำเข้าเฉพาะรายการที่ผ่าน','button full');
+   commit.type='button';commit.hidden=true;commit.style.display='none';
+   const caution=elem('p','ข้อมูลเลขบัตรประชาชนและรหัสผ่านเป็นความลับ • ไม่ควรส่งไฟล์ให้บุคคลภายนอก • ต้องตรวจสอบก่อนกดยืนยัน','muted');
+   section.replaceChildren(header,intro,button,formNew,notice,info,output,commit,caution);
+   let people=[],checks=[],busy=false,done=false,errorCount=0;
+   function busyState(value){
+    busy=value;input.disabled=value;preflight.disabled=value;
+    commit.disabled=value;button.disabled=value;
    }
-   newForm.addEventListener('submit',event=>{
-    event.preventDefault();
+   function reset(){
+    clearSecrets(people);people=[];checks=[];done=false;errorCount=0;
+    output.replaceChildren();commit.hidden=true;commit.style.display='none';
+    if(!busy)info.textContent='เลือกไฟล์แล้ว กดตรวจสอบก่อนบันทึก';
+   }
+   input.addEventListener('change',reset);
+   button.addEventListener('click',()=>{
     if(busy)return;
-    setBusy(true);clearSensitive(rows);
-    rows=[];checks=[];done=false;finalMessage='';table.replaceChildren();
-    commit.hidden=true;commit.style.display='none';
-    info.textContent='กำลังตรวจรูปแบบไฟล์และ Username กับ MariaDB...';
+    button.disabled=true;
     void (async()=>{
-     const raw=file.files?.length?await readFile(file.files[0]):await pasted(paste.value);
-     rows=readRows(raw);
-     for(const batch of chunks(rows,50)){
-      const response=await api('admin/personnel-import/preview',{
-       method:'POST',body:JSON.stringify({mode:mode.value,people:batch})
+     const module=await import('./personnel-template-xls.js');
+     const bytes=module.createPersonnelXlsTemplate();
+     const blob=new Blob([bytes],{type:'application/vnd.ms-excel'});
+     const uri=URL.createObjectURL(blob),link=elem('a');
+     link.href=uri;link.download='RD_CONNECT_Teacher_Import.xls';
+     document.body.append(link);link.click();link.remove();
+     setTimeout(()=>URL.revokeObjectURL(uri),1500);
+    })().catch(e=>{info.textContent='ดาวน์โหลดแบบฟอร์มไม่ได้: '+String(e.message||e)})
+    .finally(()=>{if(button.isConnected)button.disabled=false});
+   });
+   formNew.addEventListener('submit',event=>{
+    event.preventDefault();
+    if(busy||!input.files?.length)return;
+    const file=input.files[0];
+    reset();busyState(true);
+    info.textContent='กำลังอ่าน Excel และตรวจข้อมูลกับฐานข้อมูล...';
+    void (async()=>{
+     if(!/\.xls$/i.test(file.name)||file.size>8_000_000)
+      throw Error('กรุณาเลือกไฟล์ Excel .xls ของโรงเรียน ขนาดไม่เกิน 8 MB');
+     const reader=await import('./personnel-xls-reader.js');
+     const raw=await reader.readXlsRows(file);
+     const parsed=parseRows(raw);
+     people=parsed.valid;
+     checks=parsed.errors;
+     errorCount=checks.length;
+     for(const batch of blocks(people,50)){
+      const result=await api('admin/personnel-import/preview',{
+       method:'POST',body:JSON.stringify({mode:'update',people:batch})
       });
-      if(!Array.isArray(response.items)||response.items.length!==batch.length)
-       throw Error('เซิร์ฟเวอร์ตรวจสอบบุคลากรไม่ครบ');
-      checks.push(...response.items);
-      info.textContent='ตรวจสอบแล้ว '+checks.length+' / '+rows.length;
+      if(!Array.isArray(result.items)||result.items.length!==batch.length)
+       throw Error('เซิร์ฟเวอร์ส่งผลตรวจไม่ครบ');
+      checks.push(...result.items);
+      info.textContent='ตรวจสอบแล้ว '+checks.length+' / '+(people.length+errorCount);
      }
-     draw();
-    })().catch(error=>{
-     clearSensitive(rows);rows=[];checks=[];
-     info.textContent='ตรวจสอบไม่สำเร็จ: '+String(error?.message||error);
-    }).finally(()=>setBusy(false));
+     renderResults(output,checks);
+     const ready=checks.filter(x=>['ready','update'].includes(x.status)).length,
+      errors=checks.filter(x=>x.status==='error').length,
+      skipped=checks.filter(x=>x.status==='skipped').length;
+     info.textContent='รวม '+checks.length+' รายการ • พร้อมเพิ่ม/อัปเดต '+ready+
+      ' • ข้าม '+skipped+' • พบข้อผิดพลาด '+errors;
+     commit.hidden=ready===0;commit.style.display=commit.hidden?'none':'inline-block';
+    })().catch(e=>{
+     clearSecrets(people);people=[];checks=[];
+     info.textContent='ตรวจไฟล์ไม่ได้: '+String(e.message||e);
+    }).finally(()=>busyState(false));
    });
    commit.addEventListener('click',()=>{
-    if(busy||done||!rows.length||checks.some(x=>x.status==='error')||
-      !checks.some(x=>['ready','update'].includes(x.status)))return;
-    const create=checks.filter(x=>x.status==='ready').length,
-     update=checks.filter(x=>x.status==='update').length;
-    if(!window.confirm('ยืนยันนำเข้าบุคลากร?\nเพิ่มใหม่ '+create+
-     ' • อัปเดต '+update+'\nไม่แก้รหัสผ่านและสิทธิ์ของบัญชีเดิม'))return;
-    done=true;commit.hidden=true;commit.style.display='none';
-    setBusy(true);
+    if(busy||done)return;
+    const accepted=new Set(checks.filter(x=>['ready','update'].includes(x.status))
+     .map(x=>Number(x.source_row)));
+    const queued=people.filter(x=>accepted.has(Number(x.source_row)));
+    if(!queued.length)return;
+    if(!window.confirm('ยืนยันนำเข้า '+queued.length+
+      ' คน?\nระบบจะไม่เปลี่ยนรหัสผ่านและสิทธิ์ของบัญชีเดิม'))return;
+    done=true;busyState(true);commit.hidden=true;commit.style.display='none';
     void (async()=>{
-     let processed=0,created=0,updated=0,skipped=0;
+     let completed=0,created=0,updated=0,skipped=0,failed=false;
      try{
-      for(const batch of chunks(rows,5)){
-       const response=await api('admin/personnel-import/commit',{
-        method:'POST',body:JSON.stringify({mode:mode.value,people:batch})
+      for(const batch of blocks(queued,5)){
+       const result=await api('admin/personnel-import/commit',{
+        method:'POST',body:JSON.stringify({mode:'update',people:batch})
        });
-       if(!response.ok||!Array.isArray(response.items)||response.items.length!==batch.length)
-        throw Error('เซิร์ฟเวอร์ยืนยันผลบันทึกไม่ครบ');
-       for(let i=0;i<batch.length;i++)checks[processed+i]=response.items[i];
-       processed+=batch.length;
-       created+=Number(response.created)||0;
-       updated+=Number(response.updated)||0;
-       skipped+=Number(response.skipped)||0;
-       info.textContent='บันทึกแล้ว '+processed+' / '+rows.length+
-        ' • เพิ่ม '+created+' • อัปเดต '+updated+' • ข้าม '+skipped;
+       if(!Array.isArray(result.items)||result.items.length!==batch.length)
+        throw Error('ผลบันทึกจากเซิร์ฟเวอร์ไม่ครบ');
+       completed+=batch.length;
+       created+=Number(result.created)||0;
+       updated+=Number(result.updated)||0;
+       skipped+=Number(result.skipped)||0;
+       for(const item of result.items){
+        const i=checks.findIndex(x=>Number(x.source_row)===Number(item.source_row));
+        if(i>=0)checks[i]=item;
+       }
+       info.textContent='บันทึกแล้ว '+completed+' / '+queued.length;
       }
-      finalMessage='นำเข้าสำเร็จ • เพิ่ม '+created+' • อัปเดต '+updated+
-       ' • ข้าม '+skipped+' • ข้อมูลเดิมยังคงอยู่';
-     }catch(error){
-      finalMessage='หยุดหลังส่ง '+processed+' / '+rows.length+
-       ' รายการ • '+String(error?.message||error)+
-       ' • กรุณาตรวจบัญชีจริงก่อนนำเข้าซ้ำ (บางชุดอาจบันทึกสำเร็จ)';
+      info.textContent='บันทึกเสร็จ • เพิ่ม '+created+
+       ' • อัปเดต '+updated+' • ข้าม '+skipped+
+       ' • แถวผิดพลาดข้ามตามผลตรวจ '+errorCount;
+     }catch(e){
+      failed=true;
+      info.textContent='บันทึกแล้ว '+completed+' / '+queued.length+
+       ' ก่อนหยุด: '+String(e.message||e)+
+       ' • ตรวจข้อมูลจริงก่อนนำเข้าซ้ำ';
      }finally{
-      clearSensitive(rows);rows=[];draw();commit.hidden=true;
-      commit.style.display='none';setBusy(false);
+      clearSecrets(people);people=[];input.value='';
+      renderResults(output,checks);
+      commit.hidden=true;commit.style.display='none';busyState(false);
      }
     })();
    });
    form.dataset.rdPersonnelEnhanced='1';
-  }catch(error){
-   console.warn('RD_PERSONNEL_IMPORT_ADDON_SKIPPED',
-    String(error?.message||'unavailable').slice(0,90));
+  }catch(e){
+   console.warn('RD_PERSONNEL_IMPORT_LOAD_SKIPPED',
+    String(e.message||e).slice(0,70));
   }finally{checking=false}
  }
-
- // Upgrade the EXISTING Add Account form rather than creating a parallel menu.
- // Capture phase suppresses the obsolete 4-field submit handler only for
- // the enhanced form. The original handler remains a fallback if this optional
- // script is missing, and login remains independently served.
  async function enhanceCreateAccount(form){
   if(form.dataset.rdFullPersonnelCreate)return;
   form.dataset.rdFullPersonnelCreate='1';
