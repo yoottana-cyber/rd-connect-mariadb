@@ -44,7 +44,7 @@ async function rule(db,id){
 async function studentBalance(db,u,sid,lock){
  const pupil=await D.one(db,'SELECT id,full_name FROM students WHERE id=? AND active=1'+(lock?' FOR UPDATE':''),[sid]);
  if(!pupil)throw C.err(404,'student_not_found');
- if(!await S.studentAllowed(db,u,sid))throw C.err(403,'student_not_authorized');
+ if(!await S.scoreStudentAllowed(db,u,sid))throw C.err(403,'student_not_authorized');
  const amounts=await D.rows(db,"SELECT score_type,COALESCE(SUM(points),0) AS total FROM score_entries WHERE student_id=? AND is_void=0 AND score_type IN ('conduct','adjustment') GROUP BY score_type",[sid]);
  const totals=Object.fromEntries(amounts.map(x=>[x.score_type,Number(x.total)||0]));
  return {student_id:Number(sid),full_name:pupil.full_name,
