@@ -64,7 +64,7 @@
    '(teacher.xls: username,password,id_national,titlename,name,surname,ตำแหน่งROLE,position,person_type,SUBJECT,MOBILE)'+
    ' หรือรูปแบบศูนย์นำเข้าเดิม');
   if(raw.length<2||raw.length>maxRows+1)throw Error('ไฟล์ต้องมี 1–5,000 รายชื่อ');
-  const seen=new Set();
+  const seen=new Set(),seenNationalIds=new Set();
   return raw.slice(1).map((cells,i)=>{
    if(cells.length!==fields.length)throw Error('แถว '+(i+2)+' ต้องมี '+fields.length+' คอลัมน์');
    const item={source_row:Number(cells.source_row)||i+2};
@@ -73,6 +73,16 @@
    if(seen.has(username))throw Error('Username ซ้ำในไฟล์: '+username);
    seen.add(username);
    if(!username)throw Error('แถว '+(i+2)+' ยังไม่มี Username');
+   const national=String(item.national_id||'').trim();
+   // Do not show the actual ID in validation errors. Excel numeric cells
+   // can drop leading zeros; reject instead of silently reconstructing it.
+   if(national&&!/^\d{13}$/.test(national))
+    throw Error('แถว '+(Number(item.source_row)||i+2)+
+     ' เลขบัตรประชาชนต้องเป็นข้อความตัวเลข 13 หลัก (ตรวจเลขศูนย์นำหน้า)');
+   if(national&&seenNationalIds.has(national))
+    throw Error('เลขบัตรประชาชนซ้ำภายในไฟล์ที่แถว '+
+     (Number(item.source_row)||i+2));
+   if(national)seenNationalIds.add(national);
    return item;
   });
  }
