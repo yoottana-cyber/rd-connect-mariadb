@@ -236,5 +236,81 @@ async function commit(pool,u,body,secret){
   return {ok:true,created,updated,skipped,profiles_only:profilesOnly,items:results};
  });
 }
+
+// Individual account form: explicitly selected RD CONNECT permissions are
+// separate from the old school personnel role, position or subject codes.
+// Only teacher/affairs roles can be created here; admin cannot be imported.
+function validateNewAccount(body){
+ if(!body||typeof body!=='object'||Array.isArray(body)||
+    Object.keys(body).some(k=>![
+     ...HEADER_FORM,'login_role'
+    ].includes(k))||!['teacher','affairs'].includes(body.login_role))
+  throw C.err(400,'invalid_personnel_account_request');
+ const item=normalize(body);
+ if(!['3','4'].includes(item.source_role))
+  throw C.err(400,'personnel_account_requires_teacher_or_staff');
+ if(!item.title||!item.firstname||!item.lastname)
+  throw C.err(400,'personnel_name_required');
+ if(!item.national_id||!/^\d{13}$/.test(item.national_id))
+  throw C.err(400,'personnel_national_id_required');
+ const minimum=body.login_role==='teacher'?10:12;
+ if(item.password.length<minimum)
+  throw C.err(400,'personnel_password_minimum');
+ return {...item,account_role:body.login_role,profile_only:false};
+}
+async function checkUsername(db,u,raw){
+ S.admin(u);
+ const username=value(raw,80).toLowerCase();
+ if(!/^[a-z0-9._-]{3,40}$/.test(username))
+  throw C.err(400,'invalid_personnel_username');
+ const acct=await D.one(db,'SELECT id FROM accounts WHERE username=?',[username]);
+ let profile=null;
+ try{
+  profile=await D.one(db,'SELECT username FROM personnel_profiles WHERE username=?',[username]);
+ }catch(e){if(e?.code!=='ER_NO_SUCH_TABLE')throw e}
+ return {ok:true,username,available:!acct&&!profile,
+  existing_account:Boolean(acct),existing_profile:Boolean(profile)};
+}
+async function createAccount(pool,u,body,secret){
+ S.admin(u);
+ const item=validateNewAccount(body);
+ await ensureSchema(pool);
+ return D.tx(pool,async db=>{
+  const account=await D.one(db,'SELECT id FROM accounts WHERE username=? FOR UPDATE',
+   [item.username]);
+  if(account)throw C.err(409,'personnel_username_exists');
+  const previous=await D.one(db,
+   'SELECT username,account_id FROM personnel_profiles WHERE username=? FOR UPDATE',
+   [item.username]);
+  if(previous?.account_id)throw C.err(409,'personnel_username_exists');
+  const pass=C.freshPassword(item.password),id=sensitive(item.national_id,secret);
+  const [newAccount]=await db.execute(
+   'INSERT INTO accounts(username,password_salt,password_hash,display_name,role) VALUES(?,?,?,?,?)',
+   [item.username,pass.salt,pass.hash,item.full_name,item.account_role]);
+  const accountId=newAccount.insertId;
+  const params=[accountId,item.title,item.firstname,item.lastname,item.source_role,
+   item.position_code,item.person_type_code,item.subject_code,item.mobile_no,
+   id.cipher,id.hash,id.last4];
+  if(previous){
+   await db.execute([
+    'UPDATE personnel_profiles SET',
+    'account_id=?,title=?,firstname=?,lastname=?,source_role=?,',
+    'position_code=?,person_type_code=?,subject_code=?,mobile_no=?,',
+    'national_id_cipher=?,national_id_hash=?,national_id_last4=?',
+    'WHERE username=? AND account_id IS NULL'
+   ].join(' '),[...params,item.username]);
+  }else{
+   await db.execute([
+    'INSERT INTO personnel_profiles(username,account_id,title,firstname,lastname,source_role,',
+    'position_code,person_type_code,subject_code,mobile_no,national_id_cipher,',
+    'national_id_hash,national_id_last4) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)'
+   ].join(' '),[item.username,...params]);
+  }
+  await D.log(db,u.id,'personnel_account_created','accounts',accountId);
+  return {ok:true,created:true,account_id:Number(accountId),
+   username:item.username,display_name:item.full_name,role:item.account_role};
+ });
+}
 module.exports={HEADER_OLD,HEADER_FORM,PROFILE_TABLE,POSITION,PERSON_TYPE,SUBJECT,
- normalize,validateBatch,classify,publicItem,preview,commit,sensitive,ensureSchema};
+ normalize,validateBatch,classify,publicItem,preview,commit,sensitive,ensureSchema,
+ validateNewAccount,checkUsername,createAccount};

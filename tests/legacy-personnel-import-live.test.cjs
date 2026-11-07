@@ -10,6 +10,7 @@ const sample=(username='teacher1')=>({title:'นาย',firstname:'สมชา�
  national_id:'',position:'3',person_type:'1',subject:'2',mobile_no:'0812345678',
  source_row:3});
 const body=(items,mode='skip')=>({mode,people:items});
+const accountForm=(username='teacher1')=>{const {source_row,...fields}=sample(username);return fields};
 test('old 4-field personnel files and new 11-field personnel registry both normalize',()=>{
  const old=P.normalize({username:'T001',full_name:'ครูสมหญิง ตัวอย่าง',
   role:'teacher',password:'SecurePassword1234'});
@@ -78,6 +79,15 @@ function fixture(){
   async execute(sql,params=[]){
    writes.push({sql,params});
    if(sql.startsWith('CREATE TABLE IF NOT EXISTS personnel_profiles'))return [{affectedRows:0}];
+   if(sql.startsWith('SELECT id FROM accounts WHERE username=?')){
+    const account=accounts.get(params[0]);
+    return [account?[{id:account.id}]:[]];
+   }
+   if(sql.startsWith('SELECT username FROM personnel_profiles WHERE username=?')||
+      sql.startsWith('SELECT username,account_id FROM personnel_profiles WHERE username=? FOR UPDATE')){
+    const profile=profiles.get(params[0]);
+    return [profile?[profile]:[]];
+   }
    if(sql.startsWith('SELECT id,username,role,active,display_name FROM accounts')){
     return [[...accounts.values()].filter(a=>params.includes(a.username))];
    }
@@ -181,6 +191,68 @@ test('commit refuses protected accounts and unsafe input before transactions',as
  await assert.rejects(()=>P.commit(db.pool,admin,body(long),secret),{
   code:'invalid_personnel_batch'});
 });
+
+test('individual Add Account preserves source personnel codes while using explicit RD CONNECT role',async()=>{
+ const item=P.validateNewAccount({...accountForm('teacher1'),national_id:'1234567890123',
+  position:'12',role:'3',login_role:'teacher'});
+ assert.equal(item.account_role,'teacher','position 12 must not override an explicit teacher choice');
+ const affairs=P.validateNewAccount({...accountForm('affairs1'),national_id:'1234567890123',
+  position:'3',role:'4',login_role:'affairs',
+  password:'StrongAffairsPassword2026'});
+ assert.equal(affairs.account_role,'affairs');
+ for(const value of [
+  {...accountForm('t001'),login_role:'admin',national_id:'1234567890123'},
+  {...accountForm('t001'),login_role:'guardian',national_id:'1234567890123'},
+  {...accountForm('t001'),login_role:'teacher',national_id:''},
+  {...accountForm('t001'),login_role:'teacher',role:'5',national_id:'1234567890123'},
+  {...accountForm('t001'),login_role:'teacher',password:'short',national_id:'1234567890123'}
+ ])assert.throws(()=>P.validateNewAccount(value));
+});
+test('real MariaDB Add Account creates account and full personnel profile atomically and checks usernames',async()=>{
+ const db=fixture();
+ assert.equal((await P.checkUsername(db.connection,admin,'Teacher1')).available,true);
+ const person={...accountForm('teacher1'),national_id:'1234567890123',position:'12',
+  login_role:'teacher',password:'StrongTeacherPassword123'};
+ const saved=await P.createAccount(db.pool,admin,person,secret);
+ assert.equal(saved.created,true);
+ assert.equal(saved.username,'teacher1');
+ assert.equal(saved.role,'teacher','explicit role is not inferred from position 12');
+ assert.equal(db.accounts.get('teacher1').role,'teacher');
+ assert.equal(db.profiles.get('teacher1').account_id,saved.account_id);
+ assert.equal(db.commits,1);
+ const insert=db.writes.find(x=>x.sql?.startsWith('INSERT INTO personnel_profiles('));
+ assert.ok(insert);
+ assert.equal(insert.params[0],'teacher1');
+ assert.ok(Buffer.isBuffer(insert.params[10]));
+ assert.equal(insert.params[11].length,64);
+ assert.equal(insert.params[12],'0123');
+ assert.doesNotMatch(JSON.stringify(saved),/1234567890123|StrongTeacherPassword123/);
+ const checked=await P.checkUsername(db.connection,admin,'teacher1');
+ assert.equal(checked.available,false);
+ assert.equal(checked.existing_account,true);
+ assert.equal(checked.existing_profile,true);
+ await assert.rejects(()=>P.createAccount(db.pool,admin,person,secret),
+  {code:'personnel_username_exists'});
+ assert.equal(db.commits,1);
+ await assert.rejects(()=>P.checkUsername(db.connection,teacher,'teacher1'),
+  {code:'forbidden'});
+ await assert.rejects(()=>P.createAccount(db.pool,teacher,person,secret),
+  {code:'forbidden'});
+});
+test('Add Account accepts explicit student-affairs login for existing school staff role 4',async()=>{
+ const db=fixture();
+ const record={...accountForm('affairs2'),role:'4',position:'12',
+  login_role:'affairs',password:'StrongAffairsPassword2026',
+  national_id:'1234567890123'};
+ const result=await P.createAccount(db.pool,admin,record,secret);
+ assert.equal(result.role,'affairs');
+ assert.equal(db.accounts.get('affairs2').role,'affairs');
+ assert.equal(db.profiles.get('affairs2').account_id,result.account_id);
+ const allowed=Object.keys(P.validateNewAccount(record));
+ assert.ok(allowed.includes('subject_code'));
+ assert.ok(allowed.includes('person_type_code'));
+});
+
 function request(name,mode='live'){
  const got={status:0,headers:{},body:''};
  const yes=serve({method:'GET'},{
@@ -197,7 +269,7 @@ test('existing import center is enhanced by an optional LIVE script, without tou
  const html=request('index.html');
  assert.equal(html.status,200);
  assert.match(html.body,/script type="module" src="\.\/app\.js"/);
- assert.match(html.body,/personnel-import-addon\.js\?rd_personnel=20261107_v64/);
+ assert.match(html.body,/personnel-import-addon\.js\?rd_personnel=20261107_v65/);
  const addon=request('personnel-import-addon.js');
  assert.equal(addon.status,200);
  assert.equal(addon.headers['Cache-Control'],'no-store');
@@ -207,6 +279,13 @@ test('existing import center is enhanced by an optional LIVE script, without tou
  assert.match(addon.body,/role:'admin'|session\.user\?\.role!=='admin'/);
  assert.match(addon.body,/legacy|personnel-import\/preview/);
  assert.match(addon.body,/rdPersonnelEnhanced='1'/);
+ assert.match(addon.body,/enhanceCreateAccount\(form\)/);
+ assert.match(addon.body,/admin\/personnel-username/);
+ assert.match(addon.body,/admin\/personnel-create/);
+ assert.match(addon.body,/เลขบัตรประชาชน 13 หลัก/);
+ assert.match(addon.body,/ทำงานในระดับ/);
+ assert.match(addon.body,/login_role:loginRole/);
+ assert.match(addon.body,/event\.stopImmediatePropagation\(\)/);
  const older=request('personnel-import.js');
  assert.equal(older.status,200);
  assert.doesNotMatch(older.body,/personnel-import-addon\.js/);
