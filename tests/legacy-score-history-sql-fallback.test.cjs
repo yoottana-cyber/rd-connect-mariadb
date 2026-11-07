@@ -46,7 +46,7 @@ test('MariaDB optional history SQL failure falls back to core tables with real b
  console.warn=(...args)=>logs.push(args);
  try{
   const result=await F.scoreHistory({},staff,studentId,0);
-  assert.equal(result.read_only,true);
+  assert.equal(result.read_only,false,'own merit and adjustment can now be cancelled safely');
   assert.equal(result.behavior_deducted,10);
   assert.equal(result.behavior_adjusted,5);
   assert.equal(result.behavior_remaining,5,'merit never automatically offsets conduct debt');
@@ -55,7 +55,10 @@ test('MariaDB optional history SQL failure falls back to core tables with real b
   assert.deepEqual(result.items.map(x=>x.points),[-10,0,5,99]);
   assert.equal(result.items[1].warning_no,1);
   assert.equal(result.items[1].warning_only,1);
-  assert.equal(result.items[0].can_delete,0);
+  assert.equal(result.items[0].can_delete,0,'fallback conduct is read-only without verified incident source');
+  assert.equal(result.items[1].can_delete,0,'warning-only incident is never a score row');
+  assert.equal(result.items[2].can_delete,1,'the original actor can cancel adjustment');
+  assert.equal(result.items[3].can_delete,1,'the original actor can cancel merit');
   assert.equal(result.has_more,false);
   assert.ok(logs.some(x=>x[0]==='RD_SCORE_HISTORY_DETAIL_FALLBACK'&&x[1]==='ER_BAD_FIELD_ERROR'));
   assert.ok(env.calls.some(([sql])=>sql.includes('FROM score_entries WHERE student_id=? AND is_void=0')));
