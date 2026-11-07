@@ -93,6 +93,10 @@
   score_bulk_cancelled:'ยกเลิกการบันทึกคะแนนใน LAB',
   invalid_score_cancel_request:'คำขอยกเลิกคะแนนไม่ถูกต้อง',
   score_record_not_found:'ไม่พบรายการคะแนนที่ยังใช้งาน กรุณาโหลดประวัติใหม่',
+  invalid_late_correction:'กรุณาเลือกสถานะการเข้าเรียนที่ถูกต้องและเหตุผลก่อนแก้ไข',
+  late_record_not_found:'ไม่พบรายการมาสายที่ยังใช้งาน กรุณาโหลดรายการใหม่',
+  late_attendance_already_changed:'ครูได้แก้สถานะเช็กชื่อรายวันนี้แล้ว กรุณาตรวจรายการเช็กชื่อโดยตรง ห้ามคืนค่าอัตโนมัติ',
+  late_correction_score_conflict:'ไม่สามารถเปลี่ยนเป็นขาดเรียนได้ เนื่องจากการหักคะแนนหนีเรียนและการปรับพฤติกรรมไม่สอดคล้องกัน กรุณาตรวจคะแนนก่อน',
   score_cancel_not_owner:'ยกเลิกได้เฉพาะรายการที่คุณบันทึกเอง หรือให้ผู้ดูแลระบบดำเนินการ',
   system_score_cannot_cancel:'คะแนนหนีเรียนจากระบบต้องแก้ไขผ่านเมนูเช็กชื่อรายคาบ ไม่ใช่ลบคะแนนโดยตรง',
   score_incident_state_changed:'รายการพฤติกรรมมีการเปลี่ยนแปลง กรุณาโหลดประวัติใหม่',
@@ -557,6 +561,27 @@
    return upstream('legacy-preview/late/qr/print');
   if(method==='GET'&&route==='late/qr/queue')
    return upstream('legacy-preview/late/qr/queue'+url.search);
+  // The legacy 'delete' button now requests a reviewed correction. A
+  // previous daily status is never guessed, and only admin may submit it.
+  const lateCorrection=route.match(/^late\/qr\/auto-([1-9]\d*)\/delete$/);
+  if(method==='POST'&&lateCorrection){
+   let body;
+   try{
+    body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||Object.keys(body).sort().join(',')!=='reason,status'||
+       !['present','absent','leave'].includes(body.status)||
+       !['wrong_scan','incorrect_status','school_review'].includes(body.reason))
+     throw Error('bad');
+   }catch{return problem('invalid_late_correction',400)}
+   const check=await upstream('me');if(!check.ok)return check;
+   const data=await check.json(),user=asStaff(data.account);
+   if(!user||user.role!=='admin')return problem('admin_required',403);
+   csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
+   if(!csrf)return problem('csrf_required',403);
+   return upstream('legacy-preview/late/qr/auto-'+lateCorrection[1]+'/correct','POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
+  }
   if(method==='GET'&&route==='affairs/attendance')
    return upstream('legacy-preview/affairs/attendance'+url.search);
   if(method==='GET'&&route==='affairs/people')
