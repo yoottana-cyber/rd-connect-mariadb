@@ -4,7 +4,7 @@ const C=require('../src/core.cjs'),D=require('../src/database.cjs'),S=require('.
 const mount='/web/rd-connect-rebuild-lab',token='a'.repeat(64),csrf='c'.repeat(64);
 function config(write=true,preview=true){
  return server.config({RD_PUBLIC_ORIGIN:'https://ratsada.ac.th',RD_APP_SECRET:'a'.repeat(64),
- RD_DB_NAME:'ratsadaa_rebuild_lab',RD_APP_MOUNT:mount,RD_LEGACY_UI_PREVIEW:preview?'1':'0',
+ RD_DB_NAME:'ratsadaa_rebuild_lab',RD_APP_MOUNT:mount,RD_OPERATION_MODE:'lab',RD_LEGACY_UI_PREVIEW:preview?'1':'0',
  RD_LEGACY_AUTH_PREVIEW:preview?'1':'0',RD_LEGACY_TIMETABLE_WRITE_LAB:write?'1':'0'});
 }
 async function request(pool,cfg,route,method='GET',payload,csrfHeader=csrf){
@@ -48,11 +48,16 @@ test('teacher timetable self-management is LAB-only and requires cookie, CSRF an
   assert.equal(csrfMissing.status,403);assert.equal(csrfMissing.body.error,'csrf_required');
   const noPreview=await request(pool,config(true,false),'my-timetable','POST',body);
   assert.equal(noPreview.status,403);
+  // Schoolwide classroom choices support admin's score/behavior screens;
+  // this permission must not enable timetable edits for the administrator.
   role='admin';
   const adminGet=await request(pool,config(),'classrooms/catalog');
-  assert.equal(adminGet.status,403);assert.equal(adminGet.body.error,'teacher_account_required');
+  assert.equal(adminGet.status,200);assert.equal(adminGet.body.items.length,2);
   const adminWrite=await request(pool,config(),'my-timetable','POST',body);
   assert.equal(adminWrite.status,403);assert.equal(adminWrite.body.error,'teacher_account_required');
+  role='student';
+  const studentGet=await request(pool,config(),'classrooms/catalog');
+  assert.equal(studentGet.status,403);assert.equal(studentGet.body.error,'forbidden');
   role='teacher';
   const forged=await request(pool,config(),'my-timetable','POST',{...body,teacher_id:1});
   assert.equal(forged.status,400);assert.equal(forged.body.error,'invalid_lab_timetable_input');
