@@ -24,6 +24,7 @@ const LegacyPortalAdmin=require('./legacy-portal-admin-live.cjs');
 const LegacySchoolSettings=require('./legacy-school-settings-live.cjs');
 const LegacyNotificationPolicy=require('./legacy-notification-policy-live.cjs');
 const PushDevices=require('./legacy-push-devices-live.cjs');
+const PushTarget=require('./legacy-notification-target-live.cjs');
 const LegacyTermSnapshots=require('./legacy-term-snapshots-live.cjs');
 const LegacyStudentMessages=require('./legacy-student-messages-live.cjs');
 const LegacyConduct=require('./legacy-conduct-policy-live.cjs');
@@ -221,6 +222,22 @@ async function api(req,uri,p,res,cfg){
   return S.scheduleWrite(p,u,input,legacyEdit?C.id(legacyEdit[1]):undefined,false);
  }
 
+ // A notification link resolves a real row only for the signed-in account.
+ // Neither an opaque Push notification ID nor a URL parameter grants access.
+ if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
+    req.method==='GET'){
+  const kind=uri.searchParams.get('kind'),targetId=uri.searchParams.get('id');
+  if(uri.pathname==='/api/legacy-preview/push/target')
+   return PushTarget.staffTarget(db,u,kind,targetId);
+  if(uri.pathname==='/api/legacy-preview/portal/push/target'){
+   if(u.role!=='guardian')throw C.err(403,'guardian_required');
+   return PushTarget.portalTarget(db,u,kind,targetId);
+  }
+  if(uri.pathname==='/api/legacy-preview/portal/student-push/target'){
+   if(u.role!=='student')throw C.err(403,'student_required');
+   return PushTarget.portalTarget(db,u,kind,targetId);
+  }
+ }
  // Feature coverage for exact original UI. All endpoints below are read-only
  // and still pass the existing MariaDB cookie/session/CSRF gate above.
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&req.method==='GET'){
