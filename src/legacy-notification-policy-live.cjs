@@ -4,6 +4,7 @@
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs');
 const EVENTS=Object.freeze([
  {key:'attendance_daily',group:'การเข้าเรียน',label:'แจ้งสถานะการเข้าเรียนรายวัน'},
+ {key:'attendance_reminder',group:'การเข้าเรียน',label:'เตือนครูที่ปรึกษาเช็คชื่อรายวัน'},
  {key:'truancy',group:'การเข้าเรียน',label:'แจ้งหนีเรียนรายคาบ'},
  {key:'late',group:'การเข้าเรียน',label:'แจ้งมาสายผ่าน QR'},
  {key:'behavior',group:'พฤติกรรมและการติดตาม',label:'แจ้งรายการพฤติกรรมและงานติดตาม'},
