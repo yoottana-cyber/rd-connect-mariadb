@@ -37,6 +37,15 @@ test('old 4-field personnel files and new 11-field personnel registry both norma
   role:'staff',password:'SecurityPassword1234'});
  assert.equal(oldAffairs.account_role,'affairs','legacy staff represents school affairs explicitly');
 });
+test('single original teacher.xls contract refuses legacy four-field personnel import batches',()=>{
+ const old={username:'legacy1',full_name:'Sample Teacher',role:'teacher',password:'SecurePass2026'};
+ assert.throws(()=>P.validateBatch(body([old])),{code:'personnel_teacher_xls_required'});
+ const valid=sample('newteacher');
+ assert.equal(P.validateBatch(body([valid])).items.length,1);
+ const notXls={...valid,legacy_extra:true};
+ assert.throws(()=>P.validateBatch(body([notXls])),{code:'personnel_teacher_xls_required'});
+});
+
 test('import validation rejects malformed/duplicate/sensitive fields without leaking them',()=>{
  const raw=sample();
  for(const x of [
@@ -269,7 +278,7 @@ test('existing import center is enhanced by an optional LIVE script, without tou
  const html=request('index.html');
  assert.equal(html.status,200);
  assert.match(html.body,/script type="module" src="\.\/app\.js"/);
- assert.match(html.body,/personnel-import-addon\.js\?rd_personnel=20261107_v66/);
+ assert.match(html.body,/personnel-import-addon\.js\?rd_personnel=20261107_v67/);
  const addon=request('personnel-import-addon.js');
  assert.equal(addon.status,200);
  assert.equal(addon.headers['Cache-Control'],'no-store');
