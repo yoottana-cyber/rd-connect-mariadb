@@ -63,9 +63,8 @@
    const next=[Number(teacher1?.id)||0,Number(teacher2?.id)||0];
    const hasOld=old.some(Boolean)||Number(room.extra_advisors)>0;
    const same=old[0]===next[0]&&old[1]===next[1];
-   let state=error?'error':same?'unchanged':
-    Number(room.extra_advisors)>0?'error':
-    hasOld&&!overwrite?'protected':'ready';
+   let state=error||Number(room.extra_advisors)>0?'error':
+    same?'unchanged':hasOld&&!overwrite?'protected':'ready';
    if(!error&&Number(room.extra_advisors)>0)
     error='ห้องนี้มีครูที่ปรึกษาเกิน 2 คน กรุณาตรวจสอบด้วยตนเอง';
    preview.push({sourceRow:i+1,roomName,roomId:Number(room.id),
