@@ -278,7 +278,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    "export function createPersonnelImport(){",
    " return {render(container){",
    "  if(!container)return;",
-   "  container.innerHTML='<section class=\"card stack\"><h3>นำเข้าบุคลากร — Excel .xls</h3><p class=\"muted\">กำลังเปิดระบบนำเข้าบุคลากรแบบเดียวของโรงเรียน หากหน้านี้ไม่เปลี่ยน กรุณารีเฟรชและตรวจว่าอัปโหลดไฟล์ personnel-import-addon.js แล้ว</p><form id=\"personnelImportForm\"></form></section>';",
+   "  container.innerHTML='<section class=\"card stack\"><h3>นำเข้าบุคลากร — Excel .xls</h3><p class=\"muted\">กำลังเปิดระบบนำเข้าบุคลากรแบบเดียวของโรงเรียน หากหน้านี้ไม่เปลี่ยน กรุณารีเฟรชและตรวจว่าติดตั้งส่วนเสริมศูนย์นำเข้าข้อมูลครบแล้ว</p><form id=\"personnelImportForm\"></form></section>';",
    " },clear(){}};",
    "}"
   ].join('\n'));
