@@ -63,6 +63,13 @@ async function students(db,u,roomId){
  if(u.role==='teacher')await teacherRoom(db,u,room,'read');
  return rows(db,`SELECT id,student_no,full_name,roll_no,classroom_id FROM students WHERE classroom_id=? AND active=1 ORDER BY roll_no,student_no`,[room]);
 }
+// Score entry explicitly permits authorized staff to select active students
+// across the school. This route must never be reused for daily attendance.
+async function scoreRoster(db,u,roomId){
+ staff(u);
+ const room=C.id(roomId);
+ return rows(db,`SELECT id,student_no,full_name,roll_no,classroom_id FROM students WHERE classroom_id=? AND active=1 ORDER BY roll_no,student_no`,[room]);
+}
 async function scoreStudentAllowed(db,u,studentId){
  staff(u);
  const row=await one(db,'SELECT id FROM students WHERE id=? AND active=1',[C.id(studentId)]);
@@ -190,4 +197,4 @@ async function dashboard(db,u){
  const [present]=await db.execute('SELECT status,COUNT(*) AS n FROM daily_attendance WHERE school_date=? GROUP BY status',[day]);
  return {students:Number(students[0].n),day,attendance:Object.fromEntries(present.map(x=>[x.status,Number(x.n)]))};
 }
-module.exports={deny,staff,admin,dateWindow,notifyStudent,rooms,visibleStudents,studentAllowed,scoreStudentAllowed,teacherRoom,students,advisers,setAdvisors,timetableList,scheduleWrite,dailyRead,dailyWrite,periodRead,periodWrite,scores,addIncident,scoreAdd,voidIncident,lateSelf,lateQueue,records,dashboard};
+module.exports={deny,staff,admin,dateWindow,notifyStudent,rooms,visibleStudents,studentAllowed,scoreStudentAllowed,teacherRoom,students,scoreRoster,advisers,setAdvisors,timetableList,scheduleWrite,dailyRead,dailyWrite,periodRead,periodWrite,scores,addIncident,scoreAdd,voidIncident,lateSelf,lateQueue,records,dashboard};
