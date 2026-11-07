@@ -2,7 +2,7 @@
 // Cancel an incorrect manual score without deleting a score, warning or audit row.
 // Both the score writer and this action lock the student's row first.
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs');
-const {one,rows,tx,log}=D;
+// Use D methods so tests can mock the existing transaction and query helpers.
 function staff(user){S.staff(user)}
 function isOwner(user,actor){return user.role==='admin'||String(actor)===String(user.id)}
 async function cancel(pool,user,entryId,body){
@@ -10,20 +10,20 @@ async function cancel(pool,user,entryId,body){
  if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==0)
   throw C.err(400,'invalid_score_cancel_request');
  const id=C.id(entryId);
- return tx(pool,async db=>{
-  const prior=await one(db,'SELECT student_id FROM score_entries WHERE id=?',[id]);
+ return D.tx(pool,async db=>{
+  const prior=await D.one(db,'SELECT student_id FROM score_entries WHERE id=?',[id]);
   if(!prior)throw C.err(404,'score_record_not_found');
   const sid=C.id(prior.student_id);
-  const student=await one(db,'SELECT id FROM students WHERE id=? AND active=1 FOR UPDATE',[sid]);
+  const student=await D.one(db,'SELECT id FROM students WHERE id=? AND active=1 FOR UPDATE',[sid]);
   if(!student)throw C.err(404,'score_record_not_found');
-  const entry=await one(db,
+  const entry=await D.one(db,
    'SELECT id,student_id,actor_id,score_type,points,incident_id,is_void FROM score_entries WHERE id=? AND student_id=? FOR UPDATE',
    [id,sid]);
   if(!entry||Number(entry.is_void)!==0)throw C.err(404,'score_record_not_found');
   if(!isOwner(user,entry.actor_id))throw C.err(403,'score_cancel_not_owner');
   let linked=null,linkedPoints=Number(entry.points);
   if(entry.incident_id!=null){
-   linked=await one(db,
+   linked=await D.one(db,
     'SELECT id,student_id,recorded_by,source,is_void FROM behavior_incidents WHERE id=? AND student_id=? FOR UPDATE',
     [C.id(entry.incident_id),sid]);
    if(!linked||Number(linked.is_void)!==0)throw C.err(409,'score_incident_state_changed');
@@ -31,7 +31,7 @@ async function cancel(pool,user,entryId,body){
    // it can only be reversed through the separate attendance correction.
    if(linked.source!=='manual')throw C.err(403,'system_score_cannot_cancel');
    if(!isOwner(user,linked.recorded_by))throw C.err(403,'score_cancel_not_owner');
-   const siblings=await rows(db,
+   const siblings=await D.rows(db,
     'SELECT id,score_type,points FROM score_entries WHERE incident_id=? AND is_void=0 FOR UPDATE',
     [C.id(linked.id)]);
    if(!siblings.some(x=>String(x.id)===id)||siblings.some(x=>x.score_type!=='conduct'))
@@ -39,7 +39,7 @@ async function cancel(pool,user,entryId,body){
    linkedPoints=siblings.reduce((n,x)=>n+Number(x.points),0);
   }
   if(entry.score_type==='conduct'){
-   const sums=await rows(db,
+   const sums=await D.rows(db,
     "SELECT score_type,COALESCE(SUM(points),0) AS points FROM score_entries WHERE student_id=? AND is_void=0 AND score_type IN ('conduct','adjustment') GROUP BY score_type",
     [sid]);
    const balance=Object.fromEntries(sums.map(x=>[x.score_type,Number(x.points)]));
@@ -49,11 +49,11 @@ async function cancel(pool,user,entryId,body){
   if(linked){
    await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=? AND is_void=0',[C.id(linked.id)]);
    await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=? AND is_void=0',[C.id(linked.id)]);
-   await log(db,user.id,'manual_incident_cancelled','behavior_incidents',linked.id);
+   await D.log(db,user.id,'manual_incident_cancelled','behavior_incidents',linked.id);
   }else{
    await db.execute('UPDATE score_entries SET is_void=1 WHERE id=? AND is_void=0',[id]);
   }
-  await log(db,user.id,'score_record_cancelled','score_entries',id);
+  await D.log(db,user.id,'score_record_cancelled','score_entries',id);
   return {ok:true,id:Number(id),state:'cancelled'};
  });
 }
