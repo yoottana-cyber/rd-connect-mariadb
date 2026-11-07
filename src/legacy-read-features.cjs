@@ -12,13 +12,12 @@ function validSearch(v){
 async function searchStudents(db,u,value){
  staff(u);
  const term=validSearch(value);
- const where=u.role==='teacher'
-  ?'AND (EXISTS (SELECT 1 FROM classroom_advisors a WHERE a.classroom_id=s.classroom_id AND a.teacher_id=?) OR EXISTS (SELECT 1 FROM timetables t WHERE t.classroom_id=s.classroom_id AND t.teacher_id=? AND t.active=1))'
-  :'';
- const args=['%'+term+'%','%'+term+'%',...(u.role==='teacher'?[u.id,u.id]:[])];
+ // Staff schoolwide student lookup is available for conduct, merit and
+ // adjustment; edit and attendance privileges remain independently gated.
+ const args=['%'+term+'%','%'+term+'%'];
  const sql='SELECT s.id,s.student_no,s.full_name,s.roll_no,s.classroom_id,c.label AS classroom_label,c.grade '+
  'FROM students s JOIN classrooms c ON c.id=s.classroom_id AND c.active=1 '+
- 'WHERE s.active=1 AND (s.student_no LIKE ? OR s.full_name LIKE ?) '+where+
+ 'WHERE s.active=1 AND (s.student_no LIKE ? OR s.full_name LIKE ?) 
  ' ORDER BY c.grade,c.room,s.roll_no,s.id LIMIT 60';
  return {items:await D.rows(db,sql,args)};
 }
