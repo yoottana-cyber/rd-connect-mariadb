@@ -542,6 +542,30 @@
    return upstream('legacy-preview/affairs/attendance'+url.search);
   if(method==='GET'&&route==='affairs/people')
    return upstream('legacy-preview/affairs/people');
+  if(method==='GET'&&route==='affairs/reminder-status')
+   return upstream('legacy-preview/affairs/reminder-status');
+  if(method==='GET'&&route==='affairs/closed-days')
+   return upstream('legacy-preview/affairs/closed-days');
+
+  if(method==='POST'&&['affairs/remind','affairs/settings',
+    'affairs/closed-days','affairs/closed-days/remove'].includes(route)){
+   if(!csrf||!staffRole){
+    const check=await upstream('me');
+    if(!check.ok)return check;
+    const data=await check.json(),user=asStaff(data.account);
+    if(!user)return problem('staff_role_required',403);
+    csrf=data.csrf||null;staffRole=user.role;staffId=user.id;
+   }
+   if(!['admin','staff'].includes(staffRole))return problem('affairs_only',403);
+   if(!csrf)return problem('csrf_required',403);
+   let body;
+   try{body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||typeof body!=='object')throw Error('bad')}
+   catch{return problem('invalid_json',400)}
+   return upstream('legacy-preview/'+route,'POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
+  }
   if(method==='POST'&&['affairs/heads','affairs/advisor'].includes(route)){
    if(!csrf||!staffRole){
     const check=await upstream('me');if(!check.ok)return check;
