@@ -939,10 +939,11 @@ function cleanLiveUi(name,source){
   ]);
  }
  if(name==='late-gate.js'){
-  return replaceAll(text,[
+  const cleaned=replaceAll(text,[
    ["ครูเวรควรตรวจสอบรายชื่อกับผู้มาถึงจริง และลบรายการที่ผิดพลาด",
     "ครูเวรควรตรวจสอบรายชื่อกับผู้มาถึงจริง หากข้อมูลผิดพลาด ให้ผู้ดูแลระบบตรวจสอบและแก้ไขพร้อมบันทึกหลักฐาน"]
   ]);
+  return require('./legacy-late-ui-correction.cjs').patchLateGate(cleaned);
  }
  if(name==='portal-ui.js'){
   text=patchPortalSelfPasswordUi(text);
