@@ -35,6 +35,8 @@ function mock(){
     return [[rules.get(String(args[0]))].filter(Boolean)];
    if(sql.startsWith('SELECT id,classroom_id FROM students WHERE id='))
     return [state.allowed.has(String(args[0]))?[{id:args[0],classroom_id:3}]:[]];
+   if(sql.startsWith('SELECT id FROM students WHERE id=? AND active=1'))
+    return [state.allowed.has(String(args[0]))?[{id:args[0]}]:[]];
    if(sql.startsWith('SELECT 1 AS ok FROM students s LEFT JOIN classroom_advisors'))
     return [state.allowed.has(String(args[2]))?[{ok:1}]:[]];
    if(sql.startsWith('SELECT COUNT(*) AS n FROM behavior_incidents'))

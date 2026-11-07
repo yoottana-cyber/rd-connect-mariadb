@@ -104,7 +104,7 @@ async function submit(pool,u,input){
   for(const sid of b.studentIds){
    const pupil=await D.one(db,'SELECT id,classroom_id FROM students WHERE id=? AND active=1 FOR UPDATE',[sid]);
    if(!pupil)throw C.err(404,'student_not_found');
-   if(!await S.studentAllowed(db,u,sid))throw C.err(403,'student_not_authorized');
+   if(!await S.scoreStudentAllowed(db,u,sid))throw C.err(403,'student_not_authorized');
    if(b.rule.type==='merit'){
     const [entry]=await db.execute(
      "INSERT INTO score_entries(student_id,actor_id,score_type,points,reason) VALUES(?,?,'merit',?,?)",

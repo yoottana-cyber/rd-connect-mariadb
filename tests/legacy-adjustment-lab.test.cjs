@@ -27,6 +27,8 @@ function rig({installed=true}={}){
     const id=String(args[0]);
     return [state.debts.has(id)?[{id:Number(id),full_name:'Student '+id}]:[]];
    }
+   if(sql.startsWith('SELECT id FROM students WHERE id=? AND active=1'))
+    return [state.allowed.has(String(args[0]))?[{id:args[0]}]:[]];
    if(sql.startsWith('SELECT 1 AS ok FROM students s LEFT JOIN classroom_advisors'))
     return [state.allowed.has(String(args[2]))?[{ok:1}]:[]];
    if(sql.startsWith('SELECT score_type,COALESCE(SUM(points),0) AS total FROM score_entries')){

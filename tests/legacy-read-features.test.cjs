@@ -2,17 +2,16 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const D=require('../src/database.cjs'),F=require('../src/legacy-read-features.cjs');
 const teacher={id:17,role:'teacher'},admin={id:1,role:'admin'},guardian={id:91,role:'guardian'};
-test('staff student search is strictly room-scoped and read-only',async()=>{
+test('schoolwide teacher score student search remains staff-only and read-only',async()=>{
  const original=D.rows;
  let sql,args,calls=0;
  D.rows=async(_db,q,a)=>{calls++;sql=q;args=a;return [{id:2,student_no:'12345',full_name:'LAB A',classroom_id:3,grade:1}]};
  try{
   const r=await F.searchStudents({},teacher,' 123 ');
   assert.equal(r.items.length,1);
-  assert.match(sql,/classroom_advisors/);
-  assert.match(sql,/timetables/);
+  assert.doesNotMatch(sql,/classroom_advisors|timetables/);
   assert.match(sql,/LIMIT 60/);
-  assert.deepEqual(args,['%123%','%123%',17,17]);
+  assert.deepEqual(args,['%123%','%123%']);
   await assert.rejects(()=>F.searchStudents({},guardian,'123'),{code:'forbidden'});
   await assert.rejects(()=>F.searchStudents({},teacher,'x'),{code:'search_requires_2_to_60_characters'});
   assert.equal(calls,1);
