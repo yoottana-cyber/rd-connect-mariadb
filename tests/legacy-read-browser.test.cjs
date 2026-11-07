@@ -40,13 +40,18 @@ test('original UI score tracking/search/history and admin list use cookie-scoped
  }
  assert.equal(calls.length,cases.length);
 });
-test('unsupported score mutations remain unmapped and are not sent to MariaDB',async()=>{
+test('unsupported score rollback remains unmapped and is not sent to MariaDB',async()=>{
  const {fetch,calls}=browser();
- for(const route of ['affairs/behavior/adjust/rollback','behavior/records/1/delete']){
-  const r=await fetch(api+route,{method:'POST',body:'{}'});
-  assert.equal(r.status,501);
-  const message=await r.json();
-  assert.equal(message.error_code,'legacy_api_not_yet_mapped');
- }
+ const response=await fetch(api+'affairs/behavior/adjust/rollback',{method:'POST',body:'{}'});
+ assert.equal(response.status,501);
+ assert.equal((await response.json()).error_code,'legacy_api_not_yet_mapped');
  assert.equal(calls.length,0);
+});
+test('score cancellation is mapped but rejects missing staff session before mutation',async()=>{
+ const {fetch,calls}=browser();
+ const response=await fetch(api+'behavior/records/1/delete',{method:'POST',body:'{}'});
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).error_code,'staff_role_required');
+ // The bridge checks /me; it must not dispatch the mutation without staff/CSRF.
+ assert.deepEqual(calls.map(x=>x.url),[api+'me']);
 });
