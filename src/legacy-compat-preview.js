@@ -91,6 +91,12 @@
   automatic_rule_locked:'เกณฑ์นี้จัดการโดยระบบ ไม่สามารถแก้ไขหรือลบได้',
   conduct_policy_write_disabled:'ระบบยังไม่เปิดให้บันทึกเกณฑ์ความผิด กรุณาติดต่อผู้ดูแลระบบ',
   score_bulk_cancelled:'ยกเลิกการบันทึกคะแนนใน LAB',
+  invalid_score_cancel_request:'คำขอยกเลิกคะแนนไม่ถูกต้อง',
+  score_record_not_found:'ไม่พบรายการคะแนนที่ยังใช้งาน กรุณาโหลดประวัติใหม่',
+  score_cancel_not_owner:'ยกเลิกได้เฉพาะรายการที่คุณบันทึกเอง หรือให้ผู้ดูแลระบบดำเนินการ',
+  system_score_cannot_cancel:'คะแนนหนีเรียนจากระบบต้องแก้ไขผ่านเมนูเช็กชื่อรายคาบ ไม่ใช่ลบคะแนนโดยตรง',
+  score_incident_state_changed:'รายการพฤติกรรมมีการเปลี่ยนแปลง กรุณาโหลดประวัติใหม่',
+  cancel_adjustment_first:'ไม่สามารถยกเลิกคะแนนความผิดนี้ได้ เพราะมีการปรับพฤติกรรมไปแล้ว กรุณาตรวจรายการปรับพฤติกรรมก่อน',
   adjustment_schema_not_installed:'ระบบปรับพฤติกรรมยังไม่ติดตั้งตาราง 004_adjustment_lab.sql ใน MariaDB LAB',
   lab_adjust_write_disabled:'ยังไม่ได้เปิดการบันทึกปรับพฤติกรรมใน LAB กรุณาตั้ง RD_LEGACY_ADJUST_WRITE_LAB=1 หลังสำรองข้อมูล',
   lab_policy_write_disabled:'การจัดการเกณฑ์คะแนนส่วนนี้ยังปิดอยู่ กรุณาเปิดสวิตช์ LAB ที่เกี่ยวข้องหลังสำรองข้อมูล',
@@ -757,6 +763,24 @@
      return problem(e.error,response.status);
    }
    return response;
+  }
+  // Cancel only an authorized manually recorded score, retaining the ledger.
+  const scoreDelete=route.match(/^behavior\/records\/([1-9]\d*)\/delete$/);
+  if(method==='POST'&&scoreDelete){
+   let body;
+   try{
+    body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||typeof body!=='object'||Object.keys(body).length)
+     throw Error('bad');
+   }catch{return problem('invalid_score_cancel_request',400)}
+   const auth=await upstream('me');if(!auth.ok)return auth;
+   const a=await auth.json(),user=asStaff(a.account);
+   if(!user)return problem('staff_role_required',403);
+   csrf=a.csrf||null;staffRole=user.role;staffId=user.id;
+   if(!csrf)return problem('csrf_required',403);
+   return upstream('legacy-preview/score/records/'+scoreDelete[1]+'/cancel','POST',{
+    headers:{'Content-Type':'application/json'},body:'{}'
+   });
   }
   if(method==='GET'&&route==='behavior')
    return upstream('legacy-preview/score-history'+url.search);
