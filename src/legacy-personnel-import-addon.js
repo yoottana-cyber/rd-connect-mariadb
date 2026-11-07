@@ -94,9 +94,9 @@
  }
  function template(){
   const rows=[extended,
-   ['นาย','ตัวอย่าง','คุณครู','teacher_sample_1','ReplaceWithSecurePassword2026',
+   ['นาย','ตัวอย่าง','คุณครู','teacher_sample_1','',
     '3','','3','1','2',''],
-   ['นางสาว','ตัวอย่าง','ฝ่ายกิจการ','affairs_sample_1','ReplaceWithSecurePassword2026',
+   ['นางสาว','ตัวอย่าง','ฝ่ายกิจการ','affairs_sample_1','',
     '4','','12','3','0',''],
    ['นาย','ตัวอย่าง','ผู้บริหาร','manager_sample','','5','','1','1','0',''],
    ['นาง','ตัวอย่าง','ครูเดิม','teacher_existing','','3','','3','1','1','']
@@ -184,14 +184,14 @@
    header.append(sample);
    section.replaceChildren(heading,previewText,header,format,note,warning,
     reference,newForm,info,table,commit);
-   let rows=[],checks=[],busy=false,done=false;
+   let rows=[],checks=[],busy=false,done=false,finalMessage='';
    const setBusy=value=>{
     busy=value;file.disabled=value;paste.disabled=value;mode.disabled=value;
     previewButton.disabled=value;commit.disabled=value;
    };
    const invalidate=()=>{
     if(busy)return;
-    clearSensitive(rows);rows=[];checks=[];done=false;
+    clearSensitive(rows);rows=[];checks=[];done=false;finalMessage='';
     table.replaceChildren();commit.hidden=true;commit.style.display='none';
     info.textContent='ข้อมูลเปลี่ยนแปลง กรุณาตรวจสอบใหม่';
    };
@@ -227,10 +227,12 @@
      body.append(tr);
     }
     grid.append(head,body);wrapper.append(grid);table.append(wrapper);
-    const states={ready:0,update:0,skipped:0,error:0};
+    const states={ready:0,update:0,skipped:0,error:0,imported:0,updated:0};
     for(const c of checks)if(Object.hasOwn(states,c.status))states[c.status]++;
-    info.textContent='ทั้งหมด '+checks.length+' • เพิ่ม '+states.ready+
-     ' • อัปเดต '+states.update+' • ข้าม '+states.skipped+' • ผิดพลาด '+states.error;
+    info.textContent=done&&finalMessage?finalMessage:
+     'ทั้งหมด '+checks.length+' • เพิ่ม '+states.ready+
+     ' • อัปเดต '+states.update+' • ข้าม '+states.skipped+
+     ' • บันทึกแล้ว '+(states.imported+states.updated)+' • ผิดพลาด '+states.error;
     commit.hidden=done||states.error>0||states.ready+states.update===0;
     commit.style.display=commit.hidden?'none':'inline-block';
    }
@@ -238,7 +240,7 @@
     event.preventDefault();
     if(busy)return;
     setBusy(true);clearSensitive(rows);
-    rows=[];checks=[];done=false;table.replaceChildren();
+    rows=[];checks=[];done=false;finalMessage='';table.replaceChildren();
     commit.hidden=true;commit.style.display='none';
     info.textContent='กำลังตรวจรูปแบบไฟล์และ Username กับ MariaDB...';
     void (async()=>{
@@ -285,10 +287,10 @@
        info.textContent='บันทึกแล้ว '+processed+' / '+rows.length+
         ' • เพิ่ม '+created+' • อัปเดต '+updated+' • ข้าม '+skipped;
       }
-      info.textContent='นำเข้าสำเร็จ • เพิ่ม '+created+' • อัปเดต '+updated+
+      finalMessage='นำเข้าสำเร็จ • เพิ่ม '+created+' • อัปเดต '+updated+
        ' • ข้าม '+skipped+' • ข้อมูลเดิมยังคงอยู่';
      }catch(error){
-      info.textContent='หยุดหลังส่ง '+processed+' / '+rows.length+
+      finalMessage='หยุดหลังส่ง '+processed+' / '+rows.length+
        ' รายการ • '+String(error?.message||error)+
        ' • กรุณาตรวจบัญชีจริงก่อนนำเข้าซ้ำ (บางชุดอาจบันทึกสำเร็จ)';
      }finally{
