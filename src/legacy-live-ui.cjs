@@ -822,7 +822,7 @@ function patchScoreRecorderClassrooms(source){
    "Number(r.id)===Number(scoreRoomId())?'selected':''"],
   ["rememberDraft();setRoomId(Number(e.target.value));await load();",
    "rememberDraft();scoreSelectedRoomId=Number(e.target.value);await load();"],
-  ["   const key=mode(),u=modes[key],roomId=getRoomId();",
+  ["  const key=mode(),u=modes[key],roomId=getRoomId();",
    "   const key=mode(),u=modes[key];\n   const catalog=await api('/api/classrooms/catalog');\n   scoreRooms=Array.isArray(catalog.items)?catalog.items:[];\n   if(!scoreRooms.some(r=>Number(r.id)===Number(scoreRoomId())))scoreSelectedRoomId=Number(scoreRooms[0]?.id||0);\n   const roomId=scoreRoomId();"],
   ["api('/api/students?classroom_id='+roomId),",
    "api('/api/score/roster?classroom_id='+roomId),"],
