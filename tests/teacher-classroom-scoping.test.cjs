@@ -73,3 +73,14 @@ test('score eligibility remains independent of attendance-room assignments',asyn
  assert.deepEqual(calls[0].args,['110']);
  assert.match(calls[0].sql,/FROM students WHERE id=\? AND active=1/);
 });
+
+test('schoolwide score roster is separate from teacher attendance access',async()=>{
+ const {db,calls}=fixture();
+ const selected=await S.scoreRoster(db,teacher,30);
+ assert.equal(selected.length,1);
+ assert.equal(selected[0].classroom_id,30);
+ assert.deepEqual(calls.map(c=>c.args),[['30']]);
+ assert.equal(calls.some(c=>c.sql.includes('FROM classroom_advisors WHERE')),false);
+ await assert.rejects(()=>S.scoreRoster(db,student,30),{status:403,code:'forbidden'});
+ assert.equal(calls.length,1);
+});
