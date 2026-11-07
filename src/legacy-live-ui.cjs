@@ -239,6 +239,40 @@ function patchPushPortalUi(source){
    "   network_or_crypto_error:'เครือข่ายหรือการเข้ารหัสแจ้งเตือนมีปัญหา',\n   dispatcher_not_active:'ยังไม่ได้เปิดบริการจัดส่ง Push ของ MariaDB'");
  return text+'\n/* RD_PUSH_PORTAL_DISPATCH_STATUS_V38 */\n';
 }
+// The original notification center already receives the dispatcher diagnostics.
+// Show the worker state separately from device opt-in and provider receipts.
+function patchPushDispatcherStatus(source){
+ let text=String(source);
+ const marker='/* RD_PUSH_WORKER_STATUS_V54 */';
+ if(text.includes(marker))return text;
+ const key='   const deviceCount=Number(diagnostics?.registeredDevices||0);';
+ const field='    <p class="muted">อุปกรณ์ที่บัญชีนี้สมัครรับในระบบ: ${deviceCount} เครื่อง</p>';
+ if(text.split(key).length!==2||text.split(field).length!==2){
+  console.warn('RD_PUSH_WORKER_STATUS_LAYOUT_VARIANT');
+  return text;
+ }
+ const state=[
+  '   const worker=diagnostics?.dispatcher;',
+  '   const workerReady=worker?.ready===true;',
+  '   const workerCode=worker?.code;',
+  "   const workerMessage=!diagnostics||!worker?'ยังตรวจสอบตัวส่ง Push ไม่สำเร็จ':",
+  "    workerReady?'ตัวส่ง Push ทำงานล่าสุดแล้ว (ไม่ได้ยืนยันว่าแจ้งเตือนแสดงบนมือถือ)':",
+  "    workerCode==='dispatcher_no_heartbeat'?'ตั้งค่าตัวส่งแล้ว แต่ยังไม่พบประวัติการทำงาน':",
+  "    workerCode==='dispatcher_heartbeat_stale'?'ไม่พบการทำงานล่าสุดของตัวส่ง Push กรุณาตรวจเซิร์ฟเวอร์':",
+  "    workerCode==='dispatcher_not_active'?'ยังไม่ได้เปิดบริการจัดส่ง Push':",
+  "    workerCode==='cutover_required'?'ยังไม่ได้กำหนดเวลาเริ่มส่ง Push':",
+  "    workerCode==='database_not_allowed'?'ฐานข้อมูลยังไม่พร้อมสำหรับตัวส่ง Push':",
+  "    workerCode==='missing_settings'?'การตั้งค่า VAPID ยังไม่ครบ':",
+  "    'ตัวส่ง Push ยังไม่พร้อม กรุณาตรวจการตั้งค่า';",
+  '   const workerDate=worker?.lastRun?Date.parse(worker.lastRun):NaN;',
+  "   const workerTime=Number.isFinite(workerDate)?new Date(workerDate).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}):'ไม่มีข้อมูล';"
+ ].join('\n');
+ const display='    <p class="${workerReady?\'ok\':\'warn\'}" role="status">สถานะบริการส่ง Push: ${esc(workerMessage)}</p>\n'+
+  '    <p class="muted">บันทึกการทำงานล่าสุด (เวลาไทย): ${esc(workerTime)}</p>\n';
+ text=text.replace(key,state+'\n'+key)
+  .replace(field,display+field);
+ return text+'\n'+marker+'\n';
+}
 function patchPushStaffSettings(source){
  let text=String(source);
  if(text.includes('RD_PUSH_STAFF_STATUS_V38'))return text;
@@ -303,9 +337,9 @@ function patchNotificationOpenInStaffApp(source){
  if(!text.includes(open))return text;
  text=text.replace(open,handler)
   .replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
-   "from './notification-settings.js?rd_notify_open=20261106_v42';")
+   "from './notification-settings.js?rd_notify_pushstate=20261107_v54';")
   .replace(/from (['"])\.\/pwa-client\.js(?:\?[^'"]*)?\1;/,
-   "from './pwa-client.js?rd_notify_open=20261106_v42';");
+   "from './pwa-client.js?rd_notify_pushstate=20261107_v54';");
  return text;
 }
 function patchNotificationSettingsTimeout(source){
@@ -890,10 +924,10 @@ function cleanLiveUi(name,source){
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
    "from './student-affairs.js?rd_affairs_trends=20261105_v26';");
   text=text.replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
-   "from './notification-settings.js?rd_notify_open=20261106_v42';");
+   "from './notification-settings.js?rd_notify_pushstate=20261107_v54';");
   return patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(text));
  }
- if(name==='notification-settings.js')return patchNotificationSettingsTimeout(patchPushStaffSettings(patchAdvisorInboxUi(text)));
+ if(name==='notification-settings.js')return patchNotificationSettingsTimeout(patchPushDispatcherStatus(patchPushStaffSettings(patchAdvisorInboxUi(text))));
  if(name==='pwa-client.js')return patchPushClientUi(text);
  if(name==='pwa-updates.js')return patchPwaUpdateNotifier(text);
  if(name==='guardian-push.js')return patchPortalPushStatusRecovery(patchPortalPushEnrollment(patchPushPortalUi(text)));
