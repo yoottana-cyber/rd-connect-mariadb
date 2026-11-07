@@ -305,9 +305,211 @@
     String(error?.message||'unavailable').slice(0,90));
   }finally{checking=false}
  }
+
+ // Upgrade the EXISTING Add Account form rather than creating a parallel menu.
+ // Capture phase suppresses the obsolete 4-field submit handler only for
+ // the enhanced form. The original handler remains a fallback if this optional
+ // script is missing, and login remains independently served.
+ async function enhanceCreateAccount(form){
+  if(form.dataset.rdFullPersonnelCreate)return;
+  form.dataset.rdFullPersonnelCreate='1';
+  const display=form.querySelector('#staffDisplay');
+  const username=form.querySelector('#staffUsername');
+  const role=form.querySelector('#staffRole');
+  const password=form.querySelector('#staffPassword');
+  if(!display||!username||!role||!password){
+   delete form.dataset.rdFullPersonnelCreate;return;
+  }
+  const makeField=(labelText,field,hint='')=>{
+   const wrapper=elem('div',undefined,'field');
+   const label=elem('label',labelText);
+   if(field.id)label.htmlFor=field.id;
+   wrapper.append(label,field);
+   if(hint)wrapper.append(elem('small',hint));
+   return wrapper;
+  };
+  const input=(name,max,required=false)=>{
+   const field=elem('input');
+   field.type='text';field.name=name;field.id='rdNewPerson'+name;
+   field.maxLength=max;field.required=required;
+   field.autocomplete='off';
+   return field;
+  };
+  const selector=(name,values,required=false)=>{
+   const field=elem('select');field.name=name;field.id='rdNewPerson'+name;
+   field.required=required;
+   options(field,values);
+   return field;
+  };
+  const identity=elem('div',undefined,'rd-personnel-identity stack');
+  const title=input('title',30,true);
+  const firstname=input('firstname',100,true);
+  const lastname=input('lastname',100,true);
+  const national=input('national_id',13,true);
+  national.inputMode='numeric';national.pattern='[0-9]{13}';
+  const personRole=selector('role',[
+   ['3','ครู'],['4','เจ้าหน้าที่'],['5','ผู้บริหาร (เก็บทะเบียนได้ แต่เพิ่มบัญชีจากฟอร์มนี้ไม่ได้)'],
+   ['0','บุคคลทั่วไป (เก็บทะเบียนได้ แต่เพิ่มบัญชีจากฟอร์มนี้ไม่ได้)']
+  ],true);
+  const position=selector('position',[
+   ['','ยังไม่กำหนด'],['1','ผู้อำนวยการ'],['2','รองผู้อำนวยการ'],
+   ['3','ครู'],['4','ปฏิบัติหน้าที่รองผู้อำนวยการ'],['5','ครูอัตราจ้าง'],
+   ['6','เจ้าหน้าที่ธุรการ'],['7','เจ้าหน้าที่บุคคล'],['8','เจ้าหน้าที่พัสดุ'],
+   ['9','เจ้าหน้าที่การเงิน'],['20','เจ้าหน้าที่สารบรรณกลุ่มงาน'],
+   ['10','เจ้าหน้าที่แผนงาน'],['11','เจ้าหน้าที่ประกันคุณภาพ'],
+   ['12','เจ้าหน้าที่กิจการนักเรียน'],['13','เจ้าหน้าที่วัดและประเมินผล'],
+   ['14','เจ้าหน้าที่สารสนเทศ'],['15','เจ้าหน้าที่ดูแลช่วยเหลือนักเรียน'],
+   ['16','เจ้าหน้าที่ดูแลสุขภาพนักเรียน'],['17','เจ้าหน้าที่เรียนรวม'],
+   ['18','เจ้าหน้าที่กิจกรรมชุมนุม'],['19','เจ้าหน้าที่ห้องสมุด'],
+   ['21','หัวหน้ากลุ่มงาน'],['22','เจ้าหน้าที่จัดทำเว็บไซต์'],
+   ['23','เจ้าหน้าที่จัดการวิชาเพิ่มเติม'],['24','หัวหน้าระดับชั้น'],
+   ['26','เจ้าหน้าที่ระบบผลการเรียนนักเรียน']
+  ]);
+  position.value='3';
+  const personType=selector('person_type',[
+   ['','ยังไม่กำหนด'],['1','ข้าราชการครู'],['2','ครูพิเศษ'],
+   ['3','เจ้าหน้าที่'],['4','ลูกจ้างประจำ'],['5','ลูกจ้างชั่วคราว']
+  ]);
+  const subject=selector('subject',[
+   ['','ยังไม่กำหนด'],['1','ภาษาไทย'],['2','คณิตศาสตร์'],
+   ['3','วิทยาศาสตร์และเทคโนโลยี'],['4','สังคมศึกษา ศาสนาและวัฒนธรรม'],
+   ['5','สุขศึกษาและพลศึกษา'],['6','ศิลปะ'],['7','การงานอาชีพ'],
+   ['8','ภาษาต่างประเทศ'],['9','กิจกรรมพัฒนาผู้เรียน'],
+   ['0','ฝ่ายบริหาร'],['10','อื่นๆ']
+  ]);
+  const mobile=input('mobile_no',10,false);
+  mobile.inputMode='tel';mobile.pattern='0[0-9]{9}';
+  identity.append(
+   makeField('คำนำหน้า *',title),
+   makeField('ชื่อ *',firstname),
+   makeField('นามสกุล *',lastname),
+   makeField('ทำงานในระดับ *',personRole),
+   makeField('เลขบัตรประชาชน 13 หลัก *',national,
+    'ใช้เพื่อจัดทำทะเบียนบุคลากร เก็บเข้ารหัสและไม่แสดงในรายชื่อ'),
+   makeField('ตำแหน่ง/หน้าที่หลัก',position),
+   makeField('ประเภทบุคคล',personType),
+   makeField('ครูกลุ่มสาระ',subject),
+   makeField('เบอร์มือถือ',mobile)
+  );
+  // Keep the original username and role controls; the role field here is
+  // explicit LOGIN access, never inferred from position 24, management, etc.
+  const intro=elem('p','ข้อมูลครูและบุคลากรตามทะเบียนโรงเรียน','muted');
+  form.prepend(intro,identity);
+  display.readOnly=true;
+  const displayLabel=form.querySelector('label[for="staffDisplay"]');
+  if(displayLabel)displayLabel.textContent='ชื่อที่แสดงในระบบ (สร้างจากคำนำหน้าและชื่อ–สกุล)';
+  const roleLabel=form.querySelector('label[for="staffRole"]');
+  if(roleLabel)roleLabel.textContent='สิทธิ์ใช้งาน RD CONNECT *';
+  role.querySelector('option[value="teacher"]')?.replaceChildren(
+   document.createTextNode('ครูผู้สอน'));
+  role.querySelector('option[value="staff"]')?.replaceChildren(
+   document.createTextNode('ฝ่ายกิจการนักเรียน (ครูที่ปรึกษา/หัวหน้าระดับได้)'));
+  const roleHelp=elem('small',
+   'สิทธิ์ใช้งานแยกจากตำแหน่งหลักและกลุ่มสาระ • สิทธิ์ Admin ไม่ถูกสร้างจากฟอร์มนี้',
+   'muted');
+  role.closest('.field')?.append(roleHelp);
+  const check=elem('button','ตรวจสอบ Username ใช้งานได้หรือไม่','button secondary');
+  check.type='button';
+  const checkResult=elem('span','ยังไม่ได้ตรวจสอบ Username','muted');
+  checkResult.setAttribute('role','status');
+  const checkWrapper=elem('div',undefined,'row');
+  checkWrapper.append(check,checkResult);
+  username.closest('.field')?.append(checkWrapper);
+  const warning=elem('p',
+   'บุคคลทั่วไปและผู้บริหารสามารถเก็บข้อมูลในศูนย์นำเข้าบุคลากรได้ แต่ไม่ได้รับบัญชีผู้ดูแลระบบอัตโนมัติ • ตำแหน่งหัวหน้าระดับยังต้องกำหนดระดับชั้นในเมนูฝ่ายกิจการ',
+   'muted');
+  form.append(warning);
+  const result=elem('p','', 'muted');
+  result.setAttribute('role','status');
+  result.dataset.rdPersonCreateStatus='1';
+  form.append(result);
+  const refresh=elem('button','โหลดรายชื่อบุคลากรล่าสุด','button secondary');
+  refresh.type='button';refresh.hidden=true;
+  refresh.addEventListener('click',()=>window.location.reload());
+  form.append(refresh);
+  const syncName=()=>{
+   display.value=title.value.trim()+firstname.value.trim()+
+    (lastname.value.trim()?' '+lastname.value.trim():'');
+  };
+  for(const field of [title,firstname,lastname])field.addEventListener('input',syncName);
+  const syncPassword=()=>{
+   password.minLength=role.value==='staff'?12:10;
+   password.maxLength=128;
+   const label=form.querySelector('#staffPasswordLabel');
+   if(label)label.textContent='รหัสผ่านสำหรับบัญชีใหม่ (อย่างน้อย '+
+    password.minLength+' ตัวอักษร)';
+  };
+  role.addEventListener('change',syncPassword);
+  syncPassword();
+  let busy=false;
+  username.addEventListener('input',()=>{checkResult.textContent='Username เปลี่ยนแล้ว ยังไม่ได้ตรวจสอบ'});
+  check.addEventListener('click',()=>{
+   if(busy||!username.value.trim())return;
+   if(!username.checkValidity()){username.reportValidity();return}
+   const value=username.value.trim().toLowerCase();
+   check.disabled=true;checkResult.textContent='กำลังตรวจสอบจากบัญชีจริง...';
+   void api('admin/personnel-username?username='+encodeURIComponent(value))
+    .then(data=>{
+     if(username.value.trim().toLowerCase()!==value)return;
+     checkResult.textContent=data.available?
+      'ชื่อผู้ใช้นี้ยังว่าง สามารถใช้ได้':
+      'Username นี้มีอยู่ในระบบแล้ว กรุณาเลือกชื่อใหม่';
+    }).catch(e=>{checkResult.textContent='ตรวจสอบไม่สำเร็จ: '+e.message})
+    .finally(()=>{if(check.isConnected)check.disabled=false});
+  });
+  form.addEventListener('submit',event=>{
+   event.preventDefault();event.stopImmediatePropagation();
+   if(busy)return;
+   syncName();
+   if(!form.reportValidity())return;
+   if(!['3','4'].includes(personRole.value)){
+    result.textContent='สร้างบัญชีได้เฉพาะครูหรือเจ้าหน้าที่ ส่วนบุคคลทั่วไปและผู้บริหารให้ใช้ศูนย์นำเข้าบุคลากร';
+    return;
+   }
+   const loginRole=role.value==='staff'?'affairs':role.value==='teacher'?'teacher':null;
+   if(!loginRole){result.textContent='สิทธิ์ระบบไม่ถูกต้อง';return}
+   if(password.value.length<(loginRole==='teacher'?10:12)){
+    result.textContent='รหัสผ่านต้องยาวอย่างน้อย '+
+     (loginRole==='teacher'?10:12)+' ตัวอักษร';
+    return;
+   }
+   const payload={
+    title:title.value.trim(),firstname:firstname.value.trim(),
+    lastname:lastname.value.trim(),username2:username.value.trim(),
+    password:password.value,role:personRole.value,
+    national_id:national.value.trim(),position:position.value,
+    person_type:personType.value,subject:subject.value,
+    mobile_no:mobile.value.trim(),login_role:loginRole
+   };
+   busy=true;
+   const submit=form.querySelector('button[type="submit"]');
+   if(submit)submit.disabled=true;
+   check.disabled=true;
+   result.textContent='กำลังตรวจสอบและบันทึกบัญชีลง MariaDB...';
+   void api('admin/personnel-create',{
+    method:'POST',body:JSON.stringify(payload)
+   }).then(data=>{
+    result.textContent='สร้างบัญชี '+data.username+
+     ' สำเร็จ พร้อมบันทึกข้อมูลทะเบียนบุคลากร • กดโหลดรายชื่อบุคลากรล่าสุดเพื่อดูบัญชี';
+    refresh.hidden=false;
+    form.reset();syncName();syncPassword();
+    checkResult.textContent='สร้างบัญชีแล้ว';
+   }).catch(e=>{
+    result.textContent='สร้างบัญชีไม่สำเร็จ: '+String(e.message||e)+
+     ' • ยังไม่ยืนยันว่าบันทึกข้อมูลแล้ว หากการเชื่อมต่อขาดให้ตรวจ Username ก่อนกดใหม่';
+   }).finally(()=>{
+    payload.password='';payload.national_id='';
+    busy=false;
+    if(submit?.isConnected)submit.disabled=false;
+    if(check.isConnected)check.disabled=false;
+   });
+  },true);
+ }
  function inspect(){
   const form=app.querySelector('#personnelImportForm');
   if(form&&!form.dataset.rdPersonnelEnhanced&&!checking)void mount(form);
+  const create=app.querySelector('#addUser');
+  if(create&&!create.dataset.rdFullPersonnelCreate)void enhanceCreateAccount(create);
  }
  const observer=new MutationObserver(()=>{
   if(tick)return;tick=true;
