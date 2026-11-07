@@ -807,10 +807,40 @@ function patchPortalSelfPasswordUi(source){
   return original;
  }
 }
+// Keep schoolwide score selection available without giving attendance access
+// to rooms outside a teacher's advisory or timetable assignment.
+function patchScoreRecorderClassrooms(source){
+ let text=String(source);
+ const marker='/* RD_SCORE_SCHOOLWIDE_SELECTION_V1 */';
+ if(text.includes(marker))return text;
+ const pairs=[
+  [" const roomLabel=()=>rooms().find(r=>Number(r.id)===Number(getRoomId()))?.label||'';",
+   " let scoreRooms=null,scoreSelectedRoomId=null;\n const scoreRoomId=()=>scoreSelectedRoomId??getRoomId();\n const roomLabel=()=>(scoreRooms||rooms()).find(r=>Number(r.id)===Number(scoreRoomId()))?.label||'';"],
+  ['<select id="scoreRoom">${rooms().map(r=>',
+   '<select id="scoreRoom">${(scoreRooms||rooms()).map(r=>'],
+  ["Number(r.id)===Number(getRoomId())?'selected':''",
+   "Number(r.id)===Number(scoreRoomId())?'selected':''"],
+  ["rememberDraft();setRoomId(Number(e.target.value));await load();",
+   "rememberDraft();scoreSelectedRoomId=Number(e.target.value);await load();"],
+  ["   const key=mode(),u=modes[key],roomId=getRoomId();",
+   "   const key=mode(),u=modes[key];\n   const catalog=await api('/api/classrooms/catalog');\n   scoreRooms=Array.isArray(catalog.items)?catalog.items:[];\n   if(!scoreRooms.some(r=>Number(r.id)===Number(scoreRoomId())))scoreSelectedRoomId=Number(scoreRooms[0]?.id||0);\n   const roomId=scoreRoomId();"],
+  ["api('/api/students?classroom_id='+roomId),",
+   "api('/api/score/roster?classroom_id='+roomId),"],
+  ["if(mode()!==key||getRoomId()!==roomId)return;",
+   "if(mode()!==key||scoreRoomId()!==roomId)return;"]
+ ];
+ if(pairs.some(([needle])=>text.split(needle).length!==2)){
+  console.warn('RD_SCORE_SELECTION_LAYOUT_VARIANT');
+  return text;
+ }
+ for(const [needle,replacement] of pairs)text=text.replace(needle,replacement);
+ return text+'\n'+marker+'\n';
+}
 function cleanLiveUi(name,source){
  let text=addNotificationsNavigation(name,source);
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
  if(name==='score-policy-lab.js')return replaceAll(text,policyMessages);
+ if(name==='score-recording.js')return patchScoreRecorderClassrooms(text);
  if(name==='app.js'){
   // The notification panel receives a current-tab guard: a slow diagnostics
   // reply may not mount over another screen selected by the user.
