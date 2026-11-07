@@ -197,12 +197,16 @@ async function status(db,u,env={}){
  const attempted=new Set(history.filter(x=>x.kind==='auto').map(x=>x.classroom_id));
  const eligible=pending.filter(x=>!attempted.has(Number(x.id)));
  const advisors=eligible.length?await D.rows(db,[
-  'SELECT COUNT(DISTINCT a.id) AS n FROM classroom_advisors ca',
-  'JOIN accounts a ON a.id=ca.teacher_id AND a.active=1',
-  'JOIN push_subscriptions ps ON ps.account_id=a.id AND ps.active=1',
-  'WHERE ca.classroom_id IN ('+eligible.map(()=>'?').join(',')+')'
+  'SELECT ca.classroom_id,a.id AS account_id,COUNT(ps.id) AS devices',
+  'FROM classroom_advisors ca',
+  "JOIN accounts a ON a.id=ca.teacher_id AND a.active=1 AND a.role IN ('teacher','affairs')",
+  'LEFT JOIN push_subscriptions ps ON ps.account_id=a.id AND ps.active=1',
+  'WHERE ca.classroom_id IN ('+eligible.map(()=>'?').join(',')+')',
+  'GROUP BY ca.classroom_id,a.id'
  ].join(' '),eligible.map(x=>C.id(x.id))):[];
- const opted=Number(advisors[0]?.n||0);
+ const assignedRooms=new Set(advisors.map(x=>String(x.classroom_id)));
+ const subscribedRooms=new Set(advisors.filter(x=>Number(x.devices)>0).map(x=>String(x.classroom_id)));
+ const opted=new Set(advisors.filter(x=>Number(x.devices)>0).map(x=>String(x.account_id))).size;
  const attempts=history.filter(x=>x.kind==='auto');
  const states=await statuses(db,attempts);
  const deliveredRooms=attempts.filter(x=>x.ids.some(id=>states.get(id)==='sent')).length;
@@ -213,11 +217,11 @@ async function status(db,u,env={}){
   off?'holiday':!policy?'category_disabled':
   mins<Number(cfg.reminder_time.slice(0,2))*60+Number(cfg.reminder_time.slice(3))?'before_time':
   !pending.length?'no_incomplete_rooms':
-  !eligible.length?'already_attempted':!opted?'no_subscriptions':'ready';
+  !eligible.length?'already_attempted':!assignedRooms.size?'no_assigned_advisors':!opted?'no_subscriptions':'ready';
  return {today:day,clock:clock(),reason,incomplete_rooms:pending.length,
   pending_rooms:eligible.length,attempted_rooms:attempted.size,
   delivered_rooms:deliveredRooms,failed_rooms:failedRooms,
-  no_subscription_rooms:opted?0:eligible.length,
+  no_subscription_rooms:eligible.filter(x=>!subscribedRooms.has(String(x.id))).length,
   opted_in_advisors:opted,auto_enabled:cfg.auto_enabled,
   // Queueing != provider acceptance. Detailed provider receipts belong in
   // the existing Push diagnostics rather than a fabricated tally.
