@@ -1,0 +1,613 @@
+/*
+ * RD CONNECT • Professional finish v1 • 2026-11-07
+ * CSS ONLY. Never changes hidden/disabled states, event targets, forms, API,
+ * roles, table columns, dialogs, navigation position or account workflows.
+ * Loaded after the original RAR styles only in the LIVE school renderer.
+ * Rollback: remove the optional link to this file, without touching the UI.
+ *
+ * Design: RATSADA green/white, readable Thai typography, calmer hierarchy,
+ * consistent inputs, accessible interaction, responsive data-dense workspaces.
+ */
+
+/* The original design system provides functional colors. Introduce only
+   additive visual tokens, leaving action and validation colors untouched. */
+:root{
+ --rdp-green:#087a58;
+ --rdp-green-deep:#075742;
+ --rdp-teal:#147c82;
+ --rdp-text:#20394a;
+ --rdp-muted:#5e7580;
+ --rdp-stroke:#dde8e4;
+ --rdp-stroke-strong:#c7dad2;
+ --rdp-paper:#fff;
+ --rdp-soft:#f5faf7;
+ --rdp-shadow:0 2px 6px rgba(16,61,57,.035),0 12px 28px rgba(15,62,54,.055);
+ --rdp-shadow-hover:0 4px 9px rgba(16,61,57,.04),0 16px 32px rgba(15,62,54,.085);
+ --rdp-radius:18px;
+ --rdp-ease:cubic-bezier(.2,.7,.25,1);
+}
+
+/* Workspace canvas, legibility and consistent vertical rhythm. */
+.rd-shell{
+ --rdp-space:clamp(15px,2vw,26px);
+ color:var(--rdp-text);
+ font-kerning:normal;
+ text-rendering:optimizeLegibility;
+}
+.rd-shell .rd-workspace{
+ min-width:0;
+ color:var(--rdp-text);
+}
+.rd-shell .rd-workspace :is(h1,h2,h3,h4){
+ text-wrap:balance;
+ overflow-wrap:anywhere;
+ letter-spacing:-.014em;
+}
+.rd-shell .rd-workspace :is(p,small,.muted){
+ line-height:1.72;
+}
+.rd-shell .rd-workspace :is(.card,.rd-settings-panel,.rd-settings-advisor-import){
+ border-color:var(--rdp-stroke);
+ background-color:var(--rdp-paper);
+ box-shadow:var(--rdp-shadow);
+}
+.rd-shell .rd-workspace .card{
+ border-radius:var(--rdp-radius);
+}
+.rd-shell .rd-workspace :is(.rd-settings-panel,.rd-settings-advisor-import){
+ border-radius:var(--rdp-radius);
+}
+.rd-shell .rd-workspace :is(.card,.rd-settings-panel,.rd-settings-advisor-import) :is(h2,h3){
+ line-height:1.42;
+}
+.rd-shell .rd-workspace .card>h3:first-child{
+ padding-bottom:10px;
+ border-bottom:1px solid #edf3ef;
+}
+.rd-shell .rd-workspace :is(.grid,.stack){
+ min-width:0;
+}
+.rd-shell .rd-workspace :is(.grid,.stack)>*{
+ min-width:0;
+}
+.rd-shell .rd-workspace :is(.summary,.ok,.warn){
+ border-radius:13px;
+ line-height:1.7;
+ padding:12px 15px;
+ overflow-wrap:anywhere;
+}
+.rd-shell .rd-workspace .summary{
+ background:#f0f8f5;
+ border-color:#d6e8de;
+ color:#285846;
+}
+.rd-shell .rd-workspace .ok{
+ background:#edf9f1;
+ border-color:#bce5c8;
+}
+.rd-shell .rd-workspace .warn{
+ background:#fff8e9;
+ border-color:#efdca9;
+}
+
+/* Navigation: retain native selected/hidden/collapsed/mobile behavior.
+   These rules only improve surface, weight, and contrast. */
+.rd-shell>.top{
+ border-color:#deebe5;
+ box-shadow:0 3px 15px rgba(25,73,67,.055);
+}
+.rd-shell>.top .brand h1{
+ font-weight:820;
+ letter-spacing:-.022em;
+}
+.rd-shell>.top .brand p{
+ color:#536e78;
+ line-height:1.5;
+}
+.rd-shell .rd-sidebar{
+ background:linear-gradient(175deg,#0c3e3d 0%,#154d54 54%,#1b4356 100%);
+}
+.rd-shell .rd-sidebar .rd-sidebar-nav button{
+ border-radius:12px;
+ transition:background .16s var(--rdp-ease),color .16s var(--rdp-ease),border-color .16s var(--rdp-ease);
+}
+.rd-shell .rd-sidebar .rd-sidebar-nav button:focus-visible{
+ outline-offset:0;
+}
+.rd-shell .rd-content-head{
+ gap:15px;
+}
+.rd-shell .rd-content-head h2{
+ letter-spacing:-.025em;
+ font-weight:820;
+}
+.rd-shell .rd-content-head p,.rd-shell .rd-breadcrumb{
+ color:#607b81;
+}
+
+/* Dashboard: functional cards, without moving or masking click targets. */
+.rd-shell .rd-workspace .dashboard-hero,
+.rd-shell .rd-workspace :is(.rd-settings-hero,.rd-affairs-hero){
+ border-radius:23px;
+ box-shadow:0 14px 32px rgba(12,83,70,.15);
+}
+.rd-shell .rd-workspace .dashboard-hero{
+ background:linear-gradient(120deg,#0b5e54 0%,#0c9070 72%,#28ac98 100%);
+}
+.rd-shell .rd-workspace .dashboard-hero :is(h1,h2,p){
+ color:white;
+}
+.rd-shell .rd-workspace .dashboard-hero h2{
+ letter-spacing:-.025em;
+ font-weight:820;
+}
+.rd-shell .rd-workspace .stats{
+ border-color:#d9e7e0;
+ box-shadow:var(--rdp-shadow);
+ border-radius:18px;
+}
+.rd-shell .rd-workspace .stats strong{
+ font-variant-numeric:tabular-nums;
+ letter-spacing:-.035em;
+}
+.rd-shell .rd-workspace .quick-action{
+ border-color:#dbe9e3;
+ border-radius:17px;
+ box-shadow:0 3px 13px rgba(11,80,67,.035);
+ transition:transform .16s var(--rdp-ease),box-shadow .16s var(--rdp-ease),border-color .16s var(--rdp-ease);
+}
+@media(hover:hover) and (pointer:fine){
+ .rd-shell .rd-workspace .quick-action:not(:disabled):hover{
+  border-color:#8fcbb5;
+  box-shadow:var(--rdp-shadow-hover);
+  transform:translateY(-2px);
+ }
+}
+
+/* Forms: align weights/spacing across daily attendance, records,
+   student affairs, school settings and admin importer. */
+.rd-shell .rd-workspace :is(.field label,.rd-settings .field label){
+ color:#314f5c;
+ font-size:13px;
+ font-weight:710;
+ line-height:1.45;
+}
+.rd-shell .rd-workspace :is(.field small,.rd-settings .field small){
+ color:#637d88;
+ font-size:12px;
+ line-height:1.6;
+}
+.rd-shell .rd-workspace :is(.field input,.field select,.field textarea,
+ .rd-settings input:not([type="checkbox"]):not([type="radio"]),
+ .rd-settings select,.rd-settings textarea){
+ min-width:0;
+ max-width:100%;
+ border:1px solid #ccded5;
+ border-radius:12px;
+ background-color:#fff;
+ color:#213a49;
+ box-shadow:0 1px 2px rgba(12,62,47,.025);
+}
+.rd-shell .rd-workspace :is(.field input,.field select,
+ .rd-settings input:not([type="checkbox"]):not([type="radio"]),
+ .rd-settings select){
+ min-height:44px;
+}
+.rd-shell .rd-workspace :is(.field input,.field select,.field textarea,
+ .rd-settings input:not([type="checkbox"]):not([type="radio"]),
+ .rd-settings select,.rd-settings textarea)::placeholder{
+ color:#7f949d;
+ opacity:1;
+}
+.rd-shell .rd-workspace :is(.field input,.field select,.field textarea,
+ .rd-settings input:not([type="checkbox"]):not([type="radio"]),
+ .rd-settings select,.rd-settings textarea):focus{
+ border-color:#148568;
+ box-shadow:0 0 0 3px rgba(20,133,104,.12);
+}
+.rd-shell .rd-workspace :is(input[disabled],select[disabled],textarea[disabled],
+ input[readonly]){
+ background-color:#f4f7f5;
+}
+.rd-shell .rd-workspace :is(input[type="checkbox"],input[type="radio"]){
+ accent-color:#0b8460;
+}
+.rd-shell .rd-workspace :is(.button,button.button){
+ border-radius:12px;
+ font-weight:740;
+ min-height:43px;
+ text-wrap:pretty;
+ transition:box-shadow .16s var(--rdp-ease),transform .16s var(--rdp-ease),background-color .16s var(--rdp-ease);
+}
+.rd-shell .rd-workspace :is(.button.secondary,.button.ghost){
+ box-shadow:none;
+}
+.rd-shell .rd-workspace :is(.button,button.button):not(:disabled):active{
+ transform:translateY(0);
+ box-shadow:none;
+}
+.rd-shell .rd-workspace :is(.row,.rd-settings-actions){
+ row-gap:10px;
+}
+
+/* Tables: improve scanability in large school records. Never change column
+   count, table display model, action cell widths or overflow state. */
+.rd-shell .rd-workspace .table-wrap{
+ max-width:100%;
+ border:1px solid #dce8e2;
+ border-radius:14px;
+ background:#fff;
+ overscroll-behavior-x:contain;
+ -webkit-overflow-scrolling:touch;
+ scrollbar-color:#b7d1c5 transparent;
+}
+.rd-shell .rd-workspace .table{
+ width:100%;
+ font-variant-numeric:tabular-nums;
+ font-size:13px;
+}
+.rd-shell .rd-workspace .table :is(th,td){
+ line-height:1.56;
+ vertical-align:middle;
+}
+.rd-shell .rd-workspace .table th{
+ background:#edf7f1;
+ color:#245845;
+ border-bottom:1px solid #cfe4da;
+ font-size:12px;
+ font-weight:770;
+ padding:13px 12px;
+ letter-spacing:.004em;
+}
+.rd-shell .rd-workspace .table td{
+ color:#2c4655;
+ padding:12px;
+ border-bottom-color:#e9f1ec;
+}
+.rd-shell .rd-workspace .table tbody tr:nth-child(even){
+ background:#fbfdfb;
+}
+@media(hover:hover) and (pointer:fine){
+ .rd-shell .rd-workspace .table tbody tr:hover{
+  background:#f0f9f4;
+ }
+}
+.rd-shell .rd-workspace .table tbody tr:focus-within{
+ background:#f1faf5;
+}
+.rd-shell .rd-workspace .table tr[hidden]{
+ display:none;
+}
+.rd-shell .rd-workspace .table :is(button,.button){
+ min-height:37px;
+ padding-inline:12px;
+}
+.rd-shell .rd-workspace :is(.rd-import-table-scroll,.rd-attendance-list,.rd-affairs-attendance-table){
+ scrollbar-color:#aecdc0 transparent;
+}
+.rd-shell .rd-workspace :is(.pill,.badge,.rd-settings-status){
+ font-variant-numeric:tabular-nums;
+}
+
+/* School administration and student affairs: coherent panels,
+   higher-information-density controls, readable labels. */
+.rd-shell .rd-workspace .rd-settings{
+ gap:18px;
+}
+.rd-shell .rd-workspace .rd-settings :is(.rd-settings-hero,.rd-settings-panel,
+ .rd-settings-stat,.rd-settings-feature){
+ border-radius:18px;
+}
+.rd-shell .rd-workspace .rd-settings-hero{
+ background:linear-gradient(117deg,#154e60 0%,#0c846b 68%,#35a68d 100%);
+}
+.rd-shell .rd-workspace .rd-settings-stat{
+ border-color:#dce8e2;
+ background:#fff;
+ box-shadow:var(--rdp-shadow);
+}
+.rd-shell .rd-workspace .rd-settings-stat strong{
+ font-variant-numeric:tabular-nums;
+}
+.rd-shell .rd-workspace .rd-settings-tabs button,
+.rd-shell .rd-workspace .rd-affairs-tabs button{
+ border-radius:12px;
+ font-weight:750;
+}
+.rd-shell .rd-workspace .rd-settings-tabs button.active,
+.rd-shell .rd-workspace .rd-affairs-tabs button.active{
+ border-color:#79baa0;
+ background:#e9f7ee;
+ color:#075f48;
+ box-shadow:inset 0 0 0 1px #c6e9d8;
+}
+.rd-shell .rd-workspace .rd-settings-panel-head{
+ border-bottom-color:#e3ede7;
+}
+.rd-shell .rd-workspace :is(.rd-settings-filters,.rd-att-filters){
+ gap:12px;
+}
+.rd-shell .rd-workspace .rd-settings-advisor-import{
+ background:#fff;
+}
+.rd-shell .rd-workspace .rd-settings-advisor-import .card{
+ border:none;
+ box-shadow:none;
+ padding:0;
+ background:transparent;
+}
+.rd-shell .rd-workspace .rd-settings-field-hint{
+ border:1px solid #e0ebe4;
+ background:#f5faf7;
+ color:#486b68;
+ font-size:12px;
+}
+.rd-shell .rd-workspace .rd-affairs-hero{
+ background:linear-gradient(116deg,#0c574c 0%,#098f6c 70%,#26ab97 100%);
+}
+.rd-shell .rd-workspace .rd-affairs-metrics>div{
+ border-radius:15px;
+}
+.rd-shell .rd-workspace .rd-att-table-progress progress{
+ accent-color:#118b61;
+}
+.rd-shell .rd-workspace .rd-affairs-weekdays label{
+ border-radius:11px;
+}
+.rd-shell .rd-workspace .rd-settings .rd-settings-filter-count{
+ color:#536f78;
+ font-size:12px;
+}
+.rd-shell .rd-workspace .rd-settings-person strong{
+ color:#24485a;
+ font-size:13px;
+}
+.rd-shell .rd-workspace .rd-settings-person small{
+ color:#607a86;
+ font-size:11px;
+}
+
+/* Student / guardian mini-apps: keep their distinct role colors, all bottom
+   navigation destinations, and student record actions unchanged. */
+.rd-portal-mobile{
+ --rdp-portal-line:#dce9e3;
+ font-kerning:normal;
+ text-rendering:optimizeLegibility;
+}
+.rd-portal-mobile .rd-portal-bar{
+ border-bottom-color:var(--rdp-portal-line);
+ box-shadow:0 3px 14px rgba(15,67,49,.05);
+}
+.rd-portal-mobile .rd-portal-content{
+ gap:18px;
+}
+.rd-portal-mobile .rd-portal-hero{
+ border-radius:23px;
+ box-shadow:0 13px 28px rgba(17,83,63,.15);
+}
+.rd-portal-mobile .rd-portal-card{
+ border-radius:18px;
+ border-color:var(--pm-border);
+ box-shadow:0 3px 12px rgba(18,64,53,.045),0 12px 26px rgba(18,64,53,.045);
+}
+.rd-portal-mobile .rd-portal-card :is(h2,h3){
+ text-wrap:balance;
+ letter-spacing:-.014em;
+}
+.rd-portal-mobile .rd-portal-metric{
+ border-radius:15px;
+ background:var(--pm-surface);
+ box-shadow:0 2px 8px rgba(18,64,53,.028);
+}
+.rd-portal-mobile .rd-portal-metric strong{
+ font-variant-numeric:tabular-nums;
+}
+.rd-portal-mobile .rd-portal-quick{
+ border-radius:16px;
+ box-shadow:0 3px 12px rgba(18,64,53,.04);
+}
+@media(hover:hover) and (pointer:fine){
+ .rd-portal-mobile .rd-portal-quick:not(:disabled):hover{
+  border-color:var(--pm-green);
+  box-shadow:0 9px 24px rgba(18,64,53,.10);
+ }
+}
+.rd-portal-mobile :is(.rd-portal-student-pick select,.rd-portal-filter input,
+ .rd-portal-card input:not([type="checkbox"]):not([type="radio"]),
+ .rd-portal-card select,.rd-portal-card textarea){
+ border-radius:12px;
+ border-color:#ccddd5;
+ max-width:100%;
+}
+.rd-portal-mobile .rd-portal-bottom{
+ border-top-color:var(--pm-border);
+ box-shadow:0 -4px 20px rgba(18,64,53,.075);
+}
+.rd-portal-mobile .rd-portal-bottom button{
+ border-radius:12px;
+}
+.rd-portal-mobile .rd-portal-bottom button.active{
+ color:var(--pm-green);
+}
+
+/* Login: refine existing branded screen without moving any account controls. */
+.login-wrap{
+ background:radial-gradient(circle at 12% 9%,rgba(48,165,121,.10),transparent 36%),
+  radial-gradient(circle at 95% 86%,rgba(33,125,123,.08),transparent 38%),
+  linear-gradient(145deg,#f8fdfa,#eef9f2 52%,#e4f3ea 100%);
+}
+.login-wrap .login-card{
+ border-radius:25px;
+ border-color:#dcece2;
+ box-shadow:0 20px 65px rgba(8,57,41,.17),0 5px 16px rgba(8,57,41,.055);
+}
+.login-wrap .login-brand{
+ background:linear-gradient(123deg,#0b7151 0%,#0e9b6e 63%,#27b78b 100%);
+}
+.login-wrap .login-crest{
+ box-shadow:0 8px 22px rgba(9,58,44,.16);
+}
+.login-choice-wrap .login-choice-card{
+ border-radius:18px;
+}
+.login-choice-wrap .login-choice-heading h1{
+ text-wrap:balance;
+}
+
+/* Mobile: readable controls, no structural changes to fixed nav or
+   multi-column record tables. Horizontal tables keep their scroll. */
+@media(max-width:780px){
+ .rd-shell .rd-workspace{
+  min-width:0;
+ }
+ .rd-shell .rd-workspace .card{
+  border-radius:17px;
+ }
+ .rd-shell .rd-workspace :is(.rd-settings-panel,.rd-settings-advisor-import){
+  padding:16px;
+ }
+ .rd-shell .rd-workspace :is(.field input,.field select,.field textarea,
+  .rd-settings input:not([type="checkbox"]):not([type="radio"]),
+  .rd-settings select,.rd-settings textarea){
+  font-size:16px;
+ }
+ .rd-shell .rd-workspace .table th{
+  padding:11px 10px;
+ }
+ .rd-shell .rd-workspace .table td{
+  padding:10px;
+ }
+ .rd-shell .rd-workspace .table-wrap{
+  overflow-x:auto;
+ }
+ .rd-shell .rd-workspace :is(.rd-settings-tabs,.rd-affairs-tabs){
+  max-width:100%;
+ }
+ .rd-shell .rd-mobile-bar{
+  border-top-color:#d6e8df;
+  box-shadow:0 -5px 22px rgba(14,62,51,.10);
+ }
+ .rd-portal-mobile .rd-portal-content{
+  gap:14px;
+ }
+ .rd-portal-mobile .rd-portal-card{
+  border-radius:16px;
+ }
+ .rd-portal-mobile :is(input,select,textarea){
+  font-size:16px;
+ }
+}
+@media(max-width:480px){
+ .rd-shell .rd-workspace .card>h3:first-child{
+  padding-bottom:8px;
+ }
+ .rd-shell .rd-workspace .rd-content-head{
+  gap:9px;
+ }
+ .rd-shell .rd-workspace .rd-settings-hero,
+ .rd-shell .rd-workspace .rd-affairs-hero{
+  border-radius:17px;
+ }
+ .rd-portal-mobile .rd-portal-hero{
+  border-radius:17px;
+ }
+ .login-wrap .login-card{
+  border-radius:20px;
+ }
+}
+
+/* Keep semantic dark mode: no forced white cards on dark backgrounds. */
+[data-theme="dark"]{
+ --rdp-paper:#1b3435;
+ --rdp-text:#e3f3ef;
+ --rdp-muted:#b4d0c9;
+ --rdp-stroke:#3e6360;
+ --rdp-stroke-strong:#537976;
+ --rdp-shadow:0 3px 18px rgba(0,0,0,.16);
+}
+[data-theme="dark"] .rd-shell .rd-workspace :is(.card,.rd-settings-panel,.rd-settings-advisor-import){
+ color:var(--rdp-text);
+ border-color:var(--rdp-stroke);
+ background-color:var(--rdp-paper);
+}
+[data-theme="dark"] .rd-shell .rd-workspace .card>h3:first-child{
+ border-bottom-color:#3e6360;
+}
+[data-theme="dark"] .rd-shell .rd-workspace :is(.field label,.rd-settings .field label,
+ .rd-settings-person strong){
+ color:#d8f0e8;
+}
+[data-theme="dark"] .rd-shell .rd-workspace :is(.field small,.rd-settings .field small,
+ .rd-settings-person small,.rd-content-head p){
+ color:#b4d0c9;
+}
+[data-theme="dark"] .rd-shell .rd-workspace :is(.field input,.field select,.field textarea,
+ .rd-settings input:not([type="checkbox"]):not([type="radio"]),
+ .rd-settings select,.rd-settings textarea){
+ border-color:#547874;
+ background-color:#254343;
+ color:#e5f7f2;
+}
+[data-theme="dark"] .rd-shell .rd-workspace :is(.summary,.rd-settings-field-hint){
+ border-color:#466d61;
+ background-color:#22483d;
+ color:#e1f5ed;
+}
+[data-theme="dark"] .rd-shell .rd-workspace .table-wrap{
+ border-color:#3e6360;
+ background:#1b3435;
+}
+[data-theme="dark"] .rd-shell .rd-workspace .table th{
+ background:#254f45;
+ border-bottom-color:#50766b;
+ color:#d8f7e9;
+}
+[data-theme="dark"] .rd-shell .rd-workspace .table td{
+ color:#e3f3ef;
+ border-bottom-color:#385954;
+}
+[data-theme="dark"] .rd-shell .rd-workspace .table tbody tr:nth-child(even){
+ background:#203b38;
+}
+@media(hover:hover) and (pointer:fine){
+ [data-theme="dark"] .rd-shell .rd-workspace .table tbody tr:hover{
+  background:#2a5148;
+ }
+}
+[data-theme="dark"] .rd-shell .rd-workspace .rd-settings-stat{
+ background:#24423f;
+ border-color:#446860;
+}
+[data-theme="dark"] .rd-shell .rd-workspace :is(.rd-settings-tabs button.active,.rd-affairs-tabs button.active){
+ background:#205648;
+ color:#d9fae6;
+ border-color:#46977c;
+}
+[data-theme="dark"] .rd-portal-mobile .rd-portal-card,
+[data-theme="dark"] .rd-portal-mobile .rd-portal-metric{
+ background:var(--pm-surface);
+}
+[data-theme="dark"] .login-wrap{
+ background:linear-gradient(145deg,#142f28,#0b2422);
+}
+
+/* Keyboard focus is owned by rd-design-system.css; never remove its outline.
+   Reduced-motion and print users get a stable, uncluttered experience. */
+@media(prefers-reduced-motion:reduce){
+ .rd-shell .rd-sidebar .rd-sidebar-nav button,
+ .rd-shell .rd-workspace :is(.button,button.button,.quick-action){
+  transition:none;
+ }
+ .rd-shell .rd-workspace .quick-action:hover{
+  transform:none;
+ }
+}
+@media print{
+ .rd-shell .rd-workspace :is(.card,.rd-settings-panel,.rd-settings-advisor-import,.table-wrap),
+ .rd-portal-mobile .rd-portal-card{
+  box-shadow:none;
+ }
+ .rd-shell .rd-workspace .table tbody tr{
+  break-inside:avoid;
+ }
+}
