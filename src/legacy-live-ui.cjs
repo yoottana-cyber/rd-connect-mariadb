@@ -245,7 +245,7 @@ function patchPushDispatcherStatus(source){
  let text=String(source);
  const marker='/* RD_PUSH_WORKER_STATUS_V54 */';
  if(text.includes(marker))return text;
- const key='   const deviceCount=Number(diagnostics?.registeredDevices||0);';
+ const key='  const deviceCount=Number(diagnostics?.registeredDevices||0);';
  const field='    <p class="muted">อุปกรณ์ที่บัญชีนี้สมัครรับในระบบ: ${deviceCount} เครื่อง</p>';
  if(text.split(key).length!==2||text.split(field).length!==2){
   console.warn('RD_PUSH_WORKER_STATUS_LAYOUT_VARIANT');
