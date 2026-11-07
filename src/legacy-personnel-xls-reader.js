@@ -186,8 +186,10 @@ export function parseXlsBytes(input){
   }
  }
  const indexes=[...rows.keys()].sort((a,b)=>a-b);
- if(!indexes.length||indexes[0]!==0||indexes.length<2)
-  fail('ไม่พบหัวตารางหรือรายชื่อบุคลากรในชีตแรก');
+ if(!indexes.length||indexes[0]!==0)
+  fail('ไม่พบหัวตารางบุคลากรในชีตแรก');
+ // A blank, freshly downloaded template has headers but no personnel rows;
+ // the UI reports this as an empty file after the workbook is safely parsed.
  return indexes.map(row=>{
   const values=rows.get(row)||[];
   const result=Array.from({length:Math.max(11,values.length)},(_,col)=>values[col]||'');
