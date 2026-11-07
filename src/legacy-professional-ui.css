@@ -275,9 +275,6 @@
 .rd-shell .rd-workspace .table tbody tr:focus-within{
  background:#f1faf5;
 }
-.rd-shell .rd-workspace .table tr[hidden]{
- display:none;
-}
 .rd-shell .rd-workspace .table :is(button,.button){
  min-height:37px;
  padding-inline:12px;
