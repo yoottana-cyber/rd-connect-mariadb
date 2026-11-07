@@ -10,6 +10,7 @@ const sample=(username='teacher1')=>({title:'นาย',firstname:'สมชา�
  national_id:'',position:'3',person_type:'1',subject:'2',mobile_no:'0812345678',
  source_row:3});
 const body=(items,mode='skip')=>({mode,people:items});
+const accountForm=(username='teacher1')=>{const {source_row,...fields}=sample(username);return fields};
 test('old 4-field personnel files and new 11-field personnel registry both normalize',()=>{
  const old=P.normalize({username:'T001',full_name:'ครูสมหญิง ตัวอย่าง',
   role:'teacher',password:'SecurePassword1234'});
@@ -192,25 +193,25 @@ test('commit refuses protected accounts and unsafe input before transactions',as
 });
 
 test('individual Add Account preserves source personnel codes while using explicit RD CONNECT role',async()=>{
- const item=P.validateNewAccount({...sample('teacher1'),national_id:'1234567890123',
+ const item=P.validateNewAccount({...accountForm('teacher1'),national_id:'1234567890123',
   position:'12',role:'3',login_role:'teacher'});
  assert.equal(item.account_role,'teacher','position 12 must not override an explicit teacher choice');
- const affairs=P.validateNewAccount({...sample('affairs1'),national_id:'1234567890123',
+ const affairs=P.validateNewAccount({...accountForm('affairs1'),national_id:'1234567890123',
   position:'3',role:'4',login_role:'affairs',
   password:'StrongAffairsPassword2026'});
  assert.equal(affairs.account_role,'affairs');
  for(const value of [
-  {...sample('t001'),login_role:'admin',national_id:'1234567890123'},
-  {...sample('t001'),login_role:'guardian',national_id:'1234567890123'},
-  {...sample('t001'),login_role:'teacher',national_id:''},
-  {...sample('t001'),login_role:'teacher',role:'5',national_id:'1234567890123'},
-  {...sample('t001'),login_role:'teacher',password:'short',national_id:'1234567890123'}
+  {...accountForm('t001'),login_role:'admin',national_id:'1234567890123'},
+  {...accountForm('t001'),login_role:'guardian',national_id:'1234567890123'},
+  {...accountForm('t001'),login_role:'teacher',national_id:''},
+  {...accountForm('t001'),login_role:'teacher',role:'5',national_id:'1234567890123'},
+  {...accountForm('t001'),login_role:'teacher',password:'short',national_id:'1234567890123'}
  ])assert.throws(()=>P.validateNewAccount(value));
 });
 test('real MariaDB Add Account creates account and full personnel profile atomically and checks usernames',async()=>{
  const db=fixture();
  assert.equal((await P.checkUsername(db.connection,admin,'Teacher1')).available,true);
- const person={...sample('teacher1'),national_id:'1234567890123',position:'12',
+ const person={...accountForm('teacher1'),national_id:'1234567890123',position:'12',
   login_role:'teacher',password:'StrongTeacherPassword123'};
  const saved=await P.createAccount(db.pool,admin,person,secret);
  assert.equal(saved.created,true);
@@ -240,7 +241,7 @@ test('real MariaDB Add Account creates account and full personnel profile atomic
 });
 test('Add Account accepts explicit student-affairs login for existing school staff role 4',async()=>{
  const db=fixture();
- const record={...sample('affairs2'),role:'4',position:'12',
+ const record={...accountForm('affairs2'),role:'4',position:'12',
   login_role:'affairs',password:'StrongAffairsPassword2026',
   national_id:'1234567890123'};
  const result=await P.createAccount(db.pool,admin,record,secret);
