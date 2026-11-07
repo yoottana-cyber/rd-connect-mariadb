@@ -186,6 +186,35 @@ test('original teacher.xls columns normalize and preview invalid rows without di
  assert.match(rejected.errors[0].message,/ROLE/);
  assert.throws(()=>fn([['username','full_name','role','password'],['t','Teacher','teacher','pass']]),/teacher\.xls/);
 });
+test('downloaded native .xls workbook retains original columns and a Thai instructions sheet',async()=>{
+ const file=path.resolve(__dirname,'../src/legacy-personnel-template-xls.js');
+ const module=await import('data:text/javascript;base64,'+
+  fs.readFileSync(file).toString('base64'));
+ const {createPersonnelXlsTemplate,PERSONNEL_COLUMNS,PERSONNEL_GUIDE}=module;
+ const bytes=createPersonnelXlsTemplate();
+ assert.deepEqual([...bytes.slice(0,8)],
+  [0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1]);
+ assert.ok(bytes.length>=512*10);
+ assert.equal(bytes.length%512,0);
+ assert.equal(PERSONNEL_COLUMNS.length,11);
+ assert.deepEqual(PERSONNEL_COLUMNS,[
+  'username','password','id_national','titlename','name','surname',
+  'ตำแหน่งROLE','position','person_type','SUBJECT ','MOBILE'
+ ]);
+ assert.ok(PERSONNEL_GUIDE.length>=30);
+ assert.ok(PERSONNEL_GUIDE.some(x=>x[0]==='ROLE'&&x[1].includes('6')));
+ assert.ok(PERSONNEL_GUIDE.some(x=>x[0]==='id_national'&&x[1].includes('13')));
+ assert.ok(PERSONNEL_GUIDE.some(x=>x[0]==='password'&&x[1].includes('10')));
+ assert.ok(PERSONNEL_GUIDE.some(x=>x[0]==='password'&&x[1].includes('12')));
+ assert.ok(Buffer.from(bytes).includes(Buffer.from('คำแนะนำ','utf16le')));
+ assert.ok(Buffer.from(bytes).includes(Buffer.from('คนที่ปรึกษา','utf16le'))===false);
+ const {parseXlsBytes}=await parser();
+ const sheets=parseXlsBytes(bytes);
+ assert.equal(sheets.length,1,'a blank personnel template has headers only');
+ assert.deepEqual(sheets[0].slice(0,11),PERSONNEL_COLUMNS);
+ assert.doesNotMatch(String(Buffer.from(bytes).toString('latin1')),/SecurePass2026|1234567890123/);
+});
+
 test('old school role=administrator cannot create RD CONNECT administrator',()=>{
  const P=require('../src/legacy-personnel-import-live.cjs');
  assert.ok(P.POSITION.has('0'),'school employees position code supported');
