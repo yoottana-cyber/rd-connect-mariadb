@@ -103,12 +103,21 @@ async function setHead(p,u,body){
  });
 }
 async function setAdvisor(p,u,body){
- affairs(u);isObject(body,['classroom_id','teacher_user_id','teacher2_user_id']);
+ affairs(u);isObject(body,['classroom_id','teacher_user_id','teacher2_user_id','expected_teacher_user_id','expected_teacher2_user_id']);
  const roomId=C.id(body.classroom_id);
  const first=optionalTeacher(body.teacher_user_id),second=optionalTeacher(body.teacher2_user_id);
  if(second&&!first)throw C.err(400,'first_advisor_required');
  if(first&&first===second)throw C.err(400,'duplicate_advisor');
  const teacherIds=[first,second].filter(Boolean);
+ const hasExpected=Object.hasOwn(body,'expected_teacher_user_id')||
+  Object.hasOwn(body,'expected_teacher2_user_id');
+ if(hasExpected&&(!Object.hasOwn(body,'expected_teacher_user_id')||
+   !Object.hasOwn(body,'expected_teacher2_user_id')))
+  throw C.err(400,'invalid_expected_advisors');
+ const expected=hasExpected?[
+  optionalTeacher(body.expected_teacher_user_id),
+  optionalTeacher(body.expected_teacher2_user_id)
+ ].filter(Boolean).map(String).sort((a,b)=>BigInt(a)<BigInt(b)?-1:BigInt(a)>BigInt(b)?1:0):[];
  return tx(p,async db=>{
   const room=await one(db,'SELECT id FROM classrooms WHERE id=? AND active=1 FOR UPDATE',[roomId]);
   if(!room)throw C.err(404,'room_not_found');
@@ -116,6 +125,14 @@ async function setAdvisor(p,u,body){
   const previous=await rows(db,'SELECT teacher_id FROM classroom_advisors WHERE classroom_id=? FOR UPDATE',[roomId]);
   // Protect 3+-advisor rooms from silent data loss in the two-column legacy form.
   if(previous.length>2)throw C.err(409,'advisor_count_requires_review');
+  // Optional compare-and-swap guard for bulk imports: another administrator
+  // must not have replaced these teachers between preview and confirmation.
+  if(hasExpected){
+   const current=previous.map(x=>String(x.teacher_id))
+    .sort((a,b)=>BigInt(a)<BigInt(b)?-1:BigInt(a)>BigInt(b)?1:0);
+   if(current.length!==expected.length||current.some((id,i)=>id!==expected[i]))
+    throw C.err(409,'advisor_assignment_changed');
+  }
   await db.execute('DELETE FROM classroom_advisors WHERE classroom_id=?',[roomId]);
   for(const id of teacherIds)
    await db.execute('INSERT INTO classroom_advisors(classroom_id,teacher_id) VALUES(?,?)',[roomId,id]);
