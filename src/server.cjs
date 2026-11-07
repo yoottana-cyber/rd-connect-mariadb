@@ -350,6 +350,15 @@ async function api(req,uri,p,res,cfg){
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
     req.method==='POST'&&uri.pathname==='/api/legacy-preview/late/qr')
   return LegacyLate.submit(p,db,u,await reqBody(req));
+ // Duty-station late correction is strictly an admin-confirmed daily status,
+ // not a blind restore of an unknown previous attendance value.
+ const qrCorrection=uri.pathname.match(/^\/api\/legacy-preview\/late\/qr\/auto-([1-9]\d*)\/correct$/);
+ if(req.method==='POST'&&qrCorrection){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'daily'))throw C.err(403,'lab_daily_write_disabled');
+  S.admin(u);
+  return LegacyLate.correct(p,u,qrCorrection[1],await reqBody(req));
+ }
  if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/adjust/preview'){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1')
    throw C.err(403,'legacy_preview_disabled');
