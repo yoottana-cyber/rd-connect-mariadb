@@ -226,11 +226,17 @@
        method:'POST',credentials:'same-origin',cache:'no-store',
        headers:{'Content-Type':'application/json'},
        body:JSON.stringify({classroom_id:job.roomId,
-        teacher_user_id:job.teacher1,teacher2_user_id:job.teacher2})
+        teacher_user_id:job.teacher1,teacher2_user_id:job.teacher2,
+        expected_teacher_user_id:job.old[0]||null,
+        expected_teacher2_user_id:job.old[1]||null})
       });
       const result=await response.json().catch(()=>({}));
       if(!response.ok||result.ok!==true)
-       throw Error('ห้อง '+job.roomName+': '+(result.error||'HTTP '+response.status));
+       throw Error('ห้อง '+job.roomName+': '+
+        (result.error_code==='advisor_assignment_changed'||
+         result.error==='advisor_assignment_changed'?
+         'มีผู้อื่นเปลี่ยนครูที่ปรึกษาแล้ว กรุณาตรวจสอบไฟล์ใหม่':
+         (result.error||'HTTP '+response.status)));
       done++;
       summary.textContent='บันทึกแล้ว '+done+' / '+jobs.length+' ห้อง';
      }
