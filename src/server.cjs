@@ -372,6 +372,15 @@ async function api(req,uri,p,res,cfg){
      !writeEnabled(cfg,'adjust'))throw C.err(403,'lab_adjust_write_disabled');
   return LegacyAdjust.createRule(p,u,await reqBody(req));
  }
+ // Safe cancellation of a manually recorded score: no DELETE statements.
+ // Teacher may cancel only own entries; admin may review other entries.
+ const scoreCancel=uri.pathname.match(/^\/api\/legacy-preview\/score\/records\/([1-9]\d*)\/cancel$/);
+ if(req.method==='POST'&&scoreCancel){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'score'))throw C.err(403,'lab_score_write_disabled');
+  const Cancel=require('./legacy-score-void-live.cjs');
+  return Cancel.cancel(p,u,scoreCancel[1],await reqBody(req));
+ }
  // Approved misconduct criteria have a separate school administration gate.
  // Historical incidents and score entries never change on rule suspension.
  if(req.method==='POST'&&(
