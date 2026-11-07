@@ -51,7 +51,7 @@ function rig(){
   }
   if(sql.includes('FROM notification_outbox WHERE id IN'))
    return [...markers.values()].flatMap(v=>String(v).split(',').filter(x=>/^\d+$/.test(x)).map(x=>({id:Number(x),state:jobState})));
-  if(sql.includes('COUNT(DISTINCT a.id)'))return [{n:subscriptions.length}];
+  if(sql.includes('COUNT(ps.id) AS devices'))return subscriptions.map(x=>({classroom_id:2,account_id:x.id,devices:1}));
   throw Error('Unexpected rows '+sql);
  };
  D.log=async(db,actor,action,type,entity)=>calls.push({log:action,actor,type,entity});
@@ -160,6 +160,20 @@ test('manual room/date marker uniqueness does not depend on process memory or Pu
 });
 
 
+test('reminder status counts rooms with and without subscribed advisers',async()=>{
+ const x=rig();
+ try{
+  let report=await R.status({},affairs,{});
+  assert.equal(report.incomplete_rooms,1);
+  assert.equal(report.pending_rooms,1);
+  assert.equal(report.opted_in_advisors,2);
+  assert.equal(report.no_subscription_rooms,0);
+  x.setSubscription([]);
+  report=await R.status({},affairs,{});
+  assert.equal(report.opted_in_advisors,0);
+  assert.equal(report.no_subscription_rooms,1);
+ }finally{x.restore()}
+});
 test('auto status uses provider-accepted outbox evidence instead of claiming delivery prematurely',async()=>{
  const x=rig(),live={RD_OPERATION_MODE:'live',RD_DB_NAME:'ratsadaa_rebuild_lab'};
  try{
