@@ -42,6 +42,16 @@ function config(u,env){
   delivery_configured:require('./legacy-push-delivery-live.cjs').readiness(env).ready,
   reason:v.ready?'dispatcher_not_active':v.code};
 }
+// A configured dispatcher is not necessarily running. Keep this separate
+// from browser Push permission and from provider acceptance for any one job.
+function dispatcherState(delivery,lastRun,now=Date.now()){
+ const raw=typeof lastRun==='string'&&lastRun.trim()?lastRun.trim():null;
+ if(!delivery.ready)return {ready:false,code:delivery.code,lastRun:raw};
+ const last=raw?Date.parse(raw):NaN;
+ if(!Number.isFinite(last))return {ready:false,code:'dispatcher_no_heartbeat',lastRun:raw};
+ const fresh=last<=now+60000&&now-last<900000;
+ return {ready:fresh,code:fresh?'recent_dispatch_run':'dispatcher_heartbeat_stale',lastRun:raw};
+}
 // Report actual worker activity, not merely configured VAPID/flags. A recent
 // heartbeat is shared by all account roles; no recipient metadata is exposed.
 async function configLive(db,u,env){
@@ -50,11 +60,9 @@ async function configLive(db,u,env){
  if(!delivery.ready)return {...result,reason:delivery.code};
  const row=await D.one(db,
   "SELECT setting_value FROM app_settings WHERE setting_key='school_push_dispatch_last_run'");
- const last=Date.parse(String(row?.setting_value||''));
- const running=Number.isFinite(last)&&last<=Date.now()+60000&&
-  Date.now()-last<900000;
- return {...result,delivery_ready:running,dispatcher_ready:running,
-  delivery_configured:true,reason:running?'recent_dispatch_run':'dispatcher_not_active'};
+ const state=dispatcherState(delivery,row?.setting_value||null);
+ return {...result,delivery_ready:state.ready,dispatcher_ready:state.ready,
+  delivery_configured:true,reason:state.ready?'recent_dispatch_run':'dispatcher_not_active'};
 }
 function endpoint(value){
  if(typeof value!=='string'||value.length>2000||value.length<18)
@@ -182,9 +190,7 @@ async function diagnostics(db,u,env){
    "SELECT setting_value FROM app_settings WHERE setting_key='school_push_dispatch_last_run'");
   lastRun=heartbeat?.setting_value||null;
  }
- const recentAt=lastRun?Date.parse(String(lastRun)):NaN;
- const runningRecently=delivery.ready&&Number.isFinite(recentAt)&&
-  recentAt<=Date.now()+60000&&Date.now()-recentAt<900000;
+ const state=dispatcherState(delivery,lastRun);
  let receipt=null;
  // Only look up a receipt belonging to the current user and current outbox.
  if(recent?.id){
@@ -201,15 +207,15 @@ async function diagnostics(db,u,env){
   }
  }
  return {vapid:v,registeredDevices:Number(count?.n||0),
-  dispatcher:{ready:runningRecently,configured:delivery.ready,
-   code:runningRecently?'recent_dispatch_run':delivery.code,
-   lastRun:lastRun||null,scope:'explicit_rebuild_delivery'},
-  delivery_ready:runningRecently,
+  dispatcher:{ready:state.ready,configured:delivery.ready,
+   code:state.code,
+   lastRun:state.lastRun,scope:'explicit_rebuild_delivery'},
+  delivery_ready:state.ready,
   recent:recent?{event_key:recent.event_key,state:recent.state,
    created_at:recent.created_at,
    receiptState:receipt?.state||null,
    reasonCode:receipt?.error_code||null,
    providerStatus:receipt?.http_status==null?null:Number(receipt.http_status)}:null};
 }
-module.exports={vapid,config,configLive,endpoint,bodyEndpoint,bodySubscription,status,subscribe,
+module.exports={vapid,config,configLive,dispatcherState,endpoint,bodyEndpoint,bodySubscription,status,subscribe,
  unsubscribe,test,diagnostics};
