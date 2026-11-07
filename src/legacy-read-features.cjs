@@ -197,7 +197,11 @@ async function scoreHistory(db,u,studentId,start=0){
    // individual deductions as negative values; do not alter ledger totals.
    points:x.score_type==='conduct'&&Number(x.points)>0?-Math.abs(Number(x.points)):Number(x.points)||0,
    warning_no:Number(x.warning_number)||0,
-   can_delete:0
+   // Warning-only and automated records are never cancelled from score history.
+   // The minimal fallback does not prove the source for conduct entries.
+   can_delete:/^[1-9][0-9]*$/.test(String(x.id))&&
+    (u.role==='admin'||String(x.actor_id)===String(u.id))&&
+    (x.score_type!=='conduct'||x.source==='manual')?1:0
   })),has_more:items.length>40,next_offset:items.length>40?skip+40:0,
   good_total:totals.merit||0,behavior_deducted:totals.conduct||0,
   behavior_adjusted:totals.adjustment||0,
