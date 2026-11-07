@@ -705,6 +705,26 @@
    if(!['admin','staff'].includes(staffRole))return problem('forbidden',403);
    return upstream('legacy-preview/score/policy');
   }
+  // Original Student Affairs delete button must only suspend a rule.
+  // Historical scores and adjustment awards remain untouched.
+  if(method==='POST'&&route==='affairs/behavior/adjustment-rules/delete'){
+   let body;
+   try{
+    body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||typeof body!=='object'||
+       Object.keys(body).length!==1||!Number.isSafeInteger(body.id)||body.id<1)
+     throw Error('invalid_adjustment_rule_id');
+   }catch{return problem('invalid_policy_state',400)}
+   // Revalidate the current account rather than trusting a cached role.
+   const check=await upstream('me');if(!check.ok)return check;
+   const data=await check.json(),user=asStaff(data.account);
+   if(!user||!['admin','staff'].includes(user.role))return problem('affairs_only',403);
+   csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
+   if(!csrf)return problem('csrf_required',403);
+   return upstream('legacy-preview/score/policy/adjustment/'+body.id+'/state','POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({active:false})
+   });
+  }
   const policyState=route.match(/^affairs\/behavior\/policy\/(merit|adjustment)\/([1-9]\d*)\/state$/);
   if(method==='POST'&&(route==='affairs/behavior/policy/merit'||
        route==='affairs/behavior/policy/adjustment'||policyState)){
