@@ -206,6 +206,8 @@ async function scoreHistory(db,u,studentId,start=0){
   good_total:totals.merit||0,behavior_deducted:totals.conduct||0,
   behavior_adjusted:totals.adjustment||0,
   behavior_remaining:Math.max(0,(totals.conduct||0)-(totals.adjustment||0)),
-  read_only:true};
+  read_only:!items.some(x=>/^[1-9][0-9]*$/.test(String(x.id))&&
+   (u.role==='admin'||String(x.actor_id)===String(u.id))&&
+   (x.score_type!=='conduct'||x.source==='manual'))};
 }
 module.exports={validSearch,searchStudents,monitoringSummary,scoreHistory,legacyAdminUsers,legacyAdminRoomStudents,adminStudentSearch};
