@@ -133,7 +133,7 @@ test('original LIVE Admin Settings importer exposes optional XLS parser without 
  const ui=response('personnel-import-addon.js');
  assert.match(ui.body,/schoolFields/);
  assert.match(ui.body,/ตำแหน่งrole/);
- assert.match(ui.body,/\\.xls,/);
+ assert.ok(ui.body.includes(".xls,.xlsx,.csv"));
  assert.match(ui.body,/personnel-xls-reader\.js/);
 });
 test('existing client parser maps original teacher.xls headings to personnel import record fields',()=>{
