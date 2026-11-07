@@ -840,6 +840,15 @@ function cleanLiveUi(name,source){
  let text=addNotificationsNavigation(name,source);
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
  if(name==='score-policy-lab.js')return replaceAll(text,policyMessages);
+ if(name==='score-history.js')return text.replace(
+  'aria-label="ลบรายการคะแนนที่ตนเองบันทึก">ลบ</button>',
+  'aria-label="ยกเลิกรายการคะแนนที่ได้รับอนุญาต">ยกเลิก</button>');
+ if(name==='score-history-popup.js')return replaceAll(text,[
+  ['ยืนยันลบรายการคะแนนที่คุณบันทึกเอง? ระบบเก็บหลักฐานการลบไว้',
+   'ยืนยันยกเลิกรายการคะแนนนี้? ระบบจะเก็บรายการและหลักฐานการยกเลิกไว้'],
+  ['ลบรายการและปรับยอดคะแนนใหม่แล้ว',
+   'ยกเลิกรายการและคำนวณยอดคะแนนใหม่แล้ว']
+ ]);
  if(name==='score-recording.js')return patchScoreRecorderClassrooms(text);
  if(name==='app.js'){
   // The notification panel receives a current-tab guard: a slow diagnostics
