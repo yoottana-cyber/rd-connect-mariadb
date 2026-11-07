@@ -17,10 +17,13 @@ async function queue(db,u,schoolDate){
  const entries=await D.rows(db,`SELECT l.id AS auto_id,l.student_id,
   s.student_no,s.full_name,s.roll_no,c.label AS classroom_label,l.school_date,
   DATE_FORMAT(DATE_ADD(l.arrived_at,INTERVAL 7 HOUR),'%H:%i') AS arrived_at,
-  l.state
+  l.state,d.status AS daily_status,d.recorded_by AS daily_actor,
+  sl.account_id AS student_account_id
   FROM late_records l
   JOIN students s ON s.id=l.student_id
   JOIN classrooms c ON c.id=s.classroom_id
+  LEFT JOIN daily_attendance d ON d.student_id=l.student_id AND d.school_date=l.school_date
+  LEFT JOIN student_account_links sl ON sl.student_id=l.student_id
   WHERE l.school_date=? AND l.state='approved'
     AND (?=1 OR EXISTS (SELECT 1 FROM classroom_advisors ca
       WHERE ca.classroom_id=s.classroom_id AND ca.teacher_id=?))
@@ -32,9 +35,11 @@ async function queue(db,u,schoolDate){
   full_name:String(row.full_name),roll_no:Number(row.roll_no),
   classroom_label:String(row.classroom_label),school_date:date,
   arrived_at:String(row.arrived_at),state:'verified',
-  // Older interface offers destructive delete; this schema has no
-  // saved "previous daily status", so do not offer unsafe restoration.
-  can_delete:false,can_delete_rejected:false
+  // Admin can correct only a QR-created "late" that was not changed
+  // later by a teacher. The old status cannot be reconstructed automatically.
+  can_delete:u.role==='admin'&&row.daily_status==='late'&&
+   row.student_account_id!=null&&String(row.daily_actor)===String(row.student_account_id),
+  can_delete_rejected:false
  }))};
 }
 async function submit(pool,readConnection,u,body){
@@ -52,4 +57,66 @@ async function submit(pool,readConnection,u,body){
  return {ok:true,state:'verified',date:result.school_date,arrivedAt:
   latest?.arrived_at||null};
 }
-module.exports={print,queue,submit};
+// Explicit daily-state correction: a QR link does not contain the prior status.
+// Cancel the late row and set the administrator-chosen correct status atomically.
+// Audit reason uses a fixed code because audit_logs has no detail JSON column.
+async function correct(pool,u,recordId,body){
+ S.admin(u);
+ const keys=body&&typeof body==='object'&&!Array.isArray(body)?
+  Object.keys(body).sort().join(','):'';
+ if(keys!=='reason,status'||!['present','absent','leave'].includes(body.status)||
+    !['wrong_scan','incorrect_status','school_review'].includes(body.reason))
+  throw C.err(400,'invalid_late_correction');
+ const id=C.id(recordId);
+ return D.tx(pool,async db=>{
+  const late=await D.one(db,`SELECT id,student_id,
+   DATE_FORMAT(school_date,'%Y-%m-%d') AS school_date,state
+   FROM late_records WHERE id=? FOR UPDATE`,[id]);
+  if(!late||late.state!=='approved')throw C.err(404,'late_record_not_found');
+  const sid=C.id(late.student_id),date=C.ymd(late.school_date);
+  const daily=await D.one(db,
+   'SELECT id,status,recorded_by FROM daily_attendance WHERE student_id=? AND school_date=? FOR UPDATE',
+   [sid,date]);
+  const link=await D.one(db,'SELECT account_id FROM student_account_links WHERE student_id=?',[sid]);
+  if(!daily||daily.status!=='late'||!link||String(daily.recorded_by)!==String(link.account_id))
+   throw C.err(409,'late_attendance_already_changed');
+  // Daily absence suppresses truancy for the same school day. Keep the
+  // score/incident ledger consistent with existing dailyWrite semantics.
+  if(body.status==='absent'){
+   const incidents=await D.rows(db,
+    "SELECT id FROM behavior_incidents WHERE student_id=? AND school_date=? AND source='truancy' AND is_void=0 FOR UPDATE",
+    [sid,date]);
+   if(incidents.length){
+    const totals=await D.rows(db,
+     "SELECT score_type,COALESCE(SUM(points),0) AS points FROM score_entries WHERE student_id=? AND is_void=0 AND score_type IN ('conduct','adjustment') GROUP BY score_type",
+     [sid]);
+    const score=Object.fromEntries(totals.map(x=>[x.score_type,Number(x.points)]));
+    const deductions=await D.rows(db,
+     `SELECT COALESCE(SUM(e.points),0) AS points FROM score_entries e
+      JOIN behavior_incidents b ON b.id=e.incident_id
+      WHERE b.student_id=? AND b.school_date=? AND b.source='truancy'
+       AND b.is_void=0 AND e.is_void=0`,[sid,date]);
+    if((score.conduct||0)-Number(deductions[0]?.points||0)<(score.adjustment||0))
+     throw C.err(409,'late_correction_score_conflict');
+    for(const incident of incidents){
+     await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=? AND is_void=0',[incident.id]);
+     await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=? AND is_void=0',[incident.id]);
+     await D.log(db,u.id,'daily_absent_truancy_reversed','behavior_incidents',incident.id);
+    }
+   }
+  }
+  const [updated]=await db.execute(
+   "UPDATE daily_attendance SET status=?,recorded_by=? WHERE id=? AND status='late' AND recorded_by=?",
+   [body.status,C.id(u.id),daily.id,C.id(link.account_id)]);
+  if(Number(updated?.affectedRows)!==1)throw C.err(409,'late_attendance_already_changed');
+  const [cancelled]=await db.execute("UPDATE late_records SET state='cancelled' WHERE id=? AND state='approved'",[id]);
+  if(Number(cancelled?.affectedRows)!==1)throw C.err(409,'late_record_not_found');
+  await D.log(db,u.id,'late_qr_corrected_'+body.status+'_'+body.reason,'late_records',id);
+  await D.log(db,u.id,'daily_late_corrected_to_'+body.status,'daily_attendance',daily.id);
+  // A prior Push cannot be recalled. Queue a new correction notice instead.
+  await S.notifyStudent(db,sid,'attendance_daily','แก้ไขการเข้าเรียน',
+   'โรงเรียนแก้ไขสถานะวันที่ '+date+' เป็น '+body.status);
+  return {ok:true,id:Number(id),school_date:date,status:body.status,late_state:'cancelled'};
+ });
+}
+module.exports={print,queue,submit,correct};
