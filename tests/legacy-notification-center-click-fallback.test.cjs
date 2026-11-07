@@ -31,7 +31,7 @@ test('existing sidebar notification click switches page before any asynchronous 
  assert.match(mounted[0],/กำลังเปิดศูนย์แจ้งเตือน/);
  assert.equal(timers.length,1);
  assert.equal(timers[0].delay,6500);
- assert.match(app,/notification-settings\.js\?rd_notify_open=20261106_v42/);
+ assert.match(app,/notification-settings\.js\?rd_notify_pushstate=20261107_v54/);
  assert.match(app,/pwa-client\.js\?rd_notify_open=20261106_v42/);
  assert.doesNotMatch(raw('app.js'),/RD_NOTIFY_OPEN_V42/);
  timers[0].callback();
@@ -101,8 +101,8 @@ test('live static server returns a versioned staff app and notification modules 
  const app=await get('app.js');
  assert.equal(app.status,200);
  assert.match(app.body,/RD_NOTIFY_OPEN_V42/);
- assert.match(app.body,/notification-settings\.js\?rd_notify_open=20261106_v42/);
- const settings=await get('notification-settings.js?rd_notify_open=20261106_v42');
+ assert.match(app.body,/notification-settings\.js\?rd_notify_pushstate=20261107_v54/);
+ const settings=await get('notification-settings.js?rd_notify_pushstate=20261107_v54');
  assert.equal(settings.status,200);
  assert.match(settings.body,/RD_NOTIFY_SETTINGS_TIMEOUT_V42/);
  const pwa=await get('pwa-client.js?rd_notify_open=20261106_v42');
