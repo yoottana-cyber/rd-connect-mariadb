@@ -7,7 +7,7 @@ const Push=require('../src/legacy-push-delivery-live.cjs');
 const teacher={id:8,role:'teacher'},affairs={id:9,role:'affairs'},admin={id:1,role:'admin'};
 function rig(){
  const calls=[],markers=new Map(),settings=new Map();
- let subscriptions=[{id:11},{id:12}],students=33,checked=18,id=100,commits=0,rollbacks=0;
+ let subscriptions=[{id:11},{id:12}],students=33,checked=18,id=100,commits=0,rollbacks=0,jobState='queued';
  const old={one:D.one,rows:D.rows,log:D.log,policy:Policy.isEnabled,overview:O.attendanceOverview};
  let policy=true;
  const fakeDb={
@@ -50,7 +50,7 @@ function rig(){
    return [...settings].filter(([k])=>k.startsWith('school_attrem_day_')).map(([setting_key,setting_value])=>({setting_key,setting_value}));
   }
   if(sql.includes('FROM notification_outbox WHERE id IN'))
-   return [...markers.values()].flatMap(v=>String(v).split(',').filter(x=>/^\d+$/.test(x)).map(x=>({id:Number(x),state:'queued'})));
+   return [...markers.values()].flatMap(v=>String(v).split(',').filter(x=>/^\d+$/.test(x)).map(x=>({id:Number(x),state:jobState})));
   if(sql.includes('COUNT(DISTINCT a.id)'))return [{n:subscriptions.length}];
   throw Error('Unexpected rows '+sql);
  };
@@ -62,6 +62,7 @@ function rig(){
   setRoom(count,done){students=count;checked=done},
   setSubscription(rows){subscriptions=rows},
   setPolicy(v){policy=v},
+  setJobState(v){jobState=v},
   restore(){
    D.one=old.one;D.rows=old.rows;D.log=old.log;
    Policy.isEnabled=old.policy;O.attendanceOverview=old.overview;
@@ -156,4 +157,26 @@ test('manual room/date marker uniqueness does not depend on process memory or Pu
  assert.notEqual(k,auto);
  assert.equal(k,R.marker('manual',R.today(),'2'));
  assert.ok(k.length<=80);
+});
+
+
+test('auto status uses provider-accepted outbox evidence instead of claiming delivery prematurely',async()=>{
+ const x=rig(),live={RD_OPERATION_MODE:'live',RD_DB_NAME:'ratsadaa_rebuild_lab'};
+ try{
+  x.settings.set('school_attrem_enabled','1');
+  x.settings.set('school_attrem_time','06:00');
+  x.settings.set('school_attrem_weekdays',String(C.weekday(R.today())));
+  assert.equal((await R.auto(x.pool,live)).queued,2);
+  let report=await R.status({},affairs,live);
+  assert.equal(report.attempted_rooms,1);
+  assert.equal(report.delivered_rooms,0,'queued does not equal provider acceptance');
+  x.setJobState('sent');
+  report=await R.status({},affairs,live);
+  assert.equal(report.delivered_rooms,1,'at least one adviser provider request accepted');
+  assert.equal(report.failed_rooms,0);
+  x.setJobState('failed');
+  report=await R.status({},affairs,live);
+  assert.equal(report.delivered_rooms,0);
+  assert.equal(report.failed_rooms,1);
+ }finally{x.restore()}
 });
