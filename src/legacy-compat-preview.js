@@ -448,6 +448,12 @@
   }
   // Original staff PWA and student/guardian Push settings use the same
   // account-scoped MariaDB registry. A registered device is not a delivered Push.
+  // Deep links are resolved server-side against the signed-in account's
+  // adviser assignment or student/guardian relationship; never trust URL ids.
+  if(method==='GET'&&[
+   'push/target','portal/push/target','portal/student-push/target'
+  ].includes(route))
+   return upstream('legacy-preview/'+route+url.search);
   const portalPush=route.match(/^portal\/(student-push|push)\/(config|status|subscribe|unsubscribe|test)$/);
   const staffPush=route.match(/^push\/(config|diagnostics|status|subscribe|unsubscribe|test)$/);
   if(portalPush||staffPush){
