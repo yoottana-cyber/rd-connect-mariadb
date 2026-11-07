@@ -944,6 +944,10 @@
    }
    return r;
   }
+  // The score recorder may list pupils across rooms, independently of
+  // the teacher-scoped attendance roster endpoint.
+  if(method==='GET'&&route==='score/roster')
+   return upstream('legacy-preview/score/roster'+url.search);
   if(method==='GET'&&route==='classrooms/catalog'){
    const r=await upstream('legacy-preview/classrooms/catalog');
    if(!r.ok){
