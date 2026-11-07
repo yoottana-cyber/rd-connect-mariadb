@@ -21,7 +21,8 @@ async function notifyStudent(db,studentId,key,title,body){
  for(const p of people)await insertOutbox(db,p.id,key,title,body);
 }
 async function rooms(db,u){
- if(['admin','affairs','teacher'].includes(u.role))return rows(db,'SELECT id,grade,room,label FROM classrooms WHERE active=1 ORDER BY grade,room');
+ // Schoolwide classroom catalog is limited to administrators and Student Affairs.
+ if(['admin','affairs'].includes(u.role))return rows(db,'SELECT id,grade,room,label FROM classrooms WHERE active=1 ORDER BY grade,room');
  if(u.role==='teacher')return rows(db,`SELECT DISTINCT c.id,c.grade,c.room,c.label FROM classrooms c LEFT JOIN classroom_advisors a ON a.classroom_id=c.id AND a.teacher_id=? LEFT JOIN timetables t ON t.classroom_id=c.id AND t.teacher_id=? AND t.active=1 WHERE c.active=1 AND (a.teacher_id IS NOT NULL OR t.id IS NOT NULL) ORDER BY c.grade,c.room`,[u.id,u.id]);
  const studentIds=await visibleStudents(db,u);
  if(studentIds.length===0)return [];
@@ -54,7 +55,14 @@ async function teacherRoom(db,u,roomId,kind){
 }
 // School teachers may choose pupils from any room for conduct/merit/adjustment.
  // Attendance reads/writes retain their separate teacherRoom and timetable checks.
-async function students(db,u,roomId){staff(u);if(u.role!=='teacher')await teacherRoom(db,u,roomId,'read');return rows(db,`SELECT id,student_no,full_name,roll_no,classroom_id FROM students WHERE classroom_id=? AND active=1 ORDER BY roll_no,student_no`,[C.id(roomId)])}
+async function students(db,u,roomId){
+ staff(u);
+ const room=C.id(roomId);
+ // Attendance/roster API: teachers can read only their adviser or timetable rooms.
+ // Schoolwide score selection is authorized separately by scoreStudentAllowed.
+ if(u.role==='teacher')await teacherRoom(db,u,room,'read');
+ return rows(db,`SELECT id,student_no,full_name,roll_no,classroom_id FROM students WHERE classroom_id=? AND active=1 ORDER BY roll_no,student_no`,[room]);
+}
 async function scoreStudentAllowed(db,u,studentId){
  staff(u);
  const row=await one(db,'SELECT id FROM students WHERE id=? AND active=1',[C.id(studentId)]);
