@@ -339,7 +339,7 @@ function patchNotificationOpenInStaffApp(source){
   .replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
    "from './notification-settings.js?rd_notify_pushstate=20261107_v54';")
   .replace(/from (['"])\.\/pwa-client\.js(?:\?[^'"]*)?\1;/,
-   "from './pwa-client.js?rd_notify_pushstate=20261107_v54';");
+   "from './pwa-client.js?rd_notify_open=20261106_v42';");
  return text;
 }
 function patchNotificationSettingsTimeout(source){
