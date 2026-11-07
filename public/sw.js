@@ -2,6 +2,7 @@
 // Only non-identifying event types leave MariaDB. Details remain behind login.
 const TITLES={
  attendance_daily:'มีข้อมูลการเข้าเรียนรายวัน',
+ attendance_reminder:'เตือนครูที่ปรึกษาเช็คชื่อรายวัน',
  truancy:'แจ้งเรื่องหนีเรียนรายคาบ',
  late:'แจ้งเรื่องมาสาย',
  behavior:'มีรายการพฤติกรรมใหม่',
