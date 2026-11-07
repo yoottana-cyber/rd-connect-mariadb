@@ -461,6 +461,22 @@ async function api(req,uri,p,res,cfg){
   if(uri.pathname==='/api/legacy-preview/admin/portal/links')return LegacyPortalAdmin.attach(p,u,data);
   return LegacyPortalAdmin.importRow(p,u,data);
  }
+ // New account in EXISTING Admin Settings form: full personnel registry.
+ // The same optional module used by Excel import is required only per request.
+ if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
+   req.method==='GET'&&uri.pathname==='/api/legacy-preview/admin/personnel-username'){
+  S.admin(u);
+  const Personnel=require('./legacy-personnel-import-live.cjs');
+  return Personnel.checkUsername(db,u,uri.searchParams.get('username'));
+ }
+ if(req.method==='POST'&&
+   uri.pathname==='/api/legacy-preview/admin/personnel-create'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'admin'))throw C.err(403,'personnel_import_write_disabled');
+  S.admin(u);
+  const Personnel=require('./legacy-personnel-import-live.cjs');
+  return Personnel.createAccount(p,u,await reqBody(req),cfg.env.RD_APP_SECRET);
+ }
  // Existing Admin Settings -> Personnel Import Center (Excel/CSV).
  // Load lazily: a missing optional import file cannot crash Passenger/Login.
  if(req.method==='POST'&&[
