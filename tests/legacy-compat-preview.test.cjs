@@ -470,3 +470,38 @@ test('without additive MariaDB table, note save tells the teacher to install sch
  assert.match(d.error,/002_period_teaching_notes_lab.sql/);
  assert.deepEqual(calls.map(x=>x.method),['GET','POST']);
 });
+
+
+test('student affairs reminder actions bridge through cookie session and CSRF, teachers cannot dispatch',async()=>{
+ const {fetch,calls,csrf}=setup('affairs');
+ const status=await fetch(old+'affairs/reminder-status');
+ const closed=await fetch(old+'affairs/closed-days');
+ assert.equal(status.status,200);
+ assert.equal(closed.status,200);
+ const reminder=await fetch(old+'affairs/remind',{method:'POST',
+  headers:{Authorization:'Bearer legacy-token'},
+  body:JSON.stringify({classroom_id:2})});
+ assert.equal(reminder.status,200);
+ assert.deepEqual(calls.map(c=>c.url),[
+  base+'api/legacy-preview/affairs/reminder-status',
+  base+'api/legacy-preview/affairs/closed-days',
+  base+'api/me',
+  base+'api/legacy-preview/affairs/remind'
+ ]);
+ assert.equal(calls[3].method,'POST');
+ assert.equal(calls[3].credentials,'same-origin');
+ assert.equal(calls[3].headers.get('X-RD-CSRF'),csrf);
+ assert.equal(calls[3].headers.has('Authorization'),false);
+ const s=await fetch(old+'affairs/settings',{method:'POST',body:JSON.stringify({
+  auto_enabled:true,reminder_time:'08:30',weekdays:[1,2,3,4,5]})});
+ assert.equal(s.status,200);
+ assert.equal(calls.at(-1).url,base+'api/legacy-preview/affairs/settings');
+ const t=setup('teacher');
+ const denied=await t.fetch(old+'affairs/remind',{method:'POST',body:JSON.stringify({classroom_id:2})});
+ assert.equal(denied.status,403);
+ assert.deepEqual(t.calls.map(x=>x.url),[base+'api/me']);
+ const pupil=setup('student');
+ const deniedPortal=await pupil.fetch(old+'affairs/settings',{method:'POST',body:'{}'});
+ assert.equal(deniedPortal.status,403);
+ assert.deepEqual(pupil.calls.map(x=>x.url),[base+'api/me']);
+});
