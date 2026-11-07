@@ -203,6 +203,11 @@ async function status(db,u,env={}){
   'WHERE ca.classroom_id IN ('+eligible.map(()=>'?').join(',')+')'
  ].join(' '),eligible.map(x=>C.id(x.id))):[];
  const opted=Number(advisors[0]?.n||0);
+ const attempts=history.filter(x=>x.kind==='auto');
+ const states=await statuses(db,attempts);
+ const deliveredRooms=attempts.filter(x=>x.ids.some(id=>states.get(id)==='sent')).length;
+ const failedRooms=attempts.filter(x=>x.ids.length>0&&
+  x.ids.every(id=>states.get(id)==='failed')).length;
  const dayAllowed=cfg.weekdays.split(',').map(Number).includes(C.weekday(day));
  let reason=!cfg.auto_enabled?'switch_off':!dayAllowed?'weekday_excluded':
   off?'holiday':!policy?'category_disabled':
@@ -211,7 +216,8 @@ async function status(db,u,env={}){
   !eligible.length?'already_attempted':!opted?'no_subscriptions':'ready';
  return {today:day,clock:clock(),reason,incomplete_rooms:pending.length,
   pending_rooms:eligible.length,attempted_rooms:attempted.size,
-  delivered_rooms:0,failed_rooms:0,no_subscription_rooms:opted?0:eligible.length,
+  delivered_rooms:deliveredRooms,failed_rooms:failedRooms,
+  no_subscription_rooms:opted?0:eligible.length,
   opted_in_advisors:opted,auto_enabled:cfg.auto_enabled,
   // Queueing != provider acceptance. Detailed provider receipts belong in
   // the existing Push diagnostics rather than a fabricated tally.
