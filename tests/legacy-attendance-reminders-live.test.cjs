@@ -180,3 +180,11 @@ test('auto status uses provider-accepted outbox evidence instead of claiming del
   assert.equal(report.failed_rooms,1);
  }finally{x.restore()}
 });
+
+test('worker shows a generic school reminder title with no student details',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const source=fs.readFileSync(path.resolve(__dirname,'../public/sw.js'),'utf8');
+ assert.match(source,/attendance_reminder:'เตือนครูที่ปรึกษาเช็คชื่อรายวัน'/);
+ assert.match(source,/const safe=data\?\.kind==='school_notice'/);
+ assert.match(source,/safe\?'มีข้อมูลใหม่ในระบบการดูแลช่วยเหลือนักเรียน/);
+});
