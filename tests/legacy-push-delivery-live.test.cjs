@@ -107,7 +107,7 @@ test('claim ignores historical notifications and all outbox IDs with ANY existin
   assert.match(select.sql,/ORDER BY o\.id LIMIT 1 FOR UPDATE/);
   assert.equal(select.args[0],Date.parse(cutover)/1000);
   assert.deepEqual(select.args.slice(1),Delivery.ALLOWED);
-  assert.equal(select.args.includes('attendance_reminder'),false);
+  assert.equal(select.args.includes('attendance_reminder'),true);
   assert.equal(select.args.includes('test_push'),false);
   assert.ok(r.calls.some(c=>c.sql?.includes("state='processing',attempts=attempts+1")));
   assert.equal(r.calls.filter(c=>c.type==='begin').length,1);
