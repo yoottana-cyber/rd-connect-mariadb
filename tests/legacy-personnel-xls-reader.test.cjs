@@ -140,4 +140,42 @@ test('existing client parser maps original teacher.xls headings to personnel imp
  const src=fs.readFileSync(path.resolve(__dirname,'../src/legacy-personnel-import-addon.js'),'utf8');
  const begin=src.indexOf(' function readRows(raw){'),end=src.indexOf(' async function readFile(file){',begin);
  assert.ok(begin>=0&&end>begin);
- const setup=String.raw
+ const setup=[
+  "const extended=['title','firstname','lastname','username2','password','role','national_id','position','person_type','subject','mobile_no'];",
+  "const legacy=['username','full_name','role','password'];",
+  "const school=['username','password','id_national','titlename','name','surname','ตำแหน่งrole','position','person_type','subject','mobile'];",
+  "const schoolFields=['username2','password','national_id','title','firstname','lastname','role','position','person_type','subject','mobile_no'];",
+  "const maxRows=5000;"
+ ].join('\n');
+ const fn=new Function(setup+src.slice(begin,end)+';return readRows;')();
+ const raw=[
+  ['username','password','id_national','titlename','name','surname',
+   'ตำแหน่งROLE','position','person_type','SUBJECT ','MOBILE'],
+  ['teacher_example','PrivateInput2026','0000000000000','นาย','สมชาย','ตัวอย่าง',
+   '3','0','1','2','0811111111']
+ ];
+ const out=fn(raw);
+ assert.equal(out.length,1);
+ assert.equal(out[0].username2,'teacher_example');
+ assert.equal(out[0].password,'PrivateInput2026');
+ assert.equal(out[0].national_id,'0000000000000');
+ assert.equal(out[0].title,'นาย');
+ assert.equal(out[0].firstname,'สมชาย');
+ assert.equal(out[0].lastname,'ตัวอย่าง');
+ assert.equal(out[0].role,'3');
+ assert.equal(out[0].position,'0');
+ assert.equal(out[0].subject,'2');
+ assert.equal(out[0].mobile_no,'0811111111');
+ assert.throws(()=>fn([raw[0],raw[1],raw[1]]),/Username ซ้ำ/);
+ const bad=[...raw[1]];bad[2]='000000000000';
+ assert.throws(()=>fn([raw[0],bad]),/13 หลัก/);
+});
+test('old school role=administrator cannot create RD CONNECT administrator',()=>{
+ const P=require('../src/legacy-personnel-import-live.cjs');
+ assert.ok(P.POSITION.has('0'),'school employees position code supported');
+ assert.throws(()=>P.normalize({
+  username2:'test1',password:'PrivateInput2026',national_id:'0000000000000',
+  title:'นาย',firstname:'ทดสอบ',lastname:'ตัวอย่าง',role:'6',
+  position:'1',person_type:'1',subject:'0',mobile_no:'0811111111'
+ }),{code:'invalid_personnel_source_role'});
+});
