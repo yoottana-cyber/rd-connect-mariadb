@@ -876,36 +876,27 @@ function cleanLiveUi(name,source){
   if(text.includes('กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง')&&
      text.includes("api('/api/affairs/behavior/monitor/summary')"))
    return patchAffairsReportUi(patchAffairsCaseAdvisorNotice(patchAffairsCasesUi(ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(text))))))));
-  // The first live release enables real attendance monitoring and
-  // advisor/grade-head maintenance. Do not pretend that Push/Cron/holidays
-  // are active: remove their controls until that module has a real backend.
+  // Student Affairs reminders now have a live MariaDB backend. Keep the
+  // original attendance schedule, holiday settings and manual-action UI.
+  // When backend deployment is incomplete, show the existing status warning
+  // instead of crashing attendance or silently removing the controls.
   text=replaceAll(text,[
-   ["api('/api/affairs/closed-days'),","Promise.resolve({items:[]}),"],
-   ["api('/api/affairs/reminder-status').catch(()=>null)","Promise.resolve(null)"],
+   ["api('/api/affairs/closed-days'),","api('/api/affairs/closed-days').catch(()=>({items:[]})),"],
    ["const settings=result.setting,days=String(settings.weekdays||'1,2,3,4,5').split(',').map(Number);",
-    "const settings={auto_enabled:false,reminder_time:'08:00',weekdays:'1,2,3,4,5'},days=[1,2,3,4,5];"],
-   ["แสดงห้องที่มีนักเรียน • การส่งแจ้งเตือนด้วยตนเองจำกัด 1 ครั้งต่อห้องต่อวัน",
-    "แสดงสถานะจริงจากการเช็กชื่อรายวัน • ห้องที่ยังไม่ครบสามารถติดตามกับครูที่ปรึกษา"]
+    "const settings=result.setting||{auto_enabled:false,reminder_time:'08:15',weekdays:'1,2,3,4,5'},days=String((result.setting||{}).weekdays||'1,2,3,4,5').split(',').map(Number);"]
   ]);
-  const start=text.indexOf('   <section class="card stack"><div><h3>ตั้งค่าเตือนอัตโนมัติ</h3>');
-  const end=text.indexOf('   <section class="card stack"><div class="row between"><div><h3>ติดตามรายห้องเรียน</h3>',start);
-  // Keep the module loadable when DirectAdmin's original UI files differ
-  // from the repository. Missing optional markup is not a server failure.
-  if(start<0||end<=start)console.warn('RD_AFFAIRS_ATTENDANCE_LAYOUT_VARIANT');
-  const cleaned=start>=0&&end>start?text.slice(0,start)+text.slice(end):text;
-  const base=replaceAll(cleaned,[["${criteria.markup(kind)}",""],["api('/api/affairs/behavior/rules'),","api('/api/affairs/behavior/conduct-policy'),"],["<form id=\"affairsRuleForm\" class=\"stack\">","<form id=\"affairsRuleForm\" class=\"stack\" ${isGood||isAdjustment?'hidden':''}>"],["<h3>${title}</h3>","<h3>${title}</h3>${isGood||isAdjustment?'<p class=\"muted\">จัดการเกณฑ์หมวดนี้ที่เมนูจัดการเกณฑ์คะแนน</p>':'<p class=\"muted\">กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง ปานกลางเตือน 1 ครั้ง ร้ายแรงและร้ายแรงมากหักตั้งแต่ครั้งแรก</p>'}"],["if(target)target.innerHTML=criteriaTableMarkup(items,{\n    mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n    pageSize:state.rulePageSize,page:state.rulePage});","if(target){target.innerHTML=criteriaTableMarkup(items,{\n     mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n     pageSize:state.rulePageSize,page:state.rulePage});\n     if(isGood||isAdjustment)target.querySelectorAll('[data-affairs-rule-edit],[data-affairs-rule-delete]').forEach(button=>button.remove());}"]]);
+  const base=replaceAll(text,[["${criteria.markup(kind)}",""],["api('/api/affairs/behavior/rules'),","api('/api/affairs/behavior/conduct-policy'),"],["<form id=\"affairsRuleForm\" class=\"stack\">","<form id=\"affairsRuleForm\" class=\"stack\" ${isGood||isAdjustment?'hidden':''}>"],["<h3>${title}</h3>","<h3>${title}</h3>${isGood||isAdjustment?'<p class=\"muted\">จัดการเกณฑ์หมวดนี้ที่เมนูจัดการเกณฑ์คะแนน</p>':'<p class=\"muted\">กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง ปานกลางเตือน 1 ครั้ง ร้ายแรงและร้ายแรงมากหักตั้งแต่ครั้งแรก</p>'}"],["if(target)target.innerHTML=criteriaTableMarkup(items,{\n    mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n    pageSize:state.rulePageSize,page:state.rulePage});","if(target){target.innerHTML=criteriaTableMarkup(items,{\n     mode:kind,query:state.ruleQuery,category:state.ruleCategory,\n     pageSize:state.rulePageSize,page:state.rulePage});\n     if(isGood||isAdjustment)target.querySelectorAll('[data-affairs-rule-edit],[data-affairs-rule-delete]').forEach(button=>button.remove());}"]]);
   return patchAffairsReportUi(patchAffairsCaseAdvisorNotice(patchAffairsCasesUi(ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(base))))))));
  }
  if(name==='affairs-attendance-table.js'){
-  // Manual/automatic reminders are not wired in this release. Present
-  // real attendance counts without any misleading clickable Push action.
+  // Keep the visible per-room manual Push button and its status column.
+  // Preserve the extra per-status daily counts added to the live UI.
   return replaceAll(text,[
-   ['   <td class="rd-att-action-cell">${action}${pushStatus||\'\'}</td>',''],
-   ['<th scope="col">การแจ้งเตือน</th>',''],
    ['<th scope="col">ทั้งหมด</th><th scope="col">เช็กแล้ว</th>',
     '<th scope="col">ทั้งหมด</th><th scope="col">เช็กแล้ว</th><th scope="col">สถานะรายวัน</th>'],
    ['   <td class="rd-att-num">${checked}</td>',
-    '   <td class="rd-att-num">${checked}</td>\n   <td class="rd-att-status-counts">มา ${safeCount(row.present)} · ขาด ${safeCount(row.absent)} · ลา ${safeCount(row.leave)} · สาย ${safeCount(row.late)}</td>']
+    '   <td class="rd-att-num">${checked}</td>\n   <td class="rd-att-status-counts">มา ${safeCount(row.present)} · ขาด ${safeCount(row.absent)} · ลา ${safeCount(row.leave)} · สาย ${safeCount(row.late)}</td>'],
+   ['colspan="8" class="rd-att-empty"','colspan="9" class="rd-att-empty"']
   ]);
  }
  if(name==='late-gate.js'){

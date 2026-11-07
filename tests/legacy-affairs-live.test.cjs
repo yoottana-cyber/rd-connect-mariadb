@@ -105,19 +105,27 @@ function served(name){
  assert.equal(output.status,200);
  return output.js;
 }
-test('live student affairs uses actual attendance without fake Push/Cron controls',()=>{
+test('LIVE Student Affairs exposes functional adviser reminders with actual backend routes',()=>{
  const affairsJs=served('student-affairs.js');
  const roomsJs=served('affairs-attendance-table.js');
  assert.match(affairsJs,/api\('\/api\/affairs\/attendance/);
  assert.match(affairsJs,/async function people\(/);
- assert.doesNotMatch(affairsJs,/<h3>ตั้งค่าเตือนอัตโนมัติ/);
- assert.doesNotMatch(affairsJs,/data-affairs-remind="/);
- assert.doesNotMatch(roomsJs,/<th scope="col">การแจ้งเตือน<\/th>/);
- assert.doesNotMatch(roomsJs,/<td class="rd-att-action-cell">/);
- assert.match(roomsJs,/colspan="8" class="rd-att-empty"/);
+ assert.match(affairsJs,/<h3>ตั้งค่าเตือนอัตโนมัติ<\/h3>/);
+ assert.match(affairsJs,/id="affairsReminderSettings"/);
+ assert.match(affairsJs,/api\('\/api\/affairs\/reminder-status'/);
+ assert.match(affairsJs,/api\('\/api\/affairs\/remind'/);
+ assert.match(affairsJs,/api\('\/api\/affairs\/closed-days'/);
+ assert.match(affairsJs,/name="reminder_time"/);
+ assert.match(affairsJs,/data-affairs-remind/);
+ assert.match(roomsJs,/data-affairs-remind="/);
+ assert.match(roomsJs,/<th scope="col">การแจ้งเตือน<\/th>/);
+ assert.match(roomsJs,/<td class="rd-att-action-cell">/);
+ assert.match(roomsJs,/colspan="9" class="rd-att-empty"/);
  assert.match(roomsJs,/สถานะรายวัน/);
  assert.match(roomsJs,/safeCount\(row.absent\)/);
  assert.match(roomsJs,/function attendanceRoomTable/);
+ assert.doesNotThrow(()=>new Function(affairsJs.replace(/^import .*;$/gm,'').replace(/^export /gm,'')));
+ assert.doesNotThrow(()=>new Function(roomsJs.replace(/^import .*;$/gm,'').replace(/^export /gm,'')));
  assert.match(fs.readFileSync(path.join(__dirname,'../legacy-original-web/student-affairs.js'),'utf8'),
   /<h3>ตั้งค่าเตือนอัตโนมัติ/,'original source reference remains immutable');
 });
