@@ -8,6 +8,12 @@
  const extended=['title','firstname','lastname','username2','password','role',
   'national_id','position','person_type','subject','mobile_no'];
  const legacy=['username','full_name','role','password'];
+ // Exact column sequence from the school's Excel 97–2003 "teacher.xls"
+ // (the final two headings contain uppercase/trailing spaces in the file).
+ const school=['username','password','id_national','titlename','name',
+  'surname','ตำแหน่งrole','position','person_type','subject','mobile'];
+ const schoolFields=['username2','password','national_id','title','firstname',
+  'lastname','role','position','person_type','subject','mobile_no'];
  let checking=false,tick=false;
  const names={title:'คำนำหน้า',firstname:'ชื่อ',lastname:'นามสกุล',
   username2:'Username',password:'รหัสผ่าน',role:'ประเภทบุคลากร',
@@ -49,10 +55,14 @@
  function readRows(raw){
   if(!Array.isArray(raw)||!raw.length)throw Error('ไม่มีแถวข้อมูลในไฟล์');
   const header=raw[0].map(x=>String(x??'').replace(/^\uFEFF/,'').trim().toLowerCase());
-  const fields=header.join(',')===extended.join(',')?extended:
-   header.join(',')===legacy.join(',')?legacy:null;
-  if(!fields)throw Error('หัวตารางไม่ตรง ต้องใช้รูปแบบใหม่ '+extended.join(',')+
-   ' หรือรูปแบบเดิม '+legacy.join(','));
+  const format=header.join(',')===extended.join(',')?'full':
+   header.join(',')===legacy.join(',')?'legacy':
+   header.join(',')===school.join(',')?'school':null;
+  const fields=format==='full'?extended:format==='legacy'?legacy:
+   format==='school'?schoolFields:null;
+  if(!fields)throw Error('หัวตารางไม่ตรงกับรูปแบบบุคลากรของโรงเรียน '+
+   '(teacher.xls: username,password,id_national,titlename,name,surname,ตำแหน่งROLE,position,person_type,SUBJECT,MOBILE)'+
+   ' หรือรูปแบบศูนย์นำเข้าเดิม');
   if(raw.length<2||raw.length>maxRows+1)throw Error('ไฟล์ต้องมี 1–5,000 รายชื่อ');
   const seen=new Set();
   return raw.slice(1).map((cells,i)=>{
@@ -69,6 +79,10 @@
  async function readFile(file){
   if(!file||!file.size)throw Error('กรุณาเลือกไฟล์หรือวางข้อมูล CSV');
   if(file.size>8_000_000)throw Error('ไฟล์ใหญ่เกิน 8 MB');
+  if(/\.xls$/i.test(file.name)){
+   const module=await import('./personnel-xls-reader.js');
+   return module.readXlsRows(file);
+  }
   if(/\.xlsx$/i.test(file.name)){
    const module=await import('./xlsx-reader.js');
    return module.readXlsxRows(file);
@@ -80,7 +94,7 @@
    const result=await decode.readCsvFile(file,'auto');
    return reader.csvRows(result.text);
   }
-  throw Error('รองรับ Excel .xlsx หรือ CSV .csv เท่านั้น');
+  throw Error('รองรับ Excel .xls / .xlsx หรือ CSV .csv เท่านั้น');
  }
  async function pasted(text){
   if(!text.trim())throw Error('กรุณาเลือกไฟล์หรือวาง CSV');
@@ -113,14 +127,16 @@
    const section=form.closest('section.card');
    if(!section)return;
    const previewText=elem('p',
-    'ใช้ศูนย์นำเข้าข้อมูลเดิม • รองรับ Excel/CSV ทั้งรูปแบบเดิมและฟอร์มทะเบียนบุคลากรใหม่ • ตรวจสอบก่อนเขียน MariaDB',
+    'ใช้ไฟล์บุคลากรโรงเรียน teacher.xls ได้โดยตรง • รองรับ .xls, .xlsx และ .csv • ตรวจสอบก่อนเขียน MariaDB',
     'muted');
    const heading=elem('h3','นำเข้าครูและบุคลากรจากทะเบียนโรงเรียน');
    const header=elem('div',undefined,'row');
    const sample=elem('button','ดาวน์โหลดไฟล์ CSV ตัวอย่าง (11 คอลัมน์)','button secondary');
    sample.type='button';
+   const schoolTemplate=elem('button','ดาวน์โหลด CSV ตามโครงสร้าง teacher.xls','button secondary');
+   schoolTemplate.type='button';
    const format=elem('p',
-    'คอลัมน์: '+extended.join(', ')+' • ค่าประเภทบุคลากร: 3=ครู, 4=เจ้าหน้าที่, 5=ผู้บริหาร, 0=บุคคลทั่วไป',
+    'รองรับหัวตารางตามไฟล์ teacher.xls: username, password, id_national, titlename, name, surname, ตำแหน่งROLE, position, person_type, SUBJECT, MOBILE • ค่าประเภทบุคลากร 3=ครู, 4=เจ้าหน้าที่, 5=ผู้บริหาร, 0=บุคคลทั่วไป',
     'muted');
    const note=elem('p',
     'ตำแหน่ง 12=เจ้าหน้าที่กิจการนักเรียน (เปิดบัญชีฝ่ายกิจการสำหรับครู/เจ้าหน้าที่) • ตำแหน่ง 24=หัวหน้าระดับชั้น (ไม่กำหนดระดับชั้นอัตโนมัติ) • เจ้าหน้าที่ทั่วไปและผู้บริหารจะเก็บทะเบียนโดยไม่สร้างบัญชีสิทธิ์สูง',
@@ -160,9 +176,9 @@
    }
    const newForm=elem('form',undefined,'stack');newForm.id='personnelImportForm';
    newForm.dataset.rdPersonnelEnhanced='1';
-   const fileLabel=elem('label','เลือกไฟล์ Excel .xlsx หรือ CSV .csv');
+   const fileLabel=elem('label','เลือกไฟล์บุคลากร Excel .xls / .xlsx หรือ CSV .csv');
    const file=elem('input');file.type='file';file.name='file';
-   file.accept='.csv,.xlsx,text/csv';fileLabel.append(file);
+   file.accept='.xls,.xlsx,.csv,text/csv,application/vnd.ms-excel';fileLabel.append(file);
    const pasteLabel=elem('label','หรือวาง CSV (ไม่จำเป็นต้องแนบไฟล์)');
    const paste=elem('textarea');paste.name='csv';paste.rows=5;
    paste.placeholder=extended.join(',');
@@ -181,7 +197,7 @@
    const commit=elem('button','ยืนยันนำเข้าบุคลากรตามรายการ','button full');
    commit.type='button';commit.id='personnelImportCommit';
    commit.hidden=true;commit.style.display='none';
-   header.append(sample);
+   header.append(sample,schoolTemplate);
    section.replaceChildren(heading,previewText,header,format,note,warning,
     reference,newForm,info,table,commit);
    let rows=[],checks=[],busy=false,done=false,finalMessage='';
@@ -202,6 +218,17 @@
     const blob=new Blob([template()],{type:'text/csv;charset=utf-8'});
     const uri=URL.createObjectURL(blob),link=elem('a');
     link.href=uri;link.download='RD_CONNECT_Personnel_Full_Import.csv';
+    document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(uri),1500);
+   });
+   schoolTemplate.addEventListener('click',()=>{
+    // No uploaded personal data, IDs or passwords are included in the blank
+    // downloadable template. The original .xls can also be uploaded as is.
+    const cols=['username','password','id_national','titlename','name','surname',
+     'ตำแหน่งROLE','position','person_type','SUBJECT ','MOBILE'];
+    const blob=new Blob(['\uFEFF'+cols.join(',')+'\r\n'],{type:'text/csv;charset=utf-8'});
+    const uri=URL.createObjectURL(blob),link=elem('a');
+    link.href=uri;link.download='RD_CONNECT_Teacher_Original_Columns.csv';
     document.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(uri),1500);
    });
