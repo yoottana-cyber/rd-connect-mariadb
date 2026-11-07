@@ -227,8 +227,14 @@ async function api(req,uri,p,res,cfg){
    return LegacyAdvisorAlerts.alerts(db,u,uri.searchParams.get('classroom_id'));
   if(uri.pathname==='/api/legacy-preview/advisor/truancy')
    return LegacyAdvisorAlerts.truancyAdvisor(db,u);
-  if(uri.pathname==='/api/legacy-preview/affairs/attendance')
-   return LegacyAffairs.attendance(db,u,uri.searchParams.get('date'));
+  if(uri.pathname==='/api/legacy-preview/affairs/attendance'){
+   const attendance=await LegacyAffairs.attendance(db,u,uri.searchParams.get('date'));
+   return require('./legacy-attendance-reminders.cjs').decorate(db,u,attendance);
+  }
+  if(uri.pathname==='/api/legacy-preview/affairs/closed-days')
+   return require('./legacy-attendance-reminders.cjs').closedDays(db,u);
+  if(uri.pathname==='/api/legacy-preview/affairs/reminder-status')
+   return require('./legacy-attendance-reminders.cjs').status(db,u,cfg.env);
   if(uri.pathname==='/api/legacy-preview/affairs/people')
    return LegacyAffairs.people(db,u);
   if(uri.pathname==='/api/legacy-preview/affairs/cases')
@@ -367,6 +373,22 @@ async function api(req,uri,p,res,cfg){
    return LegacyCases.notifyAdvisors(p,u,legacyCaseNotice[1],cfg.mount);
   }
   return LegacyCases.create(p,u,body);
+ }
+ // Existing Student Affairs check-in reminder UI. Server roles and session
+ // CSRF still apply; no portal account may enqueue staff Push notifications.
+ if(req.method==='POST'&&[
+  '/api/legacy-preview/affairs/remind',
+  '/api/legacy-preview/affairs/settings',
+  '/api/legacy-preview/affairs/closed-days',
+  '/api/legacy-preview/affairs/closed-days/remove'
+ ].includes(uri.pathname)){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'admin'))throw C.err(403,'school_reminder_write_disabled');
+  const reminder=require('./legacy-attendance-reminders.cjs');
+  const body=await reqBody(req);
+  if(uri.pathname.endsWith('/remind'))return reminder.manual(p,u,body);
+  if(uri.pathname.endsWith('/settings'))return reminder.saveSettings(p,u,body);
+  return reminder.saveDay(p,u,body,uri.pathname.endsWith('/remove'));
  }
  // Original student-affairs staffing: requires an affairs/admin account
  // and the existing school write gate; no changes to the user role enum.
@@ -608,7 +630,7 @@ async function handle(req,res,{p,cfg}){
 // per process may run at a time. Database row locks arbitrate multiple workers.
 function startLivePushWorker(pool,env,delivery=PushDelivery,logger=console){
  if(!delivery.readiness(env).ready)return null;
- let stopped=false,active=null,timer=null;
+ let stopped=false,active=null,timer=null,lastReminderAt=0;
  const schedule=(ms)=>{
   if(stopped)return;
   timer=setTimeout(()=>{timer=null;active=dispatch()},ms);
@@ -617,6 +639,18 @@ function startLivePushWorker(pool,env,delivery=PushDelivery,logger=console){
  const dispatch=async()=>{
   let delay=10000;
   try{
+   // Use the existing live Push worker as the 5-minute reminder scheduler.
+   // Optional module errors may never stop Push dispatch or Passenger.
+   if(delivery===PushDelivery&&Date.now()-lastReminderAt>=300000){
+    lastReminderAt=Date.now();
+    try{
+     const nudge=require('./legacy-attendance-reminders.cjs');
+     await nudge.auto(pool,env);
+    }catch(error){
+     const reason=String(error?.code||error?.message||'');
+     logger.error?.('RD_ATTENDANCE_REMINDER_ERROR '+(/^[a-z_]{3,80}$/.test(reason)?reason:'reminder_error'));
+    }
+   }
    const summary=await delivery.run({env,db:pool,logger});
    // Drain a backlog in small bounded batches, not an unbounded burst.
    if(summary?.claimed>=delivery.MAX_JOBS)delay=1500;
