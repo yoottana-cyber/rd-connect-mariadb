@@ -31,7 +31,8 @@ test('admin menu returns actual five event groups and persisted disabled values'
  }});
  try{
   const r=await Policy.list({},admin);
-  assert.equal(r.items.length,6);
+  assert.equal(r.items.length,7);
+  assert.equal(r.items.find(x=>x.key==='attendance_reminder').enabled,true);
   assert.equal(r.items.find(x=>x.key==='message').enabled,true);
   assert.equal(r.dispatcher_confirmed,false);
   assert.equal(r.items.find(x=>x.key==='late').enabled,false);
