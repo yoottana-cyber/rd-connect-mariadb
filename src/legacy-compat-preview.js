@@ -112,6 +112,10 @@
   invalid_student_request:'ข้อมูลนักเรียนไม่ถูกต้อง กรุณาตรวจสอบช่องกรอก',
   personnel_import_write_disabled:'ศูนย์นำเข้าบุคลากรยังไม่ได้เปิดสิทธิ์บันทึกข้อมูลใน MariaDB',
   personnel_profile_schema_install_required:'ฐานข้อมูลยังไม่มีตาราง personnel_profiles กรุณาติดตั้ง db/010_personnel_profiles_live.sql ด้วยผู้ดูแลฐานข้อมูล',
+  personnel_username_exists:'ชื่อผู้ใช้นี้มีอยู่แล้ว กรุณาเลือกชื่อใหม่',
+  personnel_account_requires_teacher_or_staff:'เพิ่มบัญชีให้เฉพาะครูและฝ่ายกิจการได้ เจ้าหน้าที่ทั่วไป/ผู้บริหารเก็บเป็นทะเบียนบุคลากรในศูนย์นำเข้า',
+  personnel_national_id_required:'โปรดกรอกเลขบัตรประชาชน 13 หลัก',
+  personnel_password_minimum:'รหัสผ่านบัญชีใหม่ยังสั้นเกินไป',
   personnel_import_conflict:'ข้อมูลบุคลากรเปลี่ยนแปลงหรือมี Username ซ้ำ กรุณาตรวจสอบใหม่ก่อนบันทึก',
   password_minimum_8:'รหัสผ่านสำหรับบัญชีใหม่ใน MariaDB ต้องมีอย่างน้อย 8 ตัวอักษร',
   invalid_timetable:'เลือกวัน คาบเดี่ยวหรือคาบคู่ที่ต่อเนื่องกัน คาบ 1–10 ให้ถูกต้อง',
@@ -745,6 +749,37 @@
    if(method==='POST'&&!csrf)return problem('csrf_required',403);
    return upstream('legacy-import/'+route.split('/').at(-1),method,
     method==='POST'?{headers:{'Content-Type':'application/json'},body:init.body||'{}'}:{});
+  }
+  // The existing Add Account form requests a detailed school personnel
+  // identity; admin-only, cookie/CSRF-protected (never trust UI role labels).
+  if(method==='GET'&&route==='admin/personnel-username'){
+   if(!csrf||!staffRole){
+    const check=await upstream('me');if(!check.ok)return check;
+    const data=await check.json(),account=asStaff(data.account);
+    if(!account)return problem('admin_required',403);
+    csrf=data.csrf||null;staffId=account.id;staffRole=account.role;
+   }
+   if(staffRole!=='admin')return problem('admin_required',403);
+   return upstream('legacy-preview/admin/personnel-username?username='+
+    encodeURIComponent(url.searchParams.get('username')||''));
+  }
+  if(method==='POST'&&route==='admin/personnel-create'){
+   if(!csrf||!staffRole){
+    const check=await upstream('me');if(!check.ok)return check;
+    const data=await check.json(),account=asStaff(data.account);
+    if(!account)return problem('admin_required',403);
+    csrf=data.csrf||null;staffId=account.id;staffRole=account.role;
+   }
+   if(staffRole!=='admin')return problem('admin_required',403);
+   if(!csrf)return problem('csrf_required',403);
+   let data;
+   try{data=JSON.parse(init.body||'{}');
+    if(!data||typeof data!=='object'||Array.isArray(data)||
+      !['teacher','affairs'].includes(data.login_role))throw Error('invalid');
+   }catch{return problem('invalid_personnel_account_request',400)}
+   return upstream('legacy-preview/admin/personnel-create','POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
+   });
   }
   // Personnel import was visible in the original Settings UI but had no
   // MariaDB mapping. Keep authorization on the real account/session/CSRF.
