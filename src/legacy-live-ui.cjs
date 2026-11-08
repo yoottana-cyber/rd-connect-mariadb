@@ -741,7 +741,7 @@ function patchAdvisorImportMultipleRooms(source){
  let text=String(source);
  const marker='/* RD_ADVISOR_MULTI_ROOM_V57 */';
  if(text.includes(marker))return text;
- const before="   else if(byUser.has(item.username)&&existingMode==='skip')\n    message='Username ซ้ำในไฟล์ ให้ใช้โหมดแทนที่หากครูดูแลหลายห้อง';\n";
+ const before="  else if(byUser.has(item.username)&&existingMode==='skip')\n   message='Username ซ้ำในไฟล์ ให้ใช้โหมดแทนที่หากครูดูแลหลายห้อง';\n";
  if(text.split(before).length!==2){
   console.warn('RD_ADVISOR_IMPORT_LAYOUT_VARIANT');return text;
  }
