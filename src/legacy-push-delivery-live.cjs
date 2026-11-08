@@ -204,10 +204,20 @@ async function run({env=process.env,db=null,sendNotification=null,logger=console
    const job=await claim(pool,cutover);
    if(!job)break;
    summary.claimed++;
-   const outcome=await processJob(pool,job,send);
-   summary.providerAccepted+=outcome.accepted;
-   summary.providerRejected+=outcome.failed;
-   summary.skipped+=outcome.skipped||0;
+   try{
+    const outcome=await processJob(pool,job,send);
+    summary.providerAccepted+=outcome.accepted;
+    summary.providerRejected+=outcome.failed;
+    summary.skipped+=outcome.skipped||0;
+   }catch(error){
+    // A provider 2xx may already have happened before a receipt write failed.
+    // Leave this claimed job in processing for manual reconciliation; do not
+    // requeue or make another provider call. Other jobs may still be delivered.
+    summary.jobErrors=(summary.jobErrors||0)+1;
+    const code=String(error?.code||error?.message||'');
+    logger.error?.('RD_CONNECT_PUSH_JOB_REVIEW_REQUIRED '+
+     (/^[a-z_]{3,80}$/.test(code)?code:'delivery_recording_error'));
+   }
   }
   await pool.execute([
    'INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?)',
