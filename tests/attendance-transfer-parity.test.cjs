@@ -76,6 +76,22 @@ test('valid backdated daily write commits once and keeps enrolled room',async()=
  const out=await S.dailyWrite(r.pool,teacher,{classroom_id:2,school_date:past,entries:[{student_id:101,status:'present'}]});
  assert.equal(out.count,1);assert.equal(r.state.commits,1);assert.equal(r.state.rollbacks,0);
 });
+test('daily attendance locks the student membership during concurrent transfer',async()=>{
+ const day=C.bkkNow().day;
+ const r=rig(sql=>{
+  if(sql.includes('FROM classroom_advisors WHERE'))return [{ok:1}];
+  if(sql.startsWith('SELECT id FROM classrooms'))return [{id:2}];
+  if(sql.startsWith('SELECT id FROM students WHERE id='))return [{id:101}];
+  if(sql.startsWith('SELECT status FROM daily_attendance'))return [];
+  if(sql.startsWith('INSERT INTO daily_attendance')||sql.startsWith('INSERT INTO audit_logs'))return {affectedRows:1};
+  throw Error('unexpected SQL '+sql);
+ });
+ const out=await S.dailyWrite(r.pool,teacher,{classroom_id:2,school_date:day,entries:[{student_id:101,status:'present'}]});
+ assert.equal(out.count,1);assert.equal(r.state.commits,1);
+ const member=r.calls.find(x=>x.sql.startsWith('SELECT id FROM students WHERE id='));
+ assert.match(member.sql,/FOR UPDATE/);
+ assert.deepEqual(member.args,['101','2']);
+});
 test('backdated period write requires full dated roster before any attendance writes',async()=>{
  const r=rig(sql=>{
   if(sql.startsWith('SELECT * FROM timetables'))return [{id:15,teacher_id:7,classroom_id:2,day_of_week:C.weekday(past)}];
