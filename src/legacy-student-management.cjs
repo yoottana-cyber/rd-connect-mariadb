@@ -92,7 +92,7 @@ async function archive(p,u,id,body){
 async function enrollments(db,u,studentId){
  S.admin(u);
  const sid=C.id(studentId);
- const student=await one(db,'SELECT id FROM students WHERE id=?',[sid]);
+ const student=await D.one(db,'SELECT id FROM students WHERE id=?',[sid]);
  if(!student)throw C.err(404,'student_not_found');
  const items=await D.rows(db,[
   'SELECT e.id,e.classroom_id,c.label AS classroom_label,e.roll_no,',
