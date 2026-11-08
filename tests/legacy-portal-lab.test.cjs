@@ -67,6 +67,18 @@ test('record adapter separates daily, period, late, true truancy and scores with
   assert.equal(d.good_total,20);
   assert.equal(d.behavior_remaining,5);
   assert.equal(d.behavior.length,2);
+  const [daily,period,late,truancy]=sqls.slice(0,4).map(x=>x.sql);
+  for(const q of [daily,period,late,truancy]){
+   assert.match(q,/JOIN student_enrollments e/);
+   assert.match(q,/JOIN classrooms c ON c.id=e.classroom_id/);
+   assert.match(q,/c.label AS classroom_label/);
+   assert.match(q,/e.roll_no/);
+   assert.doesNotMatch(q,/c.id=s.classroom_id/);
+  }
+  assert.match(daily,/e.start_date<=d.school_date/);
+  assert.match(period,/e.classroom_id=t.classroom_id/);
+  assert.match(late,/e.start_date<=l.school_date/);
+  assert.match(truancy,/e.classroom_id=t.classroom_id/);
   assert.ok(sqls.every(x=>x.args[0]==='17'));
   assert.ok(sqls.every(x=>!/\b(?:INSERT|UPDATE|DELETE)\b/i.test(x.sql)));
  }finally{S.studentAllowed=oldAllowed;D.rows=oldRows}
@@ -79,6 +91,12 @@ test('guardian truancy feed requires a guardian account and checks guardian_stud
   assert.equal(d.items.length,1);
   assert.match(sql,/JOIN guardian_student_links g ON g.student_id=bi.student_id AND g.guardian_id=\?/);
   assert.match(sql,/bi.is_void=0/);
+  assert.match(sql,/JOIN timetables t ON t.id=bi.timetable_id/);
+  assert.match(sql,/JOIN student_enrollments e ON e.student_id=s.id AND e.classroom_id=t.classroom_id/);
+  assert.match(sql,/e.start_date<=bi.school_date/);
+  assert.match(sql,/e.end_date>bi.school_date/);
+  assert.match(sql,/JOIN classrooms c ON c.id=e.classroom_id/);
+  assert.doesNotMatch(sql,/JOIN classrooms c ON c.id=s.classroom_id/);
   assert.deepEqual(args,[9,'2026-11-04','2026-11-04']);
   await assert.rejects(()=>P.guardianTruancy({},stu,'2026-11-04','2026-11-04'),{code:'guardian_required'});
  }finally{D.rows=orig}
