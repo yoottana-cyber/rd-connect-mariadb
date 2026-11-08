@@ -753,8 +753,8 @@ function patchStudentTransferCancelUi(source){
  let text=String(source);
  const marker='/* RD_STUDENT_TRANSFER_CANCEL_V59 */';
  if(text.includes(marker))return text;
- const needle="</button>`:'—'}</td>";
- const replace="</button>`:'—'}${p.state==='planned'?`<button type=\"button\" class=\"button ghost\" data-cancel-transfer=\"${p.id}\">ยกเลิกแผน</button>`:''}</td>";
+ const needle="data-target=\"${esc(p.to_room)}\">ย้ายวันนี้</button>`:'—'}</td>";
+ const replace="data-target=\"${esc(p.to_room)}\">ย้ายวันนี้</button>`:'—'}${p.state==='planned'?`<button type=\"button\" class=\"button ghost\" data-cancel-transfer=\"${p.id}\">ยกเลิกแผน</button>`:''}</td>";
  const anchor=" document.querySelectorAll('[data-execute-transfer]').forEach";
  if(text.split(needle).length!==2||text.split(anchor).length!==2){
   console.warn('RD_TRANSFER_CANCEL_LAYOUT_VARIANT');return text;
