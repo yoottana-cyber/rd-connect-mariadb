@@ -760,7 +760,9 @@ function patchStudentEnrollmentHistoryUi(source){
   ["adminTransferState.items=plans.items;adminTransferState.history=history.items;",
    "adminTransferState.items=plans.items||[];adminTransferState.history=history.items||[];adminTransferState.plansUnavailable=plans.unavailable===true;"],
   ['<form id="adminTransferForm" class="stack">',
-   '${adminTransferState.plansUnavailable?\'<p class="warn" role="status">ระบบแผนย้ายห้องยังไม่พร้อมใช้งาน แต่สามารถดูประวัติห้องเรียนจริงด้านล่างได้ กรุณาอย่าเปลี่ยนห้องผ่านการแก้ไขข้อมูลทั่วไป</p>\':\'\'}<form id="adminTransferForm" class="stack" ${adminTransferState.plansUnavailable?\'hidden\':\'\'}>']
+   '${adminTransferState.plansUnavailable?\'<p class="warn" role="status">ระบบแผนย้ายห้องยังไม่พร้อมใช้งาน แต่สามารถดูประวัติห้องเรียนจริงด้านล่างได้ กรุณาอย่าเปลี่ยนห้องผ่านการแก้ไขข้อมูลทั่วไป</p>\':\'\'}<form id="adminTransferForm" class="stack" ${adminTransferState.plansUnavailable?\'hidden\':\'\'}>'],
+  ["const result=await api('/api/admin/transfer-plans/'+planId+'/execute',{method:'POST',body:{}});",
+   "const requestedRoll=window.prompt('เลขที่ในห้องปลายทาง (1–200)',String(current.roll_no));\n    if(requestedRoll===null)return;\n    if(!/^[1-9]\\d{0,2}$/.test(requestedRoll.trim())||Number(requestedRoll)>200)throw Error('กรุณาระบุเลขที่ปลายทาง 1–200');\n    const result=await api('/api/admin/transfer-plans/'+planId+'/execute',{method:'POST',body:{roll_no:Number(requestedRoll)}});"]
  ];
  if(pairs.some(([a])=>text.split(a).length!==2)){
   console.warn('RD_STUDENT_HISTORY_LAYOUT_VARIANT');return text;
