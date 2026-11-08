@@ -243,6 +243,14 @@ async function api(req,uri,p,res,cfg){
    return PushTarget.portalTarget(db,u,kind,targetId);
   }
  }
+ // Admin-only Push reconciliation. Read existing outbox, receipts and audit;
+ // never expose recipients, subscription endpoints or message content.
+ if(req.method==='GET'&&uri.pathname==='/api/legacy-preview/admin/push/review'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1')
+   throw C.err(404,'unknown_api');
+  const PushReview=require('./legacy-push-review-live.cjs');
+  return PushReview.overview(db,u);
+ }
  // Feature coverage for exact original UI. All endpoints below are read-only
  // and still pass the existing MariaDB cookie/session/CSRF gate above.
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&req.method==='GET'){
@@ -466,6 +474,16 @@ async function api(req,uri,p,res,cfg){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
      !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
   return LegacyTermSnapshots.capture(p,u,await reqBody(req));
+ }
+ // Confirmation uses only verified historical receipts. Unknown provider
+ // outcomes may be acknowledged but not marked sent or replayed.
+ const reviewAction=uri.pathname.match(/^\/api\/legacy-preview\/admin\/push\/review\/([1-9]\d*)\/(ack|finalize)$/);
+ if(req.method==='POST'&&reviewAction){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
+  S.admin(u);
+  const PushReview=require('./legacy-push-review-live.cjs');
+  return PushReview.action(p,u,reviewAction[1],reviewAction[2],await reqBody(req));
  }
  // Original school-wide notification switches (not proof that Push is running).
  if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/admin/notification-preferences'){
