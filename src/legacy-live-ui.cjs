@@ -337,7 +337,7 @@ function patchNotificationOpenInStaffApp(source){
  if(!text.includes(open))return text;
  text=text.replace(open,handler)
   .replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
-   "from './notification-settings.js?rd_notify_pushstate=20261107_v54';")
+   "from './notification-settings.js?rd_notify_review=20261108_v55';")
   .replace(/from (['"])\.\/pwa-client\.js(?:\?[^'"]*)?\1;/,
    "from './pwa-client.js?rd_notify_open=20261106_v42';");
  return text;
@@ -889,7 +889,7 @@ function cleanLiveUi(name,source){
   // reply may not mount over another screen selected by the user.
   text=text.replace(
    "getAlerts:()=>state.stats?.alerts||0});",
-   "getAlerts:()=>state.stats?.alerts||0,getTab:()=>state.tab});");
+   "getAlerts:()=>state.stats?.alerts||0,getTab:()=>state.tab,getRole:()=>state.user?.role});");
   // Remove the 5-room pilot preflight panel; never fake an import action.
   // The live school's real all-room importer remains separately accessible.
   const scraps=[
@@ -924,10 +924,10 @@ function cleanLiveUi(name,source){
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
    "from './student-affairs.js?rd_affairs_trends=20261105_v26';");
   text=text.replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
-   "from './notification-settings.js?rd_notify_pushstate=20261107_v54';");
+   "from './notification-settings.js?rd_notify_review=20261108_v55';");
   return patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(text));
  }
- if(name==='notification-settings.js')return patchNotificationSettingsTimeout(patchPushDispatcherStatus(patchPushStaffSettings(patchAdvisorInboxUi(text))));
+ if(name==='notification-settings.js')return require('./legacy-push-review-ui.cjs').patch(patchNotificationSettingsTimeout(patchPushDispatcherStatus(patchPushStaffSettings(patchAdvisorInboxUi(text)))));
  if(name==='pwa-client.js')return patchPushClientUi(text);
  if(name==='pwa-updates.js')return patchPwaUpdateNotifier(text);
  if(name==='guardian-push.js')return patchPortalPushStatusRecovery(patchPortalPushEnrollment(patchPushPortalUi(text)));
