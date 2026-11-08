@@ -15,18 +15,20 @@ async function queue(db,u,schoolDate){
  const date=C.ymd(schoolDate||C.bkkNow().day);
  const isSchoolwide=u.role==='admin'||u.role==='affairs';
  const entries=await D.rows(db,`SELECT l.id AS auto_id,l.student_id,
-  s.student_no,s.full_name,s.roll_no,c.label AS classroom_label,l.school_date,
+  s.student_no,s.full_name,e.roll_no,c.label AS classroom_label,l.school_date,
   DATE_FORMAT(DATE_ADD(l.arrived_at,INTERVAL 7 HOUR),'%H:%i') AS arrived_at,
   l.state,d.status AS daily_status,d.recorded_by AS daily_actor,
   sl.account_id AS student_account_id
   FROM late_records l
   JOIN students s ON s.id=l.student_id
-  JOIN classrooms c ON c.id=s.classroom_id
+  JOIN student_enrollments e ON e.student_id=l.student_id
+   AND e.start_date<=l.school_date AND (e.end_date IS NULL OR e.end_date>l.school_date)
+  JOIN classrooms c ON c.id=e.classroom_id
   LEFT JOIN daily_attendance d ON d.student_id=l.student_id AND d.school_date=l.school_date
   LEFT JOIN student_account_links sl ON sl.student_id=l.student_id
   WHERE l.school_date=? AND l.state='approved'
     AND (?=1 OR EXISTS (SELECT 1 FROM classroom_advisors ca
-      WHERE ca.classroom_id=s.classroom_id AND ca.teacher_id=?))
+      WHERE ca.classroom_id=e.classroom_id AND ca.teacher_id=?))
   ORDER BY l.arrived_at DESC,l.id DESC LIMIT 2001`,[date,isSchoolwide?1:0,u.id]);
  if(entries.length>2000)throw C.err(413,'late_queue_too_large');
  return {date,items:entries.map(row=>({
