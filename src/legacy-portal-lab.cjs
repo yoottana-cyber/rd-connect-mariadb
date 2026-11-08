@@ -26,13 +26,28 @@ async function records(db,u,studentId,from,to){
  if(!await S.studentAllowed(db,u,sid))throw C.err(403,'student_link_required');
  const args=[sid,span.start,span.end];
  const queries=[
-  D.rows(db,'SELECT school_date,status FROM daily_attendance WHERE student_id=? AND school_date BETWEEN ? AND ? ORDER BY school_date DESC',args),
-  D.rows(db,'SELECT p.school_date,p.status,t.subject,t.period_start AS period FROM period_attendance p '+
-   'JOIN timetables t ON t.id=p.timetable_id WHERE p.student_id=? AND p.school_date BETWEEN ? AND ? ORDER BY p.school_date DESC,t.period_start',args),
-  D.rows(db,'SELECT school_date,arrived_at,state FROM late_records WHERE student_id=? AND school_date BETWEEN ? AND ? ORDER BY school_date DESC',args),
-  D.rows(db,'SELECT bi.school_date,t.period_start AS period,t.subject FROM behavior_incidents bi '+
-   'JOIN timetables t ON t.id=bi.timetable_id WHERE bi.student_id=? AND bi.school_date BETWEEN ? AND ? '+
-   "AND bi.source='truancy' AND bi.is_void=0 ORDER BY bi.school_date DESC,t.period_start",args),
+  D.rows(db,'SELECT d.school_date,d.status,c.label AS classroom_label,e.roll_no '+
+   'FROM daily_attendance d JOIN student_enrollments e ON e.student_id=d.student_id '+
+   'AND e.start_date<=d.school_date AND (e.end_date IS NULL OR e.end_date>d.school_date) '+
+   'JOIN classrooms c ON c.id=e.classroom_id '+
+   'WHERE d.student_id=? AND d.school_date BETWEEN ? AND ? ORDER BY d.school_date DESC',args),
+  D.rows(db,'SELECT p.school_date,p.status,t.subject,t.period_start AS period,c.label AS classroom_label,e.roll_no FROM period_attendance p '+
+   'JOIN timetables t ON t.id=p.timetable_id '+
+   'JOIN student_enrollments e ON e.student_id=p.student_id AND e.classroom_id=t.classroom_id '+
+   'AND e.start_date<=p.school_date AND (e.end_date IS NULL OR e.end_date>p.school_date) '+
+   'JOIN classrooms c ON c.id=e.classroom_id '+
+   'WHERE p.student_id=? AND p.school_date BETWEEN ? AND ? ORDER BY p.school_date DESC,t.period_start',args),
+  D.rows(db,'SELECT l.school_date,l.arrived_at,l.state,c.label AS classroom_label,e.roll_no '+
+   'FROM late_records l JOIN student_enrollments e ON e.student_id=l.student_id '+
+   'AND e.start_date<=l.school_date AND (e.end_date IS NULL OR e.end_date>l.school_date) '+
+   'JOIN classrooms c ON c.id=e.classroom_id '+
+   'WHERE l.student_id=? AND l.school_date BETWEEN ? AND ? ORDER BY l.school_date DESC',args),
+  D.rows(db,'SELECT bi.school_date,t.period_start AS period,t.subject,c.label AS classroom_label,e.roll_no FROM behavior_incidents bi '+
+   'JOIN timetables t ON t.id=bi.timetable_id '+
+   'JOIN student_enrollments e ON e.student_id=bi.student_id AND e.classroom_id=t.classroom_id '+
+   'AND e.start_date<=bi.school_date AND (e.end_date IS NULL OR e.end_date>bi.school_date) '+
+   'JOIN classrooms c ON c.id=e.classroom_id '+
+   "WHERE bi.student_id=? AND bi.school_date BETWEEN ? AND ? AND bi.source='truancy' AND bi.is_void=0 ORDER BY bi.school_date DESC,t.period_start",args),
   D.rows(db,'SELECT score_type,points,reason,created_at FROM score_entries '+
    'WHERE student_id=? AND is_void=0 AND DATE(created_at) BETWEEN ? AND ? ORDER BY created_at DESC,id DESC LIMIT 500',args),
   D.rows(db,'SELECT score_type,SUM(points) AS amount FROM score_entries '+
@@ -60,7 +75,10 @@ async function guardianTruancy(db,u,from,to){
  'bi.school_date,t.period_start AS period,t.subject '+
  'FROM behavior_incidents bi JOIN guardian_student_links g ON g.student_id=bi.student_id AND g.guardian_id=? '+
  'JOIN students s ON s.id=bi.student_id AND s.active=1 '+
- 'JOIN classrooms c ON c.id=s.classroom_id JOIN timetables t ON t.id=bi.timetable_id '+
+ 'JOIN timetables t ON t.id=bi.timetable_id '+
+ 'JOIN student_enrollments e ON e.student_id=s.id AND e.classroom_id=t.classroom_id '+
+ 'AND e.start_date<=bi.school_date AND (e.end_date IS NULL OR e.end_date>bi.school_date) '+
+ 'JOIN classrooms c ON c.id=e.classroom_id '+
  "WHERE bi.source='truancy' AND bi.is_void=0 AND bi.school_date BETWEEN ? AND ? "+
  'ORDER BY bi.school_date DESC,t.period_start',[u.id,span.start,span.end]);
  return {items:items.map(x=>({...x,school_date:date(x.school_date)}))};
