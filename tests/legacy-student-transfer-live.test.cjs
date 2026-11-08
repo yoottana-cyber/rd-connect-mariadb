@@ -198,14 +198,46 @@ test('original browser bridge uses Admin cookie/CSRF and does not forward Bearer
  assert.equal(denied.status,403);
  assert.equal(calls.length,1);
 });
+test('Admin can cancel a pending future plan without changing students or enrollments',async()=>{
+ const r=rig();
+ const out=await Transfer.cancel(r.pool,admin,33,{});
+ assert.equal(out.state,'cancelled');
+ const change=r.calls.find(x=>x.sql?.startsWith('UPDATE student_transfer_plans'));
+ assert.match(change.sql,/state='cancelled'/);
+ assert.deepEqual(change.args,['33']);
+ assert.equal(r.calls.some(x=>x.sql?.startsWith('UPDATE students')||
+  x.sql?.startsWith('UPDATE student_enrollments')||
+  x.sql?.startsWith('INSERT INTO student_enrollments')),false);
+ assert.ok(r.calls.some(x=>x.sql?.startsWith('INSERT INTO audit_logs')));
+ assert.ok(r.calls.some(x=>x.kind==='COMMIT'));
+});
+test('cancel refuses a completed plan, non-Admin accounts and unexpected request fields',async()=>{
+ const r=rig({planState:'applied'});
+ await assert.rejects(()=>Transfer.cancel(r.pool,admin,33,{}),
+  {status:409,code:'transfer_plan_already_processed'});
+ await assert.rejects(()=>Transfer.cancel(r.pool,admin,33,{force:true}),
+  {status:400,code:'invalid_transfer_cancel'});
+ await assert.rejects(()=>Transfer.cancel(r.pool,teacher,33,{}),{status:403});
+ assert.equal(r.calls.some(x=>x.sql?.startsWith('UPDATE student_transfer_plans')),false);
+});
+test('served Admin editor adds cancel button but retains the exact RAR original',()=>{
+ const raw=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8');
+ const changed=Live.cleanLiveUi('app.js',raw);
+ assert.match(changed,/RD_STUDENT_TRANSFER_CANCEL_V59/);
+ assert.match(changed,/data-cancel-transfer/);
+ assert.match(changed,/api\('\/api\/admin\/transfer-plans\/'\+planId\+'\/cancel'/);
+ assert.doesNotMatch(raw,/data-cancel-transfer/);
+ assert.doesNotThrow(()=>new Function(changed.replace(/^import .*;\s*$/gm,'')));
+});
 test('the server keeps Admin transfer mutations behind original feature flags and staff session',()=>{
  const source=fs.readFileSync(path.resolve(__dirname,'../src/server.cjs'),'utf8');
  const auth=source.indexOf('const u=await activeAccount(db,req)');
- const write=source.indexOf('const executeTransfer=uri.pathname.match');
+ const write=source.indexOf('const transferAction=uri.pathname.match');
  assert.ok(write>auth);
  const snippet=source.slice(write,write+970);
  assert.match(snippet,/!writeEnabled\(cfg,'admin'\)/);
  assert.match(snippet,/S\.admin\(u\)/);
  assert.match(snippet,/Transfer\.create\(p,u,body\)/);
- assert.match(snippet,/Transfer\.execute\(p,u,executeTransfer\[1\],body\)/);
+ assert.match(snippet,/Transfer\.execute\(p,u,transferAction\[1\],body\)/);
+ assert.match(snippet,/Transfer\.cancel\(p,u,transferAction\[1\],body\)/);
 });
