@@ -7,11 +7,12 @@
  async function render(ctx){
   if(!['admin','affairs','teacher'].includes(ctx.state.me?.role))throw Error('forbidden');
   if(!data.date)data.date=ctx.state.date;
-  const params=new URLSearchParams({date:data.date,page:String(data.page),page_size:String(data.pageSize)});
+  const rooms=ctx.state.me.role==='teacher'?(await ctx.API('/api/attendance/daily-rooms')).items:(ctx.state.rooms||[]);
+   if(data.room&&!rooms.some(x=>String(x.id)===String(data.room)))data.room='';
+   const params=new URLSearchParams({date:data.date,page:String(data.page),page_size:String(data.pageSize)});
   if(data.room)params.set('classroom_id',data.room);
   const result=await ctx.API('/api/advisor/period-cases?'+params.toString());
-  const rooms=ctx.state.rooms||[];
-  const options='<option value="">'+(ctx.state.me.role==='teacher'?'ห้องที่ปรึกษาทั้งหมด':'ทุกห้องเรียน')+'</option>'+rooms.map(x=>`<option value="${esc(x.id)}" ${String(data.room)===String(x.id)?'selected':''}>${esc(x.label)}</option>`).join('');
+    const options='<option value="">'+(ctx.state.me.role==='teacher'?'ห้องที่ปรึกษาทั้งหมด':'ทุกห้องเรียน')+'</option>'+rooms.map(x=>`<option value="${esc(x.id)}" ${String(data.room)===String(x.id)?'selected':''}>${esc(x.label)}</option>`).join('');
   const body=result.items.length?result.items.map((x,i)=>`<tr><td>${(result.page-1)*result.page_size+i+1}</td><td>${esc(x.classroom_label)}</td><td>${esc(x.student_no)}</td><td>${esc(x.full_name)}</td><td>${esc(x.subject)}</td><td>${esc(x.period_start)}${Number(x.period_end)>Number(x.period_start)?'–'+esc(x.period_end):''}</td><td>${esc(x.subject_teacher)}</td><td>${x.daily_status==='present'?'มา':x.daily_status==='late'?'สาย':x.daily_status==='leave'?'ลา':'ยังไม่เช็ค'}</td></tr>`).join(''):'<tr><td colspan="8">ไม่พบรายการตามเงื่อนไข</td></tr>';
   const pages=Math.max(1,Math.ceil(result.total/result.page_size));
   const tools=`<form data-form="advisor:filter" class="toolbar"><label class="field">วันที่<input type="date" name="date" required value="${esc(data.date)}"></label><label class="field">ห้องเรียน<select name="classroom_id">${options}</select></label><button type="submit" class="btn">แสดงรายการ</button></form>`;
