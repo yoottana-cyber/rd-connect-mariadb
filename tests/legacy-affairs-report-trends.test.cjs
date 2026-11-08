@@ -45,7 +45,12 @@ test('monthly trends include empty months, classify truancy separately and keep 
   assert.match(q.sql,/FROM behavior_incidents b/);
   assert.match(q.sql,/b\.is_void=0/);
   assert.match(q.sql,/b\.school_date BETWEEN \? AND \?/);
-  assert.match(q.sql,/JOIN students s ON s.id=b.student_id AND s.active=1/);
+  assert.match(q.sql,/JOIN students s ON s.id=b.student_id/);
+   assert.match(q.sql,/JOIN student_enrollments e ON e.student_id=s.id AND e.start_date<=b.school_date/);
+   assert.match(q.sql,/e.end_date>b.school_date/);
+   assert.match(q.sql,/JOIN classrooms c ON c.id=e.classroom_id/);
+   assert.doesNotMatch(q.sql,/s.active=1/);
+   assert.equal(result.classroom_basis,'student_enrollments_on_incident_date');
   assert.match(q.sql,/LEFT JOIN conduct_rules cr ON cr.id=b.rule_id/);
   assert.match(q.sql,/b\.source='truancy'/);
   assert.match(q.sql,/b\.points_applied=0/);
