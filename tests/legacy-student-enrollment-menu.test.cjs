@@ -57,12 +57,12 @@ test('Missing student or excessive enrollment history fails clearly without inve
  try{await assert.rejects(()=>Students.enrollments({},admin,'12'),{status:413,code:'student_enrollment_history_too_large'})}
  finally{h.restore()}
 });
-test('Old admin transfer plan remains unavailable; enrollment history has an explicit MariaDB bridge',async()=>{
+test('Admin transfer plans and enrollment history use independent authenticated MariaDB bridges',async()=>{
  const source=fs.readFileSync(path.resolve(__dirname,'../src/legacy-compat-preview.js'),'utf8');
  const prefix='/web/rd-connect-rebuild-lab/',calls=[];
  const window={fetch:async(url,options={})=>{
   calls.push({url:String(url),method:options.method});
-  return new Response(JSON.stringify({items:[{classroom_label:'ม.2/1'}]}),{
+  return new Response(JSON.stringify(String(url).endsWith('/api/me')?{account:{id:1,role:'admin'},csrf:'a'.repeat(64)}:{items:[{classroom_label:'ม.2/1'}]}),{
    headers:{'Content-Type':'application/json'}
   });
  }};
@@ -78,12 +78,20 @@ test('Old admin transfer plan remains unavailable; enrollment history has an exp
  ]);
  calls.length=0;
  const plans=await window.fetch(prefix+'api/admin/transfer-plans?student_id=12');
- assert.equal(plans.status,501);
- assert.equal((await plans.json()).error_code,'student_transfer_plan_unavailable');
- const unsafe=await window.fetch(prefix+'api/admin/transfer-plans/5/execute',
+ assert.equal(plans.status,200);
+ assert.deepEqual(calls.map(x=>x.url),[
+  prefix+'api/me',prefix+'api/legacy-preview/admin/transfer-plans?student_id=12']);
+ calls.length=0;
+ const invalid=await window.fetch(prefix+'api/admin/transfer-plans/5/execute',
   {method:'POST',body:'{}'});
- assert.equal(unsafe.status,501);
- assert.equal(calls.length,0);
+ assert.equal(invalid.status,400);
+ assert.deepEqual(calls.map(x=>x.url),[prefix+'api/me']);
+ calls.length=0;
+ const approved=await window.fetch(prefix+'api/admin/transfer-plans/5/execute',
+  {method:'POST',body:JSON.stringify({roll_no:19})});
+ assert.equal(approved.status,200);
+ assert.deepEqual(calls.map(x=>x.url),[
+  prefix+'api/me',prefix+'api/legacy-preview/admin/transfer-plans/5/execute']);
 });
 test('Student editor still loads history when transfer-plan service rejects request',()=>{
  const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8');
