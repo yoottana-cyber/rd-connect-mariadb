@@ -20,7 +20,7 @@ async function historicalRoster(db,u,classroomId,date){
   'SELECT s.id,s.student_no,s.full_name,e.roll_no,e.classroom_id',
   'FROM student_enrollments e JOIN students s ON s.id=e.student_id',
   'WHERE e.classroom_id=? AND e.start_date<=?',
-  'AND (e.end_date IS NULL OR e.end_date>=?)',
+  'AND (e.end_date IS NULL OR e.end_date>?)',
   'ORDER BY e.roll_no,s.student_no'
  ].join(' '),[room,day,day]);
  const unique=new Map();
@@ -96,10 +96,10 @@ async function dashboard(db,u,date){
  const [rooms,students,daily,period,absent_period,alerts,late,summary,trend]=
   await Promise.all([
    scalar(historical?
-    'SELECT COUNT(DISTINCT e.classroom_id) AS n FROM student_enrollments e WHERE e.start_date<=? AND (e.end_date IS NULL OR e.end_date>=?)':
+    'SELECT COUNT(DISTINCT e.classroom_id) AS n FROM student_enrollments e WHERE e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)':
     'SELECT COUNT(*) AS n FROM classrooms WHERE active=1',historical?[day,day]:[]),
    scalar(historical?
-    'SELECT COUNT(DISTINCT e.student_id) AS n FROM student_enrollments e WHERE e.start_date<=? AND (e.end_date IS NULL OR e.end_date>=?)':
+    'SELECT COUNT(DISTINCT e.student_id) AS n FROM student_enrollments e WHERE e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)':
     'SELECT COUNT(*) AS n FROM students WHERE active=1',historical?[day,day]:[]),
    scalar('SELECT COUNT(*) AS n FROM daily_attendance WHERE school_date=?',[day]),
    scalar('SELECT COUNT(*) AS n FROM period_attendance WHERE school_date=?',[day]),
