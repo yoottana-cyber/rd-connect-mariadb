@@ -34,7 +34,8 @@ test('each original role-visible main menu still has a real page switch handler'
 test('Admin classroom history fallback does not mutate the immutable RAR source or remove other menu routes',()=>{
  assert.ok(!original.includes('RD_STUDENT_HISTORY_FALLBACK_V56'));
  assert.match(rendered,/RD_STUDENT_HISTORY_FALLBACK_V56/);
- assert.deepEqual(menuIds(rendered),menuIds(original));
+ assert.deepEqual(menuIds(rendered).filter(id=>id!=='notifications'),menuIds(original));
+ assert.ok(menuIds(rendered).includes('notifications'),'Live notification menu stays visible');
  assert.ok(rendered.includes("plansUnavailable?'hidden'"));
  assert.ok(rendered.includes("api('/api/admin/enrollments?student_id='+id)"));
  assert.ok(rendered.includes("if(tab==='late')return lateGate.load({noticeId:null});"));
