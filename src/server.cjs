@@ -636,6 +636,22 @@ async function api(req,uri,p,res,cfg){
   if(uri.pathname==='/api/legacy-preview/history/dashboard')
    return LegacyHistorical.dashboard(db,u,date);
  }
+ // Restore the original multi-room adviser Excel/CSV importer.
+ // Both routes require authenticated Admin + cookie CSRF; commits respect the
+ // LAB write flag and do not update student attendance, rosters, or passwords.
+ if(req.method==='POST'&&[
+  '/api/legacy-preview/admin/advisors/preview',
+  '/api/legacy-preview/admin/advisors/commit'
+ ].includes(uri.pathname)){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1')
+   throw C.err(404,'unknown_api');
+  S.admin(u);
+  const AdvisorImport=require('./legacy-advisor-import-live.cjs');
+  const body=await reqBody(req);
+  if(uri.pathname.endsWith('/preview'))return AdvisorImport.preview(db,u,body);
+  if(!writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
+  return AdvisorImport.commit(p,u,body);
+ }
  // Original Excel/CSV student import now writes to the same persistent MariaDB.
  // Read/preview: authorized school admins only. Commit: additional write gate.
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'){
