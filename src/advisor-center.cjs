@@ -31,8 +31,10 @@ async function periodCases(db,u,query={}){
  if(scoped){where.push('EXISTS (SELECT 1 FROM classroom_advisors ca WHERE ca.classroom_id=c.id AND ca.teacher_id=?)');params.push(C.id(u.id))}
  const from=`FROM period_attendance p
  JOIN students s ON s.id=p.student_id
- JOIN classrooms c ON c.id=s.classroom_id
- JOIN timetables t ON t.id=p.timetable_id AND t.classroom_id=c.id
+ JOIN timetables t ON t.id=p.timetable_id
+ JOIN classrooms c ON c.id=t.classroom_id
+ JOIN student_enrollments e ON e.student_id=s.id AND e.classroom_id=c.id
+  AND e.start_date<=p.school_date AND (e.end_date IS NULL OR e.end_date>p.school_date)
  JOIN accounts teacher ON teacher.id=t.teacher_id
  LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=p.school_date
  WHERE ${where.join(' AND ')}`;
