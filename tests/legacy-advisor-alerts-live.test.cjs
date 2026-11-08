@@ -136,7 +136,7 @@ test('advisor alert/review and truancy use the enrolled room at the time of the 
   await A.review({},admin,55,{state:'confirmed'});
   const queries=x.calls.filter(c=>c.sql).map(c=>c.sql);
   const alert=queries.find(s=>s.includes('FROM period_attendance')&&!s.includes('FOR UPDATE'));
-  const truancy=queries.find(s=>s.includes('FROM behavior_incidents b'));
+  const truancy=queries.find(s=>s.startsWith('SELECT b.id')&&s.includes('FROM behavior_incidents b'));
   const review=queries.find(s=>s.includes('FROM period_attendance')&&s.includes('FOR UPDATE'));
   for(const query of [alert,review]){
    assert.match(query,/JOIN classrooms c ON c.id=t.classroom_id/);
