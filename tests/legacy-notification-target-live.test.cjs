@@ -60,6 +60,38 @@ test('unknown or no-longer-owned targets return explicit denial without invented
   assert.equal(m.calls.length,2);
  }finally{m.restore()}
 });
+test('late, truancy and adviser review deep links keep the classroom on event date after transfer',async()=>{
+ const m=stub({id:31,student_id:4,classroom_id:10,classroom_label:'ม.1/1',school_date:'2026-11-02'});
+ try{
+  for(const kind of ['late','truancy','attendance_review']){
+   const result=await Target.staffTarget({},teacher,kind,31);
+   assert.equal(result.classroom_id,10);
+   const query=m.calls.at(-1).sql;
+   assert.match(query,/JOIN student_enrollments e ON e.student_id=/);
+   assert.match(query,/JOIN classrooms c ON c.id=e.classroom_id/);
+   assert.match(query,/EXISTS \(SELECT 1 FROM classroom_advisors ca WHERE ca.classroom_id=c.id AND ca.teacher_id=\?\)/);
+   assert.doesNotMatch(query,/JOIN classrooms c ON c.id=s.classroom_id/);
+   if(kind==='late'){
+    assert.match(query,/e.start_date<=l.school_date/);
+    assert.match(query,/e.end_date>l.school_date/);
+   }else{
+    const ref=kind==='truancy'?'b':'p';
+    assert.match(query,/e.classroom_id=t.classroom_id/);
+    assert.ok(query.includes('e.start_date<='+ref+'.school_date'));
+    assert.ok(query.includes('e.end_date>'+ref+'.school_date'));
+   }
+  }
+  for(const kind of ['late','truancy']){
+   await Target.portalTarget({},guardian,kind,31);
+   const sql=m.calls.at(-1).sql;
+   assert.match(sql,/guardian_student_links gl/);
+   assert.match(sql,/JOIN student_enrollments e/);
+  }
+  assert.deepEqual(m.calls.map(x=>x.args),[
+   ['31','9'],['31','9'],['31','9'],['31','11'],['31','11']
+  ]);
+ }finally{m.restore()}
+});
 test('legacy push deep-link URLs forward via cookie-authenticated API bridge',async()=>{
  const code=fs.readFileSync(path.resolve(__dirname,'../src/legacy-compat-preview.js'),'utf8');
  const base='/web/rd-connect-rebuild-lab/',calls=[];
