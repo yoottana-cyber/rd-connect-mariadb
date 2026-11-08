@@ -35,6 +35,13 @@ test('teacher/affairs late QR queue reads only authorized classroom records, no 
   assert.equal(data.items[0].student_no,'019460');
   assert.deepEqual(calls[0].args,['2026-11-05',0,3]);
   assert.match(calls[0].sql,/EXISTS \(SELECT 1 FROM classroom_advisors/);
+   assert.match(calls[0].sql,/JOIN student_enrollments e ON e.student_id=l.student_id/);
+   assert.match(calls[0].sql,/e.start_date<=l.school_date/);
+   assert.match(calls[0].sql,/e.end_date>l.school_date/);
+   assert.match(calls[0].sql,/JOIN classrooms c ON c.id=e.classroom_id/);
+   assert.match(calls[0].sql,/e.roll_no/);
+   assert.match(calls[0].sql,/ca.classroom_id=e.classroom_id/);
+   assert.doesNotMatch(calls[0].sql,/ca.classroom_id=s.classroom_id/);
   await Late.queue({},affairs,'2026-11-05');
   assert.deepEqual(calls[1].args,['2026-11-05',1,2]);
   assert.ok(!calls.some(x=>/\bINSERT\b|\bUPDATE\b|\bDELETE\b/.test(x.sql)));
