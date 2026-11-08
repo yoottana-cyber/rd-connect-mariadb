@@ -567,14 +567,15 @@ async function api(req,uri,p,res,cfg){
  }
  // Admin-only student transfer plan creation/execution, protected by the
  // existing HttpOnly session, CSRF and LAB write guard.
- const executeTransfer=uri.pathname.match(/^\/api\/legacy-preview\/admin\/transfer-plans\/([1-9]\d*)\/execute$/);
- if(req.method==='POST'&&(uri.pathname==='/api/legacy-preview/admin/transfer-plans'||executeTransfer)){
+ const transferAction=uri.pathname.match(/^\/api\/legacy-preview\/admin\/transfer-plans\/([1-9]\d*)\/(execute|cancel)$/);
+ if(req.method==='POST'&&(uri.pathname==='/api/legacy-preview/admin/transfer-plans'||transferAction)){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
      !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
   S.admin(u);
   const Transfer=require('./legacy-student-transfer-live.cjs');
   const body=await reqBody(req);
-  if(executeTransfer)return Transfer.execute(p,u,executeTransfer[1],body);
+  if(transferAction)return transferAction[2]==='cancel'?
+   Transfer.cancel(p,u,transferAction[1],body):Transfer.execute(p,u,transferAction[1],body);
   return Transfer.create(p,u,body);
  }
  // Original administrator forms: explicit opt-in. All writes retain historical
