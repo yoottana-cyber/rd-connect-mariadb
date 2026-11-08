@@ -102,7 +102,7 @@ test('live static server returns a versioned staff app and notification modules 
  assert.equal(app.status,200);
  assert.match(app.body,/RD_NOTIFY_OPEN_V42/);
  assert.match(app.body,/notification-settings\.js\?rd_notify_pushstate=20261107_v54/);
- const settings=await get('notification-settings.js?rd_notify_pushstate=20261107_v54');
+ const settings=await get('notification-settings.js?rd_notify_review=20261108_v55');
  assert.equal(settings.status,200);
  assert.match(settings.body,/RD_NOTIFY_SETTINGS_TIMEOUT_V42/);
  const pwa=await get('pwa-client.js?rd_notify_open=20261106_v42');
