@@ -732,6 +732,30 @@ function addNotificationsNavigation(name,source){
 // requests that do not exist in the MariaDB bridge. Reuse the existing
 // authorized permanent-QR station for that menu instead of displaying 501.
 // This changes only the served live UI; source RAR assets remain untouched.
+// The original student editor expects a transfer-plan service absent from the
+// current MariaDB schema. Keep the real enrollment history usable without
+// pretending plans exist or enabling an unsafe immediate classroom change.
+function patchStudentEnrollmentHistoryUi(source){
+ let text=String(source);
+ if(text.includes('RD_STUDENT_HISTORY_FALLBACK_V56'))return text;
+ const pairs=[
+  ["const adminTransferState={studentId:null,items:[],history:[]};",
+   "const adminTransferState={studentId:null,items:[],history:[],plansUnavailable:false};"],
+  ["adminStudentState.editId=id;adminTransferState.studentId=id;adminTransferState.items=[];adminTransferState.history=[];",
+   "adminStudentState.editId=id;adminTransferState.studentId=id;adminTransferState.items=[];adminTransferState.history=[];adminTransferState.plansUnavailable=false;"],
+  ["api('/api/admin/transfer-plans?student_id='+id),",
+   "api('/api/admin/transfer-plans?student_id='+id).catch(()=>({items:[],unavailable:true})),"],
+  ["adminTransferState.items=plans.items;adminTransferState.history=history.items;",
+   "adminTransferState.items=plans.items||[];adminTransferState.history=history.items||[];adminTransferState.plansUnavailable=plans.unavailable===true;"],
+  ['<form id="adminTransferForm" class="stack">',
+   '${adminTransferState.plansUnavailable?\'<p class="warn" role="status">ระบบแผนย้ายห้องยังไม่พร้อมใช้งาน แต่สามารถดูประวัติห้องเรียนจริงด้านล่างได้ กรุณาอย่าเปลี่ยนห้องผ่านการแก้ไขข้อมูลทั่วไป</p>\':\'\'}<form id="adminTransferForm" class="stack" ${adminTransferState.plansUnavailable?\'hidden\':\'\'}>']
+ ];
+ if(pairs.some(([a])=>text.split(a).length!==2)){
+  console.warn('RD_STUDENT_HISTORY_LAYOUT_VARIANT');return text;
+ }
+ for(const [a,b] of pairs)text=text.replace(a,b);
+ return text+'\n/* RD_STUDENT_HISTORY_FALLBACK_V56 */\n';
+}
 function patchOriginalLateMenuUi(source){
  const text=String(source);
  const old=" if(tab==='late')return loadLate();";
@@ -925,7 +949,7 @@ function cleanLiveUi(name,source){
    "from './student-affairs.js?rd_affairs_trends=20261105_v26';");
   text=text.replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
    "from './notification-settings.js?rd_notify_review=20261108_v55';");
-  return patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(text));
+  return patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(patchStudentEnrollmentHistoryUi(text)));
  }
  if(name==='notification-settings.js')return require('./legacy-push-review-ui.cjs').patch(patchNotificationSettingsTimeout(patchPushDispatcherStatus(patchPushStaffSettings(patchAdvisorInboxUi(text)))));
  if(name==='pwa-client.js')return patchPushClientUi(text);
