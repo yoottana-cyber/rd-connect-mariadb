@@ -15,32 +15,22 @@ function rig({active=true}={}){
   release(){},
   async execute(sql,args=[]){
    calls.push({sql,args});
-   if(sql.startsWith('INSERT INTO')||sql.startsWith('UPDATE'))return [{affectedRows:1}];
-   throw Error('unexpected SQL '+sql);
-  }
- };
- const prev={now:C.bkkNow,cutoff:Settings.lateCutoff,one:D.one,rows:D.rows,log:D.log};
- C.bkkNow=()=>({day:'2026-11-09',mins:540});
- Settings.lateCutoff=async()=> '08:00';
- D.one=async(_db,sql,args=[])=>{
-  calls.push({sql,args});
-  if(sql.includes('FROM student_account_links sl')){
+   if(sql.includes('FROM student_account_links sl')&&sql.startsWith('SELECT sl.student_id')){
    assert.match(sql,/JOIN students s ON s.id=sl.student_id AND s.active=1/);
    assert.match(sql,/FOR UPDATE/);
-   return active?{student_id:99}:null;
+   return [active?[{student_id:99}]:[]];
   }
-  if(sql.includes('FROM late_records WHERE'))return null;
-  throw Error('unexpected one SQL '+sql);
+  if(sql.startsWith('SELECT id FROM late_records WHERE'))return [[]];
+  if(sql.startsWith('SELECT sl.account_id AS id')||sql.startsWith('SELECT a.teacher_id FROM classroom_advisors'))return [[]];
+  if(sql.startsWith('INSERT INTO')||sql.startsWith('UPDATE'))return [{affectedRows:1}];
+  throw Error('unexpected SQL '+sql);
+  }
  };
- D.rows=async(_db,sql,args=[])=>{
-  calls.push({sql,args});
-  if(sql.includes('student_account_links sl')||sql.includes('classroom_advisors a'))return [];
-  throw Error('unexpected rows SQL '+sql);
- };
- D.log=async()=>{};
+ const prev={now:C.bkkNow,cutoff:Settings.lateCutoff};
+ C.bkkNow=()=>({day:'2026-11-09',mins:540});
+ Settings.lateCutoff=async()=> '08:00';
  return {pool:{getConnection:async()=>db},calls,state,restore(){
   C.bkkNow=prev.now;Settings.lateCutoff=prev.cutoff;
-  D.one=prev.one;D.rows=prev.rows;D.log=prev.log;
  }};
 }
 test('suspended student cannot scan late QR even if an old account link exists',async()=>{
