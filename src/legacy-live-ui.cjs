@@ -735,6 +735,18 @@ function addNotificationsNavigation(name,source){
 // The original student editor expects a transfer-plan service absent from the
 // current MariaDB schema. Keep the real enrollment history usable without
 // pretending plans exist or enabling an unsafe immediate classroom change.
+// The same teacher may advise more than one room in either import mode.
+// The original JavaScript still prohibits a duplicate username within one room.
+function patchAdvisorImportMultipleRooms(source){
+ let text=String(source);
+ const marker='/* RD_ADVISOR_MULTI_ROOM_V57 */';
+ if(text.includes(marker))return text;
+ const before="   else if(byUser.has(item.username)&&existingMode==='skip')\n    message='Username ซ้ำในไฟล์ ให้ใช้โหมดแทนที่หากครูดูแลหลายห้อง';\n";
+ if(text.split(before).length!==2){
+  console.warn('RD_ADVISOR_IMPORT_LAYOUT_VARIANT');return text;
+ }
+ return text.replace(before,'')+'\n'+marker+'\n';
+}
 function patchStudentEnrollmentHistoryUi(source){
  let text=String(source);
  if(text.includes('RD_STUDENT_HISTORY_FALLBACK_V56'))return text;
@@ -944,6 +956,8 @@ function cleanLiveUi(name,source){
    "from './portal-admin.js?rd_reset=20261106_v52';");
   text=text.replace(/from (['"])\.\/portal-ui\.js(?:\?[^'"]*)?\1;/,
    "from './portal-ui.js?rd_password=20261106_v53';");
+  text=text.replace(/from (['"])\.\/advisor-import\.js(?:\?[^'"]*)?\1;/,
+   "from './advisor-import.js?rd_multi_room=20261108_v57';");
   // Force a new browser module URL after the score detail bugfix.
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
    "from './student-affairs.js?rd_affairs_trends=20261105_v26';");
@@ -951,6 +965,7 @@ function cleanLiveUi(name,source){
    "from './notification-settings.js?rd_notify_review=20261108_v55';");
   return patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(patchStudentEnrollmentHistoryUi(text)));
  }
+ if(name==='advisor-import.js')return patchAdvisorImportMultipleRooms(text);
  if(name==='notification-settings.js')return require('./legacy-push-review-ui.cjs').patch(patchNotificationSettingsTimeout(patchPushDispatcherStatus(patchPushStaffSettings(patchAdvisorInboxUi(text)))));
  if(name==='pwa-client.js')return patchPushClientUi(text);
  if(name==='pwa-updates.js')return patchPwaUpdateNotifier(text);
