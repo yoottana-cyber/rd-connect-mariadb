@@ -747,6 +747,34 @@ function patchAdvisorImportMultipleRooms(source){
  }
  return text.replace(before,'')+'\n'+marker+'\n';
 }
+// Add cancellation of a pending plan without changing original RAR files.
+// Retains the separate 'move today' confirmation and chosen destination roll.
+function patchStudentTransferCancelUi(source){
+ let text=String(source);
+ const marker='/* RD_STUDENT_TRANSFER_CANCEL_V59 */';
+ if(text.includes(marker))return text;
+ const needle="</button>`:'—'}</td>";
+ const replace="</button>`:'—'}${p.state==='planned'?`<button type=\"button\" class=\"button ghost\" data-cancel-transfer=\"${p.id}\">ยกเลิกแผน</button>`:''}</td>";
+ const anchor=" document.querySelectorAll('[data-execute-transfer]').forEach";
+ if(text.split(needle).length!==2||text.split(anchor).length!==2){
+  console.warn('RD_TRANSFER_CANCEL_LAYOUT_VARIANT');return text;
+ }
+ const handler=`
+ document.querySelectorAll('[data-cancel-transfer]').forEach(btn=>btn.addEventListener('click',()=>safeRun(async()=>{
+  const planId=Number(btn.dataset.cancelTransfer),studentId=adminStudentState.editId;
+  if(!Number.isSafeInteger(planId)||planId<1||!studentId)return;
+  if(!confirm('ยืนยันยกเลิกแผนย้ายห้องนี้? ห้องปัจจุบันและประวัตินักเรียนจะไม่เปลี่ยน'))return;
+  btn.disabled=true;
+  try{
+   await api('/api/admin/transfer-plans/'+planId+'/cancel',{method:'POST',body:{}});
+   const plans=await api('/api/admin/transfer-plans?student_id='+studentId);
+   adminTransferState.items=plans.items||[];
+   toast('ยกเลิกแผนย้ายห้องแล้ว');renderAdminStudents();
+  }finally{if(btn.isConnected)btn.disabled=false}
+ })));
+`;
+ return text.replace(needle,replace).replace(anchor,handler+anchor)+'\n'+marker+'\n';
+}
 function patchStudentEnrollmentHistoryUi(source){
  let text=String(source);
  if(text.includes('RD_STUDENT_HISTORY_FALLBACK_V56'))return text;
@@ -965,7 +993,7 @@ function cleanLiveUi(name,source){
    "from './student-affairs.js?rd_affairs_trends=20261105_v26';");
   text=text.replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
    "from './notification-settings.js?rd_notify_review=20261108_v55';");
-  return patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(patchStudentEnrollmentHistoryUi(text)));
+  return patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(patchStudentTransferCancelUi(patchStudentEnrollmentHistoryUi(text))));
  }
  if(name==='advisor-import.js')return patchAdvisorImportMultipleRooms(text);
  if(name==='notification-settings.js')return require('./legacy-push-review-ui.cjs').patch(patchNotificationSettingsTimeout(patchPushDispatcherStatus(patchPushStaffSettings(patchAdvisorInboxUi(text)))));
