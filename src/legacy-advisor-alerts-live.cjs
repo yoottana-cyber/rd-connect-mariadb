@@ -55,8 +55,10 @@ async function alerts(db,u,queryRoom){
   'p.school_date,t.period_start AS period,t.subject,t.subject_code,',
   'd.status AS daily_status',
   'FROM period_attendance p JOIN students s ON s.id=p.student_id',
-  'JOIN classrooms c ON c.id=s.classroom_id',
-  'JOIN timetables t ON t.id=p.timetable_id AND t.classroom_id=c.id',
+  'JOIN timetables t ON t.id=p.timetable_id',
+  'JOIN classrooms c ON c.id=t.classroom_id',
+  'JOIN student_enrollments e ON e.student_id=s.id AND e.classroom_id=c.id',
+  'AND e.start_date<=p.school_date AND (e.end_date IS NULL OR e.end_date>p.school_date)',
   'LEFT JOIN daily_attendance d ON d.student_id=p.student_id AND d.school_date=p.school_date',
   'WHERE '+where.join(' AND '),
   'ORDER BY p.school_date DESC,c.grade,c.room,t.period_start,p.id DESC',
@@ -79,8 +81,10 @@ async function truancyAdvisor(db,u){
   'SELECT b.id,s.full_name,s.student_no,c.id AS classroom_id,c.label AS classroom_label,',
   'b.school_date,t.period_start AS period,t.subject,t.subject_code',
   'FROM behavior_incidents b JOIN students s ON s.id=b.student_id',
-  'JOIN classrooms c ON c.id=s.classroom_id',
-  'JOIN timetables t ON t.id=b.timetable_id AND t.classroom_id=c.id',
+  'JOIN timetables t ON t.id=b.timetable_id',
+  'JOIN classrooms c ON c.id=t.classroom_id',
+  'JOIN student_enrollments e ON e.student_id=s.id AND e.classroom_id=c.id',
+  'AND e.start_date<=b.school_date AND (e.end_date IS NULL OR e.end_date>b.school_date)',
   'WHERE '+where.join(' AND '),
   'ORDER BY b.school_date DESC,c.grade,c.room,t.period_start,b.id DESC',
   'LIMIT '+(LIMIT+1)
@@ -107,8 +111,10 @@ async function review(pool,u,entryId,body){
   const row=await D.one(db,[
    'SELECT p.id,p.updated_at',
    'FROM period_attendance p JOIN students s ON s.id=p.student_id',
-   'JOIN classrooms c ON c.id=s.classroom_id',
-   'JOIN timetables t ON t.id=p.timetable_id AND t.classroom_id=c.id',
+   'JOIN timetables t ON t.id=p.timetable_id',
+   'JOIN classrooms c ON c.id=t.classroom_id',
+   'JOIN student_enrollments e ON e.student_id=s.id AND e.classroom_id=c.id',
+   'AND e.start_date<=p.school_date AND (e.end_date IS NULL OR e.end_date>p.school_date)',
    'LEFT JOIN daily_attendance d ON d.student_id=p.student_id AND d.school_date=p.school_date',
    'WHERE '+where.join(' AND '),'FOR UPDATE'
   ].join('\n'),args);
