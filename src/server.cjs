@@ -330,6 +330,12 @@ async function api(req,uri,p,res,cfg){
    return O.advisorOverview(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/students')
    return LegacyRead.legacyAdminRoomStudents(db,u,uri.searchParams.get('classroom_id'));
+  // Read saved enrollment history for the original administrator student editor.
+  // The planned-transfer API is not installed; never fabricate pending plans.
+  if(uri.pathname==='/api/legacy-preview/admin/enrollments'){
+   return LegacyStudents.enrollments(db,u,uri.searchParams.get('student_id'));
+  }
+
   if(uri.pathname==='/api/legacy-preview/admin/student-search')
    return LegacyRead.adminStudentSearch(db,u,uri.searchParams.get('query'));
  }
