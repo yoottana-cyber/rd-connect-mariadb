@@ -86,6 +86,18 @@ test('real Push dispatcher requires exact live database, explicit enable and UTC
   await assert.rejects(()=>Delivery.run({env:wrong,db:{}}));
  }
 });
+test('claim marks the actual processing-start time in the existing audit table',async()=>{
+ const r=rig();
+ try{
+  const result=await Delivery.claim(r.pool,Delivery.cutoverUtc(cutover));
+  assert.equal(result.id,job.id);
+  assert.ok(r.calls.some(x=>x.sql?.startsWith('UPDATE notification_outbox')&&
+   x.sql.includes("state='processing'")));
+  assert.ok(r.calls.some(x=>x.type==='audit'&&x.action==='push_processing_claimed'&&
+   x.entity==='notification_outbox'&&x.id===job.id));
+  assert.ok(r.calls.some(x=>x.type==='commit'));
+ }finally{r.restore()}
+});
 test('schema check understands the school existing retry receipt layout and rejects incompatible 009',async()=>{
  const good=rig();
  try{assert.equal(await Delivery.schemaReady(good.pool),true)}
