@@ -127,6 +127,15 @@
   student_number_immutable:'ไม่สามารถเปลี่ยนเลขประจำตัวนักเรียนจากหน้าแก้ไขได้ กรุณาติดต่อผู้ดูแลทะเบียน',
   student_confirmation_mismatch:'เลขประจำตัวนักเรียนที่พิมพ์ยืนยันไม่ตรงกับรายการ',
   use_student_transfer:'กรุณาใช้เมนูย้ายห้องเพื่อรักษาประวัติการเรียน',
+  invalid_advisor_import_batch:'ชุดนำเข้าครูที่ปรึกษาไม่ถูกต้อง',
+  invalid_advisor_import_row:'ข้อมูลครูที่ปรึกษาบางแถวไม่ถูกต้อง',
+  invalid_advisor_username:'Username ครูที่ปรึกษาไม่ถูกต้อง',
+  invalid_advisor_password:'รหัสผ่านครูใหม่ไม่ถูกต้อง',
+  advisor_username_name_conflict:'Username เดียวกันมีชื่อไม่ตรงกันในไฟล์',
+  duplicate_advisor_in_classroom:'Username ซ้ำในห้องเดียวกัน',
+  too_many_advisors_in_classroom:'แต่ละห้องมีครูที่ปรึกษาได้ไม่เกิน 2 คน',
+  advisor_import_conflict:'ข้อมูลครูหรือห้องเรียนมีการเปลี่ยนแปลง กรุณาตรวจสอบไฟล์ใหม่ก่อนนำเข้า',
+
   student_transfer_plan_unavailable:'ยังไม่ได้ติดตั้งระบบแผนย้ายห้อง จึงไม่อนุญาตให้ย้ายห้องโดยไม่รักษาประวัติ',
   invalid_student_request:'ข้อมูลนักเรียนไม่ถูกต้อง กรุณาตรวจสอบช่องกรอก',
   personnel_import_write_disabled:'ศูนย์นำเข้าบุคลากรยังไม่ได้เปิดสิทธิ์บันทึกข้อมูลใน MariaDB',
@@ -856,6 +865,25 @@
    if(method==='POST'&&!csrf)return problem('csrf_required',403);
    return upstream('legacy-import/'+route.split('/').at(-1),method,
     method==='POST'?{headers:{'Content-Type':'application/json'},body:init.body||'{}'}:{});
+  }
+  // Original advisor-file importer, same validated Admin cookie/CSRF as
+  // the personnel importer. A teacher/guardian cannot assign classroom access.
+  if(method==='POST'&&['admin/advisors/preview','admin/advisors/commit'].includes(route)){
+   const check=await upstream('me');if(!check.ok)return check;
+   const data=await check.json(),user=asStaff(data.account);
+   if(!user||user.role!=='admin')return problem('admin_required',403);
+   csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
+   if(!csrf)return problem('csrf_required',403);
+   let body;
+   try{
+    body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||typeof body!=='object'||
+       !['skip','replace'].includes(body.existingMode)||
+       !Array.isArray(body.advisors))throw Error('invalid');
+   }catch{return problem('invalid_advisor_import_batch',400)}
+   return upstream('legacy-preview/'+route,'POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
   }
   // The existing Add Account form requests a detailed school personnel
   // identity; admin-only, cookie/CSRF-protected (never trust UI role labels).
