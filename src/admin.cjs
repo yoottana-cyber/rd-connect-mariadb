@@ -8,7 +8,7 @@ async function upsertAccount(db,u,data,opts={}){
  const old=await one(db,'SELECT id,role FROM accounts WHERE username=? FOR UPDATE',[uname]);
  if(old&&old.role!==r)throw C.err(409,'username_role_conflict');
  if(old&&!opts.update)throw C.err(409,'account_exists');
- if(old){if(data.password){const h=C.freshPassword(data.password);await db.execute('UPDATE accounts SET password_salt=?,password_hash=?,display_name=? WHERE id=?',[h.salt,h.hash,display,old.id]);await db.execute('DELETE FROM sessions WHERE account_id=?',[old.id])}else{await db.execute('UPDATE accounts SET display_name=? WHERE id=?',[display,old.id])}return {id:old.id,updated:true}}
+ if(old){if(data.password){const h=C.freshPassword(data.password);await db.execute('UPDATE accounts SET password_salt=?,password_hash=?,display_name=? WHERE id=?',[h.salt,h.hash,display,old.id]);await db.execute('DELETE FROM sessions WHERE account_id=?',[old.id]);await db.execute('DELETE FROM login_attempts WHERE username=?',[uname])}else{await db.execute('UPDATE accounts SET display_name=? WHERE id=?',[display,old.id])}return {id:old.id,updated:true}}
  const pass=C.freshPassword(data.password);const [r0]=await db.execute('INSERT INTO accounts(username,password_salt,password_hash,display_name,role) VALUES(?,?,?,?,?)',[uname,pass.salt,pass.hash,display,r]);return {id:r0.insertId,created:true};
 }
 async function accounts(db,u){S.admin(u);return rows(db,"SELECT id,username,display_name,role,active FROM accounts WHERE role IN ('teacher','affairs','student','guardian') ORDER BY role,username LIMIT 10000")}
