@@ -744,7 +744,7 @@ function patchStudentEnrollmentHistoryUi(source){
   ["adminStudentState.editId=id;adminTransferState.studentId=id;adminTransferState.items=[];adminTransferState.history=[];",
    "adminStudentState.editId=id;adminTransferState.studentId=id;adminTransferState.items=[];adminTransferState.history=[];adminTransferState.plansUnavailable=false;"],
   ["api('/api/admin/transfer-plans?student_id='+id),",
-   "api('/api/admin/transfer-plans?student_id='+id).catch(()=>({items:[],unavailable:true})),"],
+   "api('/api/admin/transfer-plans?student_id='+id).catch(error=>{if(error?.httpStatus===501)return {items:[],unavailable:true};throw error}),"],
   ["adminTransferState.items=plans.items;adminTransferState.history=history.items;",
    "adminTransferState.items=plans.items||[];adminTransferState.history=history.items||[];adminTransferState.plansUnavailable=plans.unavailable===true;"],
   ['<form id="adminTransferForm" class="stack">',
