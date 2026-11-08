@@ -391,3 +391,46 @@ test('in-app live Push sender is opt-in, runs one bounded pass, and stops cleanl
  await new Promise(resolve=>setTimeout(resolve,20));
  assert.equal(passes,old);
 });
+
+
+test('an uncertain receipt on one job does not replay it or block the next queued recipient',async()=>{
+ const r=rig(),originalOne=D.one,originalExecute=r.pool.execute;
+ const pending=[{...job,id:101,recipient_role:'teacher'},
+  {...job,id:102,recipient_role:'guardian'}],sendIds=[],errors=[],logs=[];
+ D.one=async(db,sql,args)=>{
+  if(sql.includes('FROM notification_outbox o'))return pending.shift()||null;
+  return originalOne(db,sql,args);
+ };
+ r.pool.execute=async(sql,args)=>{
+  if(sql.startsWith('UPDATE push_delivery_receipts')&&Number(args[3])===101){
+   // A provider 201 was already returned. The receipt could not be recorded;
+   // the worker must not pretend failure or send to this device twice.
+   throw Object.assign(Error('unsafe backend details'),{code:'MYSQL_WRITE_FAILED'});
+  }
+  return originalExecute(sql,args);
+ };
+ try{
+  const result=await Delivery.run({env,db:r.pool,
+   sendNotification:async(_sub,payload)=>{
+    sendIds.push(JSON.parse(payload).audience);
+    return {statusCode:201};
+   },
+   logger:{log:line=>logs.push(line),error:line=>errors.push(line)}});
+  assert.equal(result.claimed,2);
+  assert.equal(result.providerAccepted,1);
+  assert.equal(result.jobErrors,1);
+  assert.deepEqual(sendIds,['teacher','guardian']);
+  const completed=r.calls.filter(x=>x.sql?.startsWith('UPDATE notification_outbox SET state=?'));
+  assert.equal(completed.length,1);
+  assert.deepEqual(completed[0].args,['sent',102]);
+  assert.equal(r.calls.filter(x=>x.sql?.startsWith('UPDATE push_delivery_receipts')
+   &&Number(x.args[3])===101).length,0,'failed write is recorded in fake pool only');
+  assert.equal(errors.length,1);
+  assert.match(errors[0],/^RD_CONNECT_PUSH_JOB_REVIEW_REQUIRED delivery_recording_error$/);
+  assert.equal(errors.join('').includes('unsafe backend details'),false);
+  assert.equal(errors.join('').includes(device.endpoint),false);
+  assert.ok(logs[0].includes('"jobErrors":1'));
+  assert.ok(r.calls.some(x=>x.sql?.includes('INSERT INTO app_settings')),
+   'a completed pass records a heartbeat even if one job needs reconciliation');
+ }finally{D.one=originalOne;r.restore()}
+});
