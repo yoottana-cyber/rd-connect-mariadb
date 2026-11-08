@@ -13,7 +13,7 @@ function rig({previous=[{teacher_id:7}],teacherFound=true}={}){
   release(){calls.push('RELEASE')},
   async execute(sql,args=[]){
    calls.push({sql,args});
-   if(sql.includes('COUNT(s.id) AS total'))
+   if(sql.includes('COUNT(s.id) AS total')||sql.includes('COUNT(e.student_id) AS total'))
     return [[{id:1,grade:3,room:8,label:'ม.3/8',total:30,checked:28,
      present:27,absent:1,leave_count:0,late:0}]];
    if(sql.startsWith('SELECT id,grade FROM classrooms'))
@@ -45,7 +45,7 @@ test('affairs and admin see real daily check counts and assigned teachers, other
   present:27,absent:1,leave:0,late:0,
   advisor_user_id:7,advisor2_user_id:8,advisor_name:'ครู ก',advisor2_name:'ครู ข'});
  assert.deepEqual(result.reminders,[]);
- assert.match(d.calls[0].sql,/LEFT JOIN students s ON s.classroom_id=c.id AND s.active=1/);
+ assert.match(d.calls[0].sql,/SELECT DISTINCT student_id,classroom_id FROM student_enrollments/);
  assert.match(d.calls[0].sql,/LEFT JOIN daily_attendance/);
  for(const u of [teacher,{id:3,role:'student'},{id:4,role:'guardian'}])
   await assert.rejects(()=>A.attendance(d.db,u,'2026-11-04'),{code:'forbidden'});
