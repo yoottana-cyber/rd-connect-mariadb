@@ -234,7 +234,10 @@ async function lateSelf(pool,u){deny(['student'],u);const now=C.bkkNow();return 
  const cutoff=await require('./legacy-school-settings-live.cjs').lateCutoff(db);
  const [hour,minute]=cutoff.split(':').map(Number);
  if(now.mins<hour*60+minute)throw C.err(400,'late_gate_not_open');
- const link=await one(db,'SELECT student_id FROM student_account_links WHERE account_id=?',[u.id]);if(!link)throw C.err(403,'student_account_missing');const sid=link.student_id;
+ const link=await one(db,`SELECT sl.student_id FROM student_account_links sl
+   JOIN students s ON s.id=sl.student_id AND s.active=1
+   WHERE sl.account_id=? FOR UPDATE`,[u.id]);
+  if(!link)throw C.err(403,'student_account_missing');const sid=link.student_id;
  const existing=await one(db,'SELECT id FROM late_records WHERE student_id=? AND school_date=? FOR UPDATE',[sid,now.day]);if(existing)throw C.err(409,'late_already_recorded');
  await db.execute("INSERT INTO late_records(student_id,school_date,arrived_at,state) VALUES(?,?,UTC_TIMESTAMP(),'approved')",[sid,now.day]);
  await db.execute("INSERT INTO daily_attendance(student_id,school_date,status,recorded_by) VALUES(?,?,'late',?) ON DUPLICATE KEY UPDATE status='late',recorded_by=VALUES(recorded_by)",[sid,now.day,u.id]);await notifyStudent(db,sid,'late','แจ้งมาสาย',`ลงชื่อมาสายวันที่ ${now.day}`);
