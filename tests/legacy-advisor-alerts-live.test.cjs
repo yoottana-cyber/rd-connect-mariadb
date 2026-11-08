@@ -126,6 +126,31 @@ test('malformed review IDs, states and forbidden roles reject before DB work',as
   assert.equal(x.calls.length,0);
  }finally{x.restore()}
 });
+test('advisor alert/review and truancy use the enrolled room at the time of the record',async()=>{
+ const x=patch({rows(){return []},one(sql){
+  return sql.includes('FROM period_attendance')?{id:55,updated_at:'2026-11-05 08:30:00'}:null;
+ }});
+ try{
+  await A.alerts({},admin);
+  await A.truancyAdvisor({},admin);
+  await A.review({},admin,55,{state:'confirmed'});
+  const queries=x.calls.filter(c=>c.sql).map(c=>c.sql);
+  const alert=queries.find(s=>s.includes('FROM period_attendance')&&!s.includes('FOR UPDATE'));
+  const truancy=queries.find(s=>s.includes('FROM behavior_incidents b'));
+  const review=queries.find(s=>s.includes('FROM period_attendance')&&s.includes('FOR UPDATE'));
+  for(const query of [alert,review]){
+   assert.match(query,/JOIN classrooms c ON c.id=t.classroom_id/);
+   assert.match(query,/JOIN student_enrollments e ON e.student_id=s.id AND e.classroom_id=c.id/);
+   assert.match(query,/e.start_date<=p.school_date/);
+   assert.match(query,/e.end_date>p.school_date/);
+   assert.doesNotMatch(query,/c.id=s.classroom_id/);
+  }
+  assert.match(truancy,/JOIN classrooms c ON c.id=t.classroom_id/);
+  assert.match(truancy,/e.start_date<=b.school_date/);
+  assert.match(truancy,/e.end_date>b.school_date/);
+  assert.equal(x.calls.filter(c=>c.fn==='log').length,1);
+ }finally{x.restore()}
+});
 test('browser maps old existing alert routes through secure cookie bridge',async()=>{
  const src=fs.readFileSync(path.resolve(__dirname,'../src/legacy-compat-preview.js'),'utf8');
  const base='/web/rd-connect-rebuild-lab/',calls=[],csrf='f'.repeat(64);
