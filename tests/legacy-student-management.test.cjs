@@ -18,6 +18,8 @@ function pool(student=null){
    if(sql.includes('FROM classrooms WHERE id='))return [[{id:27}]];
    if(sql.includes('FROM students WHERE student_no='))return [student?[{id:student.id}]:[]];
    if(sql.includes('FROM students WHERE id='))return [student?[student]:[]];
+   if(sql.includes('FROM student_enrollments WHERE student_id='))
+    return [student?[{id:44,classroom_id:student.classroom_id,roll_no:student.roll_no,start_date:'2026-01-01'}]:[]];
    if(sql.startsWith('INSERT INTO students('))return [{insertId:99}];
    return [{affectedRows:1}];
   }
@@ -45,7 +47,9 @@ test('edit preserves identity and room, updates roll number and active status to
  const result=await R.update(p,admin,17,{...details,id:17,roll_no:2,active:0});
  assert.equal(result.active,0);
  assert.ok(p.calls.some(x=>String(x[0]).startsWith('UPDATE students SET full_name=')));
- assert.ok(p.calls.some(x=>String(x[0]).startsWith('UPDATE student_enrollments SET roll_no=')));
+ assert.ok(p.calls.some(x=>String(x[0]).startsWith('UPDATE student_enrollments SET end_date=')));
+ assert.ok(p.calls.some(x=>String(x[0]).startsWith('INSERT INTO student_enrollments(')));
+ assert.equal(p.calls.some(x=>String(x[0]).startsWith('UPDATE student_enrollments SET roll_no=')),false);
  assert.ok(p.calls.some(x=>String(x[0]).startsWith('DELETE FROM sessions WHERE account_id IN')));
  assert.ok(!p.calls.some(x=>/DELETE FROM students|DELETE FROM (daily_attendance|score_entries)/.test(x[0])));
  assert.ok(p.calls.some(x=>x[0]==='COMMIT'));
