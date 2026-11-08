@@ -175,4 +175,27 @@ async function execute(pool,u,rawId,body){
    to_classroom_id:Number(plan.to_classroom_id),roll_no,effective_date:day};
  });
 }
-module.exports={CREATE_SQL,ensureSchema,validateCreate,validateExecute,list,create,execute};
+// A wrong future plan must be cancellable without executing a classroom move.
+async function cancel(pool,u,rawId,body){
+ S.admin(u);
+ const id=C.id(rawId);
+ if(!body||typeof body!=='object'||Array.isArray(body)||
+  Object.keys(body).length!==0)throw C.err(400,'invalid_transfer_cancel');
+ return D.tx(pool,async db=>{
+  const seed=await D.one(db,'SELECT id,student_id FROM student_transfer_plans WHERE id=?',[id]);
+  if(!seed)throw C.err(404,'transfer_plan_not_found');
+  // Match execute lock order: student first, then the requested plan.
+  const student=await D.one(db,
+   'SELECT id FROM students WHERE id=? FOR UPDATE',[seed.student_id]);
+  if(!student)throw C.err(404,'student_not_found');
+  const plan=await D.one(db,
+   'SELECT id,state FROM student_transfer_plans WHERE id=? FOR UPDATE',[id]);
+  if(!plan||plan.state!=='planned')throw C.err(409,'transfer_plan_already_processed');
+  const [changed]=await db.execute(
+   "UPDATE student_transfer_plans SET state='cancelled' WHERE id=? AND state='planned'",[id]);
+  if(Number(changed.affectedRows)!==1)throw C.err(409,'transfer_plan_already_processed');
+  await D.log(db,u.id,'student_transfer_cancelled','student_transfer_plans',id);
+  return {ok:true,id:Number(id),state:'cancelled'};
+ });
+}
+module.exports={CREATE_SQL,ensureSchema,validateCreate,validateExecute,list,create,execute,cancel};
