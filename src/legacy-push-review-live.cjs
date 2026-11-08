@@ -11,19 +11,20 @@ const MARKER='push_processing_claimed';
 const ACK_PREFIX='push_review_ack_';
 
 function ageSafe(seconds){return Number.isFinite(Number(seconds))&&seconds!==null&&Number(seconds)>=MIN_QUIET_SECONDS}
-function evidence(rows,startedSeconds,receiptSchemaReady){
+function evidence(rows,startedSeconds,receiptSchemaReady,claimRecorded=false){
  const receipts=rows||[];
  const totals={accepted:0,failed:0,invalid:0,pending:0,retry:0};
  for(const r of receipts)if(Object.hasOwn(totals,r.state))totals[r.state]++;
  const uncertain=totals.pending+totals.retry>0;
- const allQuiet=receipts.length>0&&receipts.every(r=>ageSafe(r.idle_seconds));
+ const neverSent=claimRecorded&&receipts.length===0;
+ const allQuiet=neverSent||(receipts.length>0&&receipts.every(r=>ageSafe(r.idle_seconds)));
  const canFinalize=Boolean(receiptSchemaReady&&ageSafe(startedSeconds)&&
   allQuiet&&!uncertain);
  return {receipts:totals,can_finalize:canFinalize,
   proposed_state:canFinalize?(totals.accepted?'sent':'failed'):null,
   reason:!receiptSchemaReady?'receipt_schema_unavailable':
    !ageSafe(startedSeconds)?'review_age_unverified':
-   !receipts.length?'no_delivery_receipts':
+   !receipts.length?(neverSent?'no_provider_attempt':'no_delivery_receipts'):
    uncertain?'provider_outcome_uncertain':
    !allQuiet?'receipt_recently_changed':'receipt_evidence_verified'};
 }
@@ -73,7 +74,8 @@ async function overview(db,u){
  return {items:jobs.map(j=>{
   const itemId=String(j.id),history=byAudit.get(itemId)||[];
   const started=latestEvidence(history);
-  const result=evidence(byReceipt.get(itemId)||[],started,schemaReady);
+  const result=evidence(byReceipt.get(itemId)||[],started,schemaReady,
+   history.some(x=>x.action===MARKER));
   return {id:Number(itemId),event_key:j.event_key,attempts:Number(j.attempts||0),
    created_at:j.created_at,queued_seconds:Number(j.queued_seconds||0),
    has_review:history.some(x=>x.action.startsWith(ACK_PREFIX)),
@@ -110,7 +112,8 @@ async function action(pool,u,rawId,command,body){
    'SELECT state,TIMESTAMPDIFF(SECOND,updated_at,UTC_TIMESTAMP()) AS idle_seconds',
    'FROM push_delivery_receipts WHERE outbox_id=? FOR UPDATE'
   ].join(' '),[id]);
-  const result=evidence(receipts,latestEvidence(audits),true);
+  const result=evidence(receipts,latestEvidence(audits),true,
+   audits.some(x=>x.action===MARKER));
   if(!result.can_finalize)throw C.err(409,'push_review_'+result.reason);
   const [changed]=await db.execute(
    "UPDATE notification_outbox SET state=? WHERE id=? AND state='processing'",
