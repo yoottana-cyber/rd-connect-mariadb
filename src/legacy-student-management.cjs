@@ -87,4 +87,23 @@ async function archive(p,u,id,body){
   return {ok:true,id:Number(sid),archived:true,history_retained:true};
  });
 }
-module.exports={parse,create,update,archive};
+// A student's historic classroom membership is independent of the current
+// roster. Never backfill or invent enrollments from today's classroom.
+async function enrollments(db,u,studentId){
+ S.admin(u);
+ const sid=C.id(studentId);
+ const student=await one(db,'SELECT id FROM students WHERE id=?',[sid]);
+ if(!student)throw C.err(404,'student_not_found');
+ const items=await D.rows(db,[
+  'SELECT e.id,e.classroom_id,c.label AS classroom_label,e.roll_no,',
+  "DATE_FORMAT(e.start_date,'%Y-%m-%d') AS start_date,",
+  "DATE_FORMAT(e.end_date,'%Y-%m-%d') AS end_date",
+  'FROM student_enrollments e',
+  'JOIN classrooms c ON c.id=e.classroom_id',
+  'WHERE e.student_id=? ORDER BY e.start_date DESC,e.id DESC LIMIT 2001'
+ ].join(' '),[sid]);
+ if(items.length>2000)throw C.err(413,'student_enrollment_history_too_large');
+ return {items:items.map(x=>({...x,id:Number(x.id),classroom_id:Number(x.classroom_id),
+  roll_no:Number(x.roll_no)})),source:'student_enrollments'};
+}
+module.exports={parse,create,update,archive,enrollments};
