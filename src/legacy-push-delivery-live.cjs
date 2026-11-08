@@ -81,6 +81,9 @@ async function claim(pool,cutover){
    "UPDATE notification_outbox SET state='processing',attempts=attempts+1 WHERE id=? AND state='queued'",
    [row.id]);
   if(Number(update?.affectedRows)!==1)throw Error('claim_lost');
+  // Keep the time of claim in the existing audit table. The outbox has no
+  // processing_started_at column; never infer it from queued created_at.
+  await D.log(db,null,'push_processing_claimed','notification_outbox',row.id);
   return row;
  });
 }
