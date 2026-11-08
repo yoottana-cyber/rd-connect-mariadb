@@ -1046,9 +1046,9 @@
    // Server validates Admin; historical membership comes from actual enrollment rows.
    return upstream('legacy-preview/admin/enrollments'+url.search);
   }
-  const transferExecute=route.match(/^admin\/transfer-plans\/([1-9]\d*)\/execute$/);
+  const transferAction=route.match(/^admin\/transfer-plans\/([1-9]\d*)\/(execute|cancel)$/);
   if((method==='GET'&&route==='admin/transfer-plans')||
-     (method==='POST'&&(route==='admin/transfer-plans'||transferExecute))){
+     (method==='POST'&&(route==='admin/transfer-plans'||transferAction))){
    const check=await upstream('me');if(!check.ok)return check;
    const auth=await check.json(),user=asStaff(auth.account);
    if(!user||user.role!=='admin')return problem('admin_required',403);
@@ -1060,7 +1060,7 @@
     body=JSON.parse(init.body||'{}');
     if(!body||typeof body!=='object'||Array.isArray(body))throw Error('invalid');
     const fields=Object.keys(body).sort().join(',');
-    if(transferExecute?fields!=='roll_no':
+    if(transferAction?fields!==(transferAction[2]==='cancel'?'':'roll_no'):
        fields!=='school_year,student_id,term,to_classroom_id')throw Error('invalid');
    }catch{return problem('invalid_transfer_plan',400)}
    return upstream('legacy-preview/'+route,'POST',{
