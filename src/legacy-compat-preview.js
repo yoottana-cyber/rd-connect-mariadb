@@ -136,7 +136,22 @@
   too_many_advisors_in_classroom:'แต่ละห้องมีครูที่ปรึกษาได้ไม่เกิน 2 คน',
   advisor_import_conflict:'ข้อมูลครูหรือห้องเรียนมีการเปลี่ยนแปลง กรุณาตรวจสอบไฟล์ใหม่ก่อนนำเข้า',
 
-  student_transfer_plan_unavailable:'ยังไม่ได้ติดตั้งระบบแผนย้ายห้อง จึงไม่อนุญาตให้ย้ายห้องโดยไม่รักษาประวัติ',
+  student_transfer_schema_install_required:'ไม่สามารถสร้างตารางแผนย้ายห้องอัตโนมัติ กรุณาติดตั้ง db/011_student_transfer_plans_live.sql โดยผู้ดูแลฐานข้อมูล',
+  invalid_transfer_plan:'ข้อมูลแผนย้ายห้องไม่ถูกต้อง กรุณาเลือกนักเรียน ห้อง และปีการศึกษาอีกครั้ง',
+  invalid_transfer_term:'ปีการศึกษาหรือภาคเรียนไม่ถูกต้อง',
+  invalid_transfer_execute:'กรุณาระบุเลขที่ห้องปลายทาง',
+  invalid_transfer_roll:'เลขที่ปลายทางต้องเป็นจำนวนเต็มระหว่าง 1–200',
+  transfer_student_inactive:'บัญชีนักเรียนอยู่ในสถานะพักข้อมูล ไม่สามารถย้ายห้องได้',
+  transfer_same_room:'ห้องปลายทางต้องต่างจากห้องปัจจุบัน',
+  transfer_target_room_not_found:'ห้องปลายทางไม่อยู่ในระบบหรือไม่ได้เปิดใช้งาน',
+  transfer_plan_already_exists:'มีแผนย้ายห้องที่รอยืนยันของนักเรียนในภาคเรียนนี้แล้ว',
+  transfer_plan_not_found:'ไม่พบแผนย้ายห้องที่เลือก',
+  transfer_plan_already_processed:'แผนนี้ถูกดำเนินการหรือยกเลิกไปแล้ว กรุณาโหลดหน้าจอใหม่',
+  transfer_plan_room_changed:'ห้องปัจจุบันเปลี่ยนจากวันที่บันทึกแผน กรุณาสร้างแผนใหม่',
+  transfer_attendance_today:'วันนี้นักเรียนมีข้อมูลเช็กชื่อหรือมาสายแล้ว กรุณาย้ายก่อนเริ่มเช็กชื่อในวันถัดไป',
+  transfer_roll_taken:'เลขที่นี้มีนักเรียนใช้อยู่ในห้องปลายทาง กรุณาเลือกเลขที่ใหม่',
+  transfer_enrollment_inconsistent:'ประวัติการสังกัดห้องไม่ตรงกับห้องปัจจุบัน กรุณาตรวจสอบทะเบียนก่อนย้าย',
+  transfer_enrollment_started_today:'นักเรียนเริ่มสังกัดห้องปัจจุบันวันนี้ เพื่อป้องกันประวัติทับซ้อนกรุณาย้ายในวันถัดไป',
   invalid_student_request:'ข้อมูลนักเรียนไม่ถูกต้อง กรุณาตรวจสอบช่องกรอก',
   personnel_import_write_disabled:'ศูนย์นำเข้าบุคลากรยังไม่ได้เปิดสิทธิ์บันทึกข้อมูลใน MariaDB',
   personnel_profile_schema_install_required:'ฐานข้อมูลยังไม่มีตาราง personnel_profiles กรุณาติดตั้ง db/010_personnel_profiles_live.sql ด้วยผู้ดูแลฐานข้อมูล',
@@ -1031,9 +1046,26 @@
    // Server validates Admin; historical membership comes from actual enrollment rows.
    return upstream('legacy-preview/admin/enrollments'+url.search);
   }
-  if(route==='admin/transfer-plans'||/^admin\/transfer-plans\/\d+\/execute$/.test(route)){
-   // The school rebuild has no transfer plan table. Never silently move a pupil.
-   return problem('student_transfer_plan_unavailable',501);
+  const transferExecute=route.match(/^admin\/transfer-plans\/([1-9]\d*)\/execute$/);
+  if((method==='GET'&&route==='admin/transfer-plans')||
+     (method==='POST'&&(route==='admin/transfer-plans'||transferExecute))){
+   const check=await upstream('me');if(!check.ok)return check;
+   const auth=await check.json(),user=asStaff(auth.account);
+   if(!user||user.role!=='admin')return problem('admin_required',403);
+   csrf=auth.csrf||null;staffId=user.id;staffRole=user.role;
+   if(method==='GET')return upstream('legacy-preview/admin/transfer-plans'+url.search);
+   if(!csrf)return problem('csrf_required',403);
+   let body;
+   try{
+    body=JSON.parse(init.body||'{}');
+    if(!body||typeof body!=='object'||Array.isArray(body))throw Error('invalid');
+    const fields=Object.keys(body).sort().join(',');
+    if(transferExecute?fields!=='roll_no':
+       fields!=='school_year,student_id,term,to_classroom_id')throw Error('invalid');
+   }catch{return problem('invalid_transfer_plan',400)}
+   return upstream('legacy-preview/'+route,'POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
   }
 
   if(method==='GET'&&route==='admin/student-search')
