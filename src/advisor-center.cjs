@@ -39,7 +39,7 @@ async function periodCases(db,u,query={}){
  LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=p.school_date
  WHERE ${where.join(' AND ')}`;
  const count=await D.one(db,`SELECT COUNT(*) AS total ${from}`,params);
- const items=await D.rows(db,`SELECT p.id,s.student_no,s.full_name,s.roll_no,c.id AS classroom_id,c.label AS classroom_label,
+ const items=await D.rows(db,`SELECT p.id,s.student_no,s.full_name,e.roll_no,c.id AS classroom_id,c.label AS classroom_label,
  t.subject,t.subject_code,t.period_start,t.period_end,teacher.display_name AS subject_teacher,
  d.status AS daily_status,p.updated_at
  ${from} ORDER BY c.grade,c.room,s.roll_no,t.period_start,p.id LIMIT ? OFFSET ?`,[...params,pageSize,(page-1)*pageSize]);
