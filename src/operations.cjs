@@ -34,20 +34,35 @@ async function advisorOverview(db,u){
 async function attendanceOverview(db,u,date){
  S.staff(u);
  const day=C.ymd(date);
- let where='c.active=1';const args=[day];
+ if(day>C.bkkNow().day)throw C.err(400,'future_history_date');
+ const historical=day!==C.bkkNow().day;
+ let where='c.active=1';
+ const staffScope=[];
  if(u.role==='teacher'){
-  where+=' AND EXISTS (SELECT 1 FROM classroom_advisors ca WHERE ca.classroom_id=c.id AND ca.teacher_id=?)';args.push(C.id(u.id));
+  where+=' AND EXISTS (SELECT 1 FROM classroom_advisors ca WHERE ca.classroom_id=c.id AND ca.teacher_id=?)';
+  staffScope.push(C.id(u.id));
  }
- const list=await rows(db,`SELECT c.id,c.label,c.grade,c.room,COUNT(s.id) AS total,
- COUNT(d.id) AS checked,
- COALESCE(SUM(d.status='present'),0) AS present,
- COALESCE(SUM(d.status='absent'),0) AS absent,
- COALESCE(SUM(d.status='leave'),0) AS leave_count,
- COALESCE(SUM(d.status='late'),0) AS late
- FROM classrooms c LEFT JOIN students s ON s.classroom_id=c.id AND s.active=1
- LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=?
- WHERE ${where}
- GROUP BY c.id,c.label,c.grade,c.room ORDER BY c.grade,c.room`,args);
+ // Use the actual enrollment on the selected past date; a transfer must
+ // never move earlier attendance numbers into the student's new classroom.
+ // DISTINCT protects counts from overlapping legacy enrollment rows.
+ const historicalFrom=`FROM classrooms c LEFT JOIN (
+  SELECT DISTINCT student_id,classroom_id FROM student_enrollments
+  WHERE start_date<=? AND (end_date IS NULL OR end_date>?)
+ ) e ON e.classroom_id=c.id
+ LEFT JOIN daily_attendance d ON d.student_id=e.student_id AND d.school_date=?`;
+ const currentFrom=`FROM classrooms c LEFT JOIN students s ON s.classroom_id=c.id AND s.active=1
+ LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=?`;
+ const list=await rows(db,`SELECT c.id,c.label,c.grade,c.room,
+  COUNT(${historical?'e.student_id':'s.id'}) AS total,
+  COUNT(d.id) AS checked,
+  COALESCE(SUM(d.status='present'),0) AS present,
+  COALESCE(SUM(d.status='absent'),0) AS absent,
+  COALESCE(SUM(d.status='leave'),0) AS leave_count,
+  COALESCE(SUM(d.status='late'),0) AS late
+  ${historical?historicalFrom:currentFrom}
+  WHERE ${where}
+  GROUP BY c.id,c.label,c.grade,c.room ORDER BY c.grade,c.room`,
+ historical?[day,day,day,...staffScope]:[day,...staffScope]);
  return {day,items:list.map(x=>({id:x.id,label:x.label,total:Number(x.total),checked:Number(x.checked),present:Number(x.present),absent:Number(x.absent),leave:Number(x.leave_count),late:Number(x.late)}))};
 }
 async function accountStatus(p,u,accountId,active){
