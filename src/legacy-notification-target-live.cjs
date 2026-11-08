@@ -9,7 +9,8 @@ function definition(kind){
  if(kind==='late')return {
   joins:[
    'FROM late_records l JOIN students s ON s.id=l.student_id',
-   'JOIN classrooms c ON c.id=s.classroom_id'
+   'JOIN student_enrollments e ON e.student_id=s.id AND e.start_date<=l.school_date AND (e.end_date IS NULL OR e.end_date>l.school_date)',
+   'JOIN classrooms c ON c.id=e.classroom_id'
   ].join(' '),
   select:[
    'l.id,l.student_id,c.id AS classroom_id,s.full_name,c.label AS classroom_label,',
@@ -22,8 +23,9 @@ function definition(kind){
  if(kind==='truancy')return {
   joins:[
    'FROM behavior_incidents b JOIN students s ON s.id=b.student_id',
-   'JOIN classrooms c ON c.id=s.classroom_id',
-   'JOIN timetables t ON t.id=b.timetable_id AND t.classroom_id=c.id'
+   'JOIN timetables t ON t.id=b.timetable_id',
+   'JOIN student_enrollments e ON e.student_id=s.id AND e.classroom_id=t.classroom_id AND e.start_date<=b.school_date AND (e.end_date IS NULL OR e.end_date>b.school_date)',
+   'JOIN classrooms c ON c.id=e.classroom_id'
   ].join(' '),
   select:['b.id,b.student_id,c.id AS classroom_id,s.full_name,c.label AS classroom_label,',
    day.replace('%COLUMN%','b.school_date')+' AS school_date,',
@@ -34,8 +36,9 @@ function definition(kind){
  return {
   joins:[
    'FROM period_attendance p JOIN students s ON s.id=p.student_id',
-   'JOIN classrooms c ON c.id=s.classroom_id',
-   'JOIN timetables t ON t.id=p.timetable_id AND t.classroom_id=c.id',
+   'JOIN timetables t ON t.id=p.timetable_id',
+   'JOIN student_enrollments e ON e.student_id=s.id AND e.classroom_id=t.classroom_id AND e.start_date<=p.school_date AND (e.end_date IS NULL OR e.end_date>p.school_date)',
+   'JOIN classrooms c ON c.id=e.classroom_id',
    'LEFT JOIN daily_attendance d ON d.student_id=p.student_id AND d.school_date=p.school_date'
   ].join(' '),
   select:['p.id,p.student_id,c.id AS classroom_id,s.full_name,c.label AS classroom_label,',
