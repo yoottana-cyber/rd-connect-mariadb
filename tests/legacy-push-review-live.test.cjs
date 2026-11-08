@@ -90,7 +90,7 @@ test('pending, retry, missing or newly updated receipts cannot be force-closed',
  for(const [receipts,expected] of [
   [[{state:'pending',idle_seconds:1001}],'push_review_provider_outcome_uncertain'],
   [[{state:'retry',idle_seconds:1001}],'push_review_provider_outcome_uncertain'],
-  [[], 'push_review_no_delivery_receipts'],
+
   [[{state:'accepted',idle_seconds:30}],'push_review_receipt_recently_changed']]){
   const h=harness({receipts});
   try{
@@ -196,4 +196,23 @@ test('Legacy Admin review bridge checks active session, CSRF and action allowlis
  assert.equal((await window.fetch(prefix+'api/admin/push/review/12/finalize',
   {method:'POST',body:JSON.stringify({reason:'receipts_verified'})})).status,403);
  assert.equal(calls.length,1);
+});
+
+test('claimed jobs with no receipt cannot have contacted the provider and may be safely closed failed',async()=>{
+ const h=harness({receipts:[]});
+ try{
+  const list=await Review.overview({},admin);
+  assert.equal(list.items[0].can_finalize,true);
+  assert.equal(list.items[0].proposed_state,'failed');
+  assert.equal(list.items[0].reason,'no_provider_attempt');
+  const result=await Review.action({},admin,12,'finalize',{reason:'receipts_verified'});
+  assert.equal(result.state,'failed');
+  assert.equal(result.provider_receipts.accepted,0);
+  assert.ok(h.calls.some(x=>x.audit?.action==='push_review_verified_failed'));
+ }finally{h.restore()}
+ const old=harness({receipts:[],audits:[{action:'push_review_ack_outcome_unknown',age_seconds:1200}]});
+ try{
+  await assert.rejects(()=>Review.action({},admin,12,'finalize',{reason:'receipts_verified'}),
+   {status:409,code:'push_review_no_delivery_receipts'});
+ }finally{old.restore()}
 });
