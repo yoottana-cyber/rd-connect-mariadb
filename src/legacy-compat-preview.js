@@ -127,6 +127,7 @@
   student_number_immutable:'ไม่สามารถเปลี่ยนเลขประจำตัวนักเรียนจากหน้าแก้ไขได้ กรุณาติดต่อผู้ดูแลทะเบียน',
   student_confirmation_mismatch:'เลขประจำตัวนักเรียนที่พิมพ์ยืนยันไม่ตรงกับรายการ',
   use_student_transfer:'กรุณาใช้เมนูย้ายห้องเพื่อรักษาประวัติการเรียน',
+  student_transfer_plan_unavailable:'ยังไม่ได้ติดตั้งระบบแผนย้ายห้อง จึงไม่อนุญาตให้ย้ายห้องโดยไม่รักษาประวัติ',
   invalid_student_request:'ข้อมูลนักเรียนไม่ถูกต้อง กรุณาตรวจสอบช่องกรอก',
   personnel_import_write_disabled:'ศูนย์นำเข้าบุคลากรยังไม่ได้เปิดสิทธิ์บันทึกข้อมูลใน MariaDB',
   personnel_profile_schema_install_required:'ฐานข้อมูลยังไม่มีตาราง personnel_profiles กรุณาติดตั้ง db/010_personnel_profiles_live.sql ด้วยผู้ดูแลฐานข้อมูล',
@@ -998,6 +999,15 @@
    return upstream('legacy-preview/admin/users');
   if(method==='GET'&&route==='admin/students')
    return upstream('legacy-preview/admin/students'+url.search);
+  if(method==='GET'&&route==='admin/enrollments'){
+   // Server validates Admin; historical membership comes from actual enrollment rows.
+   return upstream('legacy-preview/admin/enrollments'+url.search);
+  }
+  if(route==='admin/transfer-plans'||/^admin\/transfer-plans\/\d+\/execute$/.test(route)){
+   // The school rebuild has no transfer plan table. Never silently move a pupil.
+   return problem('student_transfer_plan_unavailable',501);
+  }
+
   if(method==='GET'&&route==='admin/student-search')
    return upstream('legacy-preview/admin/student-search?query='+encodeURIComponent(url.searchParams.get('q')||''));
 
