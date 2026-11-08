@@ -1,5 +1,5 @@
 'use strict';
-const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs');
+const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs'),RosterGuard=require('./student-roster-guard.cjs');
 const {tx,one,rows,log}=D;
 function username(v){if(typeof v!=='string'||!(/^[a-z0-9._-]{3,80}$/.test(v)))throw C.err(400,'invalid_username');return v}
 function role(v){if(!C.ROLES.includes(v)||v==='admin')throw C.err(400,'invalid_role');return v}
@@ -19,7 +19,7 @@ async function studentWrite(p,u,data){S.admin(u);return tx(p,async db=>{
  const classroom=await one(db,'SELECT id FROM classrooms WHERE id=? AND active=1 FOR UPDATE',[roomId]);if(!classroom)throw C.err(400,'invalid_classroom');
  const old=await one(db,'SELECT * FROM students WHERE student_no=? FOR UPDATE',[code]);
  let sid;if(old){if(!data.update)throw C.err(409,'student_exists');sid=old.id;
-  if(String(old.classroom_id)!==roomId){const histories=await rows(db,'SELECT id FROM student_enrollments WHERE student_id=? AND end_date IS NULL FOR UPDATE',[sid]);for(const h of histories)await db.execute('UPDATE student_enrollments SET end_date=? WHERE id=?',[C.bkkNow().day,h.id]);await db.execute('INSERT INTO student_enrollments(student_id,classroom_id,start_date,roll_no) VALUES(?,?,?,?)',[sid,roomId,C.bkkNow().day,roll]);}
+  await RosterGuard.preserve(db,old,roomId,roll);
   await db.execute('UPDATE students SET full_name=?,classroom_id=?,roll_no=? WHERE id=?',[name,roomId,roll,sid]);
  }else{
   const [r]=await db.execute('INSERT INTO students(student_no,full_name,classroom_id,roll_no) VALUES(?,?,?,?)',[code,name,roomId,roll]);sid=r.insertId;await db.execute('INSERT INTO student_enrollments(student_id,classroom_id,start_date,roll_no) VALUES(?,?,?,?)',[sid,roomId,C.bkkNow().day,roll]);
@@ -73,8 +73,8 @@ async function importBatch(p,u,data){S.admin(u);const type=data.type;if(!['accou
  }else if(type==='accounts'){const x=await upsertAccount(db,u,item,{update:Boolean(data.update)});output.push(x)}else{
  const code=C.saneString(item.student_no,32),name=C.saneString(item.full_name,180),roomId=C.id(item.classroom_id),roll=Number(item.roll_no);
  if(!Number.isInteger(roll)||roll<1||roll>200)throw C.err(400,'invalid_roll_no');
- const classroom=await one(db,'SELECT id FROM classrooms WHERE id=? AND active=1',[roomId]);if(!classroom)throw C.err(400,'invalid_classroom');const old=await one(db,'SELECT id,classroom_id FROM students WHERE student_no=? FOR UPDATE',[code]);if(old&&!data.update)throw C.err(409,'student_exists');
- if(old){await db.execute('UPDATE students SET full_name=?,classroom_id=?,roll_no=? WHERE id=?',[name,roomId,roll,old.id]);if(String(old.classroom_id)!==roomId){await db.execute('UPDATE student_enrollments SET end_date=? WHERE student_id=? AND end_date IS NULL',[C.bkkNow().day,old.id]);await db.execute('INSERT INTO student_enrollments(student_id,classroom_id,start_date,roll_no) VALUES(?,?,?,?)',[old.id,roomId,C.bkkNow().day,roll])}output.push({id:old.id,updated:true});}
+ const classroom=await one(db,'SELECT id FROM classrooms WHERE id=? AND active=1',[roomId]);if(!classroom)throw C.err(400,'invalid_classroom');const old=await one(db,'SELECT id,classroom_id,roll_no FROM students WHERE student_no=? FOR UPDATE',[code]);if(old&&!data.update)throw C.err(409,'student_exists');
+ if(old){await RosterGuard.preserve(db,old,roomId,roll);await db.execute('UPDATE students SET full_name=?,classroom_id=?,roll_no=? WHERE id=?',[name,roomId,roll,old.id]);output.push({id:old.id,updated:true});}
  else{const [r]=await db.execute('INSERT INTO students(student_no,full_name,classroom_id,roll_no) VALUES(?,?,?,?)',[code,name,roomId,roll]);await db.execute('INSERT INTO student_enrollments(student_id,classroom_id,start_date,roll_no) VALUES(?,?,?,?)',[r.insertId,roomId,C.bkkNow().day,roll]);output.push({id:r.insertId,created:true})}
  }}await log(db,u.id,'batch_import','import',type);return {ok:true,count:output.length,created:output.filter(x=>x.created).length,updated:output.filter(x=>x.updated).length}})
 }
@@ -92,15 +92,12 @@ async function unifiedImport(p,u,data){S.admin(u);
    if(!Number.isInteger(grade)||grade<1||grade>6||!Number.isInteger(room)||room<1||room>(grade<=3?9:7)||!Number.isInteger(roll)||roll<1||roll>200)throw C.err(400,'invalid_student_room_or_roll');
    const classroom=await one(db,'SELECT id FROM classrooms WHERE grade=? AND room=? AND active=1',[grade,room]);
    if(!classroom)throw C.err(404,'room_not_found');
-   const original=await one(db,'SELECT id,classroom_id FROM students WHERE student_no=? FOR UPDATE',[code]);
+   const original=await one(db,'SELECT id,classroom_id,roll_no FROM students WHERE student_no=? FOR UPDATE',[code]);
    if(original&&!update)throw C.err(409,'student_exists');
    let sid;
    if(original){
     sid=original.id;
-    if(String(original.classroom_id)!==String(classroom.id)){
-     await db.execute('UPDATE student_enrollments SET end_date=? WHERE student_id=? AND end_date IS NULL',[C.bkkNow().day,sid]);
-     await db.execute('INSERT INTO student_enrollments(student_id,classroom_id,start_date,roll_no) VALUES(?,?,?,?)',[sid,classroom.id,C.bkkNow().day,roll]);
-    }
+    await RosterGuard.preserve(db,original,classroom.id,roll);
     await db.execute('UPDATE students SET full_name=?,classroom_id=?,roll_no=?,active=1 WHERE id=?',[name,classroom.id,roll,sid]);
    }else{
     const [r]=await db.execute('INSERT INTO students(student_no,full_name,classroom_id,roll_no) VALUES(?,?,?,?)',[code,name,classroom.id,roll]);
