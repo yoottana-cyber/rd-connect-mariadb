@@ -124,6 +124,9 @@ test('no reminder if room checked completely, holiday, no enrolled Push or schoo
 });
 test('auto scheduler remains opt-in, Bangkok weekday/time aware, live DB scoped and deduplicated',async()=>{
  const x=rig(),live={RD_OPERATION_MODE:'live',RD_DB_NAME:'ratsadaa_rebuild_lab'};
+ // CI can run before the morning reminder threshold in Bangkok.
+ const realClock=C.bkkNow,stableDay=realClock().day;
+ C.bkkNow=()=>({...realClock(),day:stableDay,mins:12*60});
  try{
   assert.equal((await R.auto(x.pool,{...live,RD_OPERATION_MODE:'lab'})).skipped,true);
   assert.equal((await R.auto(x.pool,live)).skipped,true,'default must not send');
@@ -137,7 +140,7 @@ test('auto scheduler remains opt-in, Bangkok weekday/time aware, live DB scoped 
   assert.equal((await R.auto(x.pool,live)).queued,0);
   assert.equal([...x.markers.keys()].length,1);
   assert.match([...x.markers.keys()][0],/^school_attrem_a_\d{8}_2$/);
- }finally{x.restore()}
+ }finally{x.restore();C.bkkNow=realClock}
 });
 test('staff and portal users cannot change reminder settings, holidays or send manually',async()=>{
  for(const u of [teacher,{id:4,role:'student'},{id:5,role:'guardian'}]){
@@ -176,6 +179,9 @@ test('reminder status counts rooms with and without subscribed advisers',async()
 });
 test('auto status uses provider-accepted outbox evidence instead of claiming delivery prematurely',async()=>{
  const x=rig(),live={RD_OPERATION_MODE:'live',RD_DB_NAME:'ratsadaa_rebuild_lab'};
+ // CI can run before the morning reminder threshold in Bangkok.
+ const realClock=C.bkkNow,stableDay=realClock().day;
+ C.bkkNow=()=>({...realClock(),day:stableDay,mins:12*60});
  try{
   x.settings.set('school_attrem_enabled','1');
   x.settings.set('school_attrem_time','06:00');
@@ -192,7 +198,7 @@ test('auto status uses provider-accepted outbox evidence instead of claiming del
   report=await R.status({},affairs,live);
   assert.equal(report.delivered_rooms,0);
   assert.equal(report.failed_rooms,1);
- }finally{x.restore()}
+ }finally{x.restore();C.bkkNow=realClock}
 });
 
 test('worker shows a generic school reminder title with no student details',()=>{
