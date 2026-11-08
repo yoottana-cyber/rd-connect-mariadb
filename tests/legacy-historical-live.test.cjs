@@ -40,7 +40,7 @@ test('historical roster comes from enrollment on exact date, not current live ro
   const sql=x.calls.find(c=>c.sql?.includes('FROM student_enrollments'));
   assert.deepEqual(sql.args,['1',historicalDate,historicalDate]);
   assert.match(sql.sql,/e.start_date<=\?/);
-  assert.match(sql.sql,/e.end_date>=\?/);
+  assert.match(sql.sql,/e.end_date>\?/);
   assert.equal(x.calls.filter(c=>c.type==='current').length,0);
   await assert.rejects(()=>H.historicalRoster({},teacher,2,historicalDate),{code:'not_assigned'});
   await assert.rejects(()=>H.historicalRoster({},student,1,historicalDate),{code:'forbidden'});
@@ -147,4 +147,11 @@ test('historical API route is read-only and stays behind authenticated session a
  assert.match(code,/LegacyHistorical\.dashboard\(db,u,date\)/);
  assert.match(code,/req.method==='GET'/);
  assert.equal(typeof Server.handle,'function');
+});
+
+test('every historical enrollment boundary excludes the day the pupil leaves the old room',()=>{
+ const source=require('node:fs').readFileSync(require('node:path').resolve(__dirname,
+  '../src/legacy-historical-live.cjs'),'utf8');
+ assert.equal((source.match(/e\.end_date>\?/g)||[]).length,3);
+ assert.equal((source.match(/e\.end_date>=\?/g)||[]).length,0);
 });
