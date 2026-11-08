@@ -93,6 +93,14 @@
   score_bulk_cancelled:'ยกเลิกการบันทึกคะแนนใน LAB',
   invalid_score_cancel_request:'คำขอยกเลิกคะแนนไม่ถูกต้อง',
   score_record_not_found:'ไม่พบรายการคะแนนที่ยังใช้งาน กรุณาโหลดประวัติใหม่',
+  invalid_push_review:'กรุณาเลือกเหตุผลการตรวจสอบ Push ให้ถูกต้อง',
+  push_job_no_longer_processing:'สถานะรายการ Push เปลี่ยนแล้ว กรุณาโหลดข้อมูลอีกครั้ง',
+  push_receipt_schema_unavailable:'โครงสร้างตารางผลการส่ง Push ยังไม่พร้อม',
+  push_review_receipt_schema_unavailable:'ตารางหลักฐานการส่ง Push ไม่พร้อม',
+  push_review_review_age_unverified:'ยังไม่มีหลักฐานว่ารายการค้างเกิน 15 นาที กรุณารับเรื่องตรวจสอบก่อน',
+  push_review_no_delivery_receipts:'ยังไม่มีหลักฐานการตอบรับจากผู้ให้บริการ ไม่สามารถยืนยันผลส่ง',
+  push_review_provider_outcome_uncertain:'ยังมีการส่งที่ผลไม่แน่นอน ห้ามปิดหรือส่งซ้ำโดยอัตโนมัติ',
+  push_review_receipt_recently_changed:'ผลการส่งเพิ่งเปลี่ยนแปลง กรุณาตรวจสอบอีกครั้งหลังข้อมูลนิ่ง',
   invalid_late_correction:'กรุณาเลือกสถานะการเข้าเรียนที่ถูกต้องและเหตุผลก่อนแก้ไข',
   late_record_not_found:'ไม่พบรายการมาสายที่ยังใช้งาน กรุณาโหลดรายการใหม่',
   late_attendance_already_changed:'ครูได้แก้สถานะเช็กชื่อรายวันนี้แล้ว กรุณาตรวจรายการเช็กชื่อโดยตรง ห้ามคืนค่าอัตโนมัติ',
@@ -494,6 +502,29 @@
    return upstream('legacy-preview/push/'+action,'POST',{
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
    });
+  }
+  // The original UI has no Admin Push review API. Forward only to the
+  // authenticated, role-checked MariaDB handler with the active session CSRF.
+  const adminPushReview=route.match(/^admin\/push\/review\/([1-9]\d*)\/(ack|finalize)$/);
+  if((method==='GET'&&route==='admin/push/review')||
+     (method==='POST'&&adminPushReview)){
+   const check=await upstream('me');if(!check.ok)return check;
+   const data=await check.json(),user=asStaff(data.account);
+   if(!user||user.role!=='admin')return problem('admin_required',403);
+   csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
+   if(method==='GET')return upstream('legacy-preview/admin/push/review');
+   if(!csrf)return problem('csrf_required',403);
+   let body;
+   try{
+    body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||typeof body!=='object'||
+       Object.keys(body).join(',')!=='reason'||
+       !(adminPushReview[2]==='ack'?
+        ['checking_provider','checking_device','outcome_unknown'].includes(body.reason):
+        body.reason==='receipts_verified'))throw Error('invalid');
+   }catch{return problem('invalid_push_review',400)}
+   return upstream('legacy-preview/admin/push/review/'+adminPushReview[1]+'/'+adminPushReview[2],
+    'POST',{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   }
   // Notification inbox is scoped by the MariaDB session, never by a
   // client-supplied recipient ID; teachers only see their own messages.
