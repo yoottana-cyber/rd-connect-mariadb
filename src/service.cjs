@@ -11,14 +11,26 @@ const insertOutbox=async(db,accountId,key,title,body)=>{
  await db.execute("INSERT INTO notification_outbox(recipient_id,event_key,title,body,url) SELECT ?,?,?,?,? WHERE COALESCE((SELECT setting_value FROM app_settings WHERE setting_key=?),'1')<>'0'",
   [accountId,key,title,body,'/','school_push_'+key]);
 };
-async function notifyAdvisors(db,studentId,key,title,body){
- const advisors=await rows(db,'SELECT DISTINCT a.teacher_id FROM classroom_advisors a JOIN students s ON s.classroom_id=a.classroom_id WHERE s.id=?',[studentId]);
+async function notifyAdvisors(db,studentId,key,title,body,classroomId=null){
+ // For backdated lessons, notify the advisers of the recorded class,
+ // not the current advisers of a student who has since transferred.
+ const advisors=classroomId==null?
+  await rows(db,'SELECT DISTINCT a.teacher_id FROM classroom_advisors a JOIN students s ON s.classroom_id=a.classroom_id WHERE s.id=?',[studentId]):
+  await rows(db,'SELECT DISTINCT a.teacher_id FROM classroom_advisors a WHERE a.classroom_id=?',[C.id(classroomId)]);
  for(const x of advisors)await insertOutbox(db,x.teacher_id,key,title,body);
 }
 async function notifyStudent(db,studentId,key,title,body){
  const people=await rows(db,`SELECT sl.account_id AS id FROM student_account_links sl JOIN accounts a ON a.id=sl.account_id AND a.active=1 WHERE sl.student_id=?
  UNION SELECT gl.guardian_id AS id FROM guardian_student_links gl JOIN accounts a ON a.id=gl.guardian_id AND a.active=1 WHERE gl.student_id=?`,[studentId,studentId]);
  for(const p of people)await insertOutbox(db,p.id,key,title,body);
+}
+async function dailyRooms(db,u){
+ staff(u);
+ if(u.role==='admin')return rooms(db,u);
+ // A taught timetable grants period attendance only, not daily homeroom authority.
+ return rows(db,`SELECT DISTINCT c.id,c.grade,c.room,c.label
+  FROM classrooms c JOIN classroom_advisors a ON a.classroom_id=c.id
+  WHERE c.active=1 AND a.teacher_id=? ORDER BY c.grade,c.room`,[C.id(u.id)]);
 }
 async function rooms(db,u){
  // Schoolwide classroom catalog is limited to administrators and Student Affairs.
@@ -100,10 +112,31 @@ async function scheduleWrite(pool,u,input,entryId,archive=false){staff(u);const 
  if(old){await db.execute('UPDATE timetables SET teacher_id=?,classroom_id=?,day_of_week=?,period_start=?,period_end=?,subject_code=?,subject=? WHERE id=?',[newInput.teacher_id,newInput.classroom_id,newInput.day_of_week,newInput.period_start,newInput.period_end,newInput.subject_code,newInput.subject,old.id]);await log(db,u.id,'timetable_updated','timetables',old.id);return {id:old.id}}
  const [res]=await db.execute('INSERT INTO timetables(teacher_id,classroom_id,day_of_week,period_start,period_end,subject_code,subject) VALUES(?,?,?,?,?,?,?)',[newInput.teacher_id,newInput.classroom_id,newInput.day_of_week,newInput.period_start,newInput.period_end,newInput.subject_code,newInput.subject]);await log(db,u.id,'timetable_created','timetables',res.insertId);return {id:res.insertId};
 })}
-async function dailyRead(db,u,roomId,date){staff(u);await teacherRoom(db,u,roomId,'read');return rows(db,`SELECT s.id AS student_id,s.full_name,s.student_no,s.roll_no,d.status FROM students s LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=? WHERE s.classroom_id=? AND s.active=1 ORDER BY s.roll_no`,[C.ymd(date),C.id(roomId)])}
+async function memberOnDate(db,studentId,roomId,date,lock=false){
+ const sid=C.id(studentId),room=C.id(roomId),forUpdate=lock?' FOR UPDATE':'';
+ if(date===C.bkkNow().day)
+  return one(db,'SELECT id FROM students WHERE id=? AND classroom_id=? AND active=1'+forUpdate,[sid,room]);
+ return one(db,`SELECT s.id FROM students s
+  JOIN student_enrollments e ON e.student_id=s.id AND e.classroom_id=?
+   AND e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)
+  WHERE s.id=? AND s.active=1`+forUpdate,[room,date,date,sid]);
+}
+async function dailyRead(db,u,roomId,date){
+ staff(u);
+ const room=C.id(roomId),day=C.ymd(date);
+ await teacherRoom(db,u,room,'read');
+ if(day!==C.bkkNow().day)return rows(db,`SELECT s.id AS student_id,s.full_name,s.student_no,e.roll_no,d.status
+  FROM student_enrollments e JOIN students s ON s.id=e.student_id
+  LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=?
+  WHERE e.classroom_id=? AND e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)
+  AND s.active=1 ORDER BY e.roll_no,s.student_no`,[day,room,day,day]);
+ return rows(db,`SELECT s.id AS student_id,s.full_name,s.student_no,s.roll_no,d.status
+  FROM students s LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=?
+  WHERE s.classroom_id=? AND s.active=1 ORDER BY s.roll_no`,[day,room]);
+}
 async function dailyWrite(pool,u,data){staff(u);const roomId=C.id(data.classroom_id),date=dateWindow(data.school_date);if(!Array.isArray(data.entries)||data.entries.length<1||data.entries.length>120)throw C.err(400,'invalid_attendance_entries');if(new Set(data.entries.map(x=>String(x.student_id))).size!==data.entries.length)throw C.err(400,'duplicate_student');return tx(pool,async db=>{
  await teacherRoom(db,u,roomId,'daily');await one(db,'SELECT id FROM classrooms WHERE id=? FOR UPDATE',[roomId]);
- for(const e of data.entries){const sid=C.id(e.student_id);if(!C.ATTENDANCE.includes(e.status))throw C.err(400,'invalid_status');const student=await one(db,'SELECT id FROM students WHERE id=? AND classroom_id=? AND active=1',[sid,roomId]);if(!student)throw C.err(403,'student_not_in_room');const priorDaily=await one(db,'SELECT status FROM daily_attendance WHERE student_id=? AND school_date=? FOR UPDATE',[sid,date]);
+ for(const e of data.entries){const sid=C.id(e.student_id);if(!C.ATTENDANCE.includes(e.status))throw C.err(400,'invalid_status');const student=await memberOnDate(db,sid,roomId,date);if(!student)throw C.err(403,'student_not_in_room');const priorDaily=await one(db,'SELECT status FROM daily_attendance WHERE student_id=? AND school_date=? FOR UPDATE',[sid,date]);
   await db.execute('INSERT INTO daily_attendance(student_id,school_date,status,recorded_by) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE status=VALUES(status),recorded_by=VALUES(recorded_by)',[sid,date,e.status,u.id]);
   if(e.status==='absent'){
    const voided=await rows(db,"SELECT id FROM behavior_incidents WHERE student_id=? AND school_date=? AND source='truancy' AND is_void=0 FOR UPDATE",[sid,date]);
@@ -112,18 +145,38 @@ async function dailyWrite(pool,u,data){staff(u);const roomId=C.id(data.classroom
   if(priorDaily?.status!==e.status&&['absent','late'].includes(e.status))await notifyStudent(db,sid,'attendance_daily','แจ้งการเข้าเรียน',`สถานะรายวัน ${e.status} วันที่ ${date}`)}
  await log(db,u.id,'daily_attendance_saved','classrooms',roomId);return {ok:true,count:data.entries.length};
 })}
-async function periodRead(db,u,id,date){staff(u);const t=await one(db,'SELECT * FROM timetables WHERE id=? AND active=1',[C.id(id)]);if(!t)throw C.err(404,'not_found');if(u.role!=='admin'&&String(t.teacher_id)!==String(u.id))throw C.err(403,'not_owner');return rows(db,`SELECT s.id AS student_id,s.student_no,s.full_name,s.roll_no,p.status,d.status AS daily_status FROM students s LEFT JOIN period_attendance p ON p.student_id=s.id AND p.timetable_id=? AND p.school_date=? LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=? WHERE s.classroom_id=? AND s.active=1 ORDER BY s.roll_no`,[t.id,C.ymd(date),C.ymd(date),t.classroom_id])}
+async function periodRead(db,u,id,date){
+ staff(u);
+ const day=C.ymd(date),t=await one(db,'SELECT * FROM timetables WHERE id=? AND active=1',[C.id(id)]);
+ if(!t)throw C.err(404,'not_found');
+ if(u.role!=='admin'&&String(t.teacher_id)!==String(u.id))throw C.err(403,'not_owner');
+ if(day!==C.bkkNow().day)return rows(db,`SELECT s.id AS student_id,s.student_no,s.full_name,e.roll_no,p.status,d.status AS daily_status
+  FROM student_enrollments e JOIN students s ON s.id=e.student_id
+  LEFT JOIN period_attendance p ON p.student_id=s.id AND p.timetable_id=? AND p.school_date=?
+  LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=?
+  WHERE e.classroom_id=? AND e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)
+  AND s.active=1 ORDER BY e.roll_no,s.student_no`,[t.id,day,day,t.classroom_id,day,day]);
+ return rows(db,`SELECT s.id AS student_id,s.student_no,s.full_name,s.roll_no,p.status,d.status AS daily_status
+  FROM students s LEFT JOIN period_attendance p ON p.student_id=s.id AND p.timetable_id=? AND p.school_date=?
+  LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=?
+  WHERE s.classroom_id=? AND s.active=1 ORDER BY s.roll_no`,[t.id,day,day,t.classroom_id]);
+}
 async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.legacySplit===true;const tid=C.id(data.timetable_id),date=dateWindow(data.school_date);if(!Array.isArray(data.entries)||data.entries.length<1||data.entries.length>120)throw C.err(400,'invalid_period_entries');if(new Set(data.entries.map(x=>String(x.student_id))).size!==data.entries.length)throw C.err(400,'duplicate_student');return tx(pool,async db=>{
  const t=await one(db,'SELECT * FROM timetables WHERE id=? AND active=1 FOR UPDATE',[tid]);if(!t)throw C.err(404,'timetable_not_found');if(u.role!=='admin'&&String(t.teacher_id)!==String(u.id))throw C.err(403,'not_owner');if(C.weekday(date)!==Number(t.day_of_week))throw C.err(400,'wrong_weekday');
  if(opts.requiredRoomId&&String(t.classroom_id)!==String(opts.requiredRoomId))throw C.err(403,'period_room_mismatch');
  if(opts.requireCompleteRoster){
-  const active=await rows(db,'SELECT id FROM students WHERE classroom_id=? AND active=1 FOR UPDATE',[t.classroom_id]);
+  const active=date===C.bkkNow().day?
+    await rows(db,'SELECT id FROM students WHERE classroom_id=? AND active=1 FOR UPDATE',[t.classroom_id]):
+    await rows(db,`SELECT e.student_id AS id FROM student_enrollments e
+     JOIN students s ON s.id=e.student_id
+     WHERE e.classroom_id=? AND e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)
+     AND s.active=1 FOR UPDATE`,[t.classroom_id,date,date]);
   const expected=new Set(active.map(x=>String(x.id)));
   if(expected.size!==data.entries.length||data.entries.some(x=>!expected.has(String(x.student_id))))
    throw C.err(409,'stale_lab_period_roster');
  }
  let truancyNew=0,truancyReversed=0;
- for(const e of data.entries){const sid=C.id(e.student_id);if(!(legacySplit?['present','absent','leave','truancy']:C.PERIOD).includes(e.status))throw C.err(400,'invalid_status');const s=await one(db,'SELECT id FROM students WHERE id=? AND classroom_id=? AND active=1 FOR UPDATE',[sid,t.classroom_id]);if(!s)throw C.err(403,'student_not_in_room');await db.execute('INSERT INTO period_attendance(student_id,timetable_id,school_date,status,recorded_by) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE status=VALUES(status),recorded_by=VALUES(recorded_by)',[sid,tid,date,e.status==='truancy'?'absent':e.status,u.id]);
+ for(const e of data.entries){const sid=C.id(e.student_id);if(!(legacySplit?['present','absent','leave','truancy']:C.PERIOD).includes(e.status))throw C.err(400,'invalid_status');const s=await memberOnDate(db,sid,t.classroom_id,date,true);if(!s)throw C.err(403,'student_not_in_room');await db.execute('INSERT INTO period_attendance(student_id,timetable_id,school_date,status,recorded_by) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE status=VALUES(status),recorded_by=VALUES(recorded_by)',[sid,tid,date,e.status==='truancy'?'absent':e.status,u.id]);
  // Reverse a prior truancy event when marked present/leave or daily absent.
  const daily=await one(db,'SELECT status FROM daily_attendance WHERE student_id=? AND school_date=?',[sid,date]);if(legacySplit&&e.status==='truancy'&&daily?.status==='absent')
   throw C.err(409,'daily_absent_truancy_conflict');
@@ -136,7 +189,7 @@ async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.
  else if(!prior){truancyNew++;const [ins]=await db.execute("INSERT INTO behavior_incidents(student_id,rule_id,recorded_by,reason,school_date,warning_number,points_applied,source,timetable_id) VALUES(?,NULL,?,'หนีเรียนรายคาบ',?,0,10,'truancy',?)",[sid,u.id,date,tid]);incidentId=ins.insertId;await db.execute("INSERT INTO score_entries(student_id,actor_id,score_type,points,reason,incident_id) VALUES(?,?,'conduct',10,'หนีเรียนรายคาบ',?)",[sid,u.id,incidentId])}
  // Notify once for a newly recorded OR restored truancy. Repeated unchanged
  // check-ins never enqueue a second notification or create a score entry.
- if(freshOrRestored&&!opts.suppressNotifications){await notifyStudent(db,sid,'truancy','แจ้งหนีเรียน',`หนีเรียนรายคาบ วันที่ ${date}`);await notifyAdvisors(db,sid,'truancy','แจ้งหนีเรียนรายคาบ',`นักเรียนในห้องที่ปรึกษามีรายการหนีเรียนวันที่ ${date}`)}
+ if(freshOrRestored&&!opts.suppressNotifications){await notifyStudent(db,sid,'truancy','แจ้งหนีเรียน',`หนีเรียนรายคาบ วันที่ ${date}`);await notifyAdvisors(db,sid,'truancy','แจ้งหนีเรียนรายคาบ',`นักเรียนในห้องที่ปรึกษามีรายการหนีเรียนวันที่ ${date}`,t.classroom_id)}
 }
  }
  let teachingNoteSaved=false;
@@ -188,7 +241,18 @@ async function lateSelf(pool,u){deny(['student'],u);const now=C.bkkNow();return 
  const advisors=await rows(db,'SELECT a.teacher_id FROM classroom_advisors a JOIN students s ON s.classroom_id=a.classroom_id WHERE s.id=?',[sid]);for(const a of advisors)await insertOutbox(db,a.teacher_id,'late','นักเรียนมาสาย',`มีนักเรียนลงชื่อมาสายวันที่ ${now.day}`);
  await log(db,u.id,'late_self_check','students',sid);return {ok:true,school_date:now.day};
 })}
-async function lateQueue(db,u,date){staff(u);const day=C.ymd(date);if(u.role==='admin'||u.role==='affairs')return rows(db,`SELECT l.student_id,s.full_name,c.label AS classroom_label,l.arrived_at FROM late_records l JOIN students s ON s.id=l.student_id JOIN classrooms c ON c.id=s.classroom_id WHERE l.school_date=? AND l.state='approved' ORDER BY l.arrived_at DESC`,[day]);return rows(db,`SELECT l.student_id,s.full_name,c.label AS classroom_label,l.arrived_at FROM late_records l JOIN students s ON s.id=l.student_id JOIN classrooms c ON c.id=s.classroom_id JOIN classroom_advisors a ON a.classroom_id=c.id AND a.teacher_id=? WHERE l.school_date=? AND l.state='approved' ORDER BY l.arrived_at DESC`,[u.id,day]);}
+async function lateQueue(db,u,date){
+ staff(u);
+ const day=C.ymd(date),past=day!==C.bkkNow().day;
+ const joins=past?
+  'JOIN student_enrollments e ON e.student_id=l.student_id AND e.start_date<=l.school_date AND (e.end_date IS NULL OR e.end_date>l.school_date) JOIN classrooms c ON c.id=e.classroom_id':
+  'JOIN classrooms c ON c.id=s.classroom_id';
+ const from='FROM late_records l JOIN students s ON s.id=l.student_id '+joins;
+ const select='SELECT l.student_id,s.full_name,c.label AS classroom_label,l.arrived_at '+from;
+ if(u.role==='admin'||u.role==='affairs')
+  return rows(db,select+" WHERE l.school_date=? AND l.state='approved' ORDER BY l.arrived_at DESC",[day]);
+ return rows(db,select+" JOIN classroom_advisors a ON a.classroom_id=c.id AND a.teacher_id=? WHERE l.school_date=? AND l.state='approved' ORDER BY l.arrived_at DESC",[u.id,day]);
+}
 async function records(db,u,sid){const studentId=C.id(sid);if(!await studentAllowed(db,u,studentId))throw C.err(403,'forbidden');const student=await one(db,'SELECT id,student_no,full_name,classroom_id FROM students WHERE id=? AND active=1',[studentId]);if(!student)throw C.err(404,'student_not_found');const [daily,period,late,score]=await Promise.all([rows(db,'SELECT school_date,status FROM daily_attendance WHERE student_id=? ORDER BY school_date DESC LIMIT 120',[studentId]),rows(db,`SELECT p.school_date,p.status,t.subject,t.period_start FROM period_attendance p JOIN timetables t ON t.id=p.timetable_id WHERE p.student_id=? ORDER BY p.school_date DESC LIMIT 120`,[studentId]),rows(db,'SELECT school_date,arrived_at,state FROM late_records WHERE student_id=? ORDER BY school_date DESC LIMIT 60',[studentId]),scores(db,u,studentId)]);return {student,daily,period,late,score};}
 async function dashboard(db,u){
  if(['student','guardian'].includes(u.role))return {students:await visibleStudents(db,u)};
@@ -197,4 +261,4 @@ async function dashboard(db,u){
  const [present]=await db.execute('SELECT status,COUNT(*) AS n FROM daily_attendance WHERE school_date=? GROUP BY status',[day]);
  return {students:Number(students[0].n),day,attendance:Object.fromEntries(present.map(x=>[x.status,Number(x.n)]))};
 }
-module.exports={deny,staff,admin,dateWindow,notifyStudent,rooms,visibleStudents,studentAllowed,scoreStudentAllowed,teacherRoom,students,scoreRoster,advisers,setAdvisors,timetableList,scheduleWrite,dailyRead,dailyWrite,periodRead,periodWrite,scores,addIncident,scoreAdd,voidIncident,lateSelf,lateQueue,records,dashboard};
+module.exports={deny,staff,admin,dateWindow,notifyStudent,rooms,dailyRooms,visibleStudents,studentAllowed,scoreStudentAllowed,teacherRoom,students,scoreRoster,advisers,setAdvisors,timetableList,scheduleWrite,dailyRead,dailyWrite,periodRead,periodWrite,scores,addIncident,scoreAdd,voidIncident,lateSelf,lateQueue,records,dashboard};
