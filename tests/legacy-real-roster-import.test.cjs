@@ -88,6 +88,34 @@ test('duplicate classroom/roll key affects only the conflicting roster row',asyn
   assert.equal(single.items[0].status,'error');
  }finally{Admin.unifiedImport=prev}
 });
+test('one transferred student with same-day attendance does not block classmates in the same import file',async()=>{
+ const prev=Admin.unifiedImport,attempts=[];
+ Admin.unifiedImport=async(_p,_u,opts)=>{
+  attempts.push(opts.items.map(x=>x.student_no));
+  if(opts.items.some(x=>x.student_no==='19461'))
+   throw Object.assign(new Error('transfer blocked'),{code:'import_transfer_attendance_today',status:409});
+  return {count:opts.items.length,entries:opts.items.map(x=>({source_row:x.source_row,created:false}))};
+ };
+ try{
+  const first=row(),second={...row(19461),source_row:13,roll_no:2};
+  const out=await Import.commit({},admin,{account_mode:'roster_only',students:[first,second]});
+  assert.equal(out.count,1);
+  assert.deepEqual(out.items.map(x=>x.status),['updated','error']);
+  assert.match(out.items[1].message,/วันนี้มีการเช็กชื่อ/);
+  assert.deepEqual(attempts,[['19460','19461'],['19460'],['19461']]);
+  assert.ok(!JSON.stringify(out).includes('abcdefgh'));
+ }finally{Admin.unifiedImport=prev}
+});
+test('broken enrollment history is reported per row rather than mistaken for a duplicate roll number',async()=>{
+ const prev=Admin.unifiedImport;
+ Admin.unifiedImport=async()=>{throw Object.assign(new Error('history mismatch'),{status:409,code:'import_enrollment_inconsistent'})};
+ try{
+  const result=await Import.commit({},admin,{account_mode:'roster_only',students:[row()]});
+  assert.equal(result.count,0);
+  assert.equal(result.items[0].status,'error');
+  assert.match(result.items[0].message,/ประวัติการสังกัดห้อง/);
+ }finally{Admin.unifiedImport=prev}
+});
 test('unrelated 409 is not masked as a duplicate slot',async()=>{
  const prev=Admin.unifiedImport;
  Admin.unifiedImport=async()=>{throw Object.assign(new Error('conflict'),{
