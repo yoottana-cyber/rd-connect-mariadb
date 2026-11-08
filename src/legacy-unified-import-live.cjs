@@ -80,6 +80,22 @@ async function conflictMessage(p,row){
   return 'ข้อมูลซ้ำในฐานข้อมูล กรุณาตรวจสอบทะเบียนนักเรียน';
  }finally{db?.release()}
 }
+const RECOVERABLE_IMPORT_CONFLICTS=new Set([
+ 'duplicate_record','import_transfer_attendance_today','import_enrollment_started_today',
+ 'import_transfer_roll_taken','import_enrollment_inconsistent'
+]);
+const TRANSFER_MESSAGES={
+ import_transfer_attendance_today:'วันนี้มีการเช็กชื่อรายวัน รายคาบ หรือ QR มาสายแล้ว จึงย้ายห้องด้วยไฟล์นี้ไม่ได้ กรุณาตรวจสอบแผนย้ายห้อง',
+ import_enrollment_started_today:'นักเรียนเริ่มสังกัดห้องนี้วันนี้แล้ว ไม่สามารถย้ายซ้ำในวันเดียวกัน',
+ import_transfer_roll_taken:'เลขที่ปลายทางมีนักเรียนใช้งานอยู่แล้ว กรุณาแก้เลขที่หรือห้องปลายทาง',
+ import_enrollment_inconsistent:'ประวัติการสังกัดห้องไม่สอดคล้องกับทะเบียน กรุณาตรวจสอบก่อนนำเข้าซ้ำ'
+};
+function conflictCode(error){return D.sqlError(error).code;}
+async function importConflictMessage(p,row,error){
+ const code=conflictCode(error);
+ return code==='duplicate_record'?conflictMessage(p,row):
+  TRANSFER_MESSAGES[code]||'ข้อมูลนำเข้าขัดแย้งกับทะเบียนปัจจุบัน';
+}
 async function commit(p,u,b){
  S.admin(u);
  const raw=validate(b,20);
@@ -92,16 +108,16 @@ async function commit(p,u,b){
   // One conflicting row rolls back the *entire* 20-row transaction.
   // Retry only this known conflict class one row per transaction, so
   // successful classmates remain saved and conflicts are visible individually.
-  if(D.sqlError(e).code!=='duplicate_record')throw e;
+  if(!RECOVERABLE_IMPORT_CONFLICTS.has(conflictCode(e)))throw e;
   const items=[];let count=0;
   for(const row of prepared){
    try{
     const result=await A.unifiedImport(p,u,{items:[row],update:true});
     items.push(...savedRows(result));count+=result.count;
    }catch(rowError){
-    if(D.sqlError(rowError).code!=='duplicate_record')throw rowError;
+    if(!RECOVERABLE_IMPORT_CONFLICTS.has(conflictCode(rowError)))throw rowError;
     items.push({source_row:row.source_row,status:'error',
-     message:await conflictMessage(p,row)});
+     message:await importConflictMessage(p,row,rowError)});
    }
   }
   return {ok:true,count,items};
