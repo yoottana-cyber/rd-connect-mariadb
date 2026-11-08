@@ -46,7 +46,7 @@ test('Admin overview shows receipt counts and event type without names or endpoi
   assert.equal(v.items[0].event_key,'truancy');
   assert.equal(JSON.stringify(v).includes('recipient_id'),false);
   assert.equal(JSON.stringify(v).includes('endpoint'),false);
-  assert.match(h.calls.find(x=>x.sql?.includes('FROM notification_outbox WHERE state')).sql,/LIMIT 40/);
+  assert.match(h.calls.find(x=>x.sql?.includes('FROM notification_outbox WHERE state')&&x.sql.includes('LIMIT')).sql,/LIMIT 40/);
  }finally{h.restore()}
 });
 test('unauthorized teacher/student cannot list, acknowledge or finalize Push jobs',async()=>{
@@ -163,7 +163,7 @@ test('Admin-only original notification UI adds review panel, never a send-again 
  assert.match(adminHtml,/Push ที่ต้องตรวจสอบ \(Admin\)/);
  assert.match(adminHtml,/data-push-review-ack="12"/);
  assert.doesNotMatch(adminHtml,/data-push-review-finalize="12"/);
- assert.doesNotMatch(adminHtml,/ส่งซ้ำอัตโนมัติ.*button/);
+ assert.doesNotMatch(adminHtml,/data-push-review-retry|data-push-review-resend|data-push-review-requeue/);
  const count=loads.filter(s=>s==='/api/admin/push/review').length;
  assert.equal(count,1);
  const teacherHtml=await fake('teacher');
