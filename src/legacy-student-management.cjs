@@ -1,7 +1,7 @@
 'use strict';
 // School administrator student roster actions for the existing original UI.
 // All updates are transactional; identity is student_no, never the classroom roll.
-const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs');
+const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs'),RosterGuard=require('./student-roster-guard.cjs');
 const {tx,one,log}=D;
 const fields=new Set(['id','classroom_id','roll_no','student_no','full_name','active']);
 function parse(input){
@@ -56,12 +56,10 @@ async function update(p,u,id,input){
   // A room transfer changes the child's attendance history. Use the separate
   // school transfer workflow rather than silently moving an existing record.
   if(v.classroom_id!==String(old.classroom_id))throw C.err(409,'use_student_transfer');
+  if(Number(old.roll_no)!==v.roll_no)
+   await RosterGuard.preserve(db,old,v.classroom_id,v.roll_no);
   await db.execute('UPDATE students SET full_name=?,roll_no=?,active=? WHERE id=?',
    [v.full_name,v.roll_no,v.active,sid]);
-  if(Number(old.roll_no)!==v.roll_no)
-   await db.execute(
-    'UPDATE student_enrollments SET roll_no=? WHERE student_id=? AND end_date IS NULL',
-    [v.roll_no,sid]);
   if(Number(old.active)!==v.active&&v.active===0)await revokeStudentSessions(db,sid);
   await log(db,u.id,'student_updated','students',sid);
   return {ok:true,id:Number(sid),active:v.active,updated:true};
