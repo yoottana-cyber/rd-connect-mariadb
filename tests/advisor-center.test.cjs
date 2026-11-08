@@ -37,6 +37,18 @@ t('SQL text uses placeholders and page limits, not injected room or student inpu
  assert.equal(x.page,2);assert.equal(x.page_size,20);assert.equal(x.total,1);
  assert.equal(db.calls.length,3);assert.match(db.calls[2].sql,/LIMIT \? OFFSET \?/);assert.deepEqual(db.calls[2].args,['2026-11-03','2','7',20,20]);
 });
+t('period cases use classroom enrollment on attendance date rather than the current student room',async()=>{
+ const db=stub(sql=>sql.includes('COUNT(*)')?[{total:1}]:[sample]);
+ const out=await A.periodCases(db,admin,{date:'2026-11-03'});
+ assert.equal(out.total,1);
+ for(const call of db.calls){
+  assert.match(call.sql,/JOIN classrooms c ON c.id=t.classroom_id/);
+  assert.match(call.sql,/JOIN student_enrollments e ON e.student_id=s.id AND e.classroom_id=c.id/);
+  assert.match(call.sql,/e.start_date<=p.school_date/);
+  assert.match(call.sql,/e.end_date>p.school_date/);
+  assert.doesNotMatch(call.sql,/JOIN classrooms c ON c.id=s.classroom_id/);
+ }
+});
 t('feature UI is reachable through existing public path and does not perform writes',()=>{
  const server=fs.readFileSync(path.join(__dirname,'../src/server.cjs'),'utf8');
  const html=fs.readFileSync(path.join(__dirname,'../public/index.html'),'utf8');
