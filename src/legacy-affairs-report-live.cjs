@@ -176,8 +176,10 @@ async function trends(db,u,params={}){
   SUM(CASE WHEN b.points_applied=0 THEN 1 ELSE 0 END) AS warnings,
   SUM(b.points_applied) AS points_deducted
   FROM behavior_incidents b
-  JOIN students s ON s.id=b.student_id AND s.active=1
-  JOIN classrooms c ON c.id=s.classroom_id AND c.active=1
+  JOIN students s ON s.id=b.student_id
+  JOIN student_enrollments e ON e.student_id=s.id AND e.start_date<=b.school_date
+   AND (e.end_date IS NULL OR e.end_date>b.school_date)
+  JOIN classrooms c ON c.id=e.classroom_id
   LEFT JOIN conduct_rules cr ON cr.id=b.rule_id
   WHERE b.is_void=0 AND b.school_date BETWEEN ? AND ?
    AND (?=0 OR c.grade=?) AND (? IS NULL OR c.id=?)
@@ -189,7 +191,7 @@ async function trends(db,u,params={}){
  if(rows.length>10000)throw C.err(413,'report_trends_too_large');
  return {read_only:true,filters:f,generated_at:new Date().toISOString(),
   incident_date_basis:'behavior_incidents.school_date',
-  classroom_basis:'current_student_classroom',
+  classroom_basis:'student_enrollments_on_incident_date',
   warning_basis:'incidents with zero deducted points',
   ...summarizeTrends(rows,f)};
 }
