@@ -36,7 +36,7 @@ test('original live HTML pins release while preserving exact school UI, LAB rema
  }
  const live=view('live');
  assert.ok(live.includes('<meta name="rd-connect-release" content="'+Release.version+'">'));
- assert.match(live,/RD CONNECT/);
+ assert.match(live,/RD Care/);
  const lab=view('lab');
  assert.doesNotMatch(lab,/rd-connect-release/);
 });
