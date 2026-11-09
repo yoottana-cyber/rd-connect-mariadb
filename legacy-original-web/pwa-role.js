@@ -1,11 +1,11 @@
-// The three RD CONNECT home-screen applications have separate stable manifest IDs
+// The three RD Care home-screen applications have separate stable manifest IDs
 // and launch at their own login URL. This is presentation-only: auth stays server-side.
 import {resolveLoginEntrance} from './login-route.js';
 
 export const PWA_ROLES=Object.freeze({
- staff:{label:'ครู',name:'RD CONNECT ครู',manifest:'./manifest-staff.webmanifest',icon:'./icons/staff-192.png'},
- student:{label:'นักเรียน',name:'RD CONNECT นักเรียน',manifest:'./manifest-student.webmanifest',icon:'./icons/student-192.png'},
- guardian:{label:'ผู้ปกครอง',name:'RD CONNECT ผู้ปกครอง',manifest:'./manifest-guardian.webmanifest',icon:'./icons/guardian-192.png'}
+ staff:{label:'ครู',name:'RD Care ครู',manifest:'./manifest-staff.webmanifest',icon:'./icons/staff-192.png'},
+ student:{label:'นักเรียน',name:'RD Care นักเรียน',manifest:'./manifest-student.webmanifest',icon:'./icons/student-192.png'},
+ guardian:{label:'ผู้ปกครอง',name:'RD Care ผู้ปกครอง',manifest:'./manifest-guardian.webmanifest',icon:'./icons/guardian-192.png'}
 });
 export const homeScreenRole=(search='')=>resolveLoginEntrance(search);
 const lastRoleKey='rd_connect_last_app_role';
@@ -45,8 +45,8 @@ export function configureRolePwa(search='',doc=document){
   if(!el){el=doc.createElement('meta');el.setAttribute(attribute,name);head.appendChild(el)}
   el.setAttribute('content',value);
  }
- meta('apple-mobile-web-app-title','name',selection?.name||'RD CONNECT');
- meta('application-name','name',selection?.name||'RD CONNECT');
+ meta('apple-mobile-web-app-title','name',selection?.name||'RD Care');
+ meta('application-name','name',selection?.name||'RD Care');
  let appleIcon=doc.querySelector('link[rel="apple-touch-icon"]');
  if(!appleIcon){appleIcon=doc.createElement('link');appleIcon.setAttribute('rel','apple-touch-icon');head.appendChild(appleIcon)}
  appleIcon.setAttribute('href',selection?.icon||'./icons/icon-192.png');
@@ -55,6 +55,6 @@ export function configureRolePwa(search='',doc=document){
  icon.setAttribute('href',selection?.icon||'./icons/icon-192.png');
  if(doc.documentElement)doc.documentElement.dataset.rdPwaRole=role||'choice';
  doc.title=selection?selection.name+' — ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน โรงเรียนรัษฎา':
-  'RD CONNECT — ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน โรงเรียนรัษฎา';
+  'RD Care — ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน โรงเรียนรัษฎา';
  return role;
 }
