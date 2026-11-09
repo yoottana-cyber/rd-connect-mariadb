@@ -62,7 +62,7 @@ async function configLive(db,u,env){
   "SELECT setting_value FROM app_settings WHERE setting_key='school_push_dispatch_last_run'");
  const state=dispatcherState(delivery,row?.setting_value||null);
  return {...result,delivery_ready:state.ready,dispatcher_ready:state.ready,
-  delivery_configured:true,reason:state.ready?'recent_dispatch_run':'dispatcher_not_active'};
+  delivery_configured:true,reason:state.code,dispatcher_last_run:state.lastRun};
 }
 function endpoint(value){
  if(typeof value!=='string'||value.length>2000||value.length<18)
