@@ -40,6 +40,18 @@ function rig(notesInstalled=false){
     const x=state.incidents.get(String(args[0]));
     return [x?[{id:x.id,is_void:x.is_void}]:[]];
    }
+   if(sql.startsWith('SELECT b.id,b.points_applied')){
+    const selected=new Set(args.slice(1).map(String));
+    const found=[...state.incidents.values()].filter(x=>selected.has(String(x.id))&&!x.is_void);
+    return [found.map(x=>{
+     const score=[...state.scores.values()].find(y=>String(y.incident_id)===String(x.id)&&!y.is_void);
+     return {id:x.id,points_applied:10,points:score?.points||0};
+    })];
+   }
+   if(sql.startsWith('SELECT score_type,COALESCE(SUM(points),0) AS points FROM score_entries')){
+    const conduct=[...state.scores.values()].filter(x=>!x.is_void).reduce((sum,x)=>sum+x.points,0);
+    return [[{score_type:'conduct',points:conduct},{score_type:'adjustment',points:0}]];
+   }
    if(sql.startsWith('SELECT student_id FROM behavior_incidents')){
     return [[...state.incidents].filter(([,x])=>!x.is_void).map(([id])=>({student_id:id}))];
    }
@@ -196,9 +208,10 @@ test('opted-in LIVE period enqueues truancy notices once for new or restored cas
  await P.write(r.p,r.teacher,r.body(['truancy','absent']),{livePush:true});
  assert.equal(r.state.outbox.length,first,'unchanged truancy cannot send twice');
  await P.write(r.p,r.teacher,r.body(['present','absent']),{livePush:true});
- assert.equal(r.state.outbox.length,first,'voiding incident does not alert again');
+ assert.equal(r.state.outbox.length,first*2,'voiding a recorded truancy alerts student, guardian and adviser once');
+ assert.ok(r.state.outbox.slice(first).every(x=>x.args[1]==='truancy'));
  x=await P.write(r.p,r.teacher,r.body(['truancy','absent']),{livePush:true});
  assert.equal(x.truancy_new,1);
- assert.equal(r.state.outbox.length,first*2,'restoring a voided incident creates one new notice per recipient');
+ assert.equal(r.state.outbox.length,first*3,'restoration produces a new notice after correction');
  assert.equal(r.state.scores.size,1,'restoring never duplicates score entries');
 });
