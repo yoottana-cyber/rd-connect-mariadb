@@ -22,7 +22,7 @@ test('CSS is optional, LIVE-only, versioned, loaded AFTER original RAR design sy
  assert.equal(html.status,200);
  assert.equal((html.body.match(/professional-ui\.css/g)||[]).length,1);
  assert.match(html.body,/rd-design-system\.css/);
- assert.match(html.body,/professional-ui\.css\?rd_visual=20261109_mobileux_v2/);
+ assert.match(html.body,/professional-ui\.css\?rd_visual=20261109_dashboard_v3/);
  assert.ok(html.body.indexOf('rd-design-system.css')<
   html.body.indexOf('professional-ui.css'));
  assert.ok(html.body.indexOf('professional-ui.css')<
@@ -46,7 +46,7 @@ test('visual patch never replaces JavaScript, Login or original RAR styles',()=>
   'portal-ui.js','personnel-import.js']){
   const res=served(module);
   assert.equal(res.status,200,module);
-  assert.doesNotMatch(res.body,/rd_visual=20261109_mobileux_v2|legacy-professional-ui\.css/,module);
+  assert.doesNotMatch(res.body,/rd_visual=20261109_dashboard_v3|legacy-professional-ui\.css/,module);
  }
  const original=fs.readFileSync(path.join(base,'legacy-original-web/index.html'),'utf8');
  assert.doesNotMatch(original,/professional-ui\.css/);
