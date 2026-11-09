@@ -184,8 +184,10 @@ async function importRow(p,u,b){
   const s=await D.one(db,'SELECT id,full_name FROM students WHERE student_no=? AND active=1 FOR UPDATE',[no]);
   if(!s)throw C.err(404,'portal_student_not_found');
   if(b.phase==='student'){
-   const linked=await D.one(db,['SELECT a.id,a.username FROM student_account_links sl',
+   const linked=await D.one(db,['SELECT a.id,a.username,a.role FROM student_account_links sl',
     'JOIN accounts a ON a.id=sl.account_id WHERE sl.student_id=? FOR UPDATE'].join(' '),[s.id]);
+   if(linked&&linked.role&&linked.role!=='student')
+    throw C.err(409,'portal_student_account_wrong_role');
    if(linked&&linked.username!==studentUser)throw C.err(409,'portal_student_username_conflict');
    let id=linked?.id,created=false;
    if(!id){
@@ -199,6 +201,10 @@ async function importRow(p,u,b){
     await db.execute('DELETE FROM sessions WHERE account_id=?',[id]);
     await db.execute('DELETE FROM login_attempts WHERE username=?',[studentUser]);
    }
+   // Student names remain sourced from the school roster, not login edits.
+   // Re-import never changes account links, score or attendance histories.
+   if(!created)await db.execute('UPDATE accounts SET display_name=? WHERE id=?',
+    [String(s.full_name),id]);
    await D.log(db,u.id,created?'portal_student_import_created':'portal_student_import_updated','accounts',id);
    return {ok:true,items:[{student_no:no,role:'student',created}]};
   }
