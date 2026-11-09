@@ -954,10 +954,10 @@ function cleanLiveUi(name,source){
  if(name==='teacher-score-monitor.js'){
   // Warn about schoolwide ledger inconsistencies without changing scores.
   const needle="     <div class=\"score-monitor-notice\">";
-  const message="     ${bySelection.some(row=>Boolean(row.score_integrity_issue))?'<p class=\"warn\" role=\"alert\">พบคะแนนปรับพฤติกรรมมากกว่าคะแนนความผิดในข้อมูลที่เลือก กรุณาตรวจสอบประวัติการแก้ไขเช็กชื่อและคะแนนย้อนหลังกับฝ่ายกิจการ ระบบจะไม่แก้ไขคะแนนโดยอัตโนมัติ</p>':''}\\n";
+  const message="     ${bySelection.some(row=>Boolean(row.score_integrity_issue))?'<p class=\"warn\" role=\"alert\">พบคะแนนปรับพฤติกรรมมากกว่าคะแนนความผิดในข้อมูลที่เลือก กรุณาตรวจสอบประวัติการแก้ไขเช็กชื่อและคะแนนย้อนหลังกับฝ่ายกิจการ ระบบจะไม่แก้ไขคะแนนโดยอัตโนมัติ</p>':''}\n";
   if(text.includes('RD_SCORE_INTEGRITY_MONITOR_V1'))return text;
   if(text.includes(needle))return text.replace(needle,message+needle)+
-   '\\n/* RD_SCORE_INTEGRITY_MONITOR_V1 */\\n';
+   '\n/* RD_SCORE_INTEGRITY_MONITOR_V1 */\n';
   console.warn('RD_SCORE_INTEGRITY_UI_ANCHOR_MISSING');
   return text;
  }
