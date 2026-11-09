@@ -997,7 +997,7 @@ function cleanLiveUi(name,source){
   text=text.replace(/from (['"])\.\/portal-admin\.js(?:\?[^'"]*)?\1;/,
    "from './portal-admin.js?rd_reset=20261106_v52';");
   text=text.replace(/from (['"])\.\/portal-ui\.js(?:\?[^'"]*)?\1;/,
-   "from './portal-ui.js?rd_password=20261106_v53';");
+   "from './portal-ui.js?rd_dashboard=20261109_v58';");
   text=text.replace(/from (['"])\.\/advisor-import\.js(?:\?[^'"]*)?\1;/,
    "from './advisor-import.js?rd_multi_room=20261108_v57';");
   // Force a new browser module URL after the score detail bugfix.
@@ -1084,6 +1084,7 @@ function cleanLiveUi(name,source){
    if(fragment.includes(catchClause))
     text=text.slice(0,loginStart)+fragment.replace(catchClause,explanation)+text.slice(loginEnd);
   }
+  text=require('./rd-care-portal-dashboard-ui.cjs').patchPortalDashboard(text);
   text=text.replace("from './guardian-push.js';","from './guardian-push.js?rd_push=20261106_v49';");
   return replaceAll(text,[
    ["<div class=\"field\"><label for=\"lateQrReason\">สาเหตุที่มาสาย (ไม่บังคับ)</label>",
