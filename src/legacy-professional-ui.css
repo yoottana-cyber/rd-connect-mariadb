@@ -608,3 +608,171 @@
   break-inside:avoid;
  }
 }
+
+/* RD Care — Thai Readability v1 (2026-11-09)
+   Presentation-only. System Thai typefaces mean no external font request or
+   broken layout while loading. No changes to navigation, forms, data or roles.
+   Base text is 16px; dense labels/tables remain at least ~13px.
+   The original RAR and its checksums stay untouched. */
+:root{
+ --rdp-font-readable:'Noto Sans Thai','Leelawadee UI','Thonburi',Tahoma,Arial,sans-serif;
+}
+body,
+.rd-shell,
+.rd-shell :is(button,input,select,textarea),
+.rd-portal-mobile,
+.rd-portal-mobile :is(button,input,select,textarea),
+.login-wrap,
+.login-wrap :is(button,input,select,textarea),
+.rd-settings{
+ font-family:var(--rdp-font-readable);
+}
+body{
+ font-size:16px;
+ line-height:1.72;
+ -webkit-text-size-adjust:100%;
+ text-size-adjust:100%;
+}
+.rd-shell .rd-workspace,
+.rd-portal-mobile,
+.login-wrap{
+ font-size:16px;
+ line-height:1.72;
+}
+.rd-shell .rd-workspace :is(p,li,dd,.summary,.hint,.muted),
+.rd-portal-mobile :is(p,li,.rd-portal-help,.rd-portal-count-note),
+.login-wrap :is(p,.login-message){
+ line-height:1.75;
+}
+.rd-shell .rd-workspace :is(.field label,.rd-settings .field label),
+.rd-portal-mobile :is(.rd-portal-label,.rd-portal-date-grid label),
+.login-wrap .field label{
+ font-size:14px;
+ font-weight:650;
+ line-height:1.55;
+}
+.rd-shell .rd-workspace :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea),
+.rd-portal-mobile :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea),
+.login-wrap :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea){
+ font-size:16px;
+ line-height:1.55;
+}
+.rd-shell .rd-workspace :is(.button,button.button,.pill,.rd-settings-tabs button,.rd-affairs-tabs button),
+.rd-portal-mobile :is(.rd-portal-button,.rd-portal-text-action,.rd-portal-outline),
+.login-wrap :is(.button,.login-role-tabs button){
+ font-size:14px;
+ line-height:1.55;
+}
+.rd-shell .rd-workspace .table{
+ font-size:14px;
+ line-height:1.6;
+}
+.rd-shell .rd-workspace .table :is(th,td){
+ font-size:14px;
+ line-height:1.6;
+}
+.rd-shell .rd-workspace :is(.student-sub,.field small,.rd-settings .field small,
+ .rd-settings-person small,.rd-settings-field-hint,.rd-content-head p,
+ .rd-breadcrumb,.quick-action .quick-text small){
+ font-size:13px;
+ line-height:1.6;
+}
+.rd-shell .rd-sidebar .rd-sidebar-link,
+.rd-shell .rd-sidebar .rd-sidebar-label{
+ font-size:14px;
+ line-height:1.55;
+}
+.rd-shell .rd-sidebar :is(.rd-sidebar-group-heading,.rd-sidebar-search input){
+ font-size:13px;
+ line-height:1.5;
+}
+.rd-shell>.top .brand h1{
+ font-size:20px;
+ line-height:1.4;
+}
+.rd-shell>.top .brand p{
+ font-size:13px;
+ line-height:1.5;
+}
+.rd-shell .rd-workspace :is(.rd-content-head h2,.page-heading h2){
+ font-size:clamp(22px,2.4vw,28px);
+ line-height:1.43;
+}
+.rd-shell .rd-workspace :is(.card h3,.dashboard-section-title,.rd-settings-section-heading h3){
+ line-height:1.5;
+}
+.rd-shell .rd-workspace :is(.quick-action .quick-text strong,.student-name,
+ .rd-settings-person strong){
+ font-size:14px;
+ line-height:1.55;
+}
+.rd-portal-mobile :is(.rd-portal-profile p,.rd-portal-record-field span,
+ .rd-portal-score,.rd-portal-notice p,.rd-portal-notice small,
+ .rd-portal-metric>span:last-child,.rd-portal-quick small,
+ .rd-portal-record-field small,.rd-portal-help,.rd-portal-count-note){
+ font-size:13.5px;
+ line-height:1.65;
+}
+.rd-portal-mobile :is(.rd-portal-record-head strong,.rd-portal-quick strong,
+ .rd-portal-notice h3,.rd-portal-urgent strong){
+ font-size:15px;
+ line-height:1.55;
+}
+.rd-portal-mobile :is(.rd-portal-card h2,.rd-portal-section-heading h2){
+ font-size:19px;
+ line-height:1.5;
+}
+.login-wrap :is(.login-brand h1,.login-choice-heading h1){
+ line-height:1.35;
+ letter-spacing:normal;
+}
+.login-wrap :is(.login-role-tabs button,.login-choice-body small,
+ .login-choice-foot p,.portal-login-intro,.login-message,
+ .login-footer,.login-brand p){
+ font-size:13px;
+ line-height:1.6;
+}
+.rd-shell .rd-workspace :is(.rd-settings-feature p,.rd-settings-section-heading p,
+ .rd-settings-panel-head p,.rd-settings-field-hint,.rd-settings-stat small,
+ .rd-settings-filter-count,.rd-settings-notice,.rd-settings-advisor-import .warn){
+ font-size:13.5px;
+ line-height:1.7;
+}
+.rd-shell .rd-workspace :is(.rd-settings-person strong,.rd-settings .field label){
+ font-size:14px;
+}
+@media(max-width:780px){
+ .rd-shell .rd-workspace,.rd-portal-mobile,.login-wrap{
+  font-size:16px;
+ }
+ .rd-shell>.top .brand h1{
+  font-size:17px;
+ }
+ .rd-shell>.top .brand p{
+  font-size:12px;
+ }
+ .rd-shell .rd-mobile-bar .rd-mobile-label,
+ .rd-portal-mobile .rd-portal-bottom button{
+  font-size:11px;
+  line-height:1.35;
+  white-space:normal;
+  overflow-wrap:anywhere;
+ }
+ .rd-shell .rd-workspace :is(.quick-action .quick-text strong,.student-name){
+  font-size:14px;
+ }
+ .rd-shell .rd-workspace .table :is(th,td){
+  font-size:14px;
+ }
+}
+@media(max-width:360px){
+ .rd-shell .rd-mobile-bar .rd-mobile-label,
+ .rd-portal-mobile .rd-portal-bottom button{
+  font-size:10.5px;
+ }
+}
+/* Print legibility: do not enlarge fixed navigation or cause extra page overflow. */
+@media print{
+ .rd-shell .rd-workspace{font-size:12pt;line-height:1.55}
+ .rd-shell .rd-workspace .table :is(th,td){font-size:10.5pt}
+}
