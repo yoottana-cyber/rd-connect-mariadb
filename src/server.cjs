@@ -544,6 +544,7 @@ async function api(req,uri,p,res,cfg){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1')
    throw C.err(404,'unknown_api');
   const PersonnelProfile=require('./legacy-personnel-profile-live.cjs');
+  if(personnelAdmin)S.admin(u);
   const accountId=personnelOwner?null:personnelAdmin[1];
   if(req.method==='GET')return PersonnelProfile.profile(db,u,accountId);
   if(cfg.env.RD_OPERATION_MODE!=='live'||
