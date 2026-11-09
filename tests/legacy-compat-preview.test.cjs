@@ -526,5 +526,6 @@ test('original UI accepts historical daily and period writes within 14 days and 
  const before=calls.length;
  const denied=await fetch(old+'attendance',{method:'POST',body:JSON.stringify({...daily,date:ancient})});
  assert.equal(denied.status,400);
+ assert.equal((await denied.json()).error_code,'date_out_of_write_window');
  assert.equal(calls.length,before);
 });
