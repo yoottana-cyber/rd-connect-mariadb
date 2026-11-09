@@ -278,6 +278,8 @@ async function api(req,uri,p,res,cfg){
    return LegacyAffairsReport.report(db,u,Object.fromEntries(uri.searchParams));
   if(uri.pathname==='/api/legacy-preview/affairs/report/trends')
    return LegacyAffairsReport.trends(db,u,Object.fromEntries(uri.searchParams));
+  if(uri.pathname==='/api/legacy-preview/affairs/report/attendance')
+   return LegacyAffairsReport.attendanceSnapshot(db,u,Object.fromEntries(uri.searchParams));
   if(uri.pathname==='/api/legacy-preview/score/conduct-policy')
    return LegacyConduct.catalog(db,u);
   if(uri.pathname==='/api/legacy-preview/score-monitor')
