@@ -37,7 +37,7 @@ test('browser-native Thai font stack works for Android iPhone and Windows',()=>{
  assert.match(fallback,/\.mobile-bar \.mobile-label\{font-size:10px\}/);
 });
 test('font refresh is versioned in both the main original-web and fallback entrypoints',()=>{
- assert.match(preview,/professional-ui\.css\?rd_visual=20261109_readability_v1/);
+ assert.match(preview,/professional-ui\.css\?rd_visual=20261109_mobileux_v2/);
  assert.match(fallbackHtml,/font\.css\?v=font20261109_readable_v2/);
  assert.equal((fallbackHtml.match(/font\.css\?v=/g)||[]).length,1);
  assert.doesNotMatch(fallbackHtml,/fonts\.googleapis\.com|fonts\.gstatic\.com/);
