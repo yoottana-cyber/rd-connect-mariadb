@@ -168,13 +168,16 @@ async function api(req,uri,p,res,cfg){
   S.staff(u);
   const body=await reqBody(req);
   if(body.kind!=='daily'||body.timetable_id!=null||
-     body.date!==C.bkkNow().day||!Number.isSafeInteger(Number(body.classroom_id))||
+     (body.date!==C.bkkNow().day&&operationMode(cfg.env)!=='live')||
+      !Number.isSafeInteger(Number(body.classroom_id))||
      !Array.isArray(body.entries)||body.entries.length<1||body.entries.length>120||
      Object.hasOwn(body,'teaching_note'))throw C.err(400,'invalid_lab_daily_attendance');
   const roomId=C.id(body.classroom_id);
   // Staff may write only their actual homeroom, not merely a subject class.
   await S.teacherRoom(db,u,roomId,'daily');
-  const roster=await S.students(db,u,roomId);
+  const roster=body.date===C.bkkNow().day?
+    await S.students(db,u,roomId):
+    (await require('./legacy-historical-live.cjs').historicalRoster(db,u,roomId,S.dateWindow(body.date))).items;
   const ids=new Set(roster.map(x=>String(x.id))),provided=new Set();
   if(body.entries.length!==roster.length)throw C.err(409,'stale_lab_daily_roster');
   for(const entry of body.entries){
@@ -665,7 +668,8 @@ async function api(req,uri,p,res,cfg){
      !writeEnabled(cfg,'period'))throw C.err(403,'lab_period_write_disabled');
   S.staff(u);
   return LegacyPeriodAttendance.write(p,u,await reqBody(req),{
-   livePush:PushDelivery.readiness(cfg.env).ready
+   livePush:PushDelivery.readiness(cfg.env).ready,
+    allowHistorical:operationMode(cfg.env)==='live'
   });
  }
  // Original staff UI: historical roster/attendance reads and real Dashboard.
