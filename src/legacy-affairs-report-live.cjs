@@ -195,5 +195,42 @@ async function trends(db,u,params={}){
   warning_basis:'incidents with zero deducted points',
   ...summarizeTrends(rows,f)};
 }
+// Executive attendance snapshot uses the roster on the selected date.
+// This is separate from lifetime scores grouped by the current student room.
+async function attendanceSnapshot(db,u,params={}){
+ authorize(u);
+ const f=filters(params);
+ if(f.classroom_id){
+  const room=await D.one(db,'SELECT id,grade FROM classrooms WHERE id=?',[f.classroom_id]);
+  if(!room)throw C.err(404,'report_classroom_not_found');
+  if(f.grade&&Number(room.grade)!==f.grade)throw C.err(400,'report_classroom_grade_mismatch');
+ }
+ const sql=`SELECT
+  COUNT(DISTINCT e.student_id) AS enrolled,
+  COUNT(DISTINCT CASE WHEN d.status IN ('present','absent','leave','late')
+   THEN e.student_id END) AS checked,
+  COUNT(DISTINCT CASE WHEN d.status='present' THEN e.student_id END) AS present,
+  COUNT(DISTINCT CASE WHEN d.status='absent' THEN e.student_id END) AS absent,
+  COUNT(DISTINCT CASE WHEN d.status='leave' THEN e.student_id END) AS leave_count,
+  COUNT(DISTINCT CASE WHEN d.status='late' THEN e.student_id END) AS late
+  FROM student_enrollments e
+  JOIN classrooms c ON c.id=e.classroom_id
+  LEFT JOIN daily_attendance d ON d.student_id=e.student_id AND d.school_date=?
+  WHERE e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)
+   AND (?=0 OR c.grade=?) AND (? IS NULL OR c.id=?)`;
+ const data=await D.one(db,sql,[f.to,f.to,f.to,f.grade,f.grade,f.classroom_id,f.classroom_id])||{};
+ const names=['enrolled','checked','present','absent','leave_count','late'];
+ const values=Object.fromEntries(names.map(key=>[key,Number(data[key]??0)]));
+ if(!names.every(key=>Number.isSafeInteger(values[key])&&values[key]>=0)||
+  values.checked>values.enrolled||
+  values.checked!==values.present+values.absent+values.leave_count+values.late)
+  throw C.err(500,'invalid_attendance_snapshot');
+ return {read_only:true,school_date:f.to,filters:f,
+  roster_basis:'student_enrollments_on_school_date',
+  status_basis:'daily_attendance_on_school_date',
+  ...values,unchecked:values.enrolled-values.checked,
+  coverage_percent:values.enrolled?
+   Math.round(values.checked*10000/values.enrolled)/100:0};
+}
 module.exports={authorize,filters,emptyTotals,addStats,report,
- TREND_TYPES,summarizeTrends,trends};
+ TREND_TYPES,summarizeTrends,trends,attendanceSnapshot};
