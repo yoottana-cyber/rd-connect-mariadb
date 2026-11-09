@@ -19,6 +19,12 @@
  const asPortal=v=>['student','guardian'].includes(v?.role)?{id:v.id,username:v.username,display_name:v.display_name,role:v.role,must_change_password:false}:null;
  let csrf=null,staffId=null,staffRole=null;
  const todayBkk=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const writableDate=day=>{
+  if(typeof day!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(day))return false;
+  const stamp=Date.parse(day+'T00:00:00Z'),today=Date.parse(todayBkk()+'T00:00:00Z');
+  return Number.isFinite(stamp)&&new Date(stamp).toISOString().slice(0,10)===day&&
+   today>=stamp&&(today-stamp)/86400000<=14;
+ };
  const make=(status,data)=>new Response(JSON.stringify(data),{
   status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}
  });
@@ -387,7 +393,7 @@
    try{body=JSON.parse(init.body)}catch{return problem('invalid_lab_daily_attendance',400)}
    if(body?.kind==='period'){
     const date=body.date||'',room=String(body.classroom_id||''),slot=String(body.timetable_id||'');
-    if(date!==todayBkk()||!/^[1-9]\d{0,9}$/.test(room)||
+    if(!writableDate(date)||!/^[1-9]\d{0,9}$/.test(room)||
        !/^[1-9]\d{0,9}$/.test(slot)||!Array.isArray(body.entries)||
        body.entries.length<1||body.entries.length>120)
      return problem('invalid_lab_period_attendance',400);
@@ -408,9 +414,9 @@
     if(!csrf)return problem('csrf_required',403);
     const truancy=body.entries.filter(x=>x.status==='truancy').length;
     if(typeof window.confirm==='function'&&!window.confirm(
-      'LAB เท่านั้น: บันทึกเช็กชื่อรายคาบ '+body.entries.length+' คน'+
+      'ยืนยันบันทึกเช็กชื่อรายคาบวันที่ '+date+' จำนวน '+body.entries.length+' คน'+
       (truancy?' รวมหนีเรียน '+truancy+' คน (หักคะแนน -10 เฉพาะรายการใหม่)':'')+
-      '\\nระหว่างทดสอบจะยังไม่ส่ง Push ไปยังครูที่ปรึกษาหรือผู้ปกครอง ยืนยันหรือไม่?'
+      '\\nการแก้ไขย้อนหลังอาจเปลี่ยนคะแนนและสร้างการแจ้งเตือนแก้ไขตามการตั้งค่าระบบ ยืนยันหรือไม่?'
     ))return problem('lab_period_save_cancelled',409);
     const r=await upstream('legacy-preview/attendance/period','POST',{
      headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
@@ -426,7 +432,7 @@
    }
    // Only a current daily or explicitly opted-in current period register is writable.
    if(body?.kind!=='daily'||body?.timetable_id!=null||
-      body.date!==todayBkk()||!Array.isArray(body.entries)||
+      !writableDate(body.date)||!Array.isArray(body.entries)||
       !/^[1-9]\d{0,9}$/.test(String(body.classroom_id)))
     return problem('invalid_lab_daily_attendance',400);
    if(!csrf){
@@ -438,7 +444,7 @@
    }
    if(!csrf)return problem('csrf_required',403);
    // Explicit click confirmation; never send a write for other legacy modules.
-   if(typeof window.confirm==='function'&&!window.confirm('LAB เท่านั้น: ยืนยันบันทึกเช็กชื่อรายวัน '+body.entries.length+' คน ลงฐานข้อมูลทดสอบ MariaDB?'))
+   if(typeof window.confirm==='function'&&!window.confirm('ยืนยันบันทึกเช็กชื่อรายวันที่ '+body.date+' จำนวน '+body.entries.length+' คน? การแก้ไขย้อนหลังอาจเปลี่ยนรายการหนีเรียนและส่งการแจ้งเตือนแก้ไข'))
     return problem('lab_daily_save_cancelled',409);
    const r=await upstream('legacy-preview/attendance/daily','POST',{
     headers:{'Content-Type':'application/json'},
@@ -1223,7 +1229,9 @@
   }
   if(method==='GET'&&route==='timetable'){
    const selected=url.searchParams.get('date')||'';
-   if(selected!==todayBkk())return problem('historical_roster_not_supported_in_lab',409);
+   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(selected)||selected>todayBkk()||
+     !Number.isFinite(Date.parse(selected+'T00:00:00Z')))
+    return problem('invalid_lab_period_attendance',400);
    const day=(new Date(selected+'T00:00:00.000Z').getUTCDay()+6)%7+1;
    const r=await upstream('timetable');
    if(!r.ok)return r;
