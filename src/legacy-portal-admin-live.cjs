@@ -177,7 +177,10 @@ async function importRow(p,u,b){
  const r=b.rows[0];keys(r,['student_no','full_name','student_username','student_password',
   'guardian_name','guardian_username','guardian_password']);
  const no=C.saneString(r.student_no,32);
- const studentUser=username(r.student_username||no);
+ // Omitted username preserves a previously customized existing login;
+ // newly created student accounts still use the student number.
+ const requestedStudentUser=r.student_username?username(r.student_username):null;
+ const studentUser=requestedStudentUser||username(no);
  if(b.phase==='guardian'&&b.relationships_verified!==true)
   throw C.err(400,'guardian_identity_confirmation_required');
  return D.tx(p,async db=>{
@@ -188,7 +191,8 @@ async function importRow(p,u,b){
     'JOIN accounts a ON a.id=sl.account_id WHERE sl.student_id=? FOR UPDATE'].join(' '),[s.id]);
    if(linked&&linked.role&&linked.role!=='student')
     throw C.err(409,'portal_student_account_wrong_role');
-   if(linked&&linked.username!==studentUser)throw C.err(409,'portal_student_username_conflict');
+   if(linked&&requestedStudentUser&&linked.username!==requestedStudentUser)
+    throw C.err(409,'portal_student_username_conflict');
    let id=linked?.id,created=false;
    if(!id){
     if(!r.student_password)throw C.err(400,'student_new_password_required');
