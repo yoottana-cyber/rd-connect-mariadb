@@ -1,0 +1,204 @@
+'use strict';
+// Full school personnel edit parity; all tests use an offline SQL fixture.
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const Profile=require('../src/legacy-personnel-profile-live.cjs');
+const Core=require('../src/core.cjs');
+const {preview:serve}=require('../src/legacy-preview.cjs');
+const secret='school-personnel-profile-testing-secret-at-least-32-characters';
+const current='CurrentSecure123';
+const credential=Core.freshPassword(current);
+const teacher={id:2,role:'teacher'},affairs={id:4,role:'affairs'},
+ admin={id:1,role:'admin'},guardian={id:9,role:'guardian'};
+const info={
+ title:'นางสาว',firstname:'สมหญิง',lastname:'ตัวอย่าง',username2:'teacher01',
+ role:'3',position:'3',person_type:'1',subject:'2',mobile_no:'0812345678',
+ national_id:'',password:''
+};
+function fixture({account={},profile={},noProfile=false,taken=false,reserved=false,absent=false}={}){
+ const record={id:2,username:'teacher01',display_name:'นางสาวสมหญิง ตัวอย่าง',
+  role:'teacher',active:1,password_salt:credential.salt,password_hash:credential.hash,...account};
+ const person={username:'teacher01',account_id:2,title:'นางสาว',firstname:'สมหญิง',
+  lastname:'ตัวอย่าง',source_role:'3',position_code:'3',person_type_code:'1',
+  subject_code:'2',mobile_no:'0812345678',national_id_last4:'9876',...profile};
+ const events=[],state={commits:0,rollbacks:0};
+ const db={async execute(sql,args=[]){
+  events.push({sql,args});
+  if(sql.startsWith('CREATE TABLE IF NOT EXISTS personnel_profiles'))return [{affectedRows:0}];
+  if(sql.includes('FROM accounts WHERE id=?'))return [absent?[]:[record]];
+  if(sql.includes('FROM personnel_profiles WHERE account_id=?')&&sql.includes('ORDER BY'))
+   return [noProfile?[]:[person]];
+  if(sql.includes('FROM personnel_profiles')&&sql.includes('OR username=? FOR UPDATE'))
+   return [noProfile?[]:[person]];
+  if(sql.includes('FROM accounts WHERE username=? AND id<>?'))
+   return [taken?[{id:55}]:[]];
+  if(sql.startsWith('SELECT username FROM personnel_profiles WHERE username=?'))
+   return [reserved?[{username:'taken'}]:[]];
+  if(/^(UPDATE|INSERT INTO|DELETE FROM)/.test(sql))return [{affectedRows:1}];
+  throw Error('unexpected SQL '+sql);
+ },async beginTransaction(){events.push('BEGIN')},
+ async commit(){state.commits++;events.push('COMMIT')},
+ async rollback(){state.rollbacks++;events.push('ROLLBACK')},
+ release(){}};
+ return {db,events,state,pool:{getConnection:async()=>db}};
+}
+test('the existing full Add Account fields are editable, validated and normalized',()=>{
+ const f=Profile.inputFields(info);
+ assert.equal(f.display_name,'นางสาวสมหญิง ตัวอย่าง');
+ assert.equal(f.mobile_no,'0812345678');
+ assert.equal(f.source_role,'3');
+ assert.equal(f.position_code,'3');
+ for(const item of [
+  {...info,username2:'bad@name'}, {...info,firstname:''},
+  {...info,role:'admin'}, {...info,position:'99'},
+  {...info,person_type:'99'}, {...info,subject:'99'},
+  {...info,mobile_no:'123'}, {...info,national_id:'12345'},
+  {...info,password:'1234567890123'}, {...info,untrusted_flag:true}
+ ])assert.throws(()=>Profile.inputFields(item));
+});
+test('owner and Admin can read staff profile but unrelated teachers, guardians cannot',async()=>{
+ const f=fixture();
+ const self=await Profile.profile(f.db,teacher);
+ assert.equal(self.self,true);
+ assert.equal(self.username,'teacher01');
+ assert.equal(self.title,'นางสาว');
+ assert.equal(self.login_role,'teacher');
+ assert.equal(self.national_id_last4,'9876');
+ assert.equal(JSON.stringify(self).includes('1234567890123'),false);
+ const viewed=await Profile.profile(f.db,admin,2);
+ assert.equal(viewed.self,false);
+ await assert.rejects(()=>Profile.profile(f.db,{id:3,role:'teacher'},2),{code:'admin_required'});
+ await assert.rejects(()=>Profile.profile(f.db,guardian),{code:'staff_role_required'});
+ const missing=fixture({noProfile:true});
+ const legacy=await Profile.profile(missing.db,teacher);
+ assert.equal(legacy.firstname,'');
+ assert.equal(legacy.role,'3');
+});
+test('teacher updates their own name, mobile, position and subject without changing privileges',async()=>{
+ const f=fixture();
+ const data={...info,title:'นาย',firstname:'สมชาย',lastname:'ผู้สอน',
+  subject:'3',mobile_no:'0895551234'};
+ const out=await Profile.save(f.pool,teacher,null,data,secret);
+ assert.equal(out.ok,true);assert.equal(out.login_role,'teacher');
+ assert.equal(out.display_name,'นายสมชาย ผู้สอน');assert.equal(out.relogin,false);
+ assert.equal(f.state.commits,1);assert.equal(f.state.rollbacks,0);
+ const account=f.events.find(v=>v.sql?.startsWith('UPDATE accounts SET'));
+ assert.deepEqual(account.args.slice(0,4),['teacher01','นายสมชาย ผู้สอน','teacher',1]);
+ const profile=f.events.find(v=>v.sql?.startsWith('UPDATE personnel_profiles SET'));
+ assert.ok(profile);
+ assert.equal(profile.args[2],'นาย');
+ assert.equal(profile.args[3],'สมชาย');
+ assert.equal(profile.args[4],'ผู้สอน');
+ assert.equal(profile.args[8],'3');
+ assert.equal(profile.args[9],'0895551234');
+ assert.equal(profile.args[10],null,'blank national ID must preserve encrypted value');
+ assert.equal(f.events.some(v=>v.sql?.includes('DELETE FROM sessions')),false);
+ assert.ok(f.events.some(v=>v.sql?.includes('personnel_profile_self_updated')));
+});
+test('self-service never allows changing login role, active status or another person',async()=>{
+ const f=fixture();
+ for(const b of [{...info,login_role:'affairs'},{...info,active:0}]){
+  await assert.rejects(()=>Profile.save(f.pool,teacher,null,b,secret),
+   {code:'personnel_self_permission_denied'});
+ }
+ await assert.rejects(()=>Profile.save(f.pool,teacher,4,info,secret),{code:'admin_required'});
+ await assert.rejects(()=>Profile.save(f.pool,guardian,null,info,secret),{code:'staff_role_required'});
+ assert.equal(f.events.filter(v=>v.sql?.startsWith('UPDATE accounts')).length,0);
+});
+test('self changes to username, national ID and password require current password',async()=>{
+ for(const next of [
+  {...info,username2:'renamed_teacher'},
+  {...info,national_id:'1234567890123'},
+  {...info,password:'BrandNewSecret321'}
+ ]){
+  const f=fixture();
+  await assert.rejects(()=>Profile.save(f.pool,teacher,null,next,secret),
+   {code:'incorrect_password'});
+  assert.equal(f.state.rollbacks,1);assert.equal(f.state.commits,0);
+  assert.equal(f.events.some(v=>v.sql?.startsWith('UPDATE accounts')),false);
+ }
+ const f=fixture();
+ const out=await Profile.save(f.pool,teacher,null,
+  {...info,username2:'renamed_teacher',password:'BrandNewSecret321',
+   current_password:current},secret);
+ assert.equal(out.relogin,true);assert.equal(out.username,'renamed_teacher');
+ const updated=f.events.find(v=>v.sql?.startsWith('UPDATE accounts SET'));
+ assert.equal(updated.args[0],'renamed_teacher');
+ assert.notEqual(updated.args.at(-2),credential.hash);
+ assert.ok(f.events.some(v=>v.sql?.startsWith('DELETE FROM sessions')));
+ assert.equal(f.state.commits,1);
+});
+test('a changed national identifier is encrypted and never returned or logged as plaintext',async()=>{
+ const f=fixture();const id='1234567890123';
+ const v=await Profile.save(f.pool,teacher,null,
+  {...info,national_id:id,current_password:current},secret);
+ const p=f.events.find(x=>x.sql?.startsWith('UPDATE personnel_profiles SET'));
+ assert.ok(Buffer.isBuffer(p.args[10]));
+ assert.equal(p.args[11].length,64);
+ assert.equal(p.args[12],'0123');
+ assert.equal(JSON.stringify(v).includes(id),false);
+ assert.equal(JSON.stringify(f.events.filter(x=>x.sql?.includes('audit_logs'))).includes(id),false);
+});
+test('Admin can change staff login role and status, and revokes sessions atomically',async()=>{
+ const f=fixture();
+ const result=await Profile.save(f.pool,admin,2,{...info,login_role:'affairs',active:0,
+   role:'4',position:'12'},secret);
+ assert.equal(result.login_role,'affairs');assert.equal(result.active,false);
+ assert.equal(result.relogin,true);
+ const a=f.events.find(v=>v.sql?.startsWith('UPDATE accounts SET'));
+ assert.deepEqual(a.args.slice(0,4),['teacher01','นางสาวสมหญิง ตัวอย่าง','affairs',0]);
+ assert.ok(f.events.some(v=>v.sql?.startsWith('DELETE FROM sessions')));
+ assert.ok(f.events.some(v=>v.sql?.includes('personnel_profile_admin_updated')));
+ assert.equal(f.state.commits,1);
+});
+test('Admin cannot promote to admin, nor update or deactivate another admin',async()=>{
+ const f=fixture();
+ await assert.rejects(()=>Profile.save(f.pool,admin,2,{...info,login_role:'admin'},secret),
+  {code:'invalid_personnel_account_request'});
+ const second=fixture({account:{id:2,role:'admin'}});
+ await assert.rejects(()=>Profile.save(second.pool,admin,2,{...info,login_role:'teacher'},secret),
+  {code:'personnel_account_not_found'});
+});
+test('duplicate account username and reserved personnel-only username roll back safely',async()=>{
+ for(const key of ['taken','reserved']){
+  const f=fixture({[key]:true});
+  await assert.rejects(()=>Profile.save(f.pool,admin,2,
+   {...info,username2:'already_taken',login_role:'teacher'},secret),
+   {code:'personnel_username_exists'});
+  assert.equal(f.state.commits,0);assert.equal(f.state.rollbacks,1);
+  assert.equal(f.events.some(v=>v.sql?.startsWith('UPDATE accounts')),false);
+ }
+});
+test('old accounts without a personnel_profiles row create it when owner first saves',async()=>{
+ const f=fixture({noProfile:true});
+ const out=await Profile.save(f.pool,teacher,null,{...info},secret);
+ assert.equal(out.relogin,false);
+ const inserted=f.events.find(v=>v.sql?.startsWith('INSERT INTO personnel_profiles'));
+ assert.ok(inserted);
+ assert.deepEqual(inserted.args.slice(0,2),['teacher01','2']);
+ assert.equal(f.state.commits,1);
+});
+test('Admin and owner share the same MariaDB table, no new schema or destructive delete',()=>{
+ const backend=fs.readFileSync(path.resolve(__dirname,'../src/legacy-personnel-profile-live.cjs'),'utf8');
+ const server=fs.readFileSync(path.resolve(__dirname,'../src/server.cjs'),'utf8');
+ assert.match(server,/api\/legacy-preview\/personnel\/profile\/me/);
+ assert.match(server,/admin\/personnel-profile/);
+ assert.match(server,/if\(personnelAdmin\)S.admin\(u\)/);
+ assert.match(backend,/personnel_profiles/);
+ assert.match(backend,/Personnel\.ensureSchema\(pool\)/);
+ assert.match(backend,/DELETE FROM sessions/);
+ assert.doesNotMatch(backend,/DELETE FROM personnel_profiles|DROP TABLE|TRUNCATE TABLE/);
+});
+test('staff UI exposes own profile and Admin full edit without modifying original form sources',()=>{
+ const preview=fs.readFileSync(path.resolve(__dirname,'../src/legacy-preview.cjs'),'utf8');
+ const addon=fs.readFileSync(path.resolve(__dirname,'../src/legacy-personnel-profile-addon.js'),'utf8');
+ const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/admin-settings.js'),'utf8');
+ assert.match(preview,/personnel-profile-addon\.js\?rd_profile=20261109_v1/);
+ assert.match(addon,/ข้อมูลส่วนตัว/);
+ assert.match(addon,/adminPersonnelEdit/);
+ assert.match(addon,/current_password/);
+ assert.match(addon,/stopImmediatePropagation/);
+ assert.match(original,/name="display_name"/);
+ assert.doesNotMatch(original,/rdProfileEdit/);
+ assert.doesNotThrow(()=>new Function(addon));
+});
