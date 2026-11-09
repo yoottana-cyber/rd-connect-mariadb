@@ -91,6 +91,10 @@ async function save(pool,u,accountId,body,secret){
   const role=self?old.role:(body.login_role||old.role);
   if(!['teacher','affairs','admin'].includes(role)||
    (!self&&role==='admin'))throw C.err(403,'personnel_self_permission_denied');
+  // The original manual Add Account form supports only teacher/employee
+  // source classifications for login-enabled school accounts.
+  if(old.role!=='admin'&&!['3','4'].includes(data.source_role))
+   throw C.err(400,'personnel_account_requires_teacher_or_staff');
   if(data.password&&data.password.length<(role==='affairs'?12:10))
    throw C.err(400,'personnel_password_minimum');
   const changingLogin=data.username!==String(old.username);
@@ -142,6 +146,9 @@ async function save(pool,u,accountId,body,secret){
   // Credential, role or suspension changes immediately revoke all sessions.
   const relogin=Boolean(pwd)||roleChanged||disabled;
   if(relogin)await db.execute('DELETE FROM sessions WHERE account_id=?',[id]);
+  if(pwd||changingLogin)
+   await db.execute('DELETE FROM login_attempts WHERE username IN (?,?)',
+    [old.username,data.username]);
   await D.log(db,u.id,self?'personnel_profile_self_updated':'personnel_profile_admin_updated',
    'accounts',id);
   return {ok:true,account_id:Number(id),username:data.username,
