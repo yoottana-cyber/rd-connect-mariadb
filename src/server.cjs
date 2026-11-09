@@ -537,6 +537,20 @@ async function api(req,uri,p,res,cfg){
   if(uri.pathname==='/api/legacy-preview/admin/portal/links')return LegacyPortalAdmin.attach(p,u,data);
   return LegacyPortalAdmin.importRow(p,u,data);
  }
+ // Full personnel editing, same school fields as manual Add Account.
+ const personnelOwner=uri.pathname==='/api/legacy-preview/personnel/profile/me';
+ const personnelAdmin=uri.pathname.match(/^\/api\/legacy-preview\/admin\/personnel-profile\/([1-9]\d*)$/);
+ if((personnelOwner||personnelAdmin)&&['GET','POST'].includes(req.method)){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1')
+   throw C.err(404,'unknown_api');
+  const PersonnelProfile=require('./legacy-personnel-profile-live.cjs');
+  const accountId=personnelOwner?null:personnelAdmin[1];
+  if(req.method==='GET')return PersonnelProfile.profile(db,u,accountId);
+  if(cfg.env.RD_OPERATION_MODE!=='live'||
+     (personnelAdmin&&!writeEnabled(cfg,'admin')))
+   throw C.err(403,'personnel_import_write_disabled');
+  return PersonnelProfile.save(p,u,accountId,await reqBody(req),cfg.env.RD_APP_SECRET);
+ }
  // New account in EXISTING Admin Settings form: full personnel registry.
  // The same optional module used by Excel import is required only per request.
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
