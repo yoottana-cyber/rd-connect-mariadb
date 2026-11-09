@@ -144,7 +144,7 @@ async function save(pool,u,accountId,body,secret){
     person_type_code,subject_code,mobile_no,national_id_cipher,national_id_hash,national_id_last4)
    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,[data.username,id,...parts]);
   // Credential, role or suspension changes immediately revoke all sessions.
-  const relogin=Boolean(pwd)||roleChanged||disabled;
+  const relogin=Boolean(pwd)||roleChanged||disabled||changingLogin;
   if(relogin)await db.execute('DELETE FROM sessions WHERE account_id=?',[id]);
   if(pwd||changingLogin)
    await db.execute('DELETE FROM login_attempts WHERE username IN (?,?)',
