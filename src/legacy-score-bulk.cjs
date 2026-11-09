@@ -96,6 +96,10 @@ async function submit(pool,u,input){
    }
   }
   if(!rule)throw C.err(404,'score_rule_not_found');
+  // Invalid imported score rules must never write negative or zero credits.
+  const approvedPoints=Number(rule.points);
+  if(!Number.isSafeInteger(approvedPoints)||approvedPoints<=0)
+   throw C.err(409,'invalid_score_rule_points');
   const name=C.saneString(rule.title,180);
   const reason=b.reason||name;
   const meritReason=b.reason?name+' • '+b.reason:name;
