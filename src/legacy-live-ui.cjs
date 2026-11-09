@@ -949,6 +949,8 @@ function cleanLiveUi(name,source){
   ['ลบรายการและปรับยอดคะแนนใหม่แล้ว',
    'ยกเลิกรายการและคำนวณยอดคะแนนใหม่แล้ว']
  ]);
+ if(name==='affairs-report.js')return require('./legacy-executive-report-ui.cjs').patchPanel(text);
+ if(name==='affairs-report-xlsx.js')return require('./legacy-executive-report-ui.cjs').patchXlsx(text);
  if(name==='score-recording.js')return patchScoreRecorderClassrooms(text);
  if(name==='app.js'){
   // The notification panel receives a current-tab guard: a slow diagnostics
