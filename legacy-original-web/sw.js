@@ -1,4 +1,4 @@
-// RD Care offline app shell. This cache contains only public static assets,
+// RD CONNECT offline app shell. This cache contains only public static assets,
 // never authenticated responses, student records, or arbitrary same-origin URLs.
 const CACHE='rd-care-shell-v131';
 const CACHE_PREFIX='rd-care-shell-';
@@ -128,15 +128,15 @@ self.addEventListener('push',event=>{
    test&&metadata?.audience==='student'?'./?login=student':
    test&&metadata?.audience==='guardian'?'./?login=guardian':
    test?'./':'./?tab=notifications';
- const title=dailyReminder?'RD Care • เตือนเช็กชื่อรายวัน':
-  late?'RD Care • แจ้งเรื่องมาสาย':
-  urgent?'RD Care • แจ้งเรื่องหนีเรียน':
-  review?'RD Care • แจ้งขาดรายคาบรอตรวจสอบ':
-  test?'RD Care • ทดสอบการแจ้งเตือน':
-  pupilNotice?'RD Care • มีข้อมูลการเข้าเรียนใหม่':
-  studentMessage?'RD Care • ข้อความจากโรงเรียน':
-  scoreNotice?'RD Care • '+(metadata.kind==='conduct_warning'?'มีรายการตักเตือนใหม่':'มีข้อมูลการดูแลนักเรียนใหม่'):
-  'RD Care • โรงเรียนรัษฎา';
+ const title=dailyReminder?'RD CONNECT • เตือนเช็กชื่อรายวัน':
+  late?'RD CONNECT • แจ้งเรื่องมาสาย':
+  urgent?'RD CONNECT • แจ้งเรื่องหนีเรียน':
+  review?'RD CONNECT • แจ้งขาดรายคาบรอตรวจสอบ':
+  test?'RD CONNECT • ทดสอบการแจ้งเตือน':
+  pupilNotice?'RD CONNECT • มีข้อมูลการเข้าเรียนใหม่':
+  studentMessage?'RD CONNECT • ข้อความจากโรงเรียน':
+  scoreNotice?'RD CONNECT • '+(metadata.kind==='conduct_warning'?'มีรายการตักเตือนใหม่':'มีข้อมูลการดูแลนักเรียนใหม่'):
+  'RD CONNECT • โรงเรียนรัษฎา';
  const details=late?
   [date&&'วันที่ '+date,arrival&&'เวลา '+arrival+' น.'].filter(Boolean).join(' • '):
   [date&&'วันที่ '+date,validPeriod&&'คาบ '+period,subject&&'วิชา '+subject].filter(Boolean).join(' • ');
@@ -144,11 +144,11 @@ self.addEventListener('push',event=>{
   late?'มีการลงชื่อมาสาย'+(details?' • '+details:'')+' แตะเพื่อดูรายการ':
   urgent?'มีการบันทึกหนีเรียน'+(details?' • '+details:'')+' แตะเพื่อดูรายละเอียด':
   review?'มีเรื่องขาดรายคาบรอตรวจสอบ'+(details?' • '+details:'')+' แตะเพื่อเปิดรายการ':
-  pupilNotice?'มีข้อมูลการเข้าเรียนให้ตรวจสอบในแอป RD Care':
+  pupilNotice?'มีข้อมูลการเข้าเรียนให้ตรวจสอบในแอป RD CONNECT':
   studentMessage?'มีข้อความใหม่จากโรงเรียน กรุณาเข้าสู่ระบบเพื่ออ่าน':
   scoreNotice?'แตะเพื่อเข้าสู่บัญชีและตรวจสอบข้อมูลของตนเอง':
-  test?'การแจ้งเตือนทดสอบจาก RD Care (ไม่มีเหตุการณ์นักเรียน)':
-  'มีรายการใหม่ให้ตรวจสอบในระบบ RD Care';
+  test?'การแจ้งเตือนทดสอบจาก RD CONNECT (ไม่มีเหตุการณ์นักเรียน)':
+  'มีรายการใหม่ให้ตรวจสอบในระบบ RD CONNECT';
  event.waitUntil(self.registration.showNotification(title,{
   body,icon:'./icons/icon-192.png',badge:'./icons/icon-192.png',
   // Do not collapse separate students/events into one notification.
