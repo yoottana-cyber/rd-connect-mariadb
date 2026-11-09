@@ -35,6 +35,7 @@
   staff_role_required:'หน้านี้สำหรับครูและบุคลากรเท่านั้น',
   lab_daily_write_disabled:'ระบบทดสอบยังไม่ได้เปิดการบันทึกเช็กชื่อรายวัน ให้ผู้ดูแลเปิด RD_LEGACY_DAILY_WRITE_LAB=1 ก่อน',
   invalid_lab_daily_attendance:'ข้อมูลเช็กชื่อไม่ถูกต้อง กรุณาโหลดรายชื่อใหม่ก่อนบันทึก',
+  date_out_of_write_window:'แก้ไขเช็กชื่อย้อนหลังได้ไม่เกิน 14 วัน และไม่สามารถเลือกวันในอนาคตได้',
   stale_lab_daily_roster:'รายชื่อนักเรียนมีการเปลี่ยนแปลง กรุณาโหลดหน้าเช็กชื่อใหม่แล้วบันทึกอีกครั้ง',
   lab_daily_save_cancelled:'ยกเลิกการบันทึกเช็กชื่อในระบบทดสอบ',
   lab_period_write_disabled:'การบันทึกเช็กชื่อรายคาบใน LAB ยังปิดอยู่ กรุณาเปิด RD_LEGACY_PERIOD_WRITE_LAB=1 หลังสำรองข้อมูล',
@@ -393,10 +394,11 @@
    try{body=JSON.parse(init.body)}catch{return problem('invalid_lab_daily_attendance',400)}
    if(body?.kind==='period'){
     const date=body.date||'',room=String(body.classroom_id||''),slot=String(body.timetable_id||'');
-    if(!writableDate(date)||!/^[1-9]\d{0,9}$/.test(room)||
+    if(!/^[1-9]\d{0,9}$/.test(room)||
        !/^[1-9]\d{0,9}$/.test(slot)||!Array.isArray(body.entries)||
        body.entries.length<1||body.entries.length>120)
      return problem('invalid_lab_period_attendance',400);
+    if(!writableDate(date))return problem('date_out_of_write_window',400);
     if(Object.hasOwn(body,'teaching_note')&&
        (typeof body.teaching_note!=='string'||body.teaching_note.length>2000||
         body.teaching_note.includes('\0')))
@@ -432,9 +434,10 @@
    }
    // Only a current daily or explicitly opted-in current period register is writable.
    if(body?.kind!=='daily'||body?.timetable_id!=null||
-      !writableDate(body.date)||!Array.isArray(body.entries)||
+      !Array.isArray(body.entries)||
       !/^[1-9]\d{0,9}$/.test(String(body.classroom_id)))
     return problem('invalid_lab_daily_attendance',400);
+   if(!writableDate(body.date))return problem('date_out_of_write_window',400);
    if(!csrf){
     const check=await upstream('me');
     if(!check.ok)return check;
