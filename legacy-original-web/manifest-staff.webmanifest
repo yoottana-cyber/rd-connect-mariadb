@@ -1,13 +1,13 @@
 {
-  "name": "RD Care โรงเรียนรัษฎา • ครูและบุคลากร",
-  "short_name": "RD Care ครู",
+  "name": "RD CONNECT ครูและบุคลากร | โรงเรียนรัษฎา",
+  "short_name": "RD ครู",
   "id": "./?rd_connect_app=staff",
   "start_url": "./?login=staff",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f0fbf4",
   "theme_color": "#078653",
-  "description": "RD Care — ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน โรงเรียนรัษฎา • สำหรับครูและบุคลากร",
+  "description": "RD CONNECT — ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน โรงเรียนรัษฎา • สำหรับครูและบุคลากร",
   "lang": "th",
   "categories": [
     "education",
