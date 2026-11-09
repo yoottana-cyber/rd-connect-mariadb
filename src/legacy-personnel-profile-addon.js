@@ -40,6 +40,7 @@
   invalid_personnel_national_id:'เลขบัตรประชาชนต้องมี 13 หลัก',
   personnel_profile_schema_install_required:'ยังไม่ได้ติดตั้งตาราง personnel_profiles',
   personnel_self_permission_denied:'ไม่สามารถแก้ไขสิทธิ์หรือสถานะบัญชีของตัวเองได้',
+  personnel_account_requires_teacher_or_staff:'บัญชีครู/บุคลากรต้องเลือกทำงานในระดับครูหรือเจ้าหน้าที่',
   csrf_required:'หมดเวลาการยืนยันตัวตน กรุณาเข้าสู่ระบบใหม่',
   login_required:'กรุณาเข้าสู่ระบบใหม่'
  };
