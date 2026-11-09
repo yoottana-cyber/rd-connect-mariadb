@@ -61,7 +61,7 @@ test('new CSS is served only in LIVE, after the original design CSS, with cache-
  const html=served('index.html');
  assert.equal(html.status,200);
  assert.match(html.body,/rd-design-system\.css/);
- assert.match(html.body,/professional-ui\.css\?rd_visual=20261109_mobileux_v2/);
+ assert.match(html.body,/professional-ui\.css\?rd_visual=20261109_dashboard_v3/);
  assert.ok(html.body.indexOf('rd-design-system.css')<html.body.indexOf('professional-ui.css'));
  const styles=served('professional-ui.css');
  assert.equal(styles.status,200);
@@ -69,7 +69,7 @@ test('new CSS is served only in LIVE, after the original design CSS, with cache-
  assert.equal(styles.body,css);
  assert.equal(styles.headers['Content-Length'],Buffer.byteLength(css));
  assert.equal(served('professional-ui.css','lab').status,404);
- assert.doesNotMatch(served('index.html','lab').body,/rd_visual=20261109_mobileux_v2/);
+ assert.doesNotMatch(served('index.html','lab').body,/rd_visual=20261109_dashboard_v3/);
 });
 test('mobile controls remain keyboard-accessible and login/portal role selectors are not altered',()=>{
  for(const token of [
