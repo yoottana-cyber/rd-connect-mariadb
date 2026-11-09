@@ -217,6 +217,47 @@ test('guardian import replaces password and clears only guardian login lock',asy
   assert.ok(!x.calls.some(c=>c.sql?.includes('DELETE FROM guardian_student_links')));
  }finally{x.restore()}
 });
+test('student reimport preserves renamed Username when column is blank and refreshes the school roster name',async()=>{
+ const f=stub({one(sql){
+  if(sql.includes('FROM students WHERE student_no'))return {id:99,full_name:'ชื่อใหม่จากทะเบียน'};
+  if(sql.includes('FROM student_account_links sl'))return {id:31,username:'student_custom',role:'student'};
+  return null;
+ }});
+ try{
+  const result=await Portal.importRow({},admin,{phase:'student',
+   rows:[{student_no:'019460',student_username:'',student_password:''}]});
+  assert.equal(result.items[0].created,false);
+  const updated=f.calls.find(x=>x.sql?.startsWith('UPDATE accounts SET display_name=? WHERE id=?'));
+  assert.deepEqual(updated.args,['ชื่อใหม่จากทะเบียน',31]);
+  assert.equal(f.calls.some(x=>/UPDATE accounts SET username=|DELETE FROM sessions|DELETE FROM (student_account_links|guardian_student_links)/.test(x.sql||'')),false);
+ }finally{f.restore()}
+});
+test('explicit conflicting student Username during reimport is rejected without silently renaming the account',async()=>{
+ const f=stub({one(sql){
+  if(sql.includes('FROM students WHERE student_no'))return {id:99,full_name:'ชื่อนักเรียน'};
+  if(sql.includes('FROM student_account_links sl'))return {id:31,username:'student_custom',role:'student'};
+  return null;
+ }});
+ try{
+  await assert.rejects(()=>Portal.importRow({},admin,{phase:'student',
+   rows:[{student_no:'019460',student_username:'019460',student_password:''}]}),
+   {code:'portal_student_username_conflict'});
+  assert.equal(f.calls.filter(x=>x.type==='write').length,0);
+ }finally{f.restore()}
+});
+test('student import stops if linked account has a different portal role',async()=>{
+ const f=stub({one(sql){
+  if(sql.includes('FROM students WHERE student_no'))return {id:99,full_name:'ชื่อนักเรียน'};
+  if(sql.includes('FROM student_account_links sl'))return {id:31,username:'019460',role:'guardian'};
+  return null;
+ }});
+ try{
+  await assert.rejects(()=>Portal.importRow({},admin,{phase:'student',
+   rows:[{student_no:'019460',student_username:'',student_password:''}]}),
+   {code:'portal_student_account_wrong_role'});
+  assert.equal(f.calls.filter(x=>x.type==='write').length,0);
+ }finally{f.restore()}
+});
 test('normal guardian import without password preserves existing lock and password',async()=>{
  const x=stub({one(sql){
   if(sql.includes('FROM students WHERE student_no'))return {id:99,full_name:'นักเรียน'};
