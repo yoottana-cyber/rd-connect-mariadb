@@ -173,6 +173,7 @@ async function api(req,uri,p,res,cfg){
      !Array.isArray(body.entries)||body.entries.length<1||body.entries.length>120||
      Object.hasOwn(body,'teaching_note'))throw C.err(400,'invalid_lab_daily_attendance');
   const roomId=C.id(body.classroom_id);
+  S.dateWindow(body.date); // Reject >14-day corrections before reading any school roster.
   // Staff may write only their actual homeroom, not merely a subject class.
   await S.teacherRoom(db,u,roomId,'daily');
   const roster=body.date===C.bkkNow().day?
