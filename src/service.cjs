@@ -121,6 +121,31 @@ async function memberOnDate(db,studentId,roomId,date,lock=false){
    AND e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)
   WHERE s.id=? AND s.active=1`+forUpdate,[room,date,date,sid]);
 }
+// Call only after the student's attendance row has been locked. Prevent
+// reversing automatic truancy deductions already used by adjustments.
+async function guardTruancyReversal(db,studentId,incidentIds){
+ if(!incidentIds.length)return 0;
+ const sid=C.id(studentId),ids=incidentIds.map(C.id);
+ const linked=await rows(db,`SELECT b.id,b.points_applied,
+  COALESCE(SUM(e.points),0) AS points FROM behavior_incidents b
+  LEFT JOIN score_entries e ON e.incident_id=b.id AND e.is_void=0
+  WHERE b.student_id=? AND b.source='truancy' AND b.is_void=0
+   AND b.id IN (${ids.map(()=>'?').join(',')}) GROUP BY b.id,b.points_applied`,
+  [sid,...ids]);
+ if(linked.length!==ids.length||linked.some(x=>
+  !Number.isSafeInteger(Number(x.points))||Number(x.points)!==Number(x.points_applied)))
+  throw C.err(409,'attendance_score_conflict');
+ const reversal=linked.reduce((total,x)=>total+Number(x.points),0);
+ if(!reversal)return 0;
+ const totals=await rows(db,
+  "SELECT score_type,COALESCE(SUM(points),0) AS points FROM score_entries WHERE student_id=? AND is_void=0 AND score_type IN ('conduct','adjustment') GROUP BY score_type",
+  [sid]);
+ const score=Object.fromEntries(totals.map(x=>[x.score_type,Number(x.points)]));
+ if(!Number.isFinite(score.conduct??0)||!Number.isFinite(score.adjustment??0)||
+  (score.conduct||0)-reversal<(score.adjustment||0))
+  throw C.err(409,'attendance_score_conflict');
+ return reversal;
+}
 async function dailyRead(db,u,roomId,date){
  staff(u);
  const room=C.id(roomId),day=C.ymd(date);
@@ -140,9 +165,26 @@ async function dailyWrite(pool,u,data){staff(u);const roomId=C.id(data.classroom
   await db.execute('INSERT INTO daily_attendance(student_id,school_date,status,recorded_by) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE status=VALUES(status),recorded_by=VALUES(recorded_by)',[sid,date,e.status,u.id]);
   if(e.status==='absent'){
    const voided=await rows(db,"SELECT id FROM behavior_incidents WHERE student_id=? AND school_date=? AND source='truancy' AND is_void=0 FOR UPDATE",[sid,date]);
-   for(const incident of voided){await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=?',[incident.id]);await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=?',[incident.id])}
+   if(voided.length)await guardTruancyReversal(db,sid,voided.map(x=>x.id));
+   for(const incident of voided){
+    await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=? AND is_void=0',[incident.id]);
+    await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=? AND is_void=0',[incident.id]);
+    await log(db,u.id,'daily_absent_truancy_reversed','behavior_incidents',incident.id);
+   }
+   if(voided.length){
+    await notifyStudent(db,sid,'truancy','แก้ไขรายการหนีเรียน',
+     `โรงเรียนบันทึกขาดเรียนรายวันวันที่ ${date} และยกเลิกคะแนนหนีเรียนรายคาบ ${voided.length} รายการแล้ว`);
+    await notifyAdvisors(db,sid,'truancy','แก้ไขรายการหนีเรียน',
+     `โรงเรียนแก้ไขสถานะรายวันวันที่ ${date} กรุณาตรวจสอบรายการหนีเรียนรายคาบที่ถูกยกเลิก`,roomId);
+   }
   }
-  if(priorDaily?.status!==e.status&&['absent','late'].includes(e.status))await notifyStudent(db,sid,'attendance_daily','แจ้งการเข้าเรียน',`สถานะรายวัน ${e.status} วันที่ ${date}`)}
+  if(priorDaily?.status!==e.status){
+   if(priorDaily?.status)
+    await notifyStudent(db,sid,'attendance_daily','แก้ไขการเข้าเรียน',
+     `โรงเรียนแก้ไขสถานะรายวันวันที่ ${date} จาก ${priorDaily.status} เป็น ${e.status}`);
+   else if(['absent','late'].includes(e.status))
+    await notifyStudent(db,sid,'attendance_daily','แจ้งการเข้าเรียน',`สถานะรายวัน ${e.status} วันที่ ${date}`);
+  }}
  await log(db,u.id,'daily_attendance_saved','classrooms',roomId);return {ok:true,count:data.entries.length};
 })}
 async function periodRead(db,u,id,date){
@@ -182,7 +224,19 @@ async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.
   throw C.err(409,'daily_absent_truancy_conflict');
  const shouldTruant=(legacySplit?e.status==='truancy':e.status==='absent')&&daily?.status!=='absent';
  const prior=await one(db,"SELECT id,is_void FROM behavior_incidents WHERE student_id=? AND timetable_id=? AND school_date=? AND source='truancy' FOR UPDATE",[sid,tid,date]);
- if(!shouldTruant&&prior&&!prior.is_void){truancyReversed++;await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=?',[prior.id]);await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=?',[prior.id])}
+ if(!shouldTruant&&prior&&!prior.is_void){
+  await guardTruancyReversal(db,sid,[prior.id]);
+  truancyReversed++;
+  await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=? AND is_void=0',[prior.id]);
+  await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=? AND is_void=0',[prior.id]);
+  await log(db,u.id,'period_truancy_reversed','behavior_incidents',prior.id);
+  if(!opts.suppressNotifications){
+   await notifyStudent(db,sid,'truancy','แก้ไขรายการหนีเรียน',
+    `โรงเรียนแก้ไขรายการหนีเรียนรายคาบวันที่ ${date} และยกเลิกการหักคะแนนเดิมแล้ว`);
+   await notifyAdvisors(db,sid,'truancy','แก้ไขรายการหนีเรียน',
+    `โรงเรียนแก้ไขรายการหนีเรียนรายคาบของนักเรียนวันที่ ${date}`,t.classroom_id);
+  }
+ }
  else if(shouldTruant){let incidentId=prior?.id;
  const freshOrRestored=!prior||!!prior.is_void;
  if(prior&&prior.is_void){truancyNew++;await db.execute('UPDATE behavior_incidents SET is_void=0 WHERE id=?',[prior.id]);await db.execute('UPDATE score_entries SET is_void=0 WHERE incident_id=?',[prior.id])}
