@@ -707,7 +707,7 @@ body{
  line-height:1.55;
 }
 .rd-portal-mobile :is(.rd-portal-profile p,.rd-portal-record-field span,
- .rd-portal-score,.rd-portal-notice p,.rd-portal-notice small,
+ .rd-portal-notice p,.rd-portal-notice small,
  .rd-portal-metric>span:last-child,.rd-portal-quick small,
  .rd-portal-record-field small,.rd-portal-help,.rd-portal-count-note){
  font-size:13.5px;
@@ -763,6 +763,12 @@ body{
  }
  .rd-shell .rd-workspace .table :is(th,td){
   font-size:14px;
+ }
+}
+@media(max-width:420px){
+ /* Six student tabs have less horizontal room than the five-tab staff bar. */
+ .rd-portal-mobile .rd-portal-bottom-student button{
+  font-size:10px;
  }
 }
 @media(max-width:360px){
