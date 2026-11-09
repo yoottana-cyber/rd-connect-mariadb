@@ -1,40 +1,68 @@
-/* RD CONNECT REBUILD — Thai typography patch (Prompt / 3 Nov 2026).
-   Uses Google Fonts when available. Falls back to installed Thai fonts.
-   Presentation only: no API changes, no cookies or personal data passed to the font stylesheet. */
-:root {
-  --rd-font-th: 'Prompt', 'Sarabun', 'Noto Sans Thai', Tahoma, system-ui, sans-serif;
-  font-family: var(--rd-font-th);
+/* RD Care • Thai readability v2 • 9 November 2026
+   Works offline with device-native Thai fonts. Visual styles only.
+   The legacy-original-web app has a separate final professional CSS layer. */
+:root{
+ --rd-font-th:'Noto Sans Thai','Leelawadee UI','Thonburi',Tahoma,Arial,sans-serif;
+ font-family:var(--rd-font-th);
 }
-html, body, button, input, select, textarea {
-  font-family: var(--rd-font-th);
+html{
+ -webkit-text-size-adjust:100%;
+ text-size-adjust:100%;
 }
-body { font-size: 14px; line-height: 1.75; }
-button, input, select, textarea { letter-spacing: normal; }
-/* Consistent weight and line height for all Thai headings, tables, and inputs. */
-h1, h2, h3, h4 { line-height: 1.5; }
-.field { font-weight: 600; line-height: 1.65; }
-.field input, .field select, .field textarea { font-weight: 400; line-height: 1.55; }
-.btn, .nav button, .quick-card, .login-role { font-weight: 600; }
-.login-brand h1, .topbar h1, .side-brand strong { font-weight: 800; }
-.page-heading h2, .hero h2, .section h2 { font-weight: 700; }
-.metric strong { font-weight: 800; }
-.table { line-height: 1.65; }
-.table th { font-weight: 700; }
-.table td { font-weight: 400; }
-/* Prevent tiny desktop side menu text after Prompt loads. */
-@media (min-width: 781px) {
-  .nav button { font-size: 13px; }
-  .sidebar-search input { font-size: 13px; }
+body,
+button,
+input,
+select,
+textarea{
+ font-family:var(--rd-font-th);
+ letter-spacing:normal;
 }
-/* Mobile typography: readable without losing a 5-item bottom bar. */
-@media (max-width: 780px) {
-  body { font-size: 14px; }
-  .mobile-bar .mobile-label { font-size: 10px; font-weight: 600; }
-  .sheet-menu button { font-size: 11px; line-height: 1.5; }
-  .topbar h1 { font-weight: 700; }
-  .page-heading h2 { font-size: clamp(20px, 5vw, 23px); }
-  .field { font-size: 13px; }
+body{font-size:16px;line-height:1.72}
+p,.hint,.muted,.empty{line-height:1.75}
+h1,h2,h3,h4{line-height:1.45;letter-spacing:normal}
+.login-brand h1,.topbar h1,.side-brand strong{font-weight:750}
+.page-heading h2,.hero h2,.section h2{font-weight:700}
+.field,.login-panel .field{font-size:14px;font-weight:600;line-height:1.55}
+.field input,.field select,.field textarea,
+input:not([type="checkbox"]):not([type="radio"]),select,textarea{
+ font-size:16px;
+ line-height:1.55;
 }
-@media (max-width: 360px) {
-  .mobile-bar .mobile-label { font-size: 9px; }
+.btn,.btn.small,.nav button,.quick-card,.login-role{font-size:14px;font-weight:600;line-height:1.5}
+.nav button{font-size:14px}
+.sidebar-search input{font-size:14px}
+.nav-group-label,.side-info,.side-user small{font-size:12px;line-height:1.55}
+.side-brand small,.topbar p,.page-heading p,.breadcrumb{font-size:12.5px;line-height:1.55}
+.login-brand p,.login-panel .login-desc,.login-note,.login-footer{font-size:13px;line-height:1.6}
+.quick-card small,.hint,.subhead,.placeholder{font-size:13px;line-height:1.6}
+.metric span{font-size:13.5px}
+.metric strong{font-size:29px;font-weight:750}
+.table{font-size:14px;line-height:1.6}
+.table th,.table td{font-size:14px;line-height:1.6}
+.table th{font-weight:700}
+.table td{font-weight:400}
+.pill,.toast,.user-chip small{font-size:13px;line-height:1.55}
+.sheet-menu button{font-size:14px;line-height:1.55}
+@media(max-width:780px){
+ body{font-size:16px}
+ .topbar h1{font-size:17px}
+ .topbar p{font-size:12px}
+ .page-heading h2{font-size:clamp(21px,5vw,25px)}
+ .field,.login-panel .field{font-size:14px}
+ .login-role{font-size:13px}
+ .mobile-bar .mobile-label{
+  font-size:11px;
+  font-weight:600;
+  line-height:1.35;
+  white-space:normal;
+  overflow-wrap:anywhere;
+ }
+ .sheet-menu button{font-size:14px}
+}
+@media(max-width:360px){
+ .mobile-bar .mobile-label{font-size:10px}
+}
+@media print{
+ body{font-size:12pt;line-height:1.55}
+ .table th,.table td{font-size:10.5pt}
 }
