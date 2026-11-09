@@ -1,5 +1,5 @@
 'use strict';
-// Presentation-only cleanup for the live RD CONNECT site. This never touches
+// Presentation-only cleanup for the live RD Care site. This never touches
 // the original 108-file UI bundle on disk and never changes auth/SQL APIs.
 // Preserve honest errors for unsupported actions and feature-specific rules.
 
@@ -408,7 +408,7 @@ const apiMessages=[
 ];
 const policyMessages=[
  ["// Approved school score criteria editor. Loaded only in the MariaDB LAB UI.",
-  "// Approved school score criteria editor for RD CONNECT."],
+  "// Approved school score criteria editor for RD Care."],
  ["จัดการเกณฑ์คะแนน (MariaDB LAB)","จัดการเกณฑ์คะแนน"],
  ["LAB ไม่ส่ง Push และไม่ลบ/แก้คะแนนย้อนหลังเมื่อระงับเกณฑ์",
   "การระงับเกณฑ์ไม่มีผลต่อประวัติคะแนนที่บันทึกไปแล้ว"],
@@ -678,7 +678,7 @@ function patchAdvisorInboxUi(source){
  let text=String(source);
  if(text.includes('RD_AFFAIRS_ADVISOR_INBOX_V24'))return text;
  const fetchAnchor='  const last=diagnostics?.recent;';
- const cardAnchor='   <section class="card stack"><h3>📱 ติดตั้ง RD CONNECT ลงมือถือ</h3>';
+ const cardAnchor='   <section class="card stack"><h3>📱 ติดตั้ง RD Care ลงมือถือ</h3>';
  if(!text.includes(fetchAnchor)||!text.includes(cardAnchor)){
   console.warn('RD_AFFAIRS_INBOX_LAYOUT_VARIANT');return text;
  }
