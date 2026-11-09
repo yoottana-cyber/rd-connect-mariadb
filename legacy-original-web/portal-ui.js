@@ -113,9 +113,9 @@ export function createPortalUi({root,onStaffLogin,onLegacyLateReport,onInstallAp
   lateScanner.stop(); // releasing camera when dashboard/login is rebuilt
   root.innerHTML=login?`<div class="login-wrap portal-wrap"><section class="card login-card portal-login-card">
     <header class="login-brand">
-      <span class="brand-code">RD CONNECT • RATSADA SCHOOL</span>
+      <span class="brand-code">RD Care • RATSADA SCHOOL</span>
       <img class="login-crest rd-school-crest" src="https://www.ratsada.ac.th/images/symbol.png" alt="ตราโรงเรียนรัษฎา" width="200" height="185" decoding="async" fetchpriority="high">
-      <h1>RD CONNECT</h1>
+      <h1>RD Care</h1>
       <p class="brand-system-name">ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน โรงเรียนรัษฎา</p>
       <p class="brand-subtitle">เชื่อมทุกความห่วงใย ดูแลทุกก้าวของนักเรียน</p>
     </header>
@@ -128,7 +128,7 @@ export function createPortalUi({root,onStaffLogin,onLegacyLateReport,onInstallAp
     :`<div class="rd-portal-mobile" data-role="${state.account?.role==='guardian'?'guardian':'student'}">
      <header class="rd-portal-bar"><div class="rd-portal-school">
       <img class="rd-school-crest" src="https://www.ratsada.ac.th/images/symbol.png" alt="" width="48" height="48" decoding="async">
-      <div><strong>RD CONNECT</strong><small>โรงเรียนรัษฎา</small></div></div>
+      <div><strong>RD Care</strong><small>โรงเรียนรัษฎา</small></div></div>
       <span class="rd-portal-role">${state.account?.role==='guardian'?'ผู้ปกครอง':'นักเรียน'}</span>
      </header>
      <main class="rd-portal-content" id="portalMain" tabindex="-1">
@@ -175,7 +175,7 @@ export function createPortalUi({root,onStaffLogin,onLegacyLateReport,onInstallAp
      <button type="submit" class="button full">เข้าสู่ระบบ${role==='student'?'นักเรียน':'ผู้ปกครอง'}</button></form>
     <p class="muted">ใช้บัญชีที่โรงเรียนออกให้และต้องเปลี่ยนรหัสผ่านชั่วคราวในการเข้าใช้ครั้งแรก</p>
     ${role==='student'&&!lateQrToken?'<button type="button" id="studentLateEntry" class="button secondary full">แจ้งมาสายด้วยรหัสจากครูเวร (แบบเดิม)</button>':''}
-    ${!isInstalledPwa()?`<div class="login-install"><button type="button" id="portalInstallApp" class="button secondary full">⬇️ ติดตั้งแอป RD CONNECT ${role==='guardian'?'ผู้ปกครอง':'นักเรียน'}</button><small>iPhone: Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม</small></div>`:''}
+    ${!isInstalledPwa()?`<div class="login-install"><button type="button" id="portalInstallApp" class="button secondary full">⬇️ ติดตั้งแอป RD Care ${role==='guardian'?'ผู้ปกครอง':'นักเรียน'}</button><small>iPhone: Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม</small></div>`:''}
      ${!lateQrToken&&!noticeIntent?'<div class="rd-portal-role-links"><a href="./?login=student">🎓 นักเรียน</a><a href="./?login=guardian">👨‍👩‍👧 ผู้ปกครอง</a><a href="./?login=staff">👩‍🏫 ครูและบุคลากร</a></div>':''}
     ${!lateQrToken&&!noticeIntent&&!isInstalledPwa()?'<button type="button" id="portalBack" class="button secondary full">← กลับหน้าเลือกประเภทผู้เข้าใช้งาน</button>':''}`,true);
    select('#portalBack')?.addEventListener('click',onStaffLogin);
@@ -408,7 +408,7 @@ export function createPortalUi({root,onStaffLogin,onLegacyLateReport,onInstallAp
    </select></section>`:'';
   frame(`<section class="rd-portal-hero" data-portal-panel="home">
     <div class="rd-portal-hero-top"><span class="rd-portal-overline">RATSADA STUDENT CARE</span><span class="rd-portal-hero-mark" aria-hidden="true">✦</span></div>
-    <p class="rd-portal-eyebrow">ยินดีต้อนรับสู่ RD CONNECT</p>
+    <p class="rd-portal-eyebrow">ยินดีต้อนรับสู่ RD Care</p>
     <h1>${esc(state.account.display_name)}</h1>
     <p>${guardian?'พื้นที่ผู้ปกครอง • ติดตามการมาเรียนอย่างสะดวก':'พื้นที่นักเรียน • ดูแลทุกวันเรียนของคุณ'}</p>
     <div class="rd-portal-hero-footer"><span>◉ ข้อมูลจากระบบโรงเรียน</span><span>${esc(portalDate(today()))}</span></div>
@@ -600,7 +600,7 @@ export function createPortalUi({root,onStaffLogin,onLegacyLateReport,onInstallAp
       <button type="button" class="rd-portal-outline" id="guardianPushTest">ส่ง Push ทดสอบ</button>
      </div>
      <p id="guardianPushTestStatus" class="rd-portal-help" role="status">Push ทดสอบไม่สร้างรายการนักเรียน</p>
-     <p class="rd-portal-help">iPhone: ใช้ Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิดผ่านไอคอน RD CONNECT</p>
+     <p class="rd-portal-help">iPhone: ใช้ Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิดผ่านไอคอน RD Care</p>
      <p class="rd-portal-help">หน้าจอล็อกแสดงเฉพาะประเภทและรายละเอียดทั่วไป ไม่แสดงชื่อหรือรหัสนักเรียน</p>
     </section>`:''}
     ${r?`<section class="rd-portal-card"><div class="rd-portal-section-heading"><div>
@@ -617,11 +617,11 @@ export function createPortalUi({root,onStaffLogin,onLegacyLateReport,onInstallAp
      ${table(r.good,[['record_date','วันที่'],['points','คะแนน'],['reason','เหตุผล']])}
     </section>`:''}
     <section class="rd-portal-card rd-portal-account-actions">
-     ${!isInstalledPwa()?`<button type="button" class="rd-portal-primary" id="portalInstallApp">⬇️ ติดตั้งแอป RD CONNECT ${guardian?'ผู้ปกครอง':'นักเรียน'}</button>`:''}
+     ${!isInstalledPwa()?`<button type="button" class="rd-portal-primary" id="portalInstallApp">⬇️ ติดตั้งแอป RD Care ${guardian?'ผู้ปกครอง':'นักเรียน'}</button>`:''}
      <button type="button" class="button ghost theme-switch" data-theme-toggle>เปลี่ยนธีม</button>
      <div class="rd-portal-role-links"><a href="./?login=student">🎓 นักเรียน</a><a href="./?login=guardian">👨‍👩‍👧 ผู้ปกครอง</a><a href="./?login=staff">👩‍🏫 ครู</a></div>
      <button type="button" id="portalLogout" class="rd-portal-outline rd-portal-logout">ออกจากระบบ</button>
-     <p class="rd-portal-help">RD CONNECT • ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน โรงเรียนรัษฎา</p>
+     <p class="rd-portal-help">RD Care • ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน โรงเรียนรัษฎา</p>
      <small>พัฒนาโดย ครูยุทธนา บุญจันทร์</small>
     </section>
    </section>`);
@@ -758,7 +758,7 @@ export function createPortalUi({root,onStaffLogin,onLegacyLateReport,onInstallAp
    if(state.account.must_change_password)showPasswordChange();else await showDashboard();
   }catch(error){
    if(!state.token){showLogin(expectedRole||state.role);return true}
-   frame('<h2>ยังไม่สามารถเชื่อมต่อ RD CONNECT</h2><p class="muted">ระบบจดจำการเข้าสู่ระบบของอุปกรณ์นี้ไว้แล้ว กรุณาลองใหม่เมื่อมีอินเทอร์เน็ต</p><button class="button full" id="portalRetryRestore">เชื่อมต่ออีกครั้ง</button><button class="button secondary full" id="portalForgetRestore">ออกจากระบบ</button>');
+   frame('<h2>ยังไม่สามารถเชื่อมต่อ RD Care</h2><p class="muted">ระบบจดจำการเข้าสู่ระบบของอุปกรณ์นี้ไว้แล้ว กรุณาลองใหม่เมื่อมีอินเทอร์เน็ต</p><button class="button full" id="portalRetryRestore">เชื่อมต่ออีกครั้ง</button><button class="button secondary full" id="portalForgetRestore">ออกจากระบบ</button>');
    select('#portalRetryRestore')?.addEventListener('click',()=>resume());
    select('#portalForgetRestore')?.addEventListener('click',logout);
   }
