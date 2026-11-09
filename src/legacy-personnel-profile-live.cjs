@@ -62,7 +62,7 @@ async function profile(db,u,accountId=null){
   ORDER BY account_id DESC LIMIT 1`,[id,account.username]);}
  catch(e){if(e?.code!=='ER_NO_SUCH_TABLE')throw e}
  return {ok:true,account_id:Number(account.id),username:account.username,
-  display_name:account.display_name,login_role:account.role,
+  username2:account.username,display_name:account.display_name,login_role:account.role,
   active:Number(account.active)===1,self,
   title:detail?.title||'',firstname:detail?.firstname||'',
   lastname:detail?.lastname||'',role:detail?.source_role||
