@@ -206,5 +206,6 @@ test('worker shows a generic school reminder title with no student details',()=>
  const source=fs.readFileSync(path.resolve(__dirname,'../public/sw.js'),'utf8');
  assert.match(source,/attendance_reminder:'เตือนครูที่ปรึกษาเช็คชื่อรายวัน'/);
  assert.match(source,/const safe=data\?\.kind==='school_notice'/);
- assert.match(source,/safe\?'มีข้อมูลใหม่ในระบบการดูแลช่วยเหลือนักเรียน/);
+ assert.match(source,/'มีข้อมูลใหม่ในระบบการดูแลช่วยเหลือนักเรียน กรุณาเข้าสู่ระบบเพื่อตรวจสอบ'/);
+ assert.doesNotMatch(source,/String\(data\.body/);
 });
