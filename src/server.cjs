@@ -510,6 +510,21 @@ async function api(req,uri,p,res,cfg){
      !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
   return LegacySchoolSettings.save(p,u,await reqBody(req));
  }
+ // Read and update an existing portal account without touching links/history.
+ const portalOwnProfile=uri.pathname==='/api/legacy-preview/portal/profile/me';
+ const portalAdminProfile=uri.pathname.match(/^\/api\/legacy-preview\/admin\/portal\/accounts\/([1-9]\d*)\/edit$/);
+ if((portalOwnProfile||portalAdminProfile)&&['GET','POST'].includes(req.method)){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1')
+   throw C.err(404,'unknown_api');
+  const Profile=require('./legacy-portal-profile-live.cjs');
+  const id=portalAdminProfile?portalAdminProfile[1]:null;
+  if(portalAdminProfile)S.admin(u);
+  if(req.method==='GET')return Profile.read(db,u,id);
+  if(cfg.env.RD_OPERATION_MODE!=='live'||
+     (portalAdminProfile&&!writeEnabled(cfg,'admin')))
+   throw C.err(403,'portal_profile_write_disabled');
+  return Profile.save(p,u,id,await reqBody(req));
+ }
  // Existing student/guardian account management (cookie+CSRF enforced above).
  // Never delete attendance or behavior history as a side-effect of account work.
  const portalAction=uri.pathname.match(/^\/api\/legacy-preview\/admin\/portal\/accounts\/([1-9]\d*)\/(reset|status|delete)$/);
