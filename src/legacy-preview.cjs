@@ -489,6 +489,13 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&path.extname(file).toLowerCase()==='.js')
   data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
+ // Apply display branding AFTER the original UI compatibility patches.
+ // Internal IDs/cookies/manifest scopes remain unchanged.
+ if(compat){
+  const text=data.toString('utf8');
+  const output=require('./rd-care-branding.cjs').branding(name,text);
+  if(output!==text)data=Buffer.from(output);
+ }
  const headers=baseHeaders();
  // The exact old login points to the school crest on the school's separate WWW host.
  // Restrict the exception to this read-only LAB preview; do not loosen the main app CSP.
