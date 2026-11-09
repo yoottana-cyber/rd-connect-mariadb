@@ -130,6 +130,9 @@
   data.password=String(data.password||'');
   data.national_id=String(data.national_id||'').trim();
   data.username2=String(data.username2||'').trim().toLowerCase();
+  // Existing legacy Admin form has a computed display_name; the new API
+  // derives it from the three name fields and does not accept duplicates.
+  delete data.display_name;delete data.student_affairs;
   if(!admin){delete data.login_role;delete data.active;}
   else data.active=String(data.active??'1');
   if(!data.current_password)delete data.current_password;
