@@ -24,6 +24,10 @@ function harness(opts={}){
   calls.push({sql,args});
   if(sql.includes("FROM notification_outbox WHERE state='processing'"))
    return [{id:12,event_key:'truancy',attempts:1,created_at:'2026-11-08T00:00:00Z',queued_seconds:1800}];
+  if(sql.includes('SELECT state,COUNT(*) AS n FROM notification_outbox'))
+   return opts.outboxCounts??[{state:'queued',n:3},{state:'sent',n:2},{state:'processing',n:1}];
+  if(sql.includes('SELECT r.state,COUNT(*) AS n FROM push_delivery_receipts'))
+   return opts.providerCounts??[{state:'accepted',n:2},{state:'failed',n:1},{state:'pending',n:1}];
   if(sql.includes('FROM push_delivery_receipts'))return receipts.map(x=>({...x,outbox_id:12}));
   if(sql.includes('FROM audit_logs'))return audits.map(x=>({...x,entity_id:'12'}));
   throw Error('unexpected D.rows '+sql);
@@ -44,9 +48,22 @@ test('Admin overview shows receipt counts and event type without names or endpoi
   assert.equal(v.items[0].reason,'provider_outcome_uncertain');
   assert.deepEqual(v.items[0].receipts,{accepted:1,failed:1,invalid:0,pending:1,retry:0});
   assert.equal(v.items[0].event_key,'truancy');
+  assert.deepEqual(v.summary.outbox,{queued:3,processing:1,sent:2,failed:0});
+  assert.deepEqual(v.summary.provider,{pending:1,retry:0,accepted:2,invalid:0,failed:1});
+  assert.equal(v.summary.days,7);
   assert.equal(JSON.stringify(v).includes('recipient_id'),false);
   assert.equal(JSON.stringify(v).includes('endpoint'),false);
   assert.match(h.calls.find(x=>x.sql?.includes('FROM notification_outbox WHERE state')&&x.sql.includes('LIMIT')).sql,/LIMIT 40/);
+ }finally{h.restore()}
+});
+test('provider summary is empty when receipt schema is missing but outbox states remain visible',async()=>{
+ const h=harness({schemaReady:false});
+ try{
+  const data=await Review.overview({},admin);
+  assert.equal(data.receipt_schema_ready,false);
+  assert.equal(data.summary.outbox.queued,3);
+  assert.deepEqual(data.summary.provider,{pending:0,retry:0,accepted:0,invalid:0,failed:0});
+  assert.ok(!h.calls.some(x=>x.sql?.includes('SELECT r.state,COUNT(*)')));
  }finally{h.restore()}
 });
 test('unauthorized teacher/student cannot list, acknowledge or finalize Push jobs',async()=>{
