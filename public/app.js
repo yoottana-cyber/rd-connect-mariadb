@@ -27,12 +27,12 @@ function loginView(){
   const types=[['staff','บุคลากร'],['student','นักเรียน'],['guardian','ผู้ปกครอง']];
   const caption={staff:'ผู้บริหาร ครู และฝ่ายกิจการนักเรียน',student:'สำหรับบัญชีนักเรียนที่โรงเรียนจัดให้',guardian:'สำหรับบัญชีผู้ปกครองที่โรงเรียนจัดให้'};
   app.innerHTML=`<div class="login-wrap"><div class="login-card">
-    <div class="login-brand"><img src="./brand.png" alt="ตรา RD CONNECT"><div class="school-name">ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน</div><h1>RD CONNECT</h1><p>เชื่อมทุกความห่วงใย ดูแลทุกก้าวของนักเรียน</p><p>โรงเรียนรัษฎา</p><span class="lab-badge">เวอร์ชันทดสอบ MariaDB • ยังไม่เปิดใช้งานจริง</span></div>
+    <div class="login-brand"><img src="./brand.png" alt="ตรา RD Care"><div class="school-name">ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน</div><h1>RD Care</h1><p>เชื่อมทุกความห่วงใย ดูแลทุกก้าวของนักเรียน</p><p>โรงเรียนรัษฎา</p><span class="lab-badge">เวอร์ชันทดสอบ MariaDB • ยังไม่เปิดใช้งานจริง</span></div>
     <div class="login-panel"><h2>เข้าสู่ระบบ</h2><p class="login-desc">เลือกประเภทบัญชีของคุณ</p>
       <div class="login-roles" role="group" aria-label="ประเภทบัญชี">${types.map(([key,text])=>`<button type="button" class="login-role ${selected===key?'active':''}" data-action="login-role:${key}" aria-pressed="${selected===key}">${text}</button>`).join('')}</div>
-      <form data-form="login" class="form-grid">${field('ชื่อผู้ใช้',input('username','กรอกชื่อผู้ใช้'))}${field('รหัสผ่าน',input('password','กรอกรหัสผ่าน','password'))}<label class="check-row full"><input type="checkbox" name="remember" checked> จดจำการเข้าสู่ระบบ 30 วันบนอุปกรณ์นี้</label><button type="submit" class="btn full">เข้าสู่ระบบ RD CONNECT</button></form>
+      <form data-form="login" class="form-grid">${field('ชื่อผู้ใช้',input('username','กรอกชื่อผู้ใช้'))}${field('รหัสผ่าน',input('password','กรอกรหัสผ่าน','password'))}<label class="check-row full"><input type="checkbox" name="remember" checked> จดจำการเข้าสู่ระบบ 30 วันบนอุปกรณ์นี้</label><button type="submit" class="btn full">เข้าสู่ระบบ RD Care</button></form>
       <p id="login-role-caption" class="login-note">${caption[selected]}</p><p class="hint login-help">หากลืมรหัสผ่าน กรุณาติดต่อผู้ดูแลระบบโรงเรียน</p>
-    </div><div class="login-footer">RD CONNECT • โรงเรียนรัษฎา · ระบบทดสอบแยกจากระบบเดิม</div>
+    </div><div class="login-footer">RD Care • โรงเรียนรัษฎา · ระบบทดสอบแยกจากระบบเดิม</div>
   </div></div>`;
 }
 function navItems(){const r=state.me.role;const a=[['home','ภาพรวม','⌂']];if(['admin','teacher','affairs'].includes(r))a.push(['daily','เช็คชื่อรายวัน','✓'],['period','เช็คชื่อรายคาบ','▦'],['timetable','ตารางสอน','▤'],['behavior','คะแนนพฤติกรรม','★'],['merit','คะแนนความดี','✦'],['late','นักเรียนมาสาย','◷'],['report','รายงานเช็คชื่อ','▥'],['advisorReview','ติดตามหนีเรียนรายคาบ','◉']);if(['student','guardian'].includes(r))a.push(['history','ประวัติของฉัน','▤']);if(r==='student')a.push(['lateSelf','สแกนลงชื่อมาสาย','◷']);if(r==='admin')a.push(['admin','จัดการระบบ','⚙']);a.push(['notify','แจ้งเตือน','♧']);return a}
@@ -48,19 +48,19 @@ function shell(body){
  const moreActive=!pinned.some(x=>x[0]===state.page);
  const themeDark=document.documentElement.dataset.theme==='dark';
  app.innerHTML=`<div class="shell ${ui.sidebarCollapsed?'sidebar-collapsed':''}">
-  <aside class="sidebar"><div class="side-brand"><img src="./brand.png" alt="RD CONNECT"><div><strong>RD CONNECT</strong><small>โรงเรียนรัษฎา</small></div></div>
+  <aside class="sidebar"><div class="side-brand"><img src="./brand.png" alt="RD Care"><div><strong>RD Care</strong><small>โรงเรียนรัษฎา</small></div></div>
   <p class="side-info">ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน</p>
   <div class="sidebar-search"><span aria-hidden="true">⌕</span><input type="search" data-nav-search aria-label="ค้นหาเมนู" placeholder="ค้นหาเมนู..."></div>
   <nav class="nav" aria-label="เมนูระบบ">${groups.map(([name,items])=>`<div class="nav-group"><div class="nav-group-label">${name}</div>${items.map(x=>navButton(x,'sidebar')).join('')}</div>`).join('')}</nav>
   <div class="side-user"><div class="avatar" aria-hidden="true">${E(String(u.display_name||'R').slice(0,1))}</div><div><strong>${E(u.display_name)}</strong><small>${H(roles[u.role]||u.role)}</small></div></div>
   <button type="button" class="sidebar-collapse" data-action="sidebar-collapse" title="ย่อ/ขยายเมนู" aria-label="ย่อหรือขยายเมนู">☰</button></aside>
-  <div class="main"><header class="topbar"><div class="topbar-left"><img class="topbar-logo" src="./brand.png" alt="RD CONNECT"><div><h1>RD CONNECT</h1><p>โรงเรียนรัษฎา • ระบบดูแลช่วยเหลือนักเรียน</p></div></div>
+  <div class="main"><header class="topbar"><div class="topbar-left"><img class="topbar-logo" src="./brand.png" alt="RD Care"><div><h1>RD Care</h1><p>โรงเรียนรัษฎา • ระบบดูแลช่วยเหลือนักเรียน</p></div></div>
   <div class="topbar-actions"><span class="lab-badge">LAB • MariaDB</span><button type="button" class="icon-btn" data-action="theme-toggle" title="สลับโหมดสี" aria-label="สลับโหมดสี">${themeDark?'☀':'☾'}</button>
   <div class="user-chip"><div class="avatar">${E(String(u.display_name||'R').slice(0,1))}</div><div><strong>${E(u.display_name)}</strong><small>${H(roles[u.role]||u.role)}</small></div></div>
   <button type="button" class="btn small ghost" data-action="password">เปลี่ยนรหัสผ่าน</button><button type="button" class="btn small danger" data-action="logout">ออกจากระบบ</button><button type="button" class="icon-btn mobile-header-menu" data-action="mobile-more" aria-label="เปิดเมนูเพิ่มเติม">☰</button></div></header>
-  <main class="content"><div class="page-heading"><div><div class="breadcrumb">โรงเรียนรัษฎา / <strong>${H(current[1])}</strong></div><h2>${H(current[1])}</h2><p>${H(descriptions[state.page]||'RD CONNECT')}</p></div><div class="page-mark" aria-hidden="true">${current[2]}</div></div>${body}</main></div>
+  <main class="content"><div class="page-heading"><div><div class="breadcrumb">โรงเรียนรัษฎา / <strong>${H(current[1])}</strong></div><h2>${H(current[1])}</h2><p>${H(descriptions[state.page]||'RD Care')}</p></div><div class="page-mark" aria-hidden="true">${current[2]}</div></div>${body}</main></div>
   <nav class="mobile-bar" aria-label="เมนูหลักมือถือ">${pinned.map(x=>navButton(x,'mobile')).join('')}<button type="button" class="mobile-more ${moreActive?'active':''}" data-action="mobile-more" aria-label="เมนูเพิ่มเติม"><span class="mobile-icon">☷</span><span class="mobile-label">เพิ่มเติม</span></button></nav>
-  <div class="mobile-shade" hidden data-action="mobile-close"></div><section class="mobile-sheet" hidden role="dialog" aria-modal="true" aria-label="เมนูทั้งหมด"><div class="sheet-header"><strong>เมนู RD CONNECT</strong><button type="button" class="icon-btn" data-action="mobile-close" aria-label="ปิดเมนู">✕</button></div>
+  <div class="mobile-shade" hidden data-action="mobile-close"></div><section class="mobile-sheet" hidden role="dialog" aria-modal="true" aria-label="เมนูทั้งหมด"><div class="sheet-header"><strong>เมนู RD Care</strong><button type="button" class="icon-btn" data-action="mobile-close" aria-label="ปิดเมนู">✕</button></div>
    <div class="sheet-menu">${nav.map(x=>`<button type="button" data-page="${x[0]}" class="${state.page===x[0]?'active':''}"><span class="mobile-icon" aria-hidden="true">${x[2]}</span><span>${x[1]}</span></button>`).join('')}</div>
    <div class="sheet-user"><div class="avatar" aria-hidden="true">${E(String(u.display_name||'R').slice(0,1))}</div><div><strong>${E(u.display_name)}</strong><small>${H(roles[u.role]||u.role)}</small></div></div>
    <div class="sheet-actions"><button type="button" data-action="password">เปลี่ยนรหัสผ่าน</button><button type="button" data-action="logout">ออกจากระบบ</button></div>
@@ -71,7 +71,7 @@ function metric(label,value){const colors={'นักเรียนทั้ง
 function quickCard(label,action,icon,tone='',sub=''){return `<button type="button" class="quick-card ${tone}" data-action="${action}"><span class="quick-symbol" aria-hidden="true">${icon}</span><span>${label}</span>${sub?`<small>${sub}</small>`:''}</button>`}
 async function home(){
  const d=await API('/api/dashboard');const x=state.me.role;
- let content=`<div class="hero"><span class="hero-eyebrow">RD CONNECT • โรงเรียนรัษฎา</span><h2>ยินดีต้อนรับ ${E(state.me.display_name)}</h2><p>เชื่อมทุกความห่วงใย ดูแลทุกก้าวของนักเรียน</p></div>`;
+ let content=`<div class="hero"><span class="hero-eyebrow">RD Care • โรงเรียนรัษฎา</span><h2>ยินดีต้อนรับ ${E(state.me.display_name)}</h2><p>เชื่อมทุกความห่วงใย ดูแลทุกก้าวของนักเรียน</p></div>`;
  if(x==='student'||x==='guardian'){
   content+=`<div class="cards">${metric('นักเรียนในความดูแล',d.students?.length||0)}${metric('สถานะระบบ','ทดสอบ')}</div>`;
   content+=section('ข้อมูลและประวัติการดูแล',`<p>เลือกเมนู “ประวัติของฉัน” เพื่อดูข้อมูลการมาเรียนและการดูแลนักเรียน</p><div class="quick-actions">${quickCard('ดูประวัติ','nav-history','▤','tone-blue')}</div>`);
