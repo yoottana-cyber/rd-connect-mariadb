@@ -27,6 +27,8 @@ function rig(options={}){
     return result(o.daily==null?[]:[{status:state.status}]);
    if(sql==='SELECT status FROM daily_attendance WHERE student_id=? AND school_date=?')
     return result(o.daily==null?[]:[{status:state.status}]);
+   if(sql.startsWith('SELECT id FROM late_records WHERE student_id='))
+    return result(o.qrApproved?[{id:91}]:[]);
    if(sql.startsWith('SELECT id FROM behavior_incidents WHERE student_id='))
     return result(state.incidentVoid?[]:o.incidentIds.map(id=>({id})));
    if(sql.startsWith('SELECT b.id,b.points_applied'))
@@ -79,6 +81,15 @@ test('backdated daily absence reverses linked truancy scores and audits them onc
  const notices=r.state.writes.filter(x=>x.sql.startsWith('INSERT INTO notification_outbox'));
  assert.ok(notices.some(x=>x.args[1]==='attendance_daily'));
  assert.ok(notices.some(x=>x.args[1]==='truancy'));
+});
+test('an approved QR late attendance must be corrected through Admin late-record workflow',async()=>{
+ const r=rig({daily:'late',qrApproved:true,incidentIds:[]});
+ await assert.rejects(()=>S.dailyWrite(r.pool,teacher,daily('absent')),
+  {status:409,code:'late_qr_requires_admin_correction'});
+ assert.equal(r.state.rollbacks,1);
+ assert.ok(r.state.events.some(x=>x.sql.startsWith('SELECT id FROM late_records')));
+ assert.ok(!r.state.writes.some(x=>x.sql.startsWith('INSERT INTO daily_attendance')));
+ assert.ok(!r.state.writes.some(x=>x.sql.startsWith('UPDATE behavior_incidents')));
 });
 test('daily status correction from absent to present produces a correction notice, never re-adds unverified truancy',async()=>{
  const r=rig({daily:'absent',incidentIds:[]});
