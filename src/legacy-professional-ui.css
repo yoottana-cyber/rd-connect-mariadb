@@ -1052,6 +1052,9 @@ body{
 .rd-shell .rd-workspace .rd-care-dash-focus{
  grid-template-columns:repeat(3,minmax(0,1fr));
 }
+.rd-shell .rd-workspace :is(.rd-care-dash-daily,.rd-care-dash-overview){
+ align-items:stretch;
+}
 .rd-shell .rd-workspace .rd-care-dash-stat{
  display:flex;
  align-items:flex-start;
