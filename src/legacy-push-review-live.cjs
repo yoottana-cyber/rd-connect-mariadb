@@ -46,8 +46,24 @@ async function overview(db,u){
   "FROM notification_outbox WHERE state='processing' ORDER BY id DESC LIMIT "+MAX_ITEMS
  ].join(' '));
  const schemaReady=await Delivery.schemaReady(db);
+ // Last seven days, grouped counts only. The receipt table records provider
+ // acceptance per device, not proof that the handset displayed a notification.
+ const [outboxRows,providerRows]=await Promise.all([
+  D.rows(db,`SELECT state,COUNT(*) AS n FROM notification_outbox
+   WHERE created_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 7 DAY) GROUP BY state`),
+  schemaReady?D.rows(db,`SELECT r.state,COUNT(*) AS n FROM push_delivery_receipts r
+   JOIN notification_outbox o ON o.id=r.outbox_id
+   WHERE o.created_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 7 DAY)
+   GROUP BY r.state`):Promise.resolve([])
+ ]);
+ const stateCounts=(rows,states)=>Object.fromEntries(states.map(name=>[
+  name,rows.filter(x=>x.state===name).reduce((sum,x)=>sum+Math.max(0,Number(x.n)||0),0)
+ ]));
+ const summary={days:7,
+  outbox:stateCounts(outboxRows,['queued','processing','sent','failed']),
+  provider:stateCounts(providerRows,['pending','retry','accepted','invalid','failed'])};
  if(!jobs.length)return {items:[],total:Number(school?.n||0),limit:MAX_ITEMS,
-  receipt_schema_ready:schemaReady,read_only:false};
+  receipt_schema_ready:schemaReady,summary,read_only:false};
  const ids=jobs.map(x=>C.id(x.id)),marks=ids.map(()=>'?').join(',');
  const [receipts,audits]=await Promise.all([
   schemaReady?D.rows(db,[
@@ -82,7 +98,7 @@ async function overview(db,u){
    start_verified:started!==null,quiet_seconds:started,
    ...result};
  }),total:Number(school?.n||0),limit:MAX_ITEMS,receipt_schema_ready:schemaReady,
- read_only:false};
+ summary,read_only:false};
 }
 async function action(pool,u,rawId,command,body){
  S.admin(u);
