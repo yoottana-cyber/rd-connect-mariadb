@@ -977,3 +977,275 @@ body{
   background:#f1faf5;
  }
 }
+
+/* RD Care Dashboard v1 — role-aware staff overview
+   All metrics are sourced from the existing authenticated dashboard API;
+   this block only arranges them for readable mobile, tablet and desktop. */
+.rd-shell .rd-workspace .rd-care-dashboard{
+ gap:clamp(15px,2.4vw,24px);
+ min-width:0;
+}
+.rd-shell .rd-workspace .rd-care-dash-hero{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:18px;
+ flex-wrap:wrap;
+ padding:clamp(18px,2.8vw,30px);
+}
+.rd-shell .rd-workspace .rd-care-dash-hero .rd-hero-greeting{
+ flex:1 1 280px;
+ min-width:0;
+}
+.rd-shell .rd-workspace .rd-care-dash-hero h2{
+ overflow-wrap:anywhere;
+ font-size:clamp(23px,3vw,32px);
+}
+.rd-shell .rd-workspace .rd-care-dash-hero .button{
+ min-height:46px;
+ flex:0 0 auto;
+}
+.rd-shell .rd-workspace .rd-care-dash-section{
+ display:grid;
+ gap:12px;
+ min-width:0;
+}
+.rd-shell .rd-workspace .rd-care-dash-section-head{
+ display:flex;
+ align-items:flex-end;
+ justify-content:space-between;
+ flex-wrap:wrap;
+ gap:10px;
+ min-width:0;
+}
+.rd-shell .rd-workspace .rd-care-dash-section-head>div{
+ min-width:0;
+}
+.rd-shell .rd-workspace .rd-care-dash-eyebrow{
+ color:#2f8666;
+ letter-spacing:.09em;
+ font-size:11px;
+ font-weight:800;
+ line-height:1.5;
+}
+.rd-shell .rd-workspace .rd-care-dash-section-head h3{
+ margin:2px 0 2px;
+ font-size:clamp(18px,2.2vw,23px);
+ font-weight:770;
+ line-height:1.48;
+ color:#194f3f;
+}
+.rd-shell .rd-workspace .rd-care-dash-section-head p{
+ margin:0;
+ font-size:13.5px;
+ line-height:1.6;
+ color:#607a76;
+}
+.rd-shell .rd-workspace .rd-care-dash-section-head>.button{
+ min-height:44px;
+}
+.rd-shell .rd-workspace .rd-care-dash-metrics{
+ display:grid;
+ grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:12px;
+}
+.rd-shell .rd-workspace .rd-care-dash-focus{
+ grid-template-columns:repeat(3,minmax(0,1fr));
+}
+.rd-shell .rd-workspace .rd-care-dash-stat{
+ display:flex;
+ align-items:flex-start;
+ flex-wrap:nowrap;
+ gap:12px;
+ padding:clamp(14px,1.5vw,19px);
+ min-width:0;
+ min-height:118px;
+}
+.rd-shell .rd-workspace .rd-care-dash-stat .stat-icon{
+ flex:0 0 auto;
+ width:42px;
+ height:42px;
+ display:grid;
+ place-items:center;
+ border-radius:12px;
+ font-size:20px;
+}
+.rd-shell .rd-workspace .rd-care-dash-stat-info{
+ display:grid;
+ gap:3px;
+ min-width:0;
+}
+.rd-shell .rd-workspace .rd-care-dash-stat-info small{
+ font-size:13px;
+ color:#476660;
+ font-weight:680;
+ line-height:1.5;
+}
+.rd-shell .rd-workspace .rd-care-dash-stat-info strong{
+ font-size:clamp(25px,2.8vw,34px);
+ line-height:1.2;
+ font-weight:800;
+ font-variant-numeric:tabular-nums;
+}
+.rd-shell .rd-workspace .rd-care-dash-stat-note{
+ color:#647d79;
+ font-size:12px;
+ line-height:1.5;
+ overflow-wrap:anywhere;
+}
+.rd-shell .rd-workspace .rd-care-dash-shortcuts{
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:11px;
+}
+.rd-shell .rd-workspace .rd-care-dash-shortcuts>.quick-action{
+ min-width:0;
+ min-height:94px;
+ text-align:left;
+ justify-content:flex-start;
+}
+.rd-shell .rd-workspace .rd-care-dash-shortcuts .quick-text{
+ min-width:0;
+}
+.rd-shell .rd-workspace .rd-care-dash-shortcuts .quick-text strong{
+ font-size:15px;
+ line-height:1.45;
+ overflow-wrap:anywhere;
+}
+.rd-shell .rd-workspace .rd-care-dash-shortcuts .quick-text small{
+ font-size:12.5px;
+ line-height:1.55;
+}
+.rd-shell .rd-workspace .rd-care-dash-more{
+ min-width:0;
+}
+.rd-shell .rd-workspace .rd-care-dash-more>summary{
+ cursor:pointer;
+ min-height:46px;
+ display:flex;
+ align-items:center;
+ gap:10px;
+ padding:10px 14px;
+ border:1px solid #cde6d8;
+ border-radius:12px;
+ background:#eef8f2;
+ color:#156b4a;
+ font-size:14px;
+ font-weight:710;
+}
+.rd-shell .rd-workspace .rd-care-dash-more>summary:focus-visible{
+ outline:3px solid #e6b444;
+ outline-offset:2px;
+}
+.rd-shell .rd-workspace .rd-care-dash-more[open]>summary{
+ border-radius:12px 12px 0 0;
+}
+.rd-shell .rd-workspace .rd-care-dash-more>.smart-apps-card{
+ margin-top:9px;
+}
+.rd-shell .rd-workspace .rd-care-dash-date-filter{
+ padding:clamp(12px,1.6vw,19px);
+ min-width:0;
+}
+.rd-shell .rd-workspace .rd-care-dash-note{
+ margin:0;
+ padding:14px 16px;
+ border-radius:14px;
+ border:1px solid #e9d6a5;
+ background:#fff8e8;
+ color:#6f4c13;
+ font-size:14px;
+ line-height:1.7;
+}
+@media(max-width:1100px){
+ .rd-shell .rd-workspace .rd-care-dash-metrics{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+ .rd-shell .rd-workspace .rd-care-dash-shortcuts{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+}
+@media(max-width:780px){
+ .rd-shell .rd-workspace .rd-care-dash-hero{
+  align-items:stretch;
+  padding:19px 16px;
+ }
+ .rd-shell .rd-workspace .rd-care-dash-hero .rd-hero-greeting{
+  flex-basis:100%;
+ }
+ .rd-shell .rd-workspace .rd-care-dash-hero .button{
+  flex:1 1 100%;
+ }
+ .rd-shell .rd-workspace .rd-care-dash-stat{
+  min-height:106px;
+  padding:13px;
+  gap:9px;
+ }
+ .rd-shell .rd-workspace .rd-care-dash-stat .stat-icon{
+  width:34px;
+  height:34px;
+  font-size:17px;
+ }
+ .rd-shell .rd-workspace .rd-care-dash-stat-info strong{
+  font-size:26px;
+ }
+ .rd-shell .rd-workspace .rd-care-dash-shortcuts>.quick-action{
+  min-height:92px;
+ }
+}
+@media(max-width:420px){
+ .rd-shell .rd-workspace .rd-care-dash-metrics{
+  gap:8px;
+ }
+ .rd-shell .rd-workspace .rd-care-dash-stat{
+  display:grid;
+  justify-items:start;
+  gap:7px;
+  min-height:132px;
+ }
+ .rd-shell .rd-workspace .rd-care-dash-stat-info small{
+  font-size:13px;
+ }
+ .rd-shell .rd-workspace .rd-care-dash-stat-info strong{
+  font-size:26px;
+ }
+ .rd-shell .rd-workspace .rd-care-dash-shortcuts{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:9px;
+ }
+ .rd-shell .rd-workspace .rd-care-dash-shortcuts>.quick-action{
+  min-height:104px;
+  padding:11px;
+ }
+ .rd-shell .rd-workspace .rd-care-dash-shortcuts .quick-text strong{
+  font-size:14px;
+ }
+ .rd-shell .rd-workspace .rd-care-dash-shortcuts .quick-text small{
+  display:block;
+  font-size:12px;
+ }
+}
+@media(max-width:350px){
+ .rd-shell .rd-workspace .rd-care-dash-shortcuts{
+  grid-template-columns:minmax(0,1fr);
+ }
+}
+[data-theme="dark"] .rd-shell .rd-workspace .rd-care-dash-section-head h3{
+ color:#d5f7e4;
+}
+[data-theme="dark"] .rd-shell .rd-workspace .rd-care-dash-eyebrow{
+ color:#8dd4ad;
+}
+[data-theme="dark"] .rd-shell .rd-workspace .rd-care-dash-section-head p,
+[data-theme="dark"] .rd-shell .rd-workspace :is(.rd-care-dash-stat-info small,.rd-care-dash-stat-note){
+ color:#bbd2c9;
+}
+[data-theme="dark"] .rd-shell .rd-workspace .rd-care-dash-more>summary{
+ background:#244b3d;
+ border-color:#4c7d68;
+ color:#d2f5e4;
+}
+[data-theme="dark"] .rd-shell .rd-workspace .rd-care-dash-note{
+ background:#473b25;
+ color:#ffe5ae;
+ border-color:#876f3c;
+}
