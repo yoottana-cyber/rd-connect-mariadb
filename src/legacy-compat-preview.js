@@ -566,6 +566,8 @@
    return upstream('legacy-preview/affairs/report'+url.search);
   if(method==='GET'&&route==='affairs/report/trends')
    return upstream('legacy-preview/affairs/report/trends'+url.search);
+  if(method==='GET'&&route==='affairs/report/attendance')
+   return upstream('legacy-preview/affairs/report/attendance'+url.search);
   const caseReview=route.match(/^affairs\/cases\/([1-9]\d*)\/review$/);
   const caseNotice=route.match(/^affairs\/cases\/([1-9]\d*)\/notify-advisors$/);
   if(method==='POST'&&(route==='affairs/cases'||caseReview||caseNotice)){
