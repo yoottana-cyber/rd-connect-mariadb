@@ -1,13 +1,13 @@
 {
-  "name": "RD CONNECT ผู้ปกครอง | โรงเรียนรัษฎา",
-  "short_name": "RD ผู้ปกครอง",
+  "name": "RD Care โรงเรียนรัษฎา • ผู้ปกครอง",
+  "short_name": "RD Care ผปค.",
   "id": "./?rd_connect_app=guardian",
   "start_url": "./?login=guardian",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f0fbf4",
   "theme_color": "#704f9e",
-  "description": "RD CONNECT — ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน โรงเรียนรัษฎา • สำหรับผู้ปกครอง",
+  "description": "RD Care — ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน โรงเรียนรัษฎา • สำหรับผู้ปกครอง",
   "lang": "th",
   "categories": [
     "education",
