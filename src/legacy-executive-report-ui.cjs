@@ -32,21 +32,21 @@ function patchPanel(source){
 }
 `;
  return once(text,[
-  ["   ' • ห้องเรียนยึดตามทะเบียนนักเรียนปัจจุบัน</p>'+",
-   "   ' • ห้องเรียนยึดตามประวัติสังกัด ณ วันเกิดเหตุ</p>'+"],
+  ["  ' • ห้องเรียนยึดตามทะเบียนนักเรียนปัจจุบัน</p>'+",
+   "  ' • ห้องเรียนยึดตามประวัติสังกัด ณ วันเกิดเหตุ</p>'+"],
   ["export function printAffairsReport(report){",section+"export function printAffairsReport(report){"],
-  ["   trendSection(report.trends,{print:true})+",
-   "   attendanceSection(report.attendance_snapshot,{print:true})+\n   trendSection(report.trends,{print:true})+"],
-  ["     metricCards(r.summary)+'</section>'+",
-   "     metricCards(r.summary)+'</section>'+\n     attendanceSection(r.attendance_snapshot)+"],
-  ["   state.data={...main,trends};",
+  ["  trendSection(report.trends,{print:true})+",
+   "  attendanceSection(report.attendance_snapshot,{print:true})+\n  trendSection(report.trends,{print:true})+"],
+  ["    metricCards(r.summary)+'</section>'+",
+   "    metricCards(r.summary)+'</section>'+\n    attendanceSection(r.attendance_snapshot)+"],
+  ["  state.data={...main,trends};",
    `   let attendance_snapshot=null;
    try{
     const data=await api('/api/affairs/report/attendance?'+query);
     if(data?.read_only===true&&data.school_date===state.to)
      attendance_snapshot=data;
    }catch(error){console.warn('RD_AFFAIRS_ATTENDANCE_SNAPSHOT_UNAVAILABLE',error?.code||'unavailable');}
-   state.data={...main,trends,attendance_snapshot};`]
+  state.data={...main,trends,attendance_snapshot};`]
  ],PANEL_MARK);
 }
 function patchXlsx(source){
@@ -67,6 +67,6 @@ function patchXlsx(source){
     ['ฐานรายงาน','เช็กชื่อใช้ประวัติสังกัดในวันเกิดเหตุ ต่างจากคะแนนที่ใช้ห้องปัจจุบัน']);
   }
 `;
- return once(text,[["  const categoryLabel={",additions+"  const categoryLabel={"]],XLSX_MARK);
+ return once(text,[[" const categoryLabel={",additions+" const categoryLabel={"]],XLSX_MARK);
 }
 module.exports={patchPanel,patchXlsx,PANEL_MARK,XLSX_MARK};
