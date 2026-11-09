@@ -15,18 +15,8 @@ function patch(source){
  const block=' function reviewHtml(data,failed){';
  const placement="   (!data.receipt_schema_ready?";
  if(!text.includes(block)||!text.includes(placement))return String(source);
- text=text.replace(block,
-  " function summaryHtml(data){\\n"+
-  "  const summary=data?.summary;\\n"+
-  "  if(!summary)return '<p class=\\\"muted\\\">ยังไม่มีข้อมูลภาพรวมของการส่ง Push</p>';\\n"+
-  "  const q=summary.outbox||{},r=summary.provider||{};\\n"+
-  "  const n=x=>Number.isSafeInteger(Number(x))&&Number(x)>=0?Number(x):0;\\n"+
-  "  return '<section class=\\\"card stack\\\" aria-label=\\\"ภาพรวมสถานะ Push 7 วันล่าสุด\\\"><h4>ผลส่ง Push ช่วง 7 วันล่าสุด</h4>'+\\n"+
-  "   '<p class=\\\"muted\\\">คิวรอส่ง '+n(q.queued)+' · กำลังประมวลผล '+n(q.processing)+' · งานปิดว่าส่งแล้ว '+n(q.sent)+' · งานปิดไม่สำเร็จ '+n(q.failed)+'</p>'+\\n"+
-  "   '<p class=\\\"muted\\\">หลักฐานผู้ให้บริการต่ออุปกรณ์: รับคำขอ '+n(r.accepted)+' · ไม่สำเร็จ '+n(r.failed)+' · อุปกรณ์หมดอายุ '+n(r.invalid)+' · รอตรวจสอบ '+(n(r.pending)+n(r.retry))+'</p>'+\\n"+
-  "   '<p class=\\\"muted\\\">ผู้ให้บริการรับคำขอไม่เท่ากับยืนยันว่ามือถือแสดงการแจ้งเตือน</p></section>';\\n"+
-  " }\\n"+block);
- text=text.replace(placement,"   summaryHtml(data)+\\n"+placement);
+ text=text.replace(block," function summaryHtml(data){\n  const summary=data?.summary;\n  if(!summary)return '<p class=\"muted\">ยังไม่มีข้อมูลภาพรวมของการส่ง Push</p>';\n  const q=summary.outbox||{},r=summary.provider||{};\n  const n=x=>Number.isSafeInteger(Number(x))&&Number(x)>=0?Number(x):0;\n  return '<section class=\"card stack\" aria-label=\"ภาพรวมสถานะ Push 7 วันล่าสุด\"><h4>ผลส่ง Push ช่วง 7 วันล่าสุด</h4>'+\n   '<p class=\"muted\">คิวรอส่ง '+n(q.queued)+' · กำลังประมวลผล '+n(q.processing)+' · งานปิดว่าส่งแล้ว '+n(q.sent)+' · งานปิดไม่สำเร็จ '+n(q.failed)+'</p>'+\n   '<p class=\"muted\">หลักฐานผู้ให้บริการต่ออุปกรณ์: รับคำขอ '+n(r.accepted)+' · ไม่สำเร็จ '+n(r.failed)+' · อุปกรณ์หมดอายุ '+n(r.invalid)+' · รอตรวจสอบ '+(n(r.pending)+n(r.retry))+'</p>'+\n   '<p class=\"muted\">ผู้ให้บริการรับคำขอไม่เท่ากับยืนยันว่ามือถือแสดงการแจ้งเตือน</p></section>';\n }"+'\n'+block);
+ text=text.replace(placement,"   summaryHtml(data)+\n"+placement);
  return text+'\n'+marker+'\n';
 }
 module.exports={patch};
