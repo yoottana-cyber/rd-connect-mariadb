@@ -6,7 +6,7 @@ function patchDashboard(source){
  if(text.includes(SIGNATURE))return text;
  const begin=text.indexOf('function renderDashboard(){');
  const binding=text.indexOf(' bindFilters(loadDashboard);',begin);
- const end=text.indexOf('\n let attendanceRequestId=0;',binding);
+ const end=text.indexOf('let attendanceRequestId=0;',binding);
  const render=begin>=0&&binding>begin?text.slice(begin,binding):'';
  if(begin<0||binding<0||end<0||!render.includes('teacherDailyWorkMarkup(')||
    !render.includes('renderAttendanceCharts(s)')||!render.includes('data-quick-tab=')||
