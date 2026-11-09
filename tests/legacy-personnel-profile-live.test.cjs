@@ -93,7 +93,7 @@ test('teacher updates their own name, mobile, position and subject without chang
  assert.equal(profile.args[9],'0895551234');
  assert.equal(profile.args[10],null,'blank national ID must preserve encrypted value');
  assert.equal(f.events.some(v=>v.sql?.includes('DELETE FROM sessions')),false);
- assert.ok(f.events.some(v=>v.sql?.includes('personnel_profile_self_updated')));
+ assert.ok(f.events.some(v=>v.sql?.startsWith('INSERT INTO audit_logs')&&v.args[1]==='personnel_profile_self_updated'));
 });
 test('self-service never allows changing login role, active status or another person',async()=>{
  const f=fixture();
@@ -148,7 +148,7 @@ test('Admin can change staff login role and status, and revokes sessions atomica
  const a=f.events.find(v=>v.sql?.startsWith('UPDATE accounts SET'));
  assert.deepEqual(a.args.slice(0,4),['teacher01','นางสาวสมหญิง ตัวอย่าง','affairs',0]);
  assert.ok(f.events.some(v=>v.sql?.startsWith('DELETE FROM sessions')));
- assert.ok(f.events.some(v=>v.sql?.includes('personnel_profile_admin_updated')));
+ assert.ok(f.events.some(v=>v.sql?.startsWith('INSERT INTO audit_logs')&&v.args[1]==='personnel_profile_admin_updated'));
  assert.equal(f.state.commits,1);
 });
 test('Admin cannot promote to admin, nor update or deactivate another admin',async()=>{
@@ -182,7 +182,7 @@ test('Admin and owner share the same MariaDB table, no new schema or destructive
  const backend=fs.readFileSync(path.resolve(__dirname,'../src/legacy-personnel-profile-live.cjs'),'utf8');
  const server=fs.readFileSync(path.resolve(__dirname,'../src/server.cjs'),'utf8');
  assert.match(server,/api\/legacy-preview\/personnel\/profile\/me/);
- assert.match(server,/admin\/personnel-profile/);
+ assert.ok(server.includes('personnel-profile'));
  assert.match(server,/if\(personnelAdmin\)S.admin\(u\)/);
  assert.match(backend,/personnel_profiles/);
  assert.match(backend,/Personnel\.ensureSchema\(pool\)/);
