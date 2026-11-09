@@ -120,6 +120,19 @@ test('altering payload with same UUID is rejected, and failure midway rolls back
  assert.equal(r.state.requests.size,1,'failed request ID also rolls back');
  assert.ok(r.state.rollbacks>=2);
 });
+test('invalid imported conduct points stop the whole batch before a student ledger write',async()=>{
+ for(const points of [0,-5,2.5,NaN]){
+  const x=mock();
+  x.rules.set('1',{...x.rules.get('1'),points});
+  await assert.rejects(()=>Score.submit(x.p,teacher,payload(1,500,[11,12])),
+   {code:'invalid_score_rule_points'});
+  assert.equal(x.state.incidents.length,0);
+  assert.equal(x.state.scores.length,0);
+  assert.equal(x.state.requests.size,0);
+  assert.equal(x.state.commits,0);
+  assert.equal(x.state.rollbacks,1);
+ }
+});
 test('student scope, invalid IDs, role, date and reason validation',async()=>{
  const r=mock();
  await assert.rejects(()=>Score.submit(r.p,{id:5,role:'guardian'},payload(-7,31)),{code:'forbidden'});
