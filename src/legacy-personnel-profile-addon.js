@@ -113,7 +113,11 @@
   const pwdWrap=node('div',null,'field'),pwdLabel=node('label','รหัสผ่านใหม่ (ไม่แก้ไขให้เว้นว่าง)'),
    pwd=node('input');pwd.type='password';pwd.name='password';pwd.maxLength=128;
   pwd.autocomplete='new-password';pwd.id='rdEditPersonpassword';
+  pwd.minLength=data.login_role==='affairs'?12:10;
   pwdLabel.htmlFor=pwd.id;pwdWrap.append(pwdLabel,pwd);grid.append(pwdWrap);
+  if(admin)grid.querySelector('[name="login_role"]')?.addEventListener('change',e=>{
+   pwd.minLength=e.target.value==='affairs'?12:10;
+  });
   if(!admin){
    const w=node('div',null,'field'),lab=node('label','รหัสผ่านปัจจุบัน (เมื่อเปลี่ยน Username / เลขบัตร / รหัสผ่าน)'),
     pwd=node('input');pwd.type='password';pwd.name='current_password';
@@ -177,6 +181,14 @@
    form.querySelector('.rd-affairs-permission')?.remove();
    const grid=build(form,data,{admin:true});
    form.insertBefore(grid,form.querySelector('.rd-settings-actions'));
+   const updateName=()=>{
+    const value=String(grid.querySelector('[name="title"]')?.value||'').trim()+
+     String(grid.querySelector('[name="firstname"]')?.value||'').trim()+
+     ' '+String(grid.querySelector('[name="lastname"]')?.value||'').trim();
+    if(name)name.value=value.trim();
+   };
+   for(const key of ['title','firstname','lastname'])
+    grid.querySelector('[name="'+key+'"]')?.addEventListener('input',updateName);
    const status=node('p','แก้ไขข้อมูลได้ครบเหมือนหน้าเพิ่มบัญชีใหม่','muted');
    status.dataset.rdProfileFeedback='1';form.append(status);
    form.dataset.rdProfileEdit='ready';
@@ -241,6 +253,15 @@
    button.type='button';button.dataset.rdPersonnelSelf='1';
    button.addEventListener('click',()=>void openSelf());
    header.insertBefore(button,header.querySelector('#logout'));
+  }
+  const mobile=app.querySelector('.rd-mobile-header-actions');
+  if(mobile&&!mobile.querySelector('[data-rd-personnel-mobile]')){
+   const button=node('button','✎',null);
+   button.type='button';button.dataset.rdPersonnelMobile='1';
+   button.setAttribute('aria-label','แก้ไขข้อมูลส่วนตัว');
+   button.title='แก้ไขข้อมูลส่วนตัว';
+   button.addEventListener('click',()=>void openSelf());
+   mobile.insertBefore(button,mobile.querySelector('#rdHeaderMenu'));
   }
   const edit=app.querySelector('#adminPersonnelEdit');
   if(edit&&!edit.dataset.rdProfileEdit&&editingId)void enhanceAdmin(edit);
