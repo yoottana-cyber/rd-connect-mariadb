@@ -189,6 +189,35 @@ test('Admin and owner share the same MariaDB table, no new schema or destructive
  assert.match(backend,/DELETE FROM sessions/);
  assert.doesNotMatch(backend,/DELETE FROM personnel_profiles|DROP TABLE|TRUNCATE TABLE/);
 });
+test('live login page loads a valid optional profile editor script, disabled in LAB',()=>{
+ const request=(name,mode='live')=>{
+  const got={status:0,headers:{},body:''};
+  const handled=serve({method:'GET'},{
+   writeHead(status,headers){got.status=status;got.headers=headers},
+   end(value){got.body=String(value||'')}
+  },{pathname:'/original-ui/'+name},{
+   mount:'/web/rd-connect-rebuild-lab',
+   env:{RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1',RD_OPERATION_MODE:mode}
+  },()=>({'Content-Security-Policy':"script-src 'self'"}),
+  (_res,status,payload)=>{got.status=status;got.body=JSON.stringify(payload);return true});
+  assert.equal(handled,true);return got;
+ };
+ const html=request('index.html');
+ assert.equal(html.status,200);
+ assert.match(html.body,/<script defer src="\.\/personnel-profile-addon\.js\?rd_profile=20261109_v1"><\/script>/);
+ assert.doesNotMatch(html.body,/src=\\\\\"\.\/personnel-profile-addon/);
+ const addon=request('personnel-profile-addon.js');
+ assert.equal(addon.status,200);
+ assert.equal(addon.headers['Cache-Control'],'no-store');
+ assert.doesNotThrow(()=>new Function(addon.body));
+ assert.equal(request('personnel-profile-addon.js','lab').status,404);
+});
+test('staff source role validation prevents self promotion to executive metadata',async()=>{
+ const f=fixture();
+ await assert.rejects(()=>Profile.save(f.pool,teacher,null,{...info,role:'5'},secret),
+  {code:'personnel_account_requires_teacher_or_staff'});
+ assert.equal(f.state.commits,0);assert.equal(f.state.rollbacks,1);
+});
 test('staff UI exposes own profile and Admin full edit without modifying original form sources',()=>{
  const preview=fs.readFileSync(path.resolve(__dirname,'../src/legacy-preview.cjs'),'utf8');
  const addon=fs.readFileSync(path.resolve(__dirname,'../src/legacy-personnel-profile-addon.js'),'utf8');
