@@ -3,14 +3,16 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..');const rd=p=>fs.readFileSync(path.join(root,p),'utf8');
 const html=rd('public/index.html'),css=rd('public/font.css'),server=rd('src/server.cjs');
-test('Prompt Thai font stylesheet is explicitly loaded after existing UI CSS',()=>{
- assert.match(html,/https:\/\/fonts\.googleapis\.com\/css2\?family=Prompt/);
- assert.ok(html.indexOf('./font.css?v=font20261103')>html.indexOf('./style.css?v=ui20261103'));
- assert.match(html,/referrerpolicy="no-referrer"/);
+test('device-native Thai fonts load after existing UI CSS without remote requests',()=>{
+ assert.doesNotMatch(html,/https:\/\/fonts\.googleapis\.com\/css2\?family=Prompt/);
+ assert.ok(html.indexOf('./font.css?v=font20261109_readable_v2')>html.indexOf('./style.css?v=ui20261103'));
+ assert.match(html,/no external dependency/);
 });
-test('font falls back and covers forms, desktop and mobile',()=>{
- assert.match(css,/Sarabun.*Noto Sans Thai.*Tahoma/);
- for(const v of ['button, input, select, textarea','.nav button','.mobile-bar .mobile-label','.table th','.login-brand h1'])assert.ok(css.includes(v),v);
+test('readable system fonts cover forms, desktop and mobile',()=>{
+ assert.match(css,/Noto Sans Thai.*Leelawadee UI.*Thonburi.*Tahoma/);
+ for(const v of ['button,','.nav button','.mobile-bar .mobile-label','.table th','.login-brand h1'])assert.ok(css.includes(v),v);
+ assert.match(css,/body\{font-size:16px/);
+ assert.match(css,/\.table th,\.table td\{font-size:14px/);
 });
 test('static font CSS route is allowlisted; no other routes added',()=>{
  assert.match(server,/'\/font\.css':'font\.css'/);
