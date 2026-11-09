@@ -127,13 +127,16 @@ async function guardTruancyReversal(db,studentId,incidentIds){
  if(!incidentIds.length)return 0;
  const sid=C.id(studentId),ids=incidentIds.map(C.id);
  const linked=await rows(db,`SELECT b.id,b.points_applied,
-  COALESCE(SUM(e.points),0) AS points FROM behavior_incidents b
+  COALESCE(SUM(e.points),0) AS points,
+  SUM(CASE WHEN e.id IS NOT NULL AND e.score_type<>'conduct' THEN 1 ELSE 0 END) AS wrong_type
+  FROM behavior_incidents b
   LEFT JOIN score_entries e ON e.incident_id=b.id AND e.is_void=0
   WHERE b.student_id=? AND b.source='truancy' AND b.is_void=0
    AND b.id IN (${ids.map(()=>'?').join(',')}) GROUP BY b.id,b.points_applied`,
   [sid,...ids]);
  if(linked.length!==ids.length||linked.some(x=>
-  !Number.isSafeInteger(Number(x.points))||Number(x.points)!==Number(x.points_applied)))
+  !Number.isSafeInteger(Number(x.points))||Number(x.points)!==Number(x.points_applied)||
+  Number(x.wrong_type)>0))
   throw C.err(409,'attendance_score_conflict');
  const reversal=linked.reduce((total,x)=>total+Number(x.points),0);
  if(!reversal)return 0;
@@ -162,6 +165,12 @@ async function dailyRead(db,u,roomId,date){
 async function dailyWrite(pool,u,data){staff(u);const roomId=C.id(data.classroom_id),date=dateWindow(data.school_date);if(!Array.isArray(data.entries)||data.entries.length<1||data.entries.length>120)throw C.err(400,'invalid_attendance_entries');if(new Set(data.entries.map(x=>String(x.student_id))).size!==data.entries.length)throw C.err(400,'duplicate_student');return tx(pool,async db=>{
  await teacherRoom(db,u,roomId,'daily');await one(db,'SELECT id FROM classrooms WHERE id=? FOR UPDATE',[roomId]);
  for(const e of data.entries){const sid=C.id(e.student_id);if(!C.ATTENDANCE.includes(e.status))throw C.err(400,'invalid_status');const student=await memberOnDate(db,sid,roomId,date,true);if(!student)throw C.err(403,'student_not_in_room');const priorDaily=await one(db,'SELECT status FROM daily_attendance WHERE student_id=? AND school_date=? FOR UPDATE',[sid,date]);
+  // A QR-approved late mark is owned by the duty-station correction flow:
+  // silently editing daily_attendance would strand an approved late_record.
+  if(priorDaily?.status==='late'&&e.status!=='late'){
+   const qr=await one(db,"SELECT id FROM late_records WHERE student_id=? AND school_date=? AND state='approved' FOR UPDATE",[sid,date]);
+   if(qr)throw C.err(409,'late_qr_requires_admin_correction');
+  }
   await db.execute('INSERT INTO daily_attendance(student_id,school_date,status,recorded_by) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE status=VALUES(status),recorded_by=VALUES(recorded_by)',[sid,date,e.status,u.id]);
   if(e.status==='absent'){
    const voided=await rows(db,"SELECT id FROM behavior_incidents WHERE student_id=? AND school_date=? AND source='truancy' AND is_void=0 FOR UPDATE",[sid,date]);
