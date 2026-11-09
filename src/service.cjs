@@ -229,7 +229,53 @@ async function scoreAdd(pool,u,data){staff(u);
   return {id:r.insertId};
  })
 }
-async function voidIncident(pool,u,incidentId){staff(u);return tx(pool,async db=>{const item=await one(db,'SELECT * FROM behavior_incidents WHERE id=? FOR UPDATE',[C.id(incidentId)]);if(!item||item.is_void)throw C.err(404,'not_found');if(u.role!=='admin'&&u.role!=='affairs'&&String(item.recorded_by)!==String(u.id))throw C.err(403,'forbidden');if(item.source==='truancy'&&u.role!=='admin')throw C.err(403,'system_record');await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=?',[item.id]);await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=?',[item.id]);await log(db,u.id,'incident_voided','behavior_incidents',item.id);return {ok:true}})}
+// The legacy /api/behavior/incident/:id/void route must obey the same
+// score and truancy invariants as the original score-history cancellation.
+// Lock the student before touching incidents so concurrent adjustments and
+// awards cannot race a cancellation. Preserve all rows as soft-voided history.
+async function voidIncident(pool,u,incidentId){
+ staff(u);
+ const id=C.id(incidentId);
+ return tx(pool,async db=>{
+  const pointer=await one(db,'SELECT student_id FROM behavior_incidents WHERE id=?',[id]);
+  if(!pointer)throw C.err(404,'not_found');
+  const sid=C.id(pointer.student_id);
+  const pupil=await one(db,'SELECT id FROM students WHERE id=? FOR UPDATE',[sid]);
+  if(!pupil)throw C.err(404,'not_found');
+  const item=await one(db,
+   'SELECT id,student_id,recorded_by,source,points_applied,is_void FROM behavior_incidents WHERE id=? AND student_id=? FOR UPDATE',
+   [id,sid]);
+  if(!item||Number(item.is_void)!==0)throw C.err(404,'not_found');
+  if(u.role!=='admin'&&u.role!=='affairs'&&String(item.recorded_by)!==String(u.id))
+   throw C.err(403,'forbidden');
+  // Automatic truancy is owned by period attendance. Even an administrator
+  // must correct the originating attendance record to reverse that event.
+  if(item.source!=='manual')throw C.err(403,'system_record');
+  const linked=await rows(db,
+   "SELECT id,score_type,points FROM score_entries WHERE incident_id=? AND is_void=0 FOR UPDATE",
+   [id]);
+  if(linked.some(entry=>entry.score_type!=='conduct'||
+    !Number.isSafeInteger(Number(entry.points))||Number(entry.points)<0))
+   throw C.err(409,'score_incident_state_changed');
+  const deduction=linked.reduce((total,entry)=>total+Number(entry.points),0);
+  if((Number(item.points_applied)||0)!==deduction)
+   throw C.err(409,'score_incident_state_changed');
+  if(deduction){
+   const totals=await rows(db,
+    "SELECT score_type,COALESCE(SUM(points),0) AS points FROM score_entries WHERE student_id=? AND is_void=0 AND score_type IN ('conduct','adjustment') GROUP BY score_type",
+    [sid]);
+   const sums=Object.fromEntries(totals.map(x=>[x.score_type,Number(x.points)]));
+   if(!Number.isFinite(sums.conduct??0)||!Number.isFinite(sums.adjustment??0)||
+     (sums.conduct||0)-deduction<(sums.adjustment||0))
+    throw C.err(409,'cancel_adjustment_first');
+  }
+  // A warning-only event may legitimately have zero ledger rows.
+  await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=? AND is_void=0',[id]);
+  await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=? AND is_void=0',[id]);
+  await log(db,u.id,'incident_voided','behavior_incidents',id);
+  return {ok:true,history_retained:true};
+ });
+}
 async function lateSelf(pool,u){deny(['student'],u);const now=C.bkkNow();return tx(pool,async db=>{
  const cutoff=await require('./legacy-school-settings-live.cjs').lateCutoff(db);
  const [hour,minute]=cutoff.split(':').map(Number);
