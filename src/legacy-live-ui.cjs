@@ -951,6 +951,16 @@ function cleanLiveUi(name,source){
  ]);
  if(name==='affairs-report.js')return require('./legacy-executive-report-ui.cjs').patchPanel(text);
  if(name==='affairs-report-xlsx.js')return require('./legacy-executive-report-ui.cjs').patchXlsx(text);
+ if(name==='teacher-score-monitor.js'){
+  // Warn about schoolwide ledger inconsistencies without changing scores.
+  const needle="     <div class=\"score-monitor-notice\">";
+  const message="     ${bySelection.some(row=>Boolean(row.score_integrity_issue))?'<p class=\"warn\" role=\"alert\">พบคะแนนปรับพฤติกรรมมากกว่าคะแนนความผิดในข้อมูลที่เลือก กรุณาตรวจสอบประวัติการแก้ไขเช็กชื่อและคะแนนย้อนหลังกับฝ่ายกิจการ ระบบจะไม่แก้ไขคะแนนโดยอัตโนมัติ</p>':''}\\n";
+  if(text.includes('RD_SCORE_INTEGRITY_MONITOR_V1'))return text;
+  if(text.includes(needle))return text.replace(needle,message+needle)+
+   '\\n/* RD_SCORE_INTEGRITY_MONITOR_V1 */\\n';
+  console.warn('RD_SCORE_INTEGRITY_UI_ANCHOR_MISSING');
+  return text;
+ }
  if(name==='score-recording.js')return patchScoreRecorderClassrooms(text);
  if(name==='app.js'){
   // The notification panel receives a current-tab guard: a slow diagnostics
