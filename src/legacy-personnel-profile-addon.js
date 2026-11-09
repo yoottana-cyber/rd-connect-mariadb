@@ -5,8 +5,8 @@
  const script=document.currentScript,app=document.querySelector('#app');
  if(!script||!app||typeof MutationObserver==='undefined')return;
  const base=new URL('./',script.src);
- const endpoints={me:'legacy-preview/personnel/profile/me',
-  admin:id=>'legacy-preview/admin/personnel-profile/'+encodeURIComponent(id)};
+ const endpoints={me:'personnel/profile/me',
+  admin:id=>'admin/personnel-profile/'+encodeURIComponent(id)};
  const choices={
   role:[['3','ครู'],['4','เจ้าหน้าที่'],['5','ผู้บริหาร'],['0','บุคคลทั่วไป']],
   position:[['','ยังไม่กำหนด'],['1','ผู้อำนวยการ'],['2','รองผู้อำนวยการ'],
@@ -53,11 +53,10 @@
  async function api(route,body){
   const url=new URL('api/'+route,base),opts={credentials:'same-origin',cache:'no-store'};
   if(body!==undefined){
-   const me=await fetch(new URL('api/me',base),{credentials:'same-origin',cache:'no-store'});
-   const state=await me.json().catch(()=>({}));
-   if(!me.ok||!state.csrf)throw Error('กรุณาเข้าสู่ระบบใหม่');
+   // The authenticated legacy bridge obtains CSRF from MariaDB's /api/me.
+   // It intentionally strips caller-supplied CSRF before forwarding.
    opts.method='POST';
-   opts.headers={'Content-Type':'application/json','X-RD-CSRF':state.csrf};
+   opts.headers={'Content-Type':'application/json'};
    opts.body=JSON.stringify(body);
   }
   const reply=await fetch(url,opts),data=await reply.json().catch(()=>({}));
