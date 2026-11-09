@@ -31,7 +31,7 @@ test('main app URL canonical slash retains query and renders original 108-file U
  const page=await get(base+'/?login=staff');
  assert.equal(page.status,200);
  assert.match(page.headers['Content-Type'],/text\/html/);
- assert.match(page.body,/RD CONNECT/);
+ assert.match(page.body,/RD Care/);
  assert.match(page.body,/<script src="\.\/compat-preview\.js"><\/script>/);
  assert.match(page.body,/<script type="module" src="\.\/app\.js"><\/script>/);
  assert.match(page.body,/<link rel="stylesheet" href="\.\/app\.css">/);
