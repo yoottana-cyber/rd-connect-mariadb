@@ -105,6 +105,8 @@
   late_record_not_found:'ไม่พบรายการมาสายที่ยังใช้งาน กรุณาโหลดรายการใหม่',
   late_attendance_already_changed:'ครูได้แก้สถานะเช็กชื่อรายวันนี้แล้ว กรุณาตรวจรายการเช็กชื่อโดยตรง ห้ามคืนค่าอัตโนมัติ',
   late_correction_score_conflict:'ไม่สามารถเปลี่ยนเป็นขาดเรียนได้ เนื่องจากการหักคะแนนหนีเรียนและการปรับพฤติกรรมไม่สอดคล้องกัน กรุณาตรวจคะแนนก่อน',
+  attendance_score_conflict:'ไม่สามารถแก้ไขเช็กชื่อได้ เพราะจะทำให้ยอดคะแนนความผิดและคะแนนปรับพฤติกรรมขัดกัน กรุณาให้ฝ่ายกิจการตรวจสอบประวัติคะแนนก่อน',
+  late_qr_requires_admin_correction:'รายการมาสายนี้ได้รับการยืนยันผ่าน QR แล้ว กรุณาให้ผู้ดูแลระบบแก้ไขผ่านเมนูลงชื่อมาสาย เพื่อรักษาประวัติและการแจ้งเตือนให้ถูกต้อง',
   score_cancel_not_owner:'ยกเลิกได้เฉพาะรายการที่คุณบันทึกเอง หรือให้ผู้ดูแลระบบดำเนินการ',
   system_score_cannot_cancel:'คะแนนหนีเรียนจากระบบต้องแก้ไขผ่านเมนูเช็กชื่อรายคาบ ไม่ใช่ลบคะแนนโดยตรง',
   score_incident_state_changed:'รายการพฤติกรรมมีการเปลี่ยนแปลง กรุณาโหลดประวัติใหม่',
@@ -417,7 +419,7 @@
      const e=await r.clone().json().catch(()=>({}));
      if(['lab_period_write_disabled','invalid_lab_period_attendance','invalid_lab_period_status',
        'stale_lab_period_roster','daily_absent_truancy_conflict','teaching_note_schema_not_installed','invalid_teaching_note',
-       'period_room_mismatch','wrong_weekday'].includes(e.error))
+       'period_room_mismatch','wrong_weekday','attendance_score_conflict'].includes(e.error))
       return problem(e.error,r.status);
     }
     return r;
@@ -445,7 +447,7 @@
    });
    if(!r.ok){
     const e=await r.clone().json().catch(()=>({}));
-    if(['lab_daily_write_disabled','invalid_lab_daily_attendance','stale_lab_daily_roster'].includes(e.error))
+    if(['lab_daily_write_disabled','invalid_lab_daily_attendance','stale_lab_daily_roster','attendance_score_conflict','late_qr_requires_admin_correction'].includes(e.error))
      return problem(e.error,r.status);
    }
    return r;
