@@ -13,9 +13,11 @@ async function read(db,u,timetableId,schoolDate){
   ...x,status:x.status==='absent'&&marked.has(String(x.student_id))?'truancy':x.status
  })),...note,lab_only:true,read_only:true};
 }
-async function write(pool,u,body,{livePush=false}={}){
+async function write(pool,u,body,{livePush=false,allowHistorical=false}={}){
  if(!['teacher','affairs'].includes(u?.role))throw C.err(403,'teacher_account_required');
- if(!body||body.kind!=='period'||body.date!==C.bkkNow().day)throw C.err(400,'invalid_lab_period_attendance');
+ if(!body||body.kind!=='period'||(!allowHistorical&&body.date!==C.bkkNow().day))
+  throw C.err(400,'invalid_lab_period_attendance');
+ if(allowHistorical)S.dateWindow(body.date); // Future and >14-day changes are blocked.
  if(Object.keys(body).some(key=>!['kind','date','classroom_id','timetable_id','entries','teaching_note'].includes(key)))
   throw C.err(400,'invalid_lab_period_attendance');
  const tid=C.id(body.timetable_id),room=C.id(body.classroom_id);
@@ -34,9 +36,9 @@ async function write(pool,u,body,{livePush=false}={}){
   legacySplit:true,requireCompleteRoster:true,requiredRoomId:room,suppressNotifications:!livePush,
   ...(Object.hasOwn(body,'teaching_note')?{teachingNote:body.teaching_note}:{})
  });
- return {ok:true,saved:saved.count,lab_only:!livePush,
+ return {ok:true,saved:saved.count,lab_only:!livePush&&!allowHistorical,
   // A committed outbox event is NOT proof of provider acceptance or phone display.
-  push:{ready:false,reason:livePush?'queued_for_dispatch':'lab_push_disabled',
+  push:{ready:false,reason:livePush?'queued_for_dispatch':(allowHistorical?'push_not_ready':'lab_push_disabled'),
    events:livePush?saved.truancyNew:0},
   truancy_new:saved.truancyNew||0,truancy_reversed:saved.truancyReversed||0,
   teaching_note_saved:saved.teachingNoteSaved===true};
