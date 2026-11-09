@@ -1,0 +1,251 @@
+'use strict';
+// Enhances existing RD CONNECT pages; never replaces the original login, tab
+// system, account-creation form or personnel import format.
+(()=>{
+ const script=document.currentScript,app=document.querySelector('#app');
+ if(!script||!app||typeof MutationObserver==='undefined')return;
+ const base=new URL('./',script.src);
+ const endpoints={me:'legacy-preview/personnel/profile/me',
+  admin:id=>'legacy-preview/admin/personnel-profile/'+encodeURIComponent(id)};
+ const choices={
+  role:[['3','ครู'],['4','เจ้าหน้าที่'],['5','ผู้บริหาร'],['0','บุคคลทั่วไป']],
+  position:[['','ยังไม่กำหนด'],['1','ผู้อำนวยการ'],['2','รองผู้อำนวยการ'],
+   ['3','ครู'],['4','ปฏิบัติหน้าที่รองผู้อำนวยการ'],['5','ครูอัตราจ้าง'],
+   ['6','เจ้าหน้าที่ธุรการ'],['7','เจ้าหน้าที่บุคคล'],['8','เจ้าหน้าที่พัสดุ'],
+   ['9','เจ้าหน้าที่การเงิน'],['10','เจ้าหน้าที่แผนงาน'],
+   ['11','เจ้าหน้าที่ประกันคุณภาพ'],['12','เจ้าหน้าที่กิจการนักเรียน'],
+   ['13','เจ้าหน้าที่วัดและประเมินผล'],['14','เจ้าหน้าที่สารสนเทศ'],
+   ['15','เจ้าหน้าที่ดูแลช่วยเหลือนักเรียน'],['16','เจ้าหน้าที่ดูแลสุขภาพนักเรียน'],
+   ['17','เจ้าหน้าที่เรียนรวม'],['18','เจ้าหน้าที่กิจกรรมชุมนุม'],
+   ['19','เจ้าหน้าที่ห้องสมุด'],['20','เจ้าหน้าที่สารบรรณกลุ่มงาน'],
+   ['21','หัวหน้ากลุ่มงาน'],['22','เจ้าหน้าที่จัดทำเว็บไซต์'],
+   ['23','เจ้าหน้าที่จัดการวิชาเพิ่มเติม'],['24','หัวหน้าระดับชั้น'],
+   ['26','เจ้าหน้าที่ระบบผลการเรียนนักเรียน']],
+  person_type:[['','ยังไม่กำหนด'],['1','ข้าราชการครู'],['2','ครูพิเศษ'],
+   ['3','เจ้าหน้าที่'],['4','ลูกจ้างประจำ'],['5','ลูกจ้างชั่วคราว']],
+  subject:[['','ยังไม่กำหนด'],['1','ภาษาไทย'],['2','คณิตศาสตร์'],
+   ['3','วิทยาศาสตร์และเทคโนโลยี'],['4','สังคมศึกษา ศาสนาและวัฒนธรรม'],
+   ['5','สุขศึกษาและพลศึกษา'],['6','ศิลปะ'],['7','การงานอาชีพ'],
+   ['8','ภาษาต่างประเทศ'],['9','กิจกรรมพัฒนาผู้เรียน'],
+   ['0','ฝ่ายบริหาร'],['10','อื่นๆ']],
+  login_role:[['teacher','ครูผู้สอน'],['affairs','ฝ่ายกิจการนักเรียน']]
+ };
+ const describe={
+  incorrect_password:'รหัสผ่านปัจจุบันไม่ถูกต้อง',
+  personnel_name_required:'กรุณาระบุคำนำหน้า ชื่อ และนามสกุล',
+  personnel_username_exists:'Username นี้มีอยู่แล้ว กรุณาเลือกชื่ออื่น',
+  personnel_profile_conflict:'ข้อมูลทะเบียนบุคลากรไม่สอดคล้อง กรุณาติดต่อผู้ดูแลระบบ',
+  personnel_password_minimum:'รหัสผ่านใหม่สั้นเกินไป (ครูอย่างน้อย 10 ตัว ฝ่ายกิจการอย่างน้อย 12 ตัว)',
+  invalid_personnel_mobile:'เบอร์มือถือไม่ถูกต้อง (ต้องเป็นเลขไทยมือถือ 10 หลักขึ้นต้น 0)',
+  invalid_personnel_national_id:'เลขบัตรประชาชนต้องมี 13 หลัก',
+  personnel_profile_schema_install_required:'ยังไม่ได้ติดตั้งตาราง personnel_profiles',
+  personnel_self_permission_denied:'ไม่สามารถแก้ไขสิทธิ์หรือสถานะบัญชีของตัวเองได้',
+  csrf_required:'หมดเวลาการยืนยันตัวตน กรุณาเข้าสู่ระบบใหม่',
+  login_required:'กรุณาเข้าสู่ระบบใหม่'
+ };
+ function node(tag,label,cls){
+  const el=document.createElement(tag);
+  if(label!==undefined&&label!==null)el.textContent=label;
+  if(cls)el.className=cls;
+  return el;
+ }
+ async function api(route,body){
+  const url=new URL('api/'+route,base),opts={credentials:'same-origin',cache:'no-store'};
+  if(body!==undefined){
+   const me=await fetch(new URL('api/me',base),{credentials:'same-origin',cache:'no-store'});
+   const state=await me.json().catch(()=>({}));
+   if(!me.ok||!state.csrf)throw Error('กรุณาเข้าสู่ระบบใหม่');
+   opts.method='POST';
+   opts.headers={'Content-Type':'application/json','X-RD-CSRF':state.csrf};
+   opts.body=JSON.stringify(body);
+  }
+  const reply=await fetch(url,opts),data=await reply.json().catch(()=>({}));
+  if(!reply.ok||data.ok===false){
+   const code=data.error_code||data.error||data.code||'request_failed';
+   throw Error(describe[code]||String(code));
+  }
+  return data;
+ }
+ const fields=[
+  ['title','คำนำหน้า',30,true],['firstname','ชื่อ',100,true],
+  ['lastname','นามสกุล',100,true],['username2','Username',40,true],
+  ['role','ทำงานในระดับ',null,true],
+  ['national_id','เลขบัตรประชาชน (ปล่อยว่างหากไม่เปลี่ยน)',13,false],
+  ['position','ตำแหน่ง/หน้าที่หลัก',null,false],
+  ['person_type','ประเภทบุคคล',null,false],
+  ['subject','ครูกลุ่มสาระ',null,false],['mobile_no','เบอร์มือถือ',10,false]
+ ];
+ function build(form,data,{admin=false}={}){
+  const grid=node('div',null,'rd-personnel-profile-grid');
+  grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px';
+  for(const [key,label,max,required] of fields){
+   const wrapper=node('div',null,'field'),lab=node('label',label),
+    el=choices[key]?node('select'):node('input');
+   el.name=key;el.id='rdEditPerson'+key;lab.htmlFor=el.id;
+   if(!choices[key]){
+    el.type='text';el.maxLength=max;el.autocomplete='off';
+    if(key==='username2')el.pattern='[a-z0-9._-]{3,40}';
+    if(key==='national_id'){el.pattern='[0-9]{13}';el.inputMode='numeric';
+     el.placeholder=data.national_id_last4?'บันทึกไว้แล้ว ••••'+data.national_id_last4:'กรอก 13 หลักหากต้องการเพิ่ม';}
+    if(key==='mobile_no'){el.pattern='0[0-9]{9}';el.inputMode='tel';}
+   }else for(const [value,label] of choices[key]){
+    const opt=node('option',label);opt.value=value;el.append(opt);
+   }
+   el.required=required;el.value=String(data[key]||'');
+   wrapper.append(lab,el);grid.append(wrapper);
+  }
+  if(admin){
+   const w=node('div',null,'field'),lab=node('label','สิทธิ์ใช้งาน RD CONNECT'),
+    select=node('select');select.name='login_role';
+   select.id='rdEditPersonlogin_role';lab.htmlFor=select.id;
+   for(const [value,label] of choices.login_role){
+    const opt=node('option',label);opt.value=value;select.append(opt);
+   }
+   select.value=data.login_role;w.append(lab,select);grid.append(w);
+  }else{
+   const w=node('div',null,'field');
+   w.append(node('label','สิทธิ์ใช้งาน RD CONNECT'),
+    node('p',data.login_role==='admin'?'ผู้ดูแลระบบ':
+     data.login_role==='affairs'?'ฝ่ายกิจการนักเรียน':'ครูผู้สอน','muted'));
+   grid.append(w);
+  }
+  const pwdWrap=node('div',null,'field'),pwdLabel=node('label','รหัสผ่านใหม่ (ไม่แก้ไขให้เว้นว่าง)'),
+   pwd=node('input');pwd.type='password';pwd.name='password';pwd.maxLength=128;
+  pwd.autocomplete='new-password';pwd.id='rdEditPersonpassword';
+  pwdLabel.htmlFor=pwd.id;pwdWrap.append(pwdLabel,pwd);grid.append(pwdWrap);
+  if(!admin){
+   const w=node('div',null,'field'),lab=node('label','รหัสผ่านปัจจุบัน (เมื่อเปลี่ยน Username / เลขบัตร / รหัสผ่าน)'),
+    pwd=node('input');pwd.type='password';pwd.name='current_password';
+   pwd.autocomplete='current-password';pwd.id='rdEditPersoncurrent_password';
+   lab.htmlFor=pwd.id;w.append(lab,pwd);grid.append(w);
+  }
+  form.append(grid);
+  const hint=node('p','เว้นช่องเลขบัตรหรือรหัสผ่านให้ว่างเพื่อเก็บค่าเดิม • เลขบัตรไม่แสดงเต็มหลังบันทึก • เปลี่ยนรหัสผ่าน/สิทธิ์ต้องเข้าสู่ระบบใหม่','muted');
+  form.append(hint);
+  return grid;
+ }
+ function payload(form,{admin=false}={}){
+  const data=Object.fromEntries(new FormData(form));
+  for(const [key] of fields)if(!Object.hasOwn(data,key))data[key]='';
+  data.password=String(data.password||'');
+  data.national_id=String(data.national_id||'').trim();
+  data.username2=String(data.username2||'').trim().toLowerCase();
+  if(!admin){delete data.login_role;delete data.active;}
+  else data.active=String(data.active??'1');
+  if(!data.current_password)delete data.current_password;
+  return data;
+ }
+ let editingId=null,working=false,adminLoading=false;
+ // Capture the user ID before the original Admin settings page rerenders.
+ app.addEventListener('click',event=>{
+  const target=event.target.closest?.('[data-edit-user]');
+  if(target)editingId=target.dataset.editUser;
+ },true);
+ async function enhanceAdmin(form){
+  if(!editingId||form.dataset.rdProfileEdit)return;
+  form.dataset.rdProfileEdit='loading';
+  const submit=form.querySelector('button[type="submit"]');
+  if(submit)submit.disabled=true;
+  form.addEventListener('submit',event=>{
+   event.preventDefault();event.stopImmediatePropagation();
+   if(form.dataset.rdProfileEdit!=='ready'||working||!form.reportValidity())return;
+   const body=payload(form,{admin:true});
+   if(body.active==='0'&&!window.confirm('ยืนยันระงับบัญชีและยกเลิก Session ทุกอุปกรณ์?'))return;
+   working=true;if(submit)submit.disabled=true;
+   const feedback=form.querySelector('[data-rd-profile-feedback]');
+   if(feedback)feedback.textContent='กำลังบันทึกการเปลี่ยนแปลง...';
+   void api(endpoints.admin(editingId),body).then(x=>{
+    if(feedback)feedback.textContent='บันทึกสำเร็จ';
+    if(x.relogin)window.alert('บันทึกสำเร็จ • สิทธิ์/รหัสผ่าน/สถานะเปลี่ยนแล้ว ผู้ใช้นี้ต้องเข้าสู่ระบบใหม่');
+    window.location.reload();
+   }).catch(e=>{if(feedback)feedback.textContent='บันทึกไม่ได้: '+e.message})
+    .finally(()=>{working=false;if(submit?.isConnected)submit.disabled=false});
+  },true);
+  try{
+   const data=await api(endpoints.admin(editingId));
+   if(!form.isConnected)return;
+   const name=form.querySelector('[name="display_name"]');
+   if(name){name.value=data.display_name;name.readOnly=true;
+    name.closest('.field')?.append(node('small','ชื่อที่แสดงจะสร้างจากคำนำหน้า ชื่อ และนามสกุล'));}
+   const active=form.querySelector('[name="active"]');
+   if(active)active.value=data.active?'1':'0';
+   // Existing checkbox is superseded by the explicit role selector.
+   form.querySelector('.rd-affairs-permission')?.remove();
+   const grid=build(form,data,{admin:true});
+   form.insertBefore(grid,form.querySelector('.rd-settings-actions'));
+   const status=node('p','แก้ไขข้อมูลได้ครบเหมือนหน้าเพิ่มบัญชีใหม่','muted');
+   status.dataset.rdProfileFeedback='1';form.append(status);
+   form.dataset.rdProfileEdit='ready';
+  }catch(error){
+   if(!form.isConnected)return;
+   form.dataset.rdProfileEdit='failed';
+   const status=node('p','โหลดทะเบียนบุคลากรไม่ได้: '+error.message,'warn');
+   form.append(status);
+  }finally{if(submit?.isConnected)submit.disabled=form.dataset.rdProfileEdit!=='ready';}
+ }
+ function selfModal(){
+  const dialog=node('dialog',null,'rd-personnel-self-dialog');
+  dialog.style.cssText='width:min(94vw,760px);max-height:90vh;overflow:auto;padding:22px;border:1px solid #b8cfc3;border-radius:16px;box-shadow:0 12px 60px #0004';
+  const title=node('h3','แก้ไขข้อมูลส่วนตัวครูและบุคลากร');
+  const subtitle=node('p','ข้อมูลที่แก้ไขจะบันทึกลงทะเบียนบุคลากรของคุณโดยตรง','muted');
+  const form=node('form');form.className='stack';
+  const feedback=node('p','กำลังโหลดข้อมูล...','muted');feedback.setAttribute('role','status');
+  const buttons=node('div',null,'row');
+  const save=node('button','บันทึกข้อมูล','button');save.type='submit';
+  const close=node('button','ยกเลิก','button secondary');close.type='button';
+  close.addEventListener('click',()=>dialog.close());
+  buttons.append(save,close);
+  form.append(buttons,feedback);dialog.append(title,subtitle,form);
+  return {dialog,form,feedback,save,buttons};
+ }
+ async function openSelf(){
+  if(document.querySelector('.rd-personnel-self-dialog'))return;
+  const {dialog,form,feedback,save,buttons}=selfModal();
+  app.append(dialog);
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  dialog.showModal();save.disabled=true;
+  try{
+   const data=await api(endpoints.me);
+   if(!dialog.isConnected)return;
+   build(form,data);
+   // Put the action buttons after the fields.
+   form.append(buttons,feedback);
+   feedback.textContent='รหัสผ่านเดิมจำเป็นเฉพาะเมื่อเปลี่ยน Username เลขบัตร หรือรหัสผ่าน';
+   save.disabled=false;
+   form.addEventListener('submit',event=>{
+    event.preventDefault();
+    if(working||!form.reportValidity())return;
+    const body=payload(form);
+    working=true;save.disabled=true;feedback.textContent='กำลังบันทึกข้อมูลส่วนตัว...';
+    void api(endpoints.me,body).then(reply=>{
+     if(reply.relogin){
+      feedback.textContent='บันทึกสำเร็จ กรุณาเข้าสู่ระบบใหม่';
+      window.location.assign('./?login=staff');
+     }else{
+      feedback.textContent='บันทึกข้อมูลส่วนตัวสำเร็จ';
+      window.location.reload();
+     }
+    }).catch(error=>{feedback.textContent='บันทึกไม่ได้: '+error.message})
+     .finally(()=>{working=false;if(save.isConnected)save.disabled=false});
+   });
+  }catch(error){feedback.textContent='โหลดข้อมูลส่วนตัวไม่ได้: '+error.message;}
+ }
+ function inspect(){
+  const header=app.querySelector('.top .user');
+  if(header&&!header.querySelector('[data-rd-personnel-self]')){
+   const button=node('button','✎ ข้อมูลส่วนตัว','button ghost');
+   button.type='button';button.dataset.rdPersonnelSelf='1';
+   button.addEventListener('click',()=>void openSelf());
+   header.insertBefore(button,header.querySelector('#logout'));
+  }
+  const edit=app.querySelector('#adminPersonnelEdit');
+  if(edit&&!edit.dataset.rdProfileEdit&&editingId)void enhanceAdmin(edit);
+ }
+ let tick=false;
+ const observer=new MutationObserver(()=>{
+  if(tick)return;tick=true;
+  setTimeout(()=>{tick=false;inspect()},80);
+ });
+ observer.observe(app,{childList:true,subtree:true});
+ inspect();
+})();
