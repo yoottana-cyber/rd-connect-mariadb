@@ -17,6 +17,9 @@ function fixture(){
    if(sql.includes('SELECT 1 AS ok FROM timetables')){
     return [String(args[0])==='22'&&String(args[1])==='9'?[{ok:1}]:[]];
    }
+   if(sql==='SELECT id FROM students WHERE id=? AND active=1'){
+    return [String(args[0])==='55'?[{id:55}]:[]];
+   }
    if(sql.includes('SELECT id FROM accounts')&&sql.includes("role IN ('teacher','affairs')")){
     return [[{id:Number(args[0])}]];
    }
@@ -55,4 +58,18 @@ test('grade-head designation can reference Student Affairs staff without replaci
  assert.ok(queries.some(q=>q.op==='COMMIT'));
  await assert.rejects(()=>S.teacherRoom(db,affairs,22,'daily'),
   {status:403,code:'not_assigned'});
+});
+
+test('teacher and Student Affairs staff can award schoolwide scores without gaining daily attendance rights',async()=>{
+ const {db}=fixture();
+ assert.equal(await S.scoreStudentAllowed(db,teacher,55),true);
+ assert.equal(await S.scoreStudentAllowed(db,affairs,55),true);
+ assert.equal(await S.scoreStudentAllowed(db,teacher,56),false);
+ for(const user of [{id:14,role:'guardian'},{id:17,role:'student'}])
+  await assert.rejects(()=>S.scoreStudentAllowed(db,user,55),{status:403,code:'forbidden'});
+ await assert.rejects(()=>S.teacherRoom(db,affairs,22,'daily'),
+  {status:403,code:'not_assigned'});
+ await assert.rejects(()=>S.teacherRoom(db,teacher,22,'daily'),
+  {status:403,code:'not_assigned'});
+ assert.equal(await S.teacherRoom(db,affairs,11,'daily'),true);
 });
