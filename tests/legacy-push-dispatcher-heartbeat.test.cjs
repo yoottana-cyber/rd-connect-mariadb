@@ -51,6 +51,7 @@ test('authenticated Push diagnostics use only current account and report a stale
   assert.equal(config.delivery_configured,true);
   assert.equal(config.delivery_ready,false);
   assert.equal(config.dispatcher_ready,false);
-  assert.equal(config.reason,'dispatcher_not_active');
+  assert.equal(config.reason,'dispatcher_heartbeat_stale');
+  assert.equal(config.dispatcher_last_run,'2000-01-01T00:00:00.000Z');
  }finally{D.one=prior}
 });
