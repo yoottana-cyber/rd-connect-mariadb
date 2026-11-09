@@ -401,7 +401,7 @@
        (typeof body.teaching_note!=='string'||body.teaching_note.length>2000||
         body.teaching_note.includes('\0')))
      return problem('invalid_teaching_note',400);
-    if(!csrf){
+    if(!csrf||!staffRole){
      const check=await upstream('me');
      if(!check.ok)return check;
      const account=await check.json(),teacher=asStaff(account.account);
