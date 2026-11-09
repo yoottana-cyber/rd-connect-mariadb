@@ -505,3 +505,26 @@ test('student affairs reminder actions bridge through cookie session and CSRF, t
  assert.equal(deniedPortal.status,403);
  assert.deepEqual(pupil.calls.map(x=>x.url),[base+'api/me']);
 });
+
+test('original UI accepts historical daily and period writes within 14 days and refuses older dates before network',async()=>{
+ const C=require('../src/core.cjs');
+ const day=new Date(Date.parse(C.bkkNow().day+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+ const ancient=new Date(Date.parse(C.bkkNow().day+'T00:00:00Z')-15*86400000).toISOString().slice(0,10);
+ const {fetch,calls}=setup('teacher',{writeEnabled:true,periodWriteEnabled:true});
+ const daily={kind:'daily',date:day,classroom_id:1,timetable_id:null,
+  entries:[{student_id:11,status:'present'},{student_id:12,status:'absent'}]};
+ const d=await fetch(old+'attendance',{method:'POST',body:JSON.stringify(daily)});
+ assert.equal(d.status,200);
+ assert.ok(calls.some(x=>x.url===base+'api/legacy-preview/attendance/daily'));
+ const p=await fetch(old+'attendance',{method:'POST',
+  body:JSON.stringify({...daily,kind:'period',timetable_id:55,
+   entries:[{student_id:11,status:'present'},{student_id:12,status:'truancy'}]})});
+ assert.equal(p.status,200);
+ assert.ok(calls.some(x=>x.url===base+'api/legacy-preview/attendance/period'));
+ const dateRead=await fetch(old+'timetable?date='+day);
+ assert.equal(dateRead.status,200);
+ const before=calls.length;
+ const denied=await fetch(old+'attendance',{method:'POST',body:JSON.stringify({...daily,date:ancient})});
+ assert.equal(denied.status,400);
+ assert.equal(calls.length,before);
+});
