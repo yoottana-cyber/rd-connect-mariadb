@@ -20,7 +20,7 @@
  let csrf=null,staffId=null,staffRole=null;
  const todayBkk=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const writableDate=day=>{
-  if(typeof day!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(day))return false;
+  if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))return false;
   const stamp=Date.parse(day+'T00:00:00Z'),today=Date.parse(todayBkk()+'T00:00:00Z');
   return Number.isFinite(stamp)&&new Date(stamp).toISOString().slice(0,10)===day&&
    today>=stamp&&(today-stamp)/86400000<=14;
@@ -1229,7 +1229,7 @@
   }
   if(method==='GET'&&route==='timetable'){
    const selected=url.searchParams.get('date')||'';
-   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(selected)||selected>todayBkk()||
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(selected)||selected>todayBkk()||
      !Number.isFinite(Date.parse(selected+'T00:00:00Z')))
     return problem('invalid_lab_period_attendance',400);
    const day=(new Date(selected+'T00:00:00.000Z').getUTCDay()+6)%7+1;
