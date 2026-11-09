@@ -37,10 +37,15 @@ async function monitoringSummary(db,u){
  'LEFT JOIN (SELECT student_id,COUNT(*) AS events FROM behavior_incidents WHERE is_void=0 GROUP BY student_id) n ON n.student_id=s.id '+
  'WHERE s.active=1 ORDER BY c.grade,c.room,s.roll_no,s.id';
  const items=await D.rows(db,sql);
- return {items:items.map(x=>({...x,
+ const annotated=items.map(x=>({...x,
   good_total:Number(x.good_total),behavior_deducted:Number(x.behavior_deducted),
   behavior_adjusted:Number(x.behavior_adjusted),behavior_remaining:Number(x.behavior_remaining),
-  events:Number(x.events)})),date:C.bkkNow().day,read_only:true};
+  events:Number(x.events),
+  // Corrections of truancy can invalidate a prior adjustment balance.
+  // Surface such history to staff, without silently rewriting any scores.
+  score_integrity_issue:Number(x.behavior_adjusted)>Number(x.behavior_deducted)}));
+ return {items:annotated,score_integrity_alerts:annotated.filter(x=>x.score_integrity_issue).length,
+  date:C.bkkNow().day,read_only:true};
 }
 async function legacyAdminUsers(db,u){
  S.admin(u);
