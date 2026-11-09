@@ -902,6 +902,27 @@
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
    });
   }
+  // Full staff profile editor: the self route binds identity to the cookie.
+  // The client never supplies a CSRF token; the bridge reads one from /api/me.
+  const ownProfile=route==='personnel/profile/me';
+  const adminProfile=route.match(/^admin\/personnel-profile\/([1-9]\d{0,17})$/);
+  if((ownProfile||adminProfile)&&['GET','POST'].includes(method)){
+   const check=await upstream('me');if(!check.ok)return check;
+   const data=await check.json(),user=asStaff(data.account);
+   if(!user)return problem('staff_role_required',403);
+   csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
+   if(adminProfile&&user.role!=='admin')return problem('admin_required',403);
+   if(method==='GET')return upstream('legacy-preview/'+route);
+   if(!csrf)return problem('csrf_required',403);
+   let parsed;
+   try{
+    parsed=JSON.parse(init.body||'{}');
+    if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('invalid');
+   }catch{return problem('invalid_personnel_account_request',400)}
+   return upstream('legacy-preview/'+route,'POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(parsed)
+   });
+  }
   // The existing Add Account form requests a detailed school personnel
   // identity; admin-only, cookie/CSRF-protected (never trust UI role labels).
   if(method==='GET'&&route==='admin/personnel-username'){
