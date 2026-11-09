@@ -18,8 +18,8 @@ self.addEventListener('push',event=>{
  const role=['student','guardian','teacher','affairs','admin'].includes(data.audience)
   ?data.audience:'';
  // Never display unrecognized sender-defined text on a locked phone.
- const title=test?'RD CONNECT • ทดสอบการแจ้งเตือน':
-  safe?'RD CONNECT • '+TITLES[data.event_key]:'RD CONNECT • มีข้อมูลใหม่';
+ const title=test?'RD Care • ทดสอบการแจ้งเตือน':
+  safe?'RD Care • '+TITLES[data.event_key]:'RD Care • มีข้อมูลใหม่';
  const body=test?'นี่คือ Push ทดสอบสำหรับอุปกรณ์ของคุณ ไม่ใช่เหตุการณ์ของนักเรียน':
   'มีข้อมูลใหม่ในระบบการดูแลช่วยเหลือนักเรียน กรุณาเข้าสู่ระบบเพื่อตรวจสอบ';
  // Only an event category and account role reach this worker; never a student
