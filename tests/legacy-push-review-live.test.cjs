@@ -167,7 +167,9 @@ test('Admin-only original notification UI adds review panel, never a send-again 
    api:async endpoint=>{
     loads.push(endpoint);
     if(endpoint.includes('/api/admin/push/review'))return {items:[{id:12,event_key:'late',reason:'provider_outcome_uncertain',
-     receipts:{accepted:0,pending:1},can_finalize:false,has_review:false}],total:1,receipt_schema_ready:true};
+     receipts:{accepted:0,pending:1},can_finalize:false,has_review:false}],total:1,receipt_schema_ready:true,
+     summary:{days:7,outbox:{queued:4,processing:1,sent:2,failed:3},
+      provider:{accepted:2,failed:1,invalid:1,pending:1,retry:0}}};
     return endpoint.includes('/api/dashboard')?{alerts:0}:{items:[]};
    },
    pwaTools:{check:async()=>({canPush:true,enabled:true,subscribed:false,permission:'granted',installed:false})},
@@ -178,6 +180,11 @@ test('Admin-only original notification UI adds review panel, never a send-again 
  };
  const adminHtml=await fake('admin');
  assert.match(adminHtml,/Push ที่ต้องตรวจสอบ \(Admin\)/);
+ assert.match(adminHtml,/ผลส่ง Push ช่วง 7 วันล่าสุด/);
+ assert.match(adminHtml,/คิวรอส่ง 4/);
+ assert.match(adminHtml,/กำลังประมวลผล 1/);
+ assert.match(adminHtml,/รับคำขอ 2/);
+ assert.match(adminHtml,/ผู้ให้บริการรับคำขอไม่เท่ากับยืนยันว่ามือถือแสดง/);
  assert.match(adminHtml,/data-push-review-ack="12"/);
  assert.doesNotMatch(adminHtml,/data-push-review-finalize="12"/);
  assert.doesNotMatch(adminHtml,/data-push-review-retry|data-push-review-resend|data-push-review-requeue/);
