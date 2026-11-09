@@ -1034,6 +1034,29 @@
    return upstream('legacy-preview/admin/school-settings','POST',{
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   }
+  // Portal owners see only their own account. Admin edits never change
+  // student or guardian relationships and use the existing CSRF bridge.
+  const ownPortalProfile=route==='portal/profile/me';
+  const editPortalAccount=route.match(/^admin\/portal\/accounts\/([1-9]\d{0,17})\/edit$/);
+  if((ownPortalProfile||editPortalAccount)&&['GET','POST'].includes(method)){
+   const check=await upstream(ownPortalProfile?'portal/auth/me':'me');
+   if(!check.ok)return check;
+   const info=await check.json();
+   const user=ownPortalProfile?asPortal(info.account):asStaff(info.account);
+   if(!user||(editPortalAccount&&user.role!=='admin'))
+    return problem(editPortalAccount?'admin_required':'invalid_portal_role',403);
+   csrf=info.csrf||null;
+   if(method==='GET')return upstream('legacy-preview/'+route);
+   if(!csrf)return problem('csrf_required',403);
+   let body;
+   try{
+    body=JSON.parse(init.body||'{}');
+    if(!body||typeof body!=='object'||Array.isArray(body))throw Error('invalid');
+   }catch{return problem('invalid_portal_profile_request',400)}
+   return upstream('legacy-preview/'+route,'POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
+  }
   // Original admin student, guardian and link screens. Validate the user's
   // cookie/CSRF role on every write; never forward the old bearer marker.
   if(method==='GET'&&['admin/portal/summary','admin/portal/accounts',
