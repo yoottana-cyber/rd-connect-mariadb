@@ -961,7 +961,8 @@ function cleanLiveUi(name,source){
   console.warn('RD_SCORE_INTEGRITY_UI_ANCHOR_MISSING');
   return text;
  }
- if(name==='score-recording.js')return patchScoreRecorderClassrooms(text);
+ if(name==='score-recording.js')return require('./rd-care-score-retry-guard.cjs').patchScoreRecording(patchScoreRecorderClassrooms(text));
+ if(name==='behavior-adjustment.js')return require('./rd-care-score-retry-guard.cjs').patchBehaviorAdjustment(text);
  if(name==='app.js'){
   // The notification panel receives a current-tab guard: a slow diagnostics
   // reply may not mount over another screen selected by the user.
