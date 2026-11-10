@@ -59,3 +59,64 @@ test('unknown older staff layout is returned unchanged instead of partially patc
  const old="export const legacy=true;";
  assert.equal(Guard.patchAttendanceDraftGuard(old),old);
 });
+
+test('confirmed attendance POST is not reported as an uncertain save when a readback GET fails',async()=>{
+ const Preview=require('../src/legacy-preview.cjs');
+ let code='',status=0;
+ const handled=Preview.preview({method:'GET'},{
+  writeHead(n){status=n},end(bytes){code=String(bytes||'')}
+ },{pathname:'/original-ui/app.js'},
+ {mount:'/web/rd-connect-rebuild-lab',env:{
+  RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1',RD_OPERATION_MODE:'live'
+ }},
+ ()=>({'Content-Security-Policy':"default-src 'self'; img-src 'self' data:"}),
+ ()=>{throw Error('unexpected static response')});
+ assert.equal(handled,true);assert.equal(status,200);
+ assert.match(code,/RD_CARE_ATTENDANCE_DATE_DRAFT_GUARD_V1/);
+ assert.match(code,/const controls=\$\$\('#room,#day,#periodDay,#slot,#markAll,#teachingNote,\[data-student\]'\)/);
+ const from=code.indexOf('async function saveAttendance(){');
+ const end=code.indexOf('\nasync function loadLate(){',from);
+ assert.ok(from>0&&end>from);
+ const src=code.slice(from,end);
+ let postCount=0,refreshes=0,postFails=false,refreshFails=true;
+ const feedback=[],controls=[{disabled:false,isConnected:true},{disabled:false,isConnected:true}];
+ const button={disabled:false,isConnected:true,textContent:'ยืนยันและบันทึกทั้งห้อง'};
+ const state={kind:'daily',tab:'attendance',roomId:4,date:'2026-11-10',slotId:null,
+  students:[{id:17},{id:18}],statuses:{17:'present',18:'absent'},
+  teachingNote:'',attendanceSaving:false,attendanceBaseline:null,pushFeedback:null};
+ const ctx={
+  state,
+  $:sel=>sel==='#saveAttendance'?button:null,
+  $$:()=>controls,
+  api:async(route,opts)=>{
+   assert.equal(route,'/api/attendance');
+   assert.equal(opts.method,'POST');postCount++;
+   if(postFails)throw Error('write request timed out');
+   return {saved:2};
+  },
+  loadAttendance:async()=>{refreshes++;if(refreshFails)throw Error('follow-up read failed')},
+  toast:(message,bad)=>feedback.push({message,bad}),
+  takeAttendanceSnapshot:()=>({committed:true}),
+  updateAttendanceDraftNotice:()=>{},
+  confirm:()=>true
+ };
+ const save=new Function(...Object.keys(ctx),src+'\nreturn saveAttendance;')(...Object.values(ctx));
+ await save();
+ assert.equal(postCount,1);
+ assert.equal(refreshes,1);
+ assert.equal(state.attendanceBaseline.committed,true);
+ assert.equal(feedback.at(-1).bad,true);
+ assert.match(feedback.at(-1).message,/บันทึกเช็กชื่อสำเร็จแล้ว/);
+ assert.match(feedback.at(-1).message,/ไม่ต้องกดบันทึกซ้ำ/);
+ assert.doesNotMatch(feedback.at(-1).message,/ยังไม่สามารถยืนยันผลการบันทึกได้/);
+ assert.equal(state.attendanceSaving,false);
+ assert.ok(controls.every(c=>!c.disabled));
+ assert.equal(button.disabled,false);
+ // An unconfirmed POST remains uncertain: do not announce a successful save.
+ feedback.length=0;postFails=true;refreshFails=false;
+ await assert.rejects(()=>save(),/ยังไม่สามารถยืนยันผลการบันทึกได้/);
+ assert.equal(postCount,2);
+ assert.equal(refreshes,1);
+ assert.equal(feedback.some(x=>/บันทึกเช็กชื่อสำเร็จแล้ว/.test(x.message)),false);
+ assert.equal(state.attendanceSaving,false);
+});
