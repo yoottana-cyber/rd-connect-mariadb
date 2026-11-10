@@ -13,7 +13,7 @@ const env={RD_OPERATION_MODE:'live',RD_DB_NAME:'ratsadaa_rebuild_lab',
  RD_VAPID_PUBLIC:ec.getPublicKey().toString('base64url'),
  RD_VAPID_PRIVATE:ec.getPrivateKey().toString('base64url'),
  RD_VAPID_SUBJECT:'mailto:rdconnect@example.org'};
-const job={id:71,recipient_id:9,event_key:'truancy'};
+const job={id:71,recipient_id:9,recipient_role:'teacher',event_key:'truancy'};
 const device={id:2,account_id:9,endpoint:'https://push.example.org/v2/opaque',
  p256dh:'opaque-public-key',auth:'opaque-secret'};
 const columns=['id','outbox_id','subscription_id','state','attempts',
@@ -135,7 +135,7 @@ test('new pending receipt supplies next_attempt_at and never overwrites accepted
   });
   assert.deepEqual(result,{accepted:1,failed:0,skipped:0});
   assert.equal(provider.length,1);
-  assert.equal(provider[0].payload,Delivery.PAYLOAD);
+  assert.deepEqual(JSON.parse(provider[0].payload),{kind:'school_notice',audience:'teacher',event_key:'truancy'});
   assert.equal(provider[0].options.timeout,10000);
   const insert=r.calls.find(c=>c.sql?.includes('INSERT INTO push_delivery_receipts'));
   assert.match(insert.sql,/outbox_id,subscription_id,state,attempts,next_attempt_at/);
@@ -445,4 +445,43 @@ test('an uncertain receipt on one job does not replay it or block the next queue
   assert.ok(r.calls.some(x=>x.sql?.includes('INSERT INTO app_settings')),
    'a completed pass records a heartbeat even if one job needs reconciliation');
  }finally{D.one=originalOne;r.restore()}
+});
+
+
+test('recipient account role is checked when selecting devices and again immediately before Push',async()=>{
+ const r=rig();
+ try{
+  const sent=[];
+  await Delivery.processJob(r.pool,job,async(_device,payload)=>{sent.push(JSON.parse(payload));return {statusCode:201}});
+  assert.equal(sent.length,1);
+  const list=r.calls.find(c=>c.type==='rows'&&c.sql.includes('FROM push_subscriptions s'));
+  assert.match(list.sql,/a\.active=1 AND a\.role=\?/);
+  assert.deepEqual(list.args,['teacher','truancy',9,Delivery.MAX_DEVICES+1]);
+  const check=r.calls.find(c=>c.type==='one'&&c.sql.includes('FROM push_subscriptions s'));
+  assert.match(check.sql,/a\.active=1 AND a\.role=\?/);
+  assert.deepEqual(check.args,['teacher','truancy',2,9]);
+ }finally{r.restore()}
+});
+test('a role revoked after job claim does not receive an incorrectly routed Push',async()=>{
+ const r=rig({owned:false}),sent=[];
+ try{
+  const result=await Delivery.processJob(r.pool,job,async()=>{sent.push(1)});
+  assert.deepEqual(result,{accepted:0,failed:0,skipped:1});
+  assert.equal(sent.length,0);
+  const receipt=r.calls.find(c=>c.sql?.startsWith('UPDATE push_delivery_receipts'));
+  assert.deepEqual(receipt.args.slice(0,3),['failed',null,'opted_out_or_policy_off']);
+ }finally{r.restore()}
+});
+test('missing or unrecognized recipient role is suppressed before any device lookup',async()=>{
+ for(const recipient_role of [null,undefined,'administrator','']){
+  const r=rig(),sent=[];
+  try{
+   const out=await Delivery.processJob(r.pool,{...job,recipient_role},async()=>{sent.push(1)});
+   assert.equal(out.reason,'recipient_role_unverified');
+   assert.equal(out.skipped,true);
+   assert.equal(sent.length,0);
+   assert.equal(r.calls.filter(x=>x.type==='rows'&&x.sql.includes('FROM push_subscriptions s')).length,0);
+   assert.ok(r.calls.some(x=>x.type==='audit'&&x.action==='push_recipient_role_unverified'));
+  }finally{r.restore()}
+ }
 });
