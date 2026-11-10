@@ -31,7 +31,7 @@ async function cancel(pool,user,entryId,body){
    throw C.err(409,'score_incident_state_changed');
   if(entry.incident_id!=null){
    linked=await D.one(db,
-    'SELECT id,student_id,recorded_by,source,is_void FROM behavior_incidents WHERE id=? AND student_id=? FOR UPDATE',
+    'SELECT id,student_id,recorded_by,source,points_applied,is_void FROM behavior_incidents WHERE id=? AND student_id=? FOR UPDATE',
     [C.id(entry.incident_id),sid]);
    if(!linked||Number(linked.is_void)!==0)throw C.err(409,'score_incident_state_changed');
    // A truancy deduction is a consequence of a period attendance record;
