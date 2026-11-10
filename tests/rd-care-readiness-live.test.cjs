@@ -67,6 +67,9 @@ test('admin readiness returns aggregate counts, verified signals and no personal
   assert.equal(report.counts.students,1751);
   assert.equal(report.counts.classrooms,48);
   assert.equal(report.counts.push_queued,4);
+  assert.deepEqual(report.checks.find(x=>x.id==='ACTIVE_ROSTER').detail,{students:1751,classrooms:48});
+  assert.equal(report.checks.find(x=>x.id==='PORTAL_LINK_COVERAGE').detail.students_without_student_account,0);
+  assert.deepEqual(report.checks.find(x=>x.id==='PUSH_OUTBOX').detail.states,{queued:4,sent:3,processing:1});
   assert.equal(report.checks.find(x=>x.id==='SCHEMA_CHECKSUM').status,'PASS');
   assert.equal(report.checks.find(x=>x.id==='SCORE_ADJUSTMENT_BALANCE').status,'PASS');
   assert.equal(report.checks.find(x=>x.id==='PUSH_CONFIGURATION').status,'WARN');
@@ -82,6 +85,7 @@ test('data and schema conflicts are counted, not silently turned into healthy ze
   assert.equal(report.readiness,'REQUIRES_INVESTIGATION');
   assert.equal(report.checks.find(x=>x.id==='SCHEMA_CHECKSUM').status,'FAIL');
   assert.equal(report.checks.find(x=>x.id==='ACCOUNT_LINK_ROLES').status,'FAIL');
+  assert.equal(report.checks.find(x=>x.id==='ACCOUNT_LINK_ROLES').detail.mismatched_links,2);
   assert.equal(report.checks.find(x=>x.id==='QR_LATE_DAILY_STATUS').status,'WARN');
   assert.equal(report.checks.find(x=>x.id==='SCORE_ADJUSTMENT_BALANCE').status,'FAIL');
   assert.equal(report.counts.over_adjusted_students,4);
