@@ -81,7 +81,9 @@ function patchBehaviorAdjustment(source){
  ].join('\n'));
  const duplicate='\n'+oldFingerprint;
  if(!text.includes(duplicate))throw Error('adjustment_fingerprint_replacement_failed');
- text=text.replace(duplicate,'');
+ const last=text.lastIndexOf(duplicate);
+ if(last<0)throw Error('adjustment_fingerprint_missing');
+ text=text.slice(0,last)+text.slice(last+duplicate.length);
  text=text.replace(oldRequest,
   "    if(!state.pendingRequestId){state.pendingFingerprint=fingerprint;state.pendingRequestId=crypto.randomUUID()}");
  text=text.replace(end,[
