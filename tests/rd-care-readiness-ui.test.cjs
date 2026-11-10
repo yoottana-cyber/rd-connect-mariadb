@@ -33,11 +33,11 @@ function dashboard(role){
  const $=()=>null,$$=()=>[],safeRun=fn=>fn();
  const create=new Function('state','mount','$','$$','safeRun','api',
   'bindFilters','loadDashboard','canTeach','dateToday','roleName','esc',
-  'formatThaiDate','teacherDailyWorkMarkup','renderAttendanceCharts','filters','toast','showTab',
+  'formatThaiDate','teacherDailyWorkMarkup','renderAttendanceCharts','filters','toast','showTab','allowedStaffTab',
   served.slice(start,end)+'\nreturn renderDashboard;');
  const render=create(state,x=>{html=x},$,$$,safeRun,async()=>({}),
   ()=>{},()=>{},()=>role==='teacher',()=> '2026-11-10',
-  ()=>role==='admin'?'ผู้ดูแลระบบ':'ครู',String,x=>x,()=>'',()=>'',()=>'',()=>{},()=>{});
+  ()=>role==='admin'?'ผู้ดูแลระบบ':'ครู',String,x=>x,()=>'',()=>'',()=>'',()=>{},()=>{},()=>true);
  render();
  return html;
 }
