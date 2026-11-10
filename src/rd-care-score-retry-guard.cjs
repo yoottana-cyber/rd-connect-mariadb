@@ -35,7 +35,7 @@ function patchScoreRecording(source){
   "    // A definite client rejection is not an ambiguous committed write.",
   "    if(Number(error?.httpStatus)>=400&&Number(error?.httpStatus)<500){",
   "     u.pendingFingerprint='';u.pendingRequestId=null;",
-  '    }',
+  "    }else toast('ยังไม่สามารถยืนยันผลบันทึกคะแนนได้ หากคำขอถูกบันทึกแล้ว การลองซ้ำด้วยข้อมูลเดิมจะไม่เพิ่มคะแนนซ้ำ กรุณาอย่าเปลี่ยนข้อมูลก่อนตรวจผล',true);",
   '    throw error;',
   '   }finally{if(button?.isConnected)button.disabled=false}'
  ].join('\n'));
@@ -96,7 +96,7 @@ function patchBehaviorAdjustment(source){
   '   }catch(error){',
   '    if(Number(error?.httpStatus)>=400&&Number(error?.httpStatus)<500){',
   "     state.pendingFingerprint='';state.pendingRequestId=null;",
-  '    }',
+  "    }else toast('ยังไม่สามารถยืนยันผลการปรับพฤติกรรมได้ กรุณาลองข้อมูลเดิมอีกครั้งเพื่อตรวจคำขอเดิม อย่าเพิ่งเปลี่ยนรายชื่อหรือเกณฑ์',true);",
   '    throw error;',
   '   }finally{if(button?.isConnected)button.disabled=false}'
  ].join('\n'));
