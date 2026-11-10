@@ -1013,7 +1013,8 @@ function cleanLiveUi(name,source){
  }
  if(name==='mobile-nav.js')return require('./rd-care-navigation-guard.cjs').patchMobileNavigation(text);
  if(name==='advisor-import.js')return patchAdvisorImportMultipleRooms(text);
- if(name==='notification-settings.js')return require('./legacy-push-review-ui.cjs').patch(patchNotificationSettingsTimeout(patchPushDispatcherStatus(patchPushStaffSettings(patchAdvisorInboxUi(text)))));
+ if(name==='notification-settings.js')return require('./rd-care-push-diagnostics-ui.cjs').patch(
+  require('./legacy-push-review-ui.cjs').patch(patchNotificationSettingsTimeout(patchPushDispatcherStatus(patchPushStaffSettings(patchAdvisorInboxUi(text))))));
  if(name==='pwa-client.js')return patchPushClientUi(text);
  if(name==='pwa-updates.js')return patchPwaUpdateNotifier(text);
  if(name==='guardian-push.js')return patchPortalPushStatusRecovery(patchPortalPushEnrollment(patchPushPortalUi(text)));
