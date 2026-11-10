@@ -39,8 +39,11 @@ async function scan(db,user,env=process.env){
   if(!tables?.has('app_settings'))return {status:'UNKNOWN',detail:{reason:'settings_table_unavailable'}};
   const r=await D.one(db,
    "SELECT setting_value FROM app_settings WHERE setting_key='schema_sha256'");
-  return {status:r?.setting_value===Schema.SHA?'PASS':'FAIL',
-   detail:{matches_current_app:r?.setting_value===Schema.SHA}};
+  // Missing record means an unverified install, not evidence of a mismatch.
+  if(r?.setting_value==null||r.setting_value==='')return {
+   status:'UNKNOWN',detail:{reason:'checksum_not_recorded'}};
+  return {status:r.setting_value===Schema.SHA?'PASS':'FAIL',
+   detail:{matches_current_app:r.setting_value===Schema.SHA}};
  });
  await check('ACTIVE_ADMIN',async()=>{
   if(!tables?.has('accounts'))return {status:'UNKNOWN'};
@@ -132,6 +135,7 @@ async function scan(db,user,env=process.env){
    return {status:'UNKNOWN'};
   const row=await D.one(db,[
    'SELECT',
+   '(SELECT COUNT(*) FROM students s WHERE s.active=1) AS active_students,',
    '(SELECT COUNT(*) FROM student_account_links sl',
    "JOIN accounts a ON a.id=sl.account_id AND a.active=1 AND a.role='student'",
    'JOIN students s ON s.id=sl.student_id AND s.active=1) AS student_links,',
@@ -139,11 +143,22 @@ async function scan(db,user,env=process.env){
    "JOIN accounts a ON a.id=gl.guardian_id AND a.active=1 AND a.role='guardian'",
    'JOIN students s ON s.id=gl.student_id AND s.active=1) AS guardian_covered_students'
   ].join(' '));
+  const activeStudents=integer(row,'active_students');
   counts.portal_student_links=integer(row,'student_links');
   counts.portal_guardian_covered_students=integer(row,'guardian_covered_students');
-  return {status:counts.portal_student_links===0&&counts.portal_guardian_covered_students===0?'WARN':'PASS',
-   detail:{student_links:counts.portal_student_links,
-    guardian_covered_students:counts.portal_guardian_covered_students}};
+  if(counts.portal_student_links>activeStudents||
+     counts.portal_guardian_covered_students>activeStudents)
+   throw Error('untrusted_coverage');
+  counts.portal_students_without_accounts=activeStudents-counts.portal_student_links;
+  counts.portal_students_without_guardian=activeStudents-counts.portal_guardian_covered_students;
+  // Guardian enrollment is optional at some schools, so this is a review,
+  // never a failure or a claim that the portal account is malfunctioning.
+  return {status:counts.portal_students_without_accounts||
+    counts.portal_students_without_guardian?'WARN':'PASS',
+   detail:{active_students:activeStudents,student_links:counts.portal_student_links,
+    guardian_covered_students:counts.portal_guardian_covered_students,
+    students_without_student_account:counts.portal_students_without_accounts,
+    students_without_linked_guardian:counts.portal_students_without_guardian}};
  });
  await check('QR_LATE_DAILY_STATUS',async()=>{
   if(!tables?.has('late_records')||!tables.has('daily_attendance'))return {status:'UNKNOWN'};
@@ -189,14 +204,17 @@ async function scan(db,user,env=process.env){
   counts.push_processing=states.processing||0;
   return {status:'PASS',detail:{states}};
  });
- const attention=checks.some(c=>['FAIL','UNKNOWN'].includes(c.status));
+ const statusCounts={PASS:0,WARN:0,FAIL:0,UNKNOWN:0};
+ for(const c of checks)if(Object.hasOwn(statusCounts,c.status))statusCounts[c.status]++;
+ const readiness=statusCounts.FAIL||statusCounts.UNKNOWN?'REQUIRES_INVESTIGATION':
+  statusCounts.WARN?'WARNINGS_PRESENT':'REQUIRES_REAL_USER_ACCEPTANCE';
  return {ok:true,system:'RD Care โรงเรียนรัษฎา',
   report:'RD_CARE_READ_ONLY_ADMIN_READINESS_V1',
   checked_at:new Date().toISOString(),
   audit_scope:'read_only_aggregate_checks',
   sql_writes:false,student_personal_data_returned:false,
   operational_mode:env.RD_OPERATION_MODE==='live'?'live':'lab',
-  readiness:attention?'REQUIRES_INVESTIGATION':'REQUIRES_REAL_USER_ACCEPTANCE',
+  readiness,check_summary:statusCounts,
   production_accepted:false,
   counts,checks,
   note:'This report checks selected database invariants only. Verify real login, all five roles, save flows and handset Push separately.'};
