@@ -21,7 +21,14 @@ async function cancel(pool,user,entryId,body){
    [id,sid]);
   if(!entry||Number(entry.is_void)!==0)throw C.err(404,'score_record_not_found');
   if(!isOwner(user,entry.actor_id))throw C.err(403,'score_cancel_not_owner');
-  let linked=null,linkedPoints=Number(entry.points);
+  let linked=null,linkedPoints=0;
+  // Invalid or partially imported ledger rows must never be silently voided.
+  const scorePoints=Number(entry.points);
+  if(!['conduct','adjustment','merit'].includes(entry.score_type)||
+     !Number.isSafeInteger(scorePoints)||scorePoints<=0||
+     (entry.score_type==='conduct'&&entry.incident_id==null)||
+     (entry.score_type!=='conduct'&&entry.incident_id!=null))
+   throw C.err(409,'score_incident_state_changed');
   if(entry.incident_id!=null){
    linked=await D.one(db,
     'SELECT id,student_id,recorded_by,source,is_void FROM behavior_incidents WHERE id=? AND student_id=? FOR UPDATE',
@@ -34,16 +41,24 @@ async function cancel(pool,user,entryId,body){
    const siblings=await D.rows(db,
     'SELECT id,score_type,points FROM score_entries WHERE incident_id=? AND is_void=0 FOR UPDATE',
     [C.id(linked.id)]);
-   if(!siblings.some(x=>String(x.id)===id)||siblings.some(x=>x.score_type!=='conduct'))
+   if(!siblings.some(x=>String(x.id)===String(id))||siblings.some(x=>
+      x.score_type!=='conduct'||!Number.isSafeInteger(Number(x.points))||Number(x.points)<=0))
     throw C.err(409,'score_incident_state_changed');
    linkedPoints=siblings.reduce((n,x)=>n+Number(x.points),0);
+   // A manual incident and its active deductions are one accounting event.
+   // Reject missing, extra or corrupted ledger rows, as voidIncident() does.
+   if(!Number.isSafeInteger(linkedPoints)||!Number.isSafeInteger(Number(linked.points_applied))||
+      linkedPoints!==Number(linked.points_applied))
+    throw C.err(409,'score_incident_state_changed');
   }
   if(entry.score_type==='conduct'){
    const sums=await D.rows(db,
     "SELECT score_type,COALESCE(SUM(points),0) AS points FROM score_entries WHERE student_id=? AND is_void=0 AND score_type IN ('conduct','adjustment') GROUP BY score_type",
     [sid]);
    const balance=Object.fromEntries(sums.map(x=>[x.score_type,Number(x.points)]));
-   if((balance.conduct||0)-linkedPoints<(balance.adjustment||0))
+   if(!Number.isSafeInteger(balance.conduct??0)||!Number.isSafeInteger(balance.adjustment??0)||
+      (balance.conduct??0)<0||(balance.adjustment??0)<0||
+      (balance.conduct||0)-linkedPoints<(balance.adjustment||0))
     throw C.err(409,'cancel_adjustment_first');
   }
   if(linked){
