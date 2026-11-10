@@ -6,12 +6,12 @@ const Policy=require('./legacy-notification-policy-live.cjs');
 const PushDevices=require('./legacy-push-devices-live.cjs');
 const CONFIRM='ENABLE_SCHOOL_REBUILD_DELIVERY';
 const ALLOWED=Object.freeze(Policy.EVENTS.map(x=>x.key));
+const RECIPIENT_ROLES=Object.freeze(['admin','teacher','affairs','student','guardian']);
 const MAX_JOBS=5,MAX_DEVICES=10;
 const PAYLOAD=JSON.stringify({kind:'school_notice',audience:'school'});
 function payloadFor(job){
  // No student names, attendance detail, message bodies or PII in Push payloads.
- const roles=['admin','teacher','affairs','student','guardian'];
- if(!roles.includes(job?.recipient_role)||!ALLOWED.includes(job?.event_key))return PAYLOAD;
+ if(!RECIPIENT_ROLES.includes(job?.recipient_role)||!ALLOWED.includes(job?.event_key))return PAYLOAD;
  return JSON.stringify({kind:'school_notice',audience:job.recipient_role,
   event_key:job.event_key});
 }
@@ -115,17 +115,23 @@ async function markFailed(db,job,reason){
  await D.log(db,null,reason,'notification_outbox',job.id);
 }
 async function processJob(pool,job,sendNotification,{beforeSend}={}){
+ // Do not send a queued event after its recipient role disappears or changes.
+ // A different role implies a different app landing and must not inherit an old job.
+ if(!RECIPIENT_ROLES.includes(job.recipient_role)){
+  await markFailed(pool,job,'push_recipient_role_unverified');
+  return {accepted:0,failed:0,skipped:true,reason:'recipient_role_unverified'};
+ }
  if(!ALLOWED.includes(job.event_key)||!await Policy.isEnabled(pool,job.event_key)){
   await markFailed(pool,job,'push_suppressed_by_school');
   return {accepted:0,failed:0,skipped:true,reason:'school_policy_or_event_disabled'};
  }
  const devices=await D.rows(pool,[
   'SELECT s.id,s.endpoint,s.p256dh,s.auth,s.account_id FROM push_subscriptions s',
-  'JOIN accounts a ON a.id=s.account_id AND a.active=1',
+  'JOIN accounts a ON a.id=s.account_id AND a.active=1 AND a.role=?',
   'LEFT JOIN notification_preferences n ON n.account_id=s.account_id AND n.event_key=?',
   'WHERE s.account_id=? AND s.active=1 AND COALESCE(n.enabled,1)=1',
   'ORDER BY s.id LIMIT ?'
- ].join(' '),[job.event_key,job.recipient_id,MAX_DEVICES+1]);
+ ].join(' '),[job.recipient_role,job.event_key,job.recipient_id,MAX_DEVICES+1]);
  if(devices.length>MAX_DEVICES){
   await markFailed(pool,job,'push_device_limit_exceeded');
   return {accepted:0,failed:0,skipped:true,reason:'too_many_devices'};
@@ -153,11 +159,11 @@ async function processJob(pool,job,sendNotification,{beforeSend}={}){
   // the job; check consent again immediately before attempting delivery.
   const owned=await D.one(pool,[
    'SELECT s.id FROM push_subscriptions s',
-   'JOIN accounts a ON a.id=s.account_id AND a.active=1',
+   'JOIN accounts a ON a.id=s.account_id AND a.active=1 AND a.role=?',
    'LEFT JOIN notification_preferences n ON n.account_id=s.account_id AND n.event_key=?',
    'WHERE s.id=? AND s.account_id=? AND s.active=1',
    'AND COALESCE(n.enabled,1)=1 LIMIT 1'
-  ].join(' '),[job.event_key,device.id,job.recipient_id]);
+  ].join(' '),[job.recipient_role,job.event_key,device.id,job.recipient_id]);
   if(!owned||!await Policy.isEnabled(pool,job.event_key)){
    await updateReceipt(pool,job,device,
     {state:'failed',reason:'opted_out_or_policy_off'},{attempted:false});
@@ -230,5 +236,5 @@ async function run({env=process.env,db=null,sendNotification=null,logger=console
   return summary;
  }finally{if(ownPool)await pool.end()}
 }
-module.exports={CONFIRM,PAYLOAD,payloadFor,MAX_JOBS,MAX_DEVICES,ALLOWED,cutoverUtc,readiness,
+module.exports={CONFIRM,PAYLOAD,payloadFor,MAX_JOBS,MAX_DEVICES,ALLOWED,RECIPIENT_ROLES,cutoverUtc,readiness,
  schemaReady,claim,recordState,updateReceipt,processJob,run};
