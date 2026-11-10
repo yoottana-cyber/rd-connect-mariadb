@@ -29,12 +29,14 @@ function patchStaffNavigation(input){
   ' return staffNavigationItems().some(([id])=>id===normalized);',
   '}'
  ].join('\n')+'\n';
- let out=source.slice(0,begin)+' const navs=staffNavigationItems()'+source.slice(end);
+ // Retain the byte-for-byte legacy chrome() nav expression: existing
+ // menu discovery and the notification test harness depend on its shape.
+ let out=source;
  const chromeIndex=out.indexOf('function chrome(content){');
  if(chromeIndex<0)return source;
  out=out.slice(0,chromeIndex)+helper+out.slice(chromeIndex);
  const guarded=dispatch+
-  " if(!allowedStaffTab(tab)){\n"+
+  " if(typeof allowedStaffTab==='function'&&!allowedStaffTab(tab)){\n"+
   "  toast('บัญชีนี้ไม่มีสิทธิ์หรือไม่มีเมนูที่เลือก กรุณาเปิดจากเมนูหลัก',true);\n"+
   "  return;\n"+
   " }\n";
