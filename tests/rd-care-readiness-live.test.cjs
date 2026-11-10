@@ -192,3 +192,49 @@ test('missing enrollment table reports UNKNOWN rather than passing role-level co
   assert.equal(report.readiness,'REQUIRES_INVESTIGATION');
  }finally{mock.restore()}
 });
+
+
+test('warnings remain visible in aggregate without labeling partial portal links fully ready',async()=>{
+ const mock=rig({guardianCoverage:650});
+ try{
+  const report=await R.scan({},admin,env);
+  assert.equal(report.checks.find(c=>c.id==='PORTAL_LINK_COVERAGE').status,'WARN');
+  assert.equal(report.readiness,'WARNINGS_PRESENT');
+  assert.equal(report.counts.portal_students_without_accounts,0);
+  assert.equal(report.counts.portal_students_without_guardian,1101);
+  const summary=report.check_summary;
+  assert.equal(summary.PASS+summary.WARN+summary.FAIL+summary.UNKNOWN,report.checks.length);
+  assert.equal(summary.FAIL,0);
+  assert.equal(summary.UNKNOWN,0);
+ }finally{mock.restore()}
+});
+test('missing schema checksum is UNKNOWN, not falsely reported as a mismatch',async()=>{
+ const mock=rig({checksumMissing:true});
+ try{
+  const report=await R.scan({},admin,env);
+  const check=report.checks.find(c=>c.id==='SCHEMA_CHECKSUM');
+  assert.equal(check.status,'UNKNOWN');
+  assert.equal(check.detail.reason,'checksum_not_recorded');
+  assert.equal(report.readiness,'REQUIRES_INVESTIGATION');
+  assert.equal(report.check_summary.UNKNOWN,1);
+ }finally{mock.restore()}
+});
+test('unlinked portal accounts are counted without asserting that every family must have an account',async()=>{
+ const mock=rig({studentLinks:1200,guardianCoverage:1100});
+ try{
+  const report=await R.scan({},admin,env);
+  assert.equal(report.checks.find(c=>c.id==='PORTAL_LINK_COVERAGE').status,'WARN');
+  assert.equal(report.counts.portal_students_without_accounts,551);
+  assert.equal(report.counts.portal_students_without_guardian,651);
+  assert.equal(report.production_accepted,false);
+ }finally{mock.restore()}
+});
+test('invalid portal aggregate counts report UNKNOWN rather than negative missing-account counts',async()=>{
+ const mock=rig({studentLinks:3000});
+ try{
+  const report=await R.scan({},admin,env);
+  assert.equal(report.checks.find(c=>c.id==='PORTAL_LINK_COVERAGE').status,'UNKNOWN');
+  assert.equal(report.readiness,'REQUIRES_INVESTIGATION');
+  assert.equal(Object.hasOwn(report.counts,'portal_students_without_accounts'),false);
+ }finally{mock.restore()}
+});
