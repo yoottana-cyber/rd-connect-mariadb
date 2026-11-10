@@ -6,7 +6,7 @@ const C=require('../src/core.cjs'),D=require('../src/database.cjs');
 const Settings=require('../src/legacy-school-settings-live.cjs');
 const Service=require('../src/service.cjs');
 const student={id:21,role:'student'};
-function rig({active=true}={}){
+function rig({active=true,existing=false}={}){
  const calls=[],state={commits:0,rollbacks:0};
  const db={
   async beginTransaction(){calls.push({kind:'begin'})},
@@ -20,7 +20,7 @@ function rig({active=true}={}){
    assert.match(sql,/FOR UPDATE/);
    return [active?[{student_id:99}]:[]];
   }
-  if(sql.startsWith('SELECT id FROM late_records WHERE'))return [[]];
+  if(sql.startsWith('SELECT id FROM late_records WHERE'))return [existing?[{id:73}]:[]];
   if(sql.startsWith('SELECT sl.account_id AS id')||sql.startsWith('SELECT DISTINCT a.teacher_id FROM classroom_advisors'))return [[]];
   if(sql.startsWith('INSERT INTO')||sql.startsWith('UPDATE'))return [{affectedRows:1}];
   throw Error('unexpected SQL '+sql);
@@ -53,5 +53,17 @@ test('active student QR late check locks the roster row before writing daily and
   assert.ok(lock>=0&&insert>lock);
   assert.deepEqual(r.calls.filter(x=>x.sql?.startsWith('INSERT INTO late_records'))[0].args,[99,'2026-11-09']);
   assert.ok(r.calls.some(x=>x.sql?.startsWith('INSERT INTO daily_attendance')));
+ }finally{r.restore()}
+});
+
+test('re-scanning an already approved QR day cannot enqueue late notices twice',async()=>{
+ const r=rig({active:true,existing:true});
+ try{
+  await assert.rejects(()=>Service.lateSelf(r.pool,student),
+   {status:409,code:'late_already_recorded'});
+  assert.equal(r.state.commits,0);
+  assert.equal(r.state.rollbacks,1);
+  assert.equal(r.calls.some(x=>x.sql?.startsWith('INSERT INTO late_records')),false);
+  assert.equal(r.calls.some(x=>x.sql?.startsWith('INSERT INTO notification_outbox')),false);
  }finally{r.restore()}
 });
