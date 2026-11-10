@@ -85,7 +85,8 @@ test('a denied tab is stopped before it mutates state or calls another handler',
 });
 test('mobile bar only renders actions from the same role-filtered navigation',()=>{
  const module=stripModules(servedMobile);
- const mobileMarkup=new Function(module+'\nreturn mobileMarkup;')();
+ const mobileMarkup=new Function('groupNavigation',module+'\nreturn mobileMarkup;')(
+  items=>[{id:'all',label:'เมนู',icon:'•',items}]);
  for(const [role,affairs] of [['admin',0],['teacher',0],['staff',0],['staff',1]]){
   const nav=navigationFor(role,affairs);
   const content=mobileMarkup({navs:nav.items,user:{role,display_name:'TEST'},active:()=>false,pending:2});
