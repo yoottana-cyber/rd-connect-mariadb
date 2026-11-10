@@ -12,7 +12,7 @@ const CORE=Object.freeze(['accounts','sessions','classrooms','students',
  'daily_attendance','period_attendance','late_records',
  'behavior_incidents','score_entries','notification_outbox',
  'push_subscriptions','app_settings','audit_logs']);
-const result=(id,status,detail={})=>({id,status,...detail});
+const result=(id,status,detail={})=>({id,status,detail});
 const integer=(row,key='n')=>{
  const x=Number(row?.[key]);
  if(!Number.isSafeInteger(x)||x<0)throw Error('untrusted_aggregate');
