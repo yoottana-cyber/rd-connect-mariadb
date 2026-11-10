@@ -127,7 +127,8 @@ test('ambiguous conduct POST cannot silently switch to new UUID if user changes 
   ui.document,crypto);
  let bulkCount=0,first=true,requestId=null;
  const api=async(url,options={})=>{
-  if(url.startsWith('/api/students?'))return {items:[{
+  if(url==='/api/classrooms/catalog')return {items:[{id:4,label:'ม.1/4'}]};
+  if(url.startsWith('/api/score/roster?'))return {items:[{
    id:11,roll_no:1,student_no:'70011',full_name:'Student',classroom_id:4
   }]};
   if(url==='/api/affairs/behavior/rules')return {items:[{
