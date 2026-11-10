@@ -319,7 +319,7 @@ test('existing 009 schema verification respects two original FKs and uq_push_rec
  await assert.rejects(()=>Schema.verify(check({extraFk:true}).db),/schema_inventory_mismatch/);
 });
 test('account-scoped diagnostics join original receipts via outbox ownership, never expose other user receipts',async()=>{
- const save=D.one,staff={id:6,role:'teacher'};
+ const save=D.one,saveRows=D.rows,staff={id:6,role:'teacher'};
  const seen=[];
  D.one=async(_db,sql,args=[])=>{
   seen.push({sql,args});
@@ -327,20 +327,25 @@ test('account-scoped diagnostics join original receipts via outbox ownership, ne
   if(sql.includes('FROM notification_outbox'))return {id:71,event_key:'truancy',state:'sent'};
   if(sql.includes('school_push_dispatch_last_run'))return {setting_value:new Date().toISOString()};
   if(sql.includes('information_schema.TABLES'))return {n:1};
-  if(sql.includes('FROM push_delivery_receipts r'))return {
-   state:'accepted',http_status:201,error_code:null};
   throw Error('unexpected query '+sql);
+ };
+ D.rows=async(_db,sql,args=[])=>{
+  seen.push({sql,args});
+  if(sql.includes('FROM push_delivery_receipts r'))return [{
+   state:'accepted',http_status:201,error_code:null}];
+  throw Error('unexpected rows '+sql);
  };
  try{
   const d=await Devices.diagnostics({},staff,env);
   assert.equal(d.recent.receiptState,'accepted');
   assert.equal(d.recent.providerStatus,201);
+  assert.deepEqual(d.recent.receiptCounts,{pending:0,retry:0,accepted:1,invalid:0,failed:0});
   assert.equal(d.dispatcher.configured,true);
   const q=seen.find(c=>c.sql.includes('FROM push_delivery_receipts r'));
   assert.match(q.sql,/JOIN notification_outbox o ON o\.id=r\.outbox_id/);
   assert.match(q.sql,/o\.recipient_id=\?/);
   assert.deepEqual(q.args,['6',71]);
- }finally{D.one=save}
+ }finally{D.one=save;D.rows=saveRows}
 });
 test('service worker registration requires explicit live config and does not auto-activate during deployment',()=>{
  const source=fs.readFileSync(path.resolve(__dirname,'../src/legacy-preview.cjs'),'utf8');
@@ -484,4 +489,48 @@ test('missing or unrecognized recipient role is suppressed before any device loo
    assert.ok(r.calls.some(x=>x.type==='audit'&&x.action==='push_recipient_role_unverified'));
   }finally{r.restore()}
  }
+});
+
+
+test('Push receipt summary never calls one accepted device a full multi-device success',()=>{
+ const row=(state,status=null)=>({state,http_status:status,error_code:null});
+ const mixed=Devices.summarizeReceipts([row('accepted',201),row('failed',403)]);
+ assert.equal(mixed.receiptState,'partial');
+ assert.equal(mixed.receiptCounts.accepted,1);
+ assert.equal(mixed.receiptCounts.failed,1);
+ assert.equal(mixed.providerStatus,null,'single-device code must not represent all devices');
+ const pending=Devices.summarizeReceipts([row('accepted',201),row('pending')]);
+ assert.equal(pending.receiptState,'pending');
+ assert.equal(pending.receiptTotal,2);
+ assert.equal(Devices.summarizeReceipts([row('accepted',201),row('accepted',202)]).receiptState,'accepted');
+ assert.equal(Devices.summarizeReceipts([row('failed',429),row('invalid',410)]).receiptState,'failed');
+ assert.equal(Devices.summarizeReceipts([]).receiptState,null);
+});
+test('diagnostics remain account-scoped and describe partial accepted and rejected receipts',async()=>{
+ const staff={id:6,role:'teacher'},original={one:D.one,rows:D.rows},calls=[];
+ D.one=async(_db,sql,args=[])=>{
+  calls.push({sql,args});
+  if(sql.includes('COUNT(*) AS n FROM push_subscriptions'))return {n:2};
+  if(sql.includes('FROM notification_outbox'))return {id:71,event_key:'truancy',state:'sent'};
+  if(sql.includes('school_push_dispatch_last_run'))return {setting_value:new Date().toISOString()};
+  if(sql.includes('information_schema.TABLES'))return {n:1};
+  throw Error('unhandled query '+sql);
+ };
+ D.rows=async(_db,sql,args=[])=>{
+  calls.push({sql,args});
+  if(sql.includes('FROM push_delivery_receipts r'))return [
+   {state:'accepted',http_status:201,error_code:null},
+   {state:'failed',http_status:403,error_code:'push_auth_rejected'}];
+  throw Error('unexpected rows '+sql);
+ };
+ try{
+  const v=await Devices.diagnostics({},staff,env);
+  assert.equal(v.recent.receiptState,'partial');
+  assert.equal(v.recent.receiptCounts.accepted,1);
+  assert.equal(v.recent.receiptCounts.failed,1);
+  assert.equal(v.recent.providerStatus,null);
+  assert.equal(JSON.stringify(v).includes('endpoint'),false);
+  const q=calls.find(c=>c.sql.includes('FROM push_delivery_receipts r'));
+  assert.deepEqual(q.args,['6',71]);
+ }finally{D.one=original.one;D.rows=original.rows}
 });
