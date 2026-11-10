@@ -141,3 +141,47 @@ test('readiness module and HTTP route never create writes or disclose account id
  assert.match(server,/if\(uri\.pathname==='\/api\/admin\/rd-care\/readiness'&&req\.method==='GET'\)/);
  assert.match(server,/rd-care-readiness-live\.cjs/);
 });
+
+test('read-only per-role readiness detects invalid advisors and mismatched enrollments',async()=>{
+ const mock=rig({badAdvisors:2,emptyAdvisors:1,badEnrollments:3});
+ try{
+  const report=await R.scan({},admin,env);
+  assert.equal(report.readiness,'REQUIRES_INVESTIGATION');
+  assert.equal(report.checks.find(x=>x.id==='ACTIVE_ACCOUNT_ROLES').status,'PASS');
+  assert.equal(report.counts.active_roles.teacher,95);
+  assert.equal(report.checks.find(x=>x.id==='ADVISOR_ACCESS_LINKS').status,'FAIL');
+  assert.equal(report.counts.invalid_advisor_accounts,2);
+  assert.equal(report.counts.rooms_without_active_advisors,1);
+  assert.equal(report.checks.find(x=>x.id==='ACTIVE_ENROLLMENT_CONSISTENCY').status,'FAIL');
+  assert.equal(report.counts.active_enrollment_conflicts,3);
+  assert.equal(report.checks.find(x=>x.id==='PORTAL_LINK_COVERAGE').status,'PASS');
+  assert.equal(report.counts.portal_student_links,1751);
+  const enrol=mock.sql.find(x=>x.q.includes('FROM students s WHERE s.active=1 AND ('));
+  assert.ok(enrol);
+  assert.match(enrol.q,/student_enrollments/);
+  assert.equal(enrol.args.length,4);
+  assert.ok(enrol.args.every(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)));
+  assert.equal(new Set(enrol.args).size,1);
+  assert.ok(mock.sql.every(x=>/^\s*SELECT/.test(x.q)));
+ }finally{mock.restore()}
+});
+test('unassigned rooms and zero linked portal accounts show WARN, never fabricated success',async()=>{
+ const mock=rig({emptyAdvisors:3,studentLinks:0,guardianCoverage:0});
+ try{
+  const report=await R.scan({},admin,env);
+  assert.equal(report.checks.find(x=>x.id==='ADVISOR_ACCESS_LINKS').status,'WARN');
+  assert.equal(report.checks.find(x=>x.id==='PORTAL_LINK_COVERAGE').status,'WARN');
+  assert.equal(report.counts.rooms_without_active_advisors,3);
+  assert.equal(report.counts.portal_guardian_covered_students,0);
+  assert.equal(report.production_accepted,false);
+ }finally{mock.restore()}
+});
+test('missing enrollment table reports UNKNOWN rather than passing role-level consistency',async()=>{
+ const missing=R.CORE.filter(t=>t!=='student_enrollments');
+ const mock=rig({tables:missing});
+ try{
+  const report=await R.scan({},admin,env);
+  assert.equal(report.checks.find(x=>x.id==='ACTIVE_ENROLLMENT_CONSISTENCY').status,'UNKNOWN');
+  assert.equal(report.readiness,'REQUIRES_INVESTIGATION');
+ }finally{mock.restore()}
+});
