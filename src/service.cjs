@@ -15,8 +15,8 @@ async function notifyAdvisors(db,studentId,key,title,body,classroomId=null){
  // For backdated lessons, notify the advisers of the recorded class,
  // not the current advisers of a student who has since transferred.
  const advisors=classroomId==null?
-  await rows(db,'SELECT DISTINCT a.teacher_id FROM classroom_advisors a JOIN students s ON s.classroom_id=a.classroom_id WHERE s.id=?',[studentId]):
-  await rows(db,'SELECT DISTINCT a.teacher_id FROM classroom_advisors a WHERE a.classroom_id=?',[C.id(classroomId)]);
+  await rows(db,"SELECT DISTINCT a.teacher_id FROM classroom_advisors a JOIN students s ON s.classroom_id=a.classroom_id JOIN accounts t ON t.id=a.teacher_id AND t.active=1 AND t.role IN ('admin','teacher','affairs') WHERE s.id=?",[studentId]):
+  await rows(db,"SELECT DISTINCT a.teacher_id FROM classroom_advisors a JOIN accounts t ON t.id=a.teacher_id AND t.active=1 AND t.role IN ('admin','teacher','affairs') WHERE a.classroom_id=?",[C.id(classroomId)]);
  for(const x of advisors)await insertOutbox(db,x.teacher_id,key,title,body);
 }
 async function notifyStudent(db,studentId,key,title,body){
@@ -336,6 +336,10 @@ async function voidIncident(pool,u,incidentId){
   await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=? AND is_void=0',[id]);
   await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=? AND is_void=0',[id]);
   await log(db,u.id,'incident_voided','behavior_incidents',id);
+  // Queue exactly one correction per linked active account, within the
+  // transaction. Repeating a void is rejected before reaching this point.
+  await notifyStudent(db,sid,'behavior','แก้ไขประวัติพฤติกรรม',
+   'โรงเรียนยกเลิกรายการพฤติกรรมที่เคยบันทึก กรุณาตรวจสอบประวัติล่าสุด');
   return {ok:true,history_retained:true};
  });
 }
@@ -350,7 +354,8 @@ async function lateSelf(pool,u){deny(['student'],u);const now=C.bkkNow();return 
  const existing=await one(db,'SELECT id FROM late_records WHERE student_id=? AND school_date=? FOR UPDATE',[sid,now.day]);if(existing)throw C.err(409,'late_already_recorded');
  await db.execute("INSERT INTO late_records(student_id,school_date,arrived_at,state) VALUES(?,?,UTC_TIMESTAMP(),'approved')",[sid,now.day]);
  await db.execute("INSERT INTO daily_attendance(student_id,school_date,status,recorded_by) VALUES(?,?,'late',?) ON DUPLICATE KEY UPDATE status='late',recorded_by=VALUES(recorded_by)",[sid,now.day,u.id]);await notifyStudent(db,sid,'late','แจ้งมาสาย',`ลงชื่อมาสายวันที่ ${now.day}`);
- const advisors=await rows(db,'SELECT a.teacher_id FROM classroom_advisors a JOIN students s ON s.classroom_id=a.classroom_id WHERE s.id=?',[sid]);for(const a of advisors)await insertOutbox(db,a.teacher_id,'late','นักเรียนมาสาย',`มีนักเรียนลงชื่อมาสายวันที่ ${now.day}`);
+ await notifyAdvisors(db,sid,'late','นักเรียนมาสาย',
+  `มีนักเรียนลงชื่อมาสายวันที่ ${now.day}`);
  await log(db,u.id,'late_self_check','students',sid);return {ok:true,school_date:now.day};
 })}
 async function lateQueue(db,u,date){
@@ -373,4 +378,4 @@ async function dashboard(db,u){
  const [present]=await db.execute('SELECT status,COUNT(*) AS n FROM daily_attendance WHERE school_date=? GROUP BY status',[day]);
  return {students:Number(students[0].n),day,attendance:Object.fromEntries(present.map(x=>[x.status,Number(x.n)]))};
 }
-module.exports={deny,staff,admin,dateWindow,notifyStudent,rooms,dailyRooms,visibleStudents,studentAllowed,scoreStudentAllowed,teacherRoom,students,scoreRoster,advisers,setAdvisors,timetableList,scheduleWrite,dailyRead,dailyWrite,periodRead,periodWrite,scores,addIncident,scoreAdd,voidIncident,lateSelf,lateQueue,records,dashboard};
+module.exports={deny,staff,admin,dateWindow,notifyAdvisors,notifyStudent,rooms,dailyRooms,visibleStudents,studentAllowed,scoreStudentAllowed,teacherRoom,students,scoreRoster,advisers,setAdvisors,timetableList,scheduleWrite,dailyRead,dailyWrite,periodRead,periodWrite,scores,addIncident,scoreAdd,voidIncident,lateSelf,lateQueue,records,dashboard};
