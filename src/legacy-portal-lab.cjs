@@ -51,20 +51,29 @@ async function records(db,u,studentId,from,to){
   D.rows(db,'SELECT score_type,points,reason,created_at FROM score_entries '+
    'WHERE student_id=? AND is_void=0 AND DATE(created_at) BETWEEN ? AND ? ORDER BY created_at DESC,id DESC LIMIT 500',args),
   D.rows(db,'SELECT score_type,SUM(points) AS amount FROM score_entries '+
-   'WHERE student_id=? AND is_void=0 AND DATE(created_at) BETWEEN ? AND ? GROUP BY score_type',args)
+   'WHERE student_id=? AND is_void=0 AND DATE(created_at) BETWEEN ? AND ? GROUP BY score_type',args),
+  // All-time aggregates are independent of the selected period. No LIMIT or date filter.
+  // This query executes only AFTER studentAllowed() has verified this account.
+  D.rows(db,'SELECT score_type,SUM(points) AS amount FROM score_entries '+
+   'WHERE student_id=? AND is_void=0 GROUP BY score_type',[sid])
  ];
- const [daily,period,late,truancy,entries,totals]=await Promise.all(queries);
+ const [daily,period,late,truancy,entries,totals,allTotals]=await Promise.all(queries);
  const good=entries.filter(x=>x.score_type==='merit').map(x=>({record_date:date(x.created_at),points:Number(x.points),reason:x.reason}));
  const behavior=entries.filter(x=>x.score_type!=='merit').map(x=>({record_date:date(x.created_at),
   score_type:x.score_type,points:Number(x.points),reason:x.reason,warning_no:0}));
  const sums={conduct:0,adjustment:0,merit:0};
+ const allSums={conduct:0,adjustment:0,merit:0};
  for(const e of totals)if(Object.hasOwn(sums,e.score_type))sums[e.score_type]=Number(e.amount)||0;
+ for(const e of allTotals)if(Object.hasOwn(allSums,e.score_type))allSums[e.score_type]=Number(e.amount)||0;
  return {daily:daily.map(x=>({...x,school_date:date(x.school_date)})),
   period:period.map(x=>({...x,school_date:date(x.school_date)})),
   late:late.map(x=>({...x,school_date:date(x.school_date)})),
   truancy:truancy.map(x=>({...x,school_date:date(x.school_date),status:'truancy'})),
   good,behavior,good_total:sums.merit,behavior_deducted:sums.conduct,
   behavior_adjusted:sums.adjustment,behavior_remaining:Math.max(0,sums.conduct-sums.adjustment),
+  // Distinguish all recorded, non-void items from period-limited totals.
+  all_time_scores:{behavior_deducted:allSums.conduct,behavior_adjusted:allSums.adjustment,
+   behavior_remaining:Math.max(0,allSums.conduct-allSums.adjustment),good_total:allSums.merit},
   partial_history:entries.length===500,read_only:true};
 }
 async function guardianTruancy(db,u,from,to){
