@@ -3,6 +3,7 @@
 // Never write SQL, enumerate a student's personal records or expose secrets.
 // Automated checks alone MUST NOT be reported as production acceptance.
 const D=require('./database.cjs');
+const C=require('./core.cjs');
 const S=require('./service.cjs');
 const Schema=require('../scripts/schema.cjs');
 const Push=require('./legacy-push-delivery-live.cjs');
@@ -69,6 +70,80 @@ async function scan(db,user,env=process.env){
   counts.active_wrong_role_links=integer(row,'student_wrong_role')+integer(row,'guardian_wrong_role');
   return {status:counts.active_wrong_role_links?'FAIL':'PASS',
    detail:{mismatched_links:counts.active_wrong_role_links}};
+ });
+ await check('ACTIVE_ACCOUNT_ROLES',async()=>{
+  if(!tables?.has('accounts'))return {status:'UNKNOWN'};
+  const groups=await D.rows(db,
+   'SELECT role,COUNT(*) AS n FROM accounts WHERE active=1 GROUP BY role');
+  const totals={admin:0,teacher:0,affairs:0,student:0,guardian:0};
+  for(const row of groups){
+   const role=String(row.role);
+   if(Object.hasOwn(totals,role))totals[role]=integer(row);
+  }
+  counts.active_roles=totals;
+  const staff=totals.teacher+totals.affairs;
+  return {status:staff>0?'PASS':'WARN',detail:{roles:totals}};
+ });
+ await check('ADVISOR_ACCESS_LINKS',async()=>{
+  if(['accounts','classrooms','classroom_advisors'].some(t=>!tables?.has(t)))
+   return {status:'UNKNOWN'};
+  const [invalid,unassigned]=await Promise.all([
+   D.one(db,[
+    'SELECT COUNT(*) AS n FROM classroom_advisors ca',
+    'JOIN accounts a ON a.id=ca.teacher_id',
+    'JOIN classrooms c ON c.id=ca.classroom_id',
+    "WHERE c.active=1 AND (a.active<>1 OR a.role NOT IN ('admin','teacher','affairs'))"
+   ].join(' ')),
+   D.one(db,[
+    'SELECT COUNT(*) AS n FROM classrooms c WHERE c.active=1 AND NOT EXISTS',
+    '(SELECT 1 FROM classroom_advisors ca JOIN accounts a',
+    'ON a.id=ca.teacher_id AND a.active=1',
+    "AND a.role IN ('admin','teacher','affairs') WHERE ca.classroom_id=c.id)"
+   ].join(' '))
+  ]);
+  counts.invalid_advisor_accounts=integer(invalid);
+  counts.rooms_without_active_advisors=integer(unassigned);
+  return {status:counts.invalid_advisor_accounts?'FAIL':
+   counts.rooms_without_active_advisors?'WARN':'PASS',
+   detail:{invalid_accounts:counts.invalid_advisor_accounts,
+    rooms_without_active_advisors:counts.rooms_without_active_advisors}};
+ });
+ await check('ACTIVE_ENROLLMENT_CONSISTENCY',async()=>{
+  if(['students','student_enrollments','classrooms'].some(t=>!tables?.has(t)))
+   return {status:'UNKNOWN'};
+  // Use the school-local day: the MariaDB server clock may be UTC.
+  const day=C.bkkNow().day;
+  const r=await D.one(db,[
+   'SELECT COUNT(*) AS n FROM students s',
+   'WHERE s.active=1 AND (',
+   '(SELECT COUNT(*) FROM student_enrollments e WHERE e.student_id=s.id',
+   'AND e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)',
+   'AND e.classroom_id=s.classroom_id)<>1',
+   'OR EXISTS (SELECT 1 FROM student_enrollments e WHERE e.student_id=s.id',
+   'AND e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)',
+   'AND e.classroom_id<>s.classroom_id))'
+  ].join(' '),[day,day,day,day]);
+  counts.active_enrollment_conflicts=integer(r);
+  return {status:counts.active_enrollment_conflicts?'FAIL':'PASS',
+   detail:{students_with_conflict:counts.active_enrollment_conflicts}};
+ });
+ await check('PORTAL_LINK_COVERAGE',async()=>{
+  if(['accounts','students','student_account_links','guardian_student_links'].some(t=>!tables?.has(t)))
+   return {status:'UNKNOWN'};
+  const row=await D.one(db,[
+   'SELECT',
+   '(SELECT COUNT(*) FROM student_account_links sl',
+   "JOIN accounts a ON a.id=sl.account_id AND a.active=1 AND a.role='student'",
+   'JOIN students s ON s.id=sl.student_id AND s.active=1) AS student_links,',
+   '(SELECT COUNT(DISTINCT gl.student_id) FROM guardian_student_links gl',
+   "JOIN accounts a ON a.id=gl.guardian_id AND a.active=1 AND a.role='guardian'",
+   'JOIN students s ON s.id=gl.student_id AND s.active=1) AS guardian_covered_students'
+  ].join(' '));
+  counts.portal_student_links=integer(row,'student_links');
+  counts.portal_guardian_covered_students=integer(row,'guardian_covered_students');
+  return {status:counts.portal_student_links===0&&counts.portal_guardian_covered_students===0?'WARN':'PASS',
+   detail:{student_links:counts.portal_student_links,
+    guardian_covered_students:counts.portal_guardian_covered_students}};
  });
  await check('QR_LATE_DAILY_STATUS',async()=>{
   if(!tables?.has('late_records')||!tables.has('daily_attendance'))return {status:'UNKNOWN'};
