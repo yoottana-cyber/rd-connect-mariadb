@@ -8,6 +8,18 @@ const SAFE=" $('#periodDay')?.addEventListener('change',e=>safeRun(async()=>{\n"
  "  if(!confirmAttendanceExit()){e.target.value=state.date;return}\n"+
  "  state.date=e.target.value;state.slotId=null;await loadAttendance();\n"+
  " }));";
+
+const SAVE_START="async function saveAttendance(){";
+const SAVE_SUCCESS="  await loadAttendance();\n }catch(error){";
+const SAFE_SUCCESS=[
+ "  // A confirmed POST and a failed follow-up GET are different outcomes.",
+ "  try{await loadAttendance()}",
+ "  catch(refreshError){",
+ "   // Do not tell teachers to submit again after a confirmed commit.",
+ "   toast('บันทึกเช็กชื่อสำเร็จแล้ว แต่โหลดข้อมูลล่าสุดไม่สำเร็จ กรุณาเปิดหน้านี้ใหม่เพื่อตรวจสอบผล โดยไม่ต้องกดบันทึกซ้ำ',true);",
+ "  }",
+ " }catch(error){"
+].join('\n');
 function patchAttendanceDraftGuard(input){
  const original=String(input);
  if(original.includes(MARK))return original;
@@ -15,11 +27,12 @@ function patchAttendanceDraftGuard(input){
  // It already validates confirmAttendanceExit() and must not be changed.
  const dayHandlers=original.match(/#periodDay'\)\?\.addEventListener\('change'/g)||[];
  if(dayHandlers.length!==2||original.split(CHANGE).length!==2||
+  !original.includes(SAVE_START)||original.split(SAVE_SUCCESS).length!==2||
   !original.includes('function confirmAttendanceExit(){')||
   !original.includes('function renderAttendance(){')){
   console.warn('RD_CARE_ATTENDANCE_DRAFT_LAYOUT_VARIANT');
   return original;
  }
- return original.replace(CHANGE,SAFE)+'\n/* '+MARK+' */\n';
+ return original.replace(CHANGE,SAFE).replace(SAVE_SUCCESS,SAFE_SUCCESS)+'\n/* '+MARK+' */\n';
 }
 module.exports={patchAttendanceDraftGuard,MARK};
