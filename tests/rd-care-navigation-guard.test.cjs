@@ -28,7 +28,7 @@ test('LIVE staff and mobile routes install atomic navigation guards without alte
  assert.equal(Live.cleanLiveUi('mobile-nav.js',servedMobile),servedMobile);
  assert.doesNotThrow(()=>new Function(stripModules(served)));
  assert.doesNotThrow(()=>new Function(stripModules(servedMobile)));
- assert.match(served,/if\(!allowedStaffTab\(tab\)\)/);
+ assert.match(served,/if\(typeof allowedStaffTab==='function'&&!allowedStaffTab\(tab\)\)/);
  assert.match(served,/items\.filter\(\(\[tab\]\)=>allowedStaffTab\(tab\)\)/);
  assert.doesNotMatch(staffOriginal,/RD_CARE_STAFF_NAV_GUARD_V1/);
  assert.doesNotMatch(mobileOriginal,/RD_CARE_STAFF_MOBILE_NAV_V1/);
