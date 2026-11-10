@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const D=require('../src/database.cjs'),F=require('../src/legacy-read-features.cjs');
 const staff={id:3,role:'affairs'},studentId=18;
-function stub({failComplex=true,failWarnings=false}={}){
+function stub({failComplex=true,failWarnings=false,sums,complexRows}={}){
  const oldRows=D.rows,oldOne=D.one,calls=[],warnings=[];
  D.one=async (_db,sql,args)=>{
   calls.push([sql,args]);
@@ -12,7 +12,7 @@ function stub({failComplex=true,failWarnings=false}={}){
  D.rows=async(_db,sql,args=[])=>{
   calls.push([sql,args]);
   if(sql.includes('information_schema.TABLES'))return [];
-  if(sql.includes('GROUP BY score_type'))return [
+  if(sql.includes('GROUP BY score_type'))return sums||[
    {score_type:'conduct',points:10},
    {score_type:'adjustment',points:5},
    {score_type:'merit',points:99}
@@ -23,7 +23,7 @@ function stub({failComplex=true,failWarnings=false}={}){
     e.code='ER_BAD_FIELD_ERROR';e.sqlState='42S22';
     throw e;
    }
-   return [];
+   return complexRows||[];
   }
   if(sql.includes('FROM score_entries WHERE student_id='))return [
    {id:71,score_type:'conduct',points:10,reason:'ความผิดตัวอย่าง',created_at:'2026-11-05 11:00:00',actor_id:3,incident_id:50},
@@ -86,4 +86,49 @@ test('authorization remains mandatory and errors not related to SQL never bypass
  try{
   await assert.rejects(()=>F.scoreHistory({},staff,studentId,0),/unrelated application error/);
  }finally{D.one=previous;D.rows=prevRows}
+});
+
+
+test('ledger history explicitly flags over-adjusted totals and disables conduct cancellation even for admin',async()=>{
+ const env=stub({failComplex:false,
+  sums:[{score_type:'conduct',points:10},{score_type:'adjustment',points:15}],
+  complexRows:[{id:'71',score_type:'conduct',points:10,reason:'ความผิด',created_at:'2026-11-05 11:00:00',
+   actor_id:3,warning_number:3,source:'manual',record_date:'2026-11-05',warning_only:0}]});
+ try{
+  const data=await F.scoreHistory({},staff,studentId,0);
+  assert.equal(data.score_integrity_issue,true);
+  assert.equal(data.history_details_partial,false);
+  assert.equal(data.behavior_deducted,10);
+  assert.equal(data.behavior_adjusted,15);
+  assert.equal(data.items[0].can_delete,0,'do not offer unsafe conduct cancellation');
+  assert.equal(data.read_only,true);
+ }finally{env.restore()}
+});
+test('normal ledger totals and complete history permit owner cancellation of manual conduct',async()=>{
+ const env=stub({failComplex:false,
+  sums:[{score_type:'conduct',points:20},{score_type:'adjustment',points:5}],
+  complexRows:[{id:'71',score_type:'conduct',points:10,reason:'ความผิด',created_at:'2026-11-05 11:00:00',
+   actor_id:3,warning_number:0,source:'manual',record_date:'2026-11-05',warning_only:0}]});
+ try{
+  const data=await F.scoreHistory({},staff,studentId,0);
+  assert.equal(data.score_integrity_issue,false);
+  assert.equal(data.history_details_partial,false);
+  assert.equal(data.items[0].can_delete,1);
+  assert.equal(data.read_only,false);
+  assert.equal(data.behavior_remaining,15);
+ }finally{env.restore()}
+});
+test('unparseable or negative sums are flagged rather than presented as trusted zero',async()=>{
+ for(const sums of [
+  [{score_type:'conduct',points:'invalid'},{score_type:'adjustment',points:0}],
+  [{score_type:'conduct',points:-5},{score_type:'adjustment',points:0}],
+  [{score_type:'conduct',points:1.5},{score_type:'adjustment',points:0}]
+ ]){
+  const env=stub({sums});
+  try{
+   const data=await F.scoreHistory({},staff,studentId,0);
+   assert.equal(data.score_integrity_issue,true);
+   assert.equal(data.history_details_partial,true);
+  }finally{env.restore()}
+ }
 });
