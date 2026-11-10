@@ -179,7 +179,7 @@ async function scoreHistory(db,u,studentId,start=0){
   'LEFT JOIN accounts a ON a.id=b.recorded_by '+
   'WHERE b.student_id=? AND b.points_applied=0 AND b.is_void=0'+
   ') h ORDER BY h.created_at DESC,h.id DESC LIMIT 41 OFFSET ?';
- let items,summary;
+ let items,summary,historyDetailsPartial=false;
  try{
   [items,summary]=await Promise.all([
    D.rows(db,historySql,[sid,sid,skip]),
@@ -190,11 +190,18 @@ async function scoreHistory(db,u,studentId,start=0){
   // Keep core student score history accessible when complex optional joins
   // or UNION metadata fail on a different installed MariaDB schema.
   console.warn('RD_SCORE_HISTORY_DETAIL_FALLBACK',scoreHistorySqlCode(e));
+  historyDetailsPartial=true;
   items=await basicScoreHistory(db,sid,skip);
   summary=await D.rows(db,
    "SELECT score_type,SUM(points) AS points FROM score_entries WHERE student_id=? AND is_void=0 GROUP BY score_type",[sid]);
  }
  const totals=Object.fromEntries(summary.map(r=>[r.score_type,Number(r.points)||0]));
+ // Never silently present an over-adjusted or malformed ledger as a healthy
+ // zero balance. Preserve existing numeric response fields for old clients,
+ // but expose a verified warning to the RD Care score history UI.
+ const scoreIntegrityIssue=summary.some(r=>r.points==null||r.points===''||
+   !Number.isSafeInteger(Number(r.points))||Number(r.points)<0)||
+   (totals.adjustment||0)>(totals.conduct||0);
  return {student_id:Number(sid),
   items:items.slice(0,40).map(x=>({
    ...x,score_type:x.score_type==='merit'?'good':x.score_type,
@@ -206,13 +213,15 @@ async function scoreHistory(db,u,studentId,start=0){
    // The minimal fallback does not prove the source for conduct entries.
    can_delete:/^[1-9][0-9]*$/.test(String(x.id))&&
     (u.role==='admin'||String(x.actor_id)===String(u.id))&&
-    (x.score_type!=='conduct'||x.source==='manual')?1:0
+    (x.score_type!=='conduct'||(!scoreIntegrityIssue&&x.source==='manual'))?1:0
   })),has_more:items.length>40,next_offset:items.length>40?skip+40:0,
   good_total:totals.merit||0,behavior_deducted:totals.conduct||0,
   behavior_adjusted:totals.adjustment||0,
   behavior_remaining:Math.max(0,(totals.conduct||0)-(totals.adjustment||0)),
+  score_integrity_issue:scoreIntegrityIssue,
+  history_details_partial:historyDetailsPartial,
   read_only:!items.some(x=>/^[1-9][0-9]*$/.test(String(x.id))&&
    (u.role==='admin'||String(x.actor_id)===String(u.id))&&
-   (x.score_type!=='conduct'||x.source==='manual'))};
+   (x.score_type!=='conduct'||(!scoreIntegrityIssue&&x.source==='manual')))};
 }
 module.exports={validSearch,searchStudents,monitoringSummary,scoreHistory,legacyAdminUsers,legacyAdminRoomStudents,adminStudentSearch};
