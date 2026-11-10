@@ -176,6 +176,26 @@ async function test(db,u,b,env={},sendNotification=null){
  return {accepted:false,code:statusCode?'provider_rejected':'network_or_crypto_error',
   providerStatus:statusCode};
 }
+
+function summarizeReceipts(rows){
+ // Provider receipts are evidence of acceptance by a push service only,
+ // NEVER of display/open on a handset. Do not privilege one 2xx over failures.
+ const counts={pending:0,retry:0,accepted:0,invalid:0,failed:0};
+ for(const row of rows||[])if(Object.hasOwn(counts,row.state))counts[row.state]++;
+ const total=Object.values(counts).reduce((a,b)=>a+b,0);
+ const unresolved=counts.pending+counts.retry;
+ const state=!total?null:
+  unresolved?'pending':
+  counts.accepted===total?'accepted':
+  counts.accepted>0?'partial':
+  counts.invalid===total?'invalid':
+  counts.failed+counts.invalid===total?'failed':'mixed';
+ const single=total===1?(rows||[]).find(r=>Object.hasOwn(counts,r.state)):null;
+ return {receiptState:state,receiptCounts:counts,receiptTotal:total,
+  providerStatus:single?.http_status==null?null:Number(single.http_status),
+  reasonCode:single?.error_code||null};
+}
+
 async function diagnostics(db,u,env){
  S.staff(u);
  const v=vapid(env),uid=allowed(u);
@@ -191,31 +211,30 @@ async function diagnostics(db,u,env){
   lastRun=heartbeat?.setting_value||null;
  }
  const state=dispatcherState(delivery,lastRun);
- let receipt=null;
- // Only look up a receipt belonging to the current user and current outbox.
+ let receipts=[];
+ // Show the entire latest-job receipt outcome, not the first accepted device.
+ // The outbox ownership join prevents leaking another account's device state.
  if(recent?.id){
   const table=await D.one(db,
    "SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='push_delivery_receipts'");
   if(Number(table?.n)===1){
-   receipt=await D.one(db,[
-    'SELECT r.state,r.http_status,r.error_code,r.updated_at',
+   receipts=await D.rows(db,[
+    'SELECT r.state,r.http_status,r.error_code',
     'FROM push_delivery_receipts r',
     'JOIN notification_outbox o ON o.id=r.outbox_id',
     'WHERE o.recipient_id=? AND r.outbox_id=?',
-    "ORDER BY (r.state='accepted') DESC,r.id DESC LIMIT 1"
+    'ORDER BY r.id DESC LIMIT 50'
    ].join(' '),[uid,recent.id]);
   }
  }
+ const evidence=summarizeReceipts(receipts);
  return {vapid:v,registeredDevices:Number(count?.n||0),
   dispatcher:{ready:state.ready,configured:delivery.ready,
    code:state.code,
    lastRun:state.lastRun,scope:'explicit_rebuild_delivery'},
   delivery_ready:state.ready,
   recent:recent?{event_key:recent.event_key,state:recent.state,
-   created_at:recent.created_at,
-   receiptState:receipt?.state||null,
-   reasonCode:receipt?.error_code||null,
-   providerStatus:receipt?.http_status==null?null:Number(receipt.http_status)}:null};
+   created_at:recent.created_at,...evidence}:null};
 }
 module.exports={vapid,config,configLive,dispatcherState,endpoint,bodyEndpoint,bodySubscription,status,subscribe,
- unsubscribe,test,diagnostics};
+ unsubscribe,test,summarizeReceipts,diagnostics};
