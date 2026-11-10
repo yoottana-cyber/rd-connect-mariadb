@@ -18,7 +18,7 @@ function fixture(opts={}){
   if(sql.startsWith('SELECT id FROM students'))return {id:6};
   if(sql.startsWith('SELECT id,student_id,actor_id,score_type'))return item;
   if(sql.startsWith('SELECT id,student_id,recorded_by,source'))
-   return {id:45,student_id:6,recorded_by:7,source:'manual',is_void:0,...(opts.incident||{})};
+   return {id:45,student_id:6,recorded_by:7,source:'manual',points_applied:10,is_void:0,...(opts.incident||{})};
   throw Error('unexpected one query '+sql);
  };
  D.rows=async(_db,sql,args)=>{
@@ -148,4 +148,57 @@ test('legacy popup cancellation bridge preserves cookie and CSRF, rejects other 
   method:'POST',body:JSON.stringify({other:1})});
  assert.equal(reject.status,400);
  assert.equal(calls.length,2);
+});
+
+
+test('cancel requires a valid positive conduct ledger consistent with incident points',async()=>{
+ const scenarios=[
+  {name:'missing score entry',siblings:[]},
+  {name:'unrelated active award',siblings:[{id:12,score_type:'conduct',points:10},{id:13,score_type:'merit',points:5}]},
+  {name:'negative linked deduction',siblings:[{id:12,score_type:'conduct',points:-10}]},
+  {name:'fractional linked deduction',siblings:[{id:12,score_type:'conduct',points:0.5}]},
+  {name:'incorrect incident points',incident:{points_applied:12}},
+  {name:'extra conduct deduction',siblings:[{id:12,score_type:'conduct',points:10},{id:20,score_type:'conduct',points:5}]}
+ ];
+ for(const scenario of scenarios){
+  const m=fixture({item:{score_type:'conduct',points:10,incident_id:45},...scenario});
+  try{
+   await assert.rejects(()=>Void.cancel({},teacher,12,{}),
+    {status:409,code:'score_incident_state_changed'},scenario.name);
+   assert.ok(!m.calls.some(x=>x.sql?.startsWith('UPDATE ')),scenario.name);
+   assert.ok(!m.calls.some(x=>x.audit),scenario.name);
+  }finally{m.restore()}
+ }
+});
+test('an orphan conduct score and invalid free-standing award cannot be erased from history',async()=>{
+ const scenarios=[
+  {score_type:'conduct',incident_id:null,points:10},
+  {score_type:'merit',incident_id:null,points:-5},
+  {score_type:'adjustment',incident_id:null,points:0},
+  {score_type:'merit',incident_id:45,points:5},
+  {score_type:'other',incident_id:null,points:5}
+ ];
+ for(const item of scenarios){
+  const m=fixture({item});
+  try{
+   await assert.rejects(()=>Void.cancel({},admin,12,{}),
+    {status:409,code:'score_incident_state_changed'});
+   assert.equal(m.calls.some(x=>x.sql?.startsWith('UPDATE')),false,JSON.stringify(item));
+  }finally{m.restore()}
+ }
+});
+test('corrupted or nonfinite conduct/adjustment aggregates cannot silently permit cancellation',async()=>{
+ for(const sums of [
+  [{score_type:'conduct',points:'NaN'},{score_type:'adjustment',points:0}],
+  [{score_type:'conduct',points:20},{score_type:'adjustment',points:-2}],
+  [{score_type:'conduct',points:21.5},{score_type:'adjustment',points:3}],
+  [{score_type:'conduct',points:18},{score_type:'adjustment',points:11}]
+ ]){
+  const m=fixture({item:{score_type:'conduct',points:10,incident_id:45},sums});
+  try{
+   await assert.rejects(()=>Void.cancel({},admin,12,{}),
+    {status:409,code:'cancel_adjustment_first'});
+   assert.ok(!m.calls.some(x=>x.sql?.startsWith('UPDATE ')));
+  }finally{m.restore()}
+ }
 });
