@@ -10,7 +10,12 @@ function fixture(opts={}){
  const originals={one:D.one,rows:D.rows,tx:D.tx,log:D.log},calls=[];
  const item={id:12,student_id:6,actor_id:7,score_type:'merit',points:5,
   incident_id:null,is_void:0,...(opts.item||{})};
- const db={async execute(sql,args){calls.push({sql,args});return [{affectedRows:1}]}};
+ const db={async execute(sql,args){
+  calls.push({sql,args});
+  if(sql.startsWith('SELECT sl.account_id AS id FROM student_account_links'))
+   return [opts.people??[]];
+  return [{affectedRows:1}];
+ }};
  D.tx=async(_pool,fn)=>fn(db);
  D.one=async(_db,sql,args)=>{
   calls.push({sql,args});
