@@ -8,7 +8,7 @@ const S=require('./service.cjs');
 const Schema=require('../scripts/schema.cjs');
 const Push=require('./legacy-push-delivery-live.cjs');
 const CORE=Object.freeze(['accounts','sessions','classrooms','students',
- 'classroom_advisors','student_account_links','guardian_student_links',
+ 'classroom_advisors','student_enrollments','student_account_links','guardian_student_links',
  'daily_attendance','period_attendance','late_records',
  'behavior_incidents','score_entries','notification_outbox',
  'push_subscriptions','app_settings','audit_logs']);
