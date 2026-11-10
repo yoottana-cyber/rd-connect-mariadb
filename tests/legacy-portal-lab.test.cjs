@@ -35,7 +35,7 @@ test('guardian must have student link before reading any student history',async(
   assert.equal(queryCount,0);
   allowed=true;
   const result=await P.records({},guardian,17,today,today);
-  assert.equal(result.read_only,true);assert.equal(queryCount,6);
+  assert.equal(result.read_only,true);assert.equal(queryCount,7);
   assert.equal(result.behavior_remaining,0);
   assert.deepEqual(result.daily,[]);
   assert.deepEqual(result.period,[]);
@@ -66,6 +66,7 @@ test('record adapter separates daily, period, late, true truancy and scores with
   assert.equal(d.truancy[0].status,'truancy');
   assert.equal(d.good_total,20);
   assert.equal(d.behavior_remaining,5);
+  assert.deepEqual(d.all_time_scores,{behavior_deducted:10,behavior_adjusted:5,behavior_remaining:5,good_total:20});
   assert.equal(d.behavior.length,2);
   const [daily,period,late,truancy]=sqls.slice(0,4).map(x=>x.sql);
   for(const q of [daily,period,late,truancy]){
@@ -100,4 +101,32 @@ test('guardian truancy feed requires a guardian account and checks guardian_stud
   assert.deepEqual(args,[9,'2026-11-04','2026-11-04']);
   await assert.rejects(()=>P.guardianTruancy({},stu,'2026-11-04','2026-11-04'),{code:'guardian_required'});
  }finally{D.rows=orig}
+});
+
+test('all-time scores use a separate, authorized, unbounded aggregate and never become period totals',async()=>{
+ const oldAllowed=S.studentAllowed,oldRows=D.rows;const queries=[];
+ S.studentAllowed=async(_db,u,id)=>u.role==='guardian'&&id==='17';
+ D.rows=async(_db,sql,args)=>{
+  queries.push({sql,args});
+  if(sql.includes('FROM score_entries')&&sql.includes('GROUP BY score_type')){
+   return sql.includes('DATE(created_at)')?[{score_type:'merit',amount:3},{score_type:'conduct',amount:2}]:
+    [{score_type:'merit',amount:100},{score_type:'conduct',amount:90},{score_type:'adjustment',amount:20}];
+  }
+  return [];
+ };
+ try{
+  const r=await P.records({},guardian,17,'2026-11-04','2026-11-04');
+  assert.equal(r.good_total,3);
+  assert.equal(r.behavior_remaining,2);
+  assert.deepEqual(r.all_time_scores,{behavior_deducted:90,behavior_adjusted:20,
+   behavior_remaining:70,good_total:100});
+  const all=queries.find(q=>q.sql.includes('GROUP BY score_type')&&!q.sql.includes('DATE(created_at)'));
+  assert.ok(all);
+  assert.deepEqual(all.args,['17']);
+  assert.match(all.sql,/is_void=0/);
+  assert.doesNotMatch(all.sql,/LIMIT|BETWEEN/);
+  const count=queries.length;
+  await assert.rejects(()=>P.records({},stu,17,'2026-11-04','2026-11-04'),{code:'student_link_required'});
+  assert.equal(queries.length,count);
+ }finally{S.studentAllowed=oldAllowed;D.rows=oldRows}
 });
