@@ -20,8 +20,8 @@ async function notifyAdvisors(db,studentId,key,title,body,classroomId=null){
  for(const x of advisors)await insertOutbox(db,x.teacher_id,key,title,body);
 }
 async function notifyStudent(db,studentId,key,title,body){
- const people=await rows(db,`SELECT sl.account_id AS id FROM student_account_links sl JOIN accounts a ON a.id=sl.account_id AND a.active=1 WHERE sl.student_id=?
- UNION SELECT gl.guardian_id AS id FROM guardian_student_links gl JOIN accounts a ON a.id=gl.guardian_id AND a.active=1 WHERE gl.student_id=?`,[studentId,studentId]);
+ const people=await rows(db,`SELECT sl.account_id AS id FROM student_account_links sl JOIN accounts a ON a.id=sl.account_id AND a.active=1 AND a.role='student' WHERE sl.student_id=?
+ UNION SELECT gl.guardian_id AS id FROM guardian_student_links gl JOIN accounts a ON a.id=gl.guardian_id AND a.active=1 AND a.role='guardian' WHERE gl.student_id=?`,[studentId,studentId]);
  for(const p of people)await insertOutbox(db,p.id,key,title,body);
 }
 async function dailyRooms(db,u){
