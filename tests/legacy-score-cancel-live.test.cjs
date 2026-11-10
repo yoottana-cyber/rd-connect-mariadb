@@ -27,6 +27,8 @@ function fixture(opts={}){
    return opts.siblings||[{id:item.id,score_type:'conduct',points:item.points}];
   if(sql.includes("score_type IN ('conduct','adjustment')"))
    return opts.sums||[{score_type:'conduct',points:20},{score_type:'adjustment',points:5}];
+  if(sql.includes('FROM student_account_links sl JOIN accounts a'))
+   return opts.people??[];
   throw Error('unexpected rows query '+sql);
  };
  D.log=async(_db,actor,action,entity,id)=>calls.push({audit:{actor,action,entity,id}});
@@ -199,6 +201,41 @@ test('corrupted or nonfinite conduct/adjustment aggregates cannot silently permi
    await assert.rejects(()=>Void.cancel({},admin,12,{}),
     {status:409,code:'cancel_adjustment_first'});
    assert.ok(!m.calls.some(x=>x.sql?.startsWith('UPDATE ')));
+  }finally{m.restore()}
+ }
+});
+
+
+test('successful score cancellations notify active linked families exactly once inside the audit transaction',async()=>{
+ const variants=[
+  {item:{score_type:'merit',points:5},key:'score'},
+  {item:{score_type:'adjustment',points:5},key:'score'},
+  {item:{score_type:'conduct',points:10,incident_id:45},key:'behavior'}
+ ];
+ for(const variant of variants){
+  const m=fixture({...variant,people:[{id:20},{id:30}]});
+  try{
+   const result=await Void.cancel({},teacher,12,{});
+   assert.equal(result.state,'cancelled');
+   const pushes=m.calls.filter(x=>x.sql?.startsWith('INSERT INTO notification_outbox'));
+   assert.equal(pushes.length,2);
+   assert.deepEqual(pushes.map(x=>x.args[0]),[20,30]);
+   assert.ok(pushes.every(x=>x.args[1]===variant.key));
+   assert.ok(pushes.every(x=>x.args[5]==='school_push_'+variant.key));
+   assert.ok(pushes.every(x=>x.args[3].includes('ยกเลิกรายการคะแนน')));
+   assert.ok(m.calls.findIndex(x=>x.audit?.action==='score_record_cancelled')<
+    m.calls.findIndex(x=>x.sql?.startsWith('INSERT INTO notification_outbox')));
+  }finally{m.restore()}
+ }
+});
+test('denied score cancellation never queues recipient notifications',async()=>{
+ for(const opts of [{item:{is_void:1}},{item:{actor_id:999}},
+  {item:{score_type:'conduct',points:10,incident_id:45},
+   sums:[{score_type:'conduct',points:12},{score_type:'adjustment',points:8}]}]){
+  const m=fixture({...opts,people:[{id:30}]});
+  try{
+   await assert.rejects(()=>Void.cancel({},teacher,12,{}));
+   assert.equal(m.calls.filter(x=>x.sql?.startsWith('INSERT INTO notification_outbox')).length,0);
   }finally{m.restore()}
  }
 });
