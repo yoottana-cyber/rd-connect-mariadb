@@ -32,7 +32,8 @@ function rig(opts={}){
   if(q.includes('FROM sessions s JOIN accounts a'))
    return opts.session===false?null:{id:opts.role==='teacher'?9:1,
     role:opts.role||'admin',username:'TEST',display_name:'TEST',csrf_hash:'a'.repeat(64)};
-  if(q.includes("setting_key='schema_sha256'"))return {setting_value:opts.schemaMismatch?'wrong':Schema.SHA};
+  if(q.includes("setting_key='schema_sha256'"))return opts.checksumMissing?null:
+   {setting_value:opts.schemaMismatch?'wrong':Schema.SHA};
   if(q.includes("role='admin'"))return {n:1};
   if(q.includes('FROM students WHERE active=1'))return {n:1751};
   if(q.includes('FROM classrooms WHERE active=1'))return {n:48};
@@ -40,7 +41,10 @@ function rig(opts={}){
   if(q.includes('FROM classroom_advisors ca')&&q.includes('a.active<>1'))return {n:opts.badAdvisors||0};
   if(q.includes('FROM classrooms c WHERE c.active=1 AND NOT EXISTS'))return {n:opts.emptyAdvisors||0};
   if(q.includes('FROM students s WHERE s.active=1 AND ('))return {n:opts.badEnrollments||0};
-  if(q.includes('AS guardian_covered_students'))return {student_links:opts.studentLinks??1751,guardian_covered_students:opts.guardianCoverage??1200};
+  if(q.includes('AS guardian_covered_students'))return {
+   active_students:opts.students??1751,
+   student_links:opts.studentLinks??1751,
+   guardian_covered_students:opts.guardianCoverage??1751};
   if(q.includes('FROM late_records l'))return {n:opts.lateConflicts||0};
   if(q.includes('AS over_adjusted'))return {n:opts.scoreConflicts||0};
   throw Error('unexpected one query: '+q);
@@ -56,7 +60,10 @@ test('admin readiness returns aggregate counts, verified signals and no personal
   assert.equal(report.production_accepted,false,'field acceptance is never automatic');
   assert.equal(report.operational_mode,'live');
   assert.equal(report.sql_writes,false);
-  assert.equal(report.readiness,'REQUIRES_REAL_USER_ACCEPTANCE');
+  assert.equal(report.readiness,'WARNINGS_PRESENT');
+  assert.equal(report.check_summary.FAIL,0);
+  assert.equal(report.check_summary.UNKNOWN,0);
+  assert.ok(report.check_summary.WARN>0);
   assert.equal(report.counts.students,1751);
   assert.equal(report.counts.classrooms,48);
   assert.equal(report.counts.push_queued,4);
