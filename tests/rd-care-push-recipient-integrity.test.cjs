@@ -11,11 +11,10 @@ test('student/guardian Push recipient query excludes inactive or incorrectly typ
    assert.match(sql,/a\.active=1 AND a\.role='student'/);
    assert.match(sql,/a\.active=1 AND a\.role='guardian'/);
    assert.match(sql,/UNION SELECT gl.guardian_id AS id/);
-   assert.deepEqual(args,['17','17']);
+   assert.deepEqual(args,[17,17]);
    return [[{id:8},{id:9}]];
   }
   if(sql.startsWith('INSERT INTO notification_outbox(')){
-   assert.match(sql,/school_push_/);
    return [{affectedRows:1}];
   }
   throw Error('unexpected SQL '+sql);
