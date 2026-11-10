@@ -1006,10 +1006,11 @@ function cleanLiveUi(name,source){
    "from './student-affairs.js?rd_affairs_trends=20261105_v26';");
   text=text.replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
    "from './notification-settings.js?rd_notify_review=20261108_v55';");
-  return require('./rd-care-attendance-draft-guard.cjs').patchAttendanceDraftGuard(
+  return require('./rd-care-readiness-ui.cjs').patch(
+   require('./rd-care-attendance-draft-guard.cjs').patchAttendanceDraftGuard(
    require('./rd-care-navigation-guard.cjs').patchStaffNavigation(
     require('./rd-care-dashboard-ui.cjs').patchDashboard(
-     patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(patchStudentTransferCancelUi(patchStudentEnrollmentHistoryUi(text)))))));
+     patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(patchStudentTransferCancelUi(patchStudentEnrollmentHistoryUi(text))))))));
  }
  if(name==='mobile-nav.js')return require('./rd-care-navigation-guard.cjs').patchMobileNavigation(text);
  if(name==='advisor-import.js')return patchAdvisorImportMultipleRooms(text);
