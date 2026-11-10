@@ -93,3 +93,33 @@ test('on-demand Admin report renders WARN counts, missing rows and explanations 
  assert.match(target.nodes[2].textContent,/นักเรียนที่ยังไม่มีผู้ปกครองเชื่อม: 651/);
  assert.equal(target.nodes.some(n=>Object.hasOwn(n,'innerHTML')),false);
 });
+
+
+test('health panel reveals safe HTTP status and actionable remedy instead of a generic error',async()=>{
+ const begin=served.indexOf(" $('#rdCareReadinessRun')?.addEventListener('click',");
+ const finish=served.indexOf(" $('#refreshDashboard')?.addEventListener",begin);
+ assert.ok(begin>0&&finish>begin);
+ const cases=[
+  [404,/HTTP 404.*src\/server\.cjs/],
+  [403,/HTTP 403.*สิทธิ์ Admin/],
+  [500,/HTTP 500.*Error Log/],
+  [502,/HTTP 502.*Node\.js/],
+  [0,/ไม่สามารถติดต่อ API ได้/]
+ ];
+ for(const [status,pattern] of cases){
+  const listeners=new Map();
+  const target={isConnected:true,textContent:'',append(){}};
+  const button={isConnected:true,disabled:false,addEventListener(type,fn){listeners.set(type,fn)}};
+  const ui=new Function('$','safeRun','api','state','document',
+   served.slice(begin,finish));
+  const err=new Error('PRIVATE_SERVER_DETAIL_DO_NOT_SHOW');
+  if(status)err.httpStatus=status;
+  ui(id=>id==='#rdCareReadinessRun'?button:id==='#rdCareReadinessResult'?target:null,
+   fn=>fn(),async()=>{throw err},{tab:'dashboard'},{createElement:()=>({})});
+  assert.equal(listeners.has('click'),true);
+  await listeners.get('click')();
+  assert.match(target.textContent,pattern);
+  assert.doesNotMatch(target.textContent,/PRIVATE_SERVER_DETAIL_DO_NOT_SHOW/);
+  assert.equal(button.disabled,false);
+ }
+});
