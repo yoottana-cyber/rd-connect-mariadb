@@ -1,0 +1,136 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const D=require('../src/database.cjs');
+const R=require('../src/rd-care-readiness-live.cjs');
+const Schema=require('../scripts/schema.cjs');
+const Server=require('../src/server.cjs');
+const C=require('../src/core.cjs');
+const env={RD_PUBLIC_ORIGIN:'https://ratsada.ac.th',
+ RD_APP_MOUNT:'/web/rd-connect-rebuild-lab',RD_DB_NAME:'ratsadaa_rebuild_lab',
+ RD_APP_SECRET:'a'.repeat(64),RD_OPERATION_MODE:'live',
+ RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1'};
+const admin={id:1,role:'admin'};
+const base=env.RD_APP_MOUNT;
+const TOKEN='f'.repeat(64);
+function rig(opts={}){
+ const sql=[],originals={one:D.one,rows:D.rows},counts={n:0};
+ const rows=async(_db,q,args=[])=>{
+  sql.push({q,args});
+  assert.match(q,/^\s*SELECT\s/i,'only SELECT statements may execute');
+  if(q.includes('information_schema.TABLES'))
+   return (opts.tables||R.CORE).map(TABLE_NAME=>({TABLE_NAME}));
+  if(q.includes('FROM notification_outbox GROUP BY state'))
+   return [{state:'queued',n:4},{state:'sent',n:3},{state:'processing',n:1}];
+  throw Error('unexpected rows query: '+q);
+ };
+ const one=async(_db,q,args=[])=>{
+  sql.push({q,args});counts.n++;
+  assert.match(q,/^\s*SELECT\s/i,'only SELECT statements may execute');
+  if(q.includes('FROM sessions s JOIN accounts a'))
+   return opts.session===false?null:{id:opts.role==='teacher'?9:1,
+    role:opts.role||'admin',username:'TEST',display_name:'TEST',csrf_hash:'a'.repeat(64)};
+  if(q.includes("setting_key='schema_sha256'"))return {setting_value:opts.schemaMismatch?'wrong':Schema.SHA};
+  if(q.includes("role='admin'"))return {n:1};
+  if(q.includes('FROM students WHERE active=1'))return {n:1751};
+  if(q.includes('FROM classrooms WHERE active=1'))return {n:48};
+  if(q.includes('AS student_wrong_role'))return {student_wrong_role:opts.badLinks||0,guardian_wrong_role:0};
+  if(q.includes('FROM late_records l'))return {n:opts.lateConflicts||0};
+  if(q.includes('AS over_adjusted'))return {n:opts.scoreConflicts||0};
+  throw Error('unexpected one query: '+q);
+ };
+ D.one=one;D.rows=rows;
+ return {sql,calls:counts,restore(){D.one=originals.one;D.rows=originals.rows}};
+}
+test('admin readiness returns aggregate counts, verified signals and no personal student records',async()=>{
+ const mock=rig();
+ try{
+  const report=await R.scan({},admin,env);
+  assert.equal(report.ok,true);
+  assert.equal(report.production_accepted,false,'field acceptance is never automatic');
+  assert.equal(report.operational_mode,'live');
+  assert.equal(report.sql_writes,false);
+  assert.equal(report.readiness,'REQUIRES_REAL_USER_ACCEPTANCE');
+  assert.equal(report.counts.students,1751);
+  assert.equal(report.counts.classrooms,48);
+  assert.equal(report.counts.push_queued,4);
+  assert.equal(report.checks.find(x=>x.id==='SCHEMA_CHECKSUM').status,'PASS');
+  assert.equal(report.checks.find(x=>x.id==='SCORE_ADJUSTMENT_BALANCE').status,'PASS');
+  assert.equal(report.checks.find(x=>x.id==='PUSH_CONFIGURATION').status,'WARN');
+  const output=JSON.stringify(report);
+  assert.doesNotMatch(output,/student_no|full_name|password|endpoint|subscription_id|token|csrf/);
+  assert.ok(mock.sql.every(x=>/^\s*SELECT/i.test(x.q)));
+ }finally{mock.restore()}
+});
+test('data and schema conflicts are counted, not silently turned into healthy zero totals',async()=>{
+ const mock=rig({schemaMismatch:true,badLinks:2,lateConflicts:1,scoreConflicts:4});
+ try{
+  const report=await R.scan({},admin,env);
+  assert.equal(report.readiness,'REQUIRES_INVESTIGATION');
+  assert.equal(report.checks.find(x=>x.id==='SCHEMA_CHECKSUM').status,'FAIL');
+  assert.equal(report.checks.find(x=>x.id==='ACCOUNT_LINK_ROLES').status,'FAIL');
+  assert.equal(report.checks.find(x=>x.id==='QR_LATE_DAILY_STATUS').status,'WARN');
+  assert.equal(report.checks.find(x=>x.id==='SCORE_ADJUSTMENT_BALANCE').status,'FAIL');
+  assert.equal(report.counts.over_adjusted_students,4);
+ }finally{mock.restore()}
+});
+test('optional query or database error is UNKNOWN without exposing SQL error or secrets',async()=>{
+ const mock=rig();
+ const old=D.one;
+ D.one=async(db,sql,args)=>{
+  if(sql.includes('AS over_adjusted'))throw Error('private-db-connection@example');
+  return old(db,sql,args);
+ };
+ try{
+  const report=await R.scan({},admin,env);
+  const c=report.checks.find(x=>x.id==='SCORE_ADJUSTMENT_BALANCE');
+  assert.equal(c.status,'UNKNOWN');
+  assert.equal(report.readiness,'REQUIRES_INVESTIGATION');
+  assert.doesNotMatch(JSON.stringify(report),/private-db-connection@example/);
+ }finally{mock.restore()}
+});
+test('non-admin cannot run even first schema or aggregate query',async()=>{
+ const mock=rig();
+ try{
+  for(const user of [{role:'teacher',id:3},{role:'affairs',id:4},{role:'guardian',id:5},{role:'student',id:6}]){
+   await assert.rejects(()=>R.scan({},user,env),{status:403});
+  }
+  assert.equal(mock.sql.length,0);
+ }finally{mock.restore()}
+});
+async function apiCall(mock,{role='admin',cookie=true,method='GET'}={}){
+ const raw=base+'/api/admin/rd-care/readiness';
+ const request={url:raw,method,headers:cookie?{cookie:'rd_session='+TOKEN}:{}};
+ const output={};
+ const response={writeHead(status,headers){output.status=status;output.headers=headers},
+  end(body){output.body=JSON.parse(String(body||'{}'))}};
+ await Server.handle(request,response,{p:{getConnection:async()=>({release(){}})},cfg:Server.config(env)});
+ return output;
+}
+test('HTTP report requires real admin cookie, does not accept anonymous, teacher or POST',async()=>{
+ const mock=rig();
+ try{
+  const anonymous=await apiCall(mock,{cookie:false});
+  assert.equal(anonymous.status,401);
+  assert.equal(mock.sql.some(x=>x.q.includes('information_schema')),false);
+  const adminResult=await apiCall(mock);
+  assert.equal(adminResult.status,200);
+  assert.equal(adminResult.body.report,'RD_CARE_READ_ONLY_ADMIN_READINESS_V1');
+  assert.equal(adminResult.headers['Cache-Control'],'no-store');
+  assert.equal(adminResult.body.production_accepted,false);
+ }finally{mock.restore()}
+ const teacher=rig({role:'teacher'});
+ try{
+  const denied=await apiCall(teacher);
+  assert.equal(denied.status,403);
+  assert.equal(teacher.sql.some(x=>x.q.includes('information_schema')),false);
+ }finally{teacher.restore()}
+});
+test('readiness module and HTTP route never create writes or disclose account identities',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const src=fs.readFileSync(path.resolve(__dirname,'../src/rd-care-readiness-live.cjs'),'utf8');
+ const server=fs.readFileSync(path.resolve(__dirname,'../src/server.cjs'),'utf8');
+ assert.match(src,/S\.admin\(user\)/);
+ assert.doesNotMatch(src,/\b(?:INSERT INTO|UPDATE\s+accounts|DELETE FROM|ALTER TABLE|DROP TABLE)\b/i);
+ assert.match(server,/if\(uri\.pathname==='\/api\/admin\/rd-care\/readiness'&&req\.method==='GET'\)/);
+ assert.match(server,/rd-care-readiness-live\.cjs/);
+});
