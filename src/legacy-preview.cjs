@@ -489,6 +489,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&path.extname(file).toLowerCase()==='.js')
   data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
+ if(cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-mobile.css')
+  data=Buffer.from(require('./rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(data.toString('utf8')));
  // Apply display branding AFTER the original UI compatibility patches.
  // Internal IDs/cookies/manifest scopes remain unchanged.
  if(compat){
