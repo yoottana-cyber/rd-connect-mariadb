@@ -69,6 +69,12 @@ async function cancel(pool,user,entryId,body){
    await db.execute('UPDATE score_entries SET is_void=1 WHERE id=? AND is_void=0',[id]);
   }
   await D.log(db,user.id,'score_record_cancelled','score_entries',id);
+  // An authorized cancellation changes the family's visible score history.
+  // Replayed/voided records are refused above, preventing duplicate notices.
+  // Keep this inside the same transaction as the soft-void and audit.
+  const category=entry.score_type==='conduct'?'behavior':'score';
+  await S.notifyStudent(db,sid,category,'แก้ไขประวัติคะแนน',
+   'โรงเรียนยกเลิกรายการคะแนนที่เคยบันทึก กรุณาตรวจสอบประวัติล่าสุด');
   return {ok:true,id:Number(id),state:'cancelled'};
  });
 }
