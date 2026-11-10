@@ -943,12 +943,12 @@ function cleanLiveUi(name,source){
  if(name==='score-history.js')return text.replace(
   'aria-label="ลบรายการคะแนนที่ตนเองบันทึก">ลบ</button>',
   'aria-label="ยกเลิกรายการคะแนนที่ได้รับอนุญาต">ยกเลิก</button>');
- if(name==='score-history-popup.js')return replaceAll(text,[
+ if(name==='score-history-popup.js')return require('./rd-care-score-history-ui.cjs').patchPopup(replaceAll(text,[
   ['ยืนยันลบรายการคะแนนที่คุณบันทึกเอง? ระบบเก็บหลักฐานการลบไว้',
    'ยืนยันยกเลิกรายการคะแนนนี้? ระบบจะเก็บรายการและหลักฐานการยกเลิกไว้'],
   ['ลบรายการและปรับยอดคะแนนใหม่แล้ว',
    'ยกเลิกรายการและคำนวณยอดคะแนนใหม่แล้ว']
- ]);
+ ]));
  if(name==='affairs-report.js')return require('./legacy-executive-report-ui.cjs').patchPanel(text);
  if(name==='affairs-report-xlsx.js')return require('./legacy-executive-report-ui.cjs').patchXlsx(text);
  if(name==='teacher-score-monitor.js'){
