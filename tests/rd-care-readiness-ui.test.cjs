@@ -60,3 +60,36 @@ test('unknown dashboard layout remains unchanged to avoid corrupting an older li
  const old='function renderDashboard(){ return true }';
  assert.equal(Panel.patch(old),old);
 });
+
+
+test('on-demand Admin report renders WARN counts, missing rows and explanations as safe text',async()=>{
+ const start=served.indexOf(" $('#rdCareReadinessRun')?.addEventListener('click',");
+ const end=served.indexOf(" $('#refreshDashboard')?.addEventListener",start);
+ assert.ok(start>0&&end>start);
+ const listeners=new Map(),target={isConnected:true,textContent:'',nodes:[],
+  append(node){this.nodes.push(node)}};
+ const button={isConnected:true,disabled:false,addEventListener(type,fn){listeners.set(type,fn)}};
+ const select=id=>id==='#rdCareReadinessRun'?button:id==='#rdCareReadinessResult'?target:null;
+ const report={readiness:'WARNINGS_PRESENT',check_summary:{PASS:1,WARN:1,FAIL:0,UNKNOWN:1},
+  checks:[
+   {id:'ACTIVE_ROSTER',status:'PASS',detail:{students:1751,classrooms:48}},
+   {id:'PORTAL_LINK_COVERAGE',status:'WARN',
+    detail:{students_without_student_account:551,students_without_linked_guardian:651}},
+   {id:'SCHEMA_CHECKSUM',status:'UNKNOWN',detail:{reason:'checksum_not_recorded'}}
+  ]};
+ let calls=0;
+ const api=async url=>{assert.equal(url,'/api/admin/rd-care/readiness');calls++;return report};
+ const runtime=new Function('$','safeRun','api','state','document',served.slice(start,end));
+ runtime(select,fn=>fn(),api,{tab:'dashboard'},{createElement:()=>({textContent:''})});
+ assert.equal(calls,0,'not automatically fetched on dashboard render');
+ await listeners.get('click')();
+ assert.equal(calls,1);
+ assert.equal(button.disabled,false);
+ assert.match(target.textContent,/มีรายการควรตรวจเพิ่มเติม/);
+ assert.match(target.nodes[0].textContent,/ผ่าน 1 .* ควรตรวจ 1 .* ยังตรวจไม่ได้ 1/);
+ assert.match(target.nodes[1].textContent,/รหัสโครงสร้างฐานข้อมูล — UNKNOWN/);
+ assert.match(target.nodes[1].textContent,/ยังไม่มีรหัสโครงสร้างฐานข้อมูลที่บันทึกไว้/);
+ assert.match(target.nodes[2].textContent,/นักเรียนที่ยังไม่มีบัญชี: 551/);
+ assert.match(target.nodes[2].textContent,/นักเรียนที่ยังไม่มีผู้ปกครองเชื่อม: 651/);
+ assert.equal(target.nodes.some(n=>Object.hasOwn(n,'innerHTML')),false);
+});
