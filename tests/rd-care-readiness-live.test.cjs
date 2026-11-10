@@ -21,6 +21,9 @@ function rig(opts={}){
    return (opts.tables||R.CORE).map(TABLE_NAME=>({TABLE_NAME}));
   if(q.includes('FROM notification_outbox GROUP BY state'))
    return [{state:'queued',n:4},{state:'sent',n:3},{state:'processing',n:1}];
+  if(q.includes('FROM accounts WHERE active=1 GROUP BY role'))return [
+   {role:'admin',n:1},{role:'teacher',n:95},{role:'affairs',n:5},
+   {role:'student',n:1751},{role:'guardian',n:620}];
   throw Error('unexpected rows query: '+q);
  };
  const one=async(_db,q,args=[])=>{
@@ -34,6 +37,10 @@ function rig(opts={}){
   if(q.includes('FROM students WHERE active=1'))return {n:1751};
   if(q.includes('FROM classrooms WHERE active=1'))return {n:48};
   if(q.includes('AS student_wrong_role'))return {student_wrong_role:opts.badLinks||0,guardian_wrong_role:0};
+  if(q.includes('FROM classroom_advisors ca')&&q.includes('a.active<>1'))return {n:opts.badAdvisors||0};
+  if(q.includes('FROM classrooms c WHERE c.active=1 AND NOT EXISTS'))return {n:opts.emptyAdvisors||0};
+  if(q.includes('FROM students s WHERE s.active=1 AND ('))return {n:opts.badEnrollments||0};
+  if(q.includes('AS guardian_covered_students'))return {student_links:opts.studentLinks??1751,guardian_covered_students:opts.guardianCoverage??1200};
   if(q.includes('FROM late_records l'))return {n:opts.lateConflicts||0};
   if(q.includes('AS over_adjusted'))return {n:opts.scoreConflicts||0};
   throw Error('unexpected one query: '+q);
