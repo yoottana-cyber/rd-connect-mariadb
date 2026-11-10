@@ -21,7 +21,7 @@ function rig({active=true}={}){
    return [active?[{student_id:99}]:[]];
   }
   if(sql.startsWith('SELECT id FROM late_records WHERE'))return [[]];
-  if(sql.startsWith('SELECT sl.account_id AS id')||sql.startsWith('SELECT a.teacher_id FROM classroom_advisors'))return [[]];
+  if(sql.startsWith('SELECT sl.account_id AS id')||sql.startsWith('SELECT DISTINCT a.teacher_id FROM classroom_advisors'))return [[]];
   if(sql.startsWith('INSERT INTO')||sql.startsWith('UPDATE'))return [{affectedRows:1}];
   throw Error('unexpected SQL '+sql);
   }
