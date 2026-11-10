@@ -1005,9 +1005,11 @@ function cleanLiveUi(name,source){
    "from './student-affairs.js?rd_affairs_trends=20261105_v26';");
   text=text.replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
    "from './notification-settings.js?rd_notify_review=20261108_v55';");
-  return require('./rd-care-dashboard-ui.cjs').patchDashboard(
-    patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(patchStudentTransferCancelUi(patchStudentEnrollmentHistoryUi(text)))));
+  return require('./rd-care-navigation-guard.cjs').patchStaffNavigation(
+    require('./rd-care-dashboard-ui.cjs').patchDashboard(
+     patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(patchStudentTransferCancelUi(patchStudentEnrollmentHistoryUi(text))))));
  }
+ if(name==='mobile-nav.js')return require('./rd-care-navigation-guard.cjs').patchMobileNavigation(text);
  if(name==='advisor-import.js')return patchAdvisorImportMultipleRooms(text);
  if(name==='notification-settings.js')return require('./legacy-push-review-ui.cjs').patch(patchNotificationSettingsTimeout(patchPushDispatcherStatus(patchPushStaffSettings(patchAdvisorInboxUi(text)))));
  if(name==='pwa-client.js')return patchPushClientUi(text);
