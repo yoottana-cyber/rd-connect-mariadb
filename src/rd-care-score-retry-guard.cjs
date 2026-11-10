@@ -70,6 +70,12 @@ function patchBehaviorAdjustment(source){
  }
  let text=original.replace(oldPreview,[
   "    const fingerprint=JSON.stringify([ids.slice().sort((a,b)=>a-b),ruleId,state.reason]);",
+  "    const chosenRule=state.rules.find(item=>Number(item.id)===ruleId);",
+  "    const detail=String(state.reason||'').trim();",
+  "    const label=String(chosenRule?.name||'');",
+  "    if(detail.length>255||(detail.length&&label.length+3+detail.length>255)){",
+  "     toast('รายละเอียดการปรับพฤติกรรมยาวเกินที่ฐานข้อมูลรองรับ กรุณาลดข้อความ',true);return;",
+  "    }",
   "    if(state.pendingRequestId&&state.pendingFingerprint!==fingerprint){",
   '     toast('+JSON.stringify(BLOCK_MESSAGE)+',true);return;',
   '    }',
