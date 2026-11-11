@@ -711,8 +711,10 @@
    return upstream('legacy-preview/score/rules');
   if(method==='GET'&&route==='affairs/behavior/conduct-policy')
    return upstream('legacy-preview/score/conduct-policy');
+  // Administration needs inactive rules as well so they can be reactivated.
+  // The classroom adjustment picker still requests active rules only.
   if(method==='GET'&&route==='affairs/behavior/adjustment-rules')
-   return upstream('legacy-preview/adjust/rules');
+   return upstream('legacy-preview/adjust/rules/all');
   if(method==='POST'&&['affairs/behavior/rules','affairs/behavior/rules/delete'].includes(route)){
    if(!csrf||!staffRole){
     const check=await upstream('me');if(!check.ok)return check;
