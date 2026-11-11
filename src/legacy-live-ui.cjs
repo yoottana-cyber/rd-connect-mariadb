@@ -1032,6 +1032,7 @@ function cleanLiveUi(name,source){
    ["'บันทึกข้อความในแอปแล้ว • นักเรียนยังไม่ได้เปิดรับ Push'",
     "'บันทึกข้อความในแอปแล้ว • ยังไม่มีอุปกรณ์นักเรียนที่พร้อมรับ Push'"]
   ]);
+  text=require('./rd-care-message-retry-ui.cjs').patch(text);
   // Avoid re-applying inline markup substitutions when a server-side
   // deployment already carries the adapted UI. Rewriting a second time can
   // duplicate template fragments; it must never break the JS response.
