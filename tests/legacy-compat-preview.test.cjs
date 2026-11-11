@@ -12,6 +12,13 @@ function setup(role='teacher',labOptions={}){
   let result={ok:true};
   if(route==='auth/login')result={ok:true,account:{id:3,username:'lab_teacher',display_name:'LAB TEST',role},csrf};
   else if(route==='me')result={ok:true,account:{id:3,username:'lab_teacher',display_name:'LAB TEST',role},csrf};
+  else if(route==='admin/rd-care/readiness'){
+   if(role!=='admin')return new Response(JSON.stringify({ok:false,error:'admin_only'}),{
+    status:403,headers:{'Content-Type':'application/json'}});
+   result={ok:true,report:'RD_CARE_READ_ONLY_ADMIN_READINESS_V1',
+    readiness:'WARNINGS_PRESENT',check_summary:{PASS:12,WARN:1,FAIL:0,UNKNOWN:0},
+    production_accepted:false,checks:[{id:'ACTIVE_ADMIN',status:'PASS',detail:{count:1}}]};
+  }
   else if(route==='dashboard')result={students:3,day:'2026-11-04',attendance:{present:2,absent:1}};
   else if(route.startsWith('legacy-preview/history/dashboard?date='))result={
    rooms:1,students:3,daily:3,period:2,absent_period:1,alerts:1,late:1,
@@ -54,7 +61,7 @@ function setup(role='teacher',labOptions={}){
   }
   return new Response(JSON.stringify(result),{status:200,headers:{'Content-Type':'application/json'}});
  };
- const win={fetch:raw,confirm:()=>labOptions.confirm!==false},doc={currentScript:{src:'https://ratsada.ac.th'+base+'original-ui/compat-preview.js'}};
+ const win={fetch:raw,confirm:()=>labOptions.confirm!==false},doc={currentScript:{src:'https://ratsada.ac.th'+base+(labOptions.mainMount?'':'original-ui/')+'compat-preview.js'}};
  const ctx={window:win,document:doc,location:{href:'https://ratsada.ac.th'+base+'original-ui/',origin:'https://ratsada.ac.th'},URL,Headers,Response,console};
  vm.runInNewContext(source,ctx,{filename:'legacy-compat-preview.js'});
  return {fetch:win.fetch,calls,csrf};
@@ -528,4 +535,46 @@ test('original UI accepts historical daily and period writes within 14 days and 
  assert.equal(denied.status,400);
  assert.equal((await denied.json()).error_code,'date_out_of_write_window');
  assert.equal(calls.length,before);
+});
+
+
+test('READ-ONLY Admin readiness GET forwards through old API shim instead of returning 501',async()=>{
+ const {fetch,calls}=setup('admin');
+ const r=await fetch(old+'admin/rd-care/readiness',{headers:{Authorization:'Bearer legacy-ui-token'}});
+ assert.equal(r.status,200);
+ const data=await r.json();
+ assert.equal(data.report,'RD_CARE_READ_ONLY_ADMIN_READINESS_V1');
+ assert.equal(data.production_accepted,false);
+ assert.equal(data.check_summary.WARN,1);
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].url,base+'api/admin/rd-care/readiness');
+ assert.equal(calls[0].method,'GET');
+ assert.equal(calls[0].credentials,'same-origin');
+ assert.equal(calls[0].headers.has('authorization'),false);
+ assert.equal(calls[0].headers.has('x-rd-csrf'),false);
+});
+test('Admin readiness GET also works when compatibility shim is mounted at main application root',async()=>{
+ const {fetch,calls}=setup('admin',{mainMount:true});
+ const r=await fetch(base+'api/admin/rd-care/readiness');
+ assert.equal(r.status,200,'the captured native fetch avoids recursive interception');
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].url,base+'api/admin/rd-care/readiness');
+});
+test('compatibility bridge preserves backend 403 and denies writes or similarly named admin routes',async()=>{
+ const user=setup('teacher');
+ const result=await user.fetch(old+'admin/rd-care/readiness');
+ assert.equal(result.status,403,'the server-side role decision is never replaced');
+ assert.equal(user.calls.length,1);
+ assert.equal(user.calls[0].url,base+'api/admin/rd-care/readiness');
+ const admin=setup('admin');
+ for(const [route,method] of [
+  ['admin/rd-care/readiness','POST'],
+  ['admin/rd-care/readiness/other','GET'],
+  ['admin/rd-care/readiness?force=true','POST'],
+  ['admin/rd-care/other','GET']
+ ]){
+  const r=await admin.fetch(old+route,{method});
+  assert.equal(r.status,501,route+' '+method);
+ }
+ assert.equal(admin.calls.length,0,'unmapped admin operations must never reach DB');
 });
