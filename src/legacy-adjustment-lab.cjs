@@ -115,4 +115,51 @@ async function createRule(pool,u,input){
   return {ok:true,id:saved.insertId};
  });
 }
-module.exports={idsFrom,ready,rules,preview,submit,createRule};
+// Original Student Affairs criteria form uses {id?,name,points,active}.
+// Keep the existing code/title policy API separate and preserve awarded history.
+async function saveOriginalRule(pool,u,input){
+ S.deny(['admin','affairs'],u);
+ if(!input||typeof input!=='object'||Array.isArray(input)||
+    Object.keys(input).some(k=>!['id','name','points','active'].includes(k))||
+    !Object.hasOwn(input,'name')||!Object.hasOwn(input,'points')||
+    typeof input.active!=='boolean')
+  throw C.err(400,'invalid_adjustment_rule_form');
+ const name=C.saneString(input.name,120),points=input.points;
+ if(!Number.isSafeInteger(points)||points<1||points>50)
+  throw C.err(400,'invalid_adjustment_points');
+ const updating=Object.hasOwn(input,'id');
+ const id=updating?C.id(input.id):null;
+ return D.tx(pool,async db=>{
+  if(!await ready(db))throw C.err(409,'adjustment_schema_not_installed');
+  if(!updating){
+   // No rule code is entered on the original form. Generate a unique
+   // non-personal code in the existing 40-character field.
+   const code='ADJ-'+require('node:crypto').randomUUID();
+   const [saved]=await db.execute(
+    'INSERT INTO adjustment_rules(code,title,points,active) VALUES(?,?,?,?)',
+    [code,name,points,input.active?1:0]);
+   await D.log(db,u.id,'lab_adjustment_rule_created','adjustment_rules',saved.insertId);
+   return {ok:true,id:saved.insertId,created:true};
+  }
+  const prior=await D.one(db,
+   'SELECT id,title,points,active FROM adjustment_rules WHERE id=? FOR UPDATE',[id]);
+  if(!prior)throw C.err(404,'adjustment_rule_not_found');
+  const detailsChanged=prior.title!==name||Number(prior.points)!==points;
+  const activeChanged=Number(prior.active)!==Number(input.active);
+  if(detailsChanged){
+   // Rules with awarded scores are immutable. A new rule must be created
+   // rather than silently redefining the meaning of historical awards.
+   const count=await D.one(db,
+    'SELECT COUNT(*) AS n FROM adjustment_awards WHERE adjustment_rule_id=?',[id]);
+   if(Number(count?.n)>0)throw C.err(409,'adjustment_rule_has_history');
+  }
+  if(detailsChanged||activeChanged){
+   await db.execute(
+    'UPDATE adjustment_rules SET title=?,points=?,active=? WHERE id=?',
+    [name,points,input.active?1:0,id]);
+   await D.log(db,u.id,'lab_adjustment_rule_updated','adjustment_rules',id);
+  }
+  return {ok:true,id:Number(id),updated:detailsChanged||activeChanged};
+ });
+}
+module.exports={idsFrom,ready,rules,preview,submit,createRule,saveOriginalRule};
