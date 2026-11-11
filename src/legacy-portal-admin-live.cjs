@@ -52,16 +52,17 @@ async function links(db,u,q={}){
   args.push(...Array(4).fill('%'+f.search+'%'))}
  const from=['FROM guardian_student_links gl',
   "JOIN accounts g ON g.id=gl.guardian_id AND g.role='guardian'",
-  'JOIN students s ON s.id=gl.student_id','JOIN classrooms c ON c.id=s.classroom_id',
+  'JOIN students s ON s.id=gl.student_id','LEFT JOIN classrooms c ON c.id=s.classroom_id',
   where.length?'WHERE '+where.join(' AND '):''].join(' ');
  const total=Number((await D.one(db,'SELECT COUNT(*) AS n '+from,args))?.n||0);
  const items=await D.rows(db,['SELECT g.id AS guardian_account_id,',
-  'g.display_name AS guardian_name,g.username AS guardian_username,',
-  's.id AS student_id,s.full_name,s.student_no,c.label AS classroom_label',from,
+  'g.display_name AS guardian_name,g.username AS guardian_username,g.active AS guardian_active,',
+  's.id AS student_id,s.full_name,s.student_no,s.active AS student_active,c.label AS classroom_label',from,
   'ORDER BY g.username,s.student_no LIMIT ? OFFSET ?'].join(' '),
   [...args,f.limit,(f.page-1)*f.limit]);
  return {items:items.map(x=>({...x,guardian_account_id:Number(x.guardian_account_id),
-  student_id:Number(x.student_id)})),total,page:f.page,limit:f.limit,
+  student_id:Number(x.student_id),guardian_active:Number(x.guardian_active),
+  student_active:Number(x.student_active)})),total,page:f.page,limit:f.limit,
   has_more:f.page*f.limit<total};
 }
 async function roomStatus(db,u,room){
@@ -187,10 +188,12 @@ async function importRow(p,u,b){
   const s=await D.one(db,'SELECT id,full_name FROM students WHERE student_no=? AND active=1 FOR UPDATE',[no]);
   if(!s)throw C.err(404,'portal_student_not_found');
   if(b.phase==='student'){
-   const linked=await D.one(db,['SELECT a.id,a.username,a.role FROM student_account_links sl',
+   const linked=await D.one(db,['SELECT a.id,a.username,a.role,a.active FROM student_account_links sl',
     'JOIN accounts a ON a.id=sl.account_id WHERE sl.student_id=? FOR UPDATE'].join(' '),[s.id]);
    if(linked&&linked.role&&linked.role!=='student')
     throw C.err(409,'portal_student_account_wrong_role');
+   if(linked&&Number(linked.active)!==1)
+    throw C.err(409,'portal_student_account_suspended');
    if(linked&&requestedStudentUser&&linked.username!==requestedStudentUser)
     throw C.err(409,'portal_student_username_conflict');
    let id=linked?.id,created=false;
@@ -214,8 +217,9 @@ async function importRow(p,u,b){
   }
   const guardianUser=username(r.guardian_username);
   const display=C.saneString(r.guardian_name,180);
-  const existing=await D.one(db,'SELECT id,role FROM accounts WHERE username=? FOR UPDATE',[guardianUser]);
+  const existing=await D.one(db,'SELECT id,role,active FROM accounts WHERE username=? FOR UPDATE',[guardianUser]);
   if(existing&&existing.role!=='guardian')throw C.err(409,'portal_username_exists');
+  if(existing&&Number(existing.active)!==1)throw C.err(409,'portal_guardian_account_suspended');
   let gid=existing?.id,created=false;
   if(!gid){
    if(!r.guardian_password)throw C.err(400,'guardian_new_password_required');
