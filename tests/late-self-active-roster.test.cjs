@@ -23,7 +23,7 @@ function rig({active=true,existing=false,existingApproved=false,dailyStatus='lat
   if(sql.startsWith('SELECT id,state FROM late_records WHERE'))
    return [existing||existingApproved?[{id:73,state:existingApproved?'approved':'cancelled'}]:[]];
   if(sql.startsWith('SELECT status,recorded_by FROM daily_attendance WHERE'))
-   return [[{status:dailyStatus,recorded_by:dailyActor}][0]];
+   return [[{status:dailyStatus,recorded_by:dailyActor}]];
   if(sql.startsWith('SELECT sl.account_id AS id')||sql.startsWith('SELECT DISTINCT a.teacher_id FROM classroom_advisors'))return [[]];
   if(sql.startsWith('INSERT INTO')||sql.startsWith('UPDATE'))return [{affectedRows:1}];
   throw Error('unexpected SQL '+sql);
