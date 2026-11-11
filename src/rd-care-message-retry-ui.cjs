@@ -12,7 +12,8 @@ function patch(source){
   "    const result=await api('/api/affairs/messages/send',{method:'POST',body:{",
   "     student_id:student.id,request_id:crypto.randomUUID(),subject:String(f.get('subject')||''),body:String(f.get('body')||'')}});"
  ].join('\n');
- const startState="messageSent:[],ruleQuery:";
+ const startState=original.includes("messageSent:[],messageRecipientError:'',ruleQuery:")?
+  "messageSent:[],messageRecipientError:'',ruleQuery:":"messageSent:[],ruleQuery:";
  const success="    toast(result.push_devices>0?";
  const cleanup="   }finally{if(button.isConnected)button.disabled=false}";
  const history="Number(x.push_delivered)>0?'Push ตอบรับแล้ว • ยังไม่อ่าน'";
@@ -37,7 +38,7 @@ function patch(source){
   "    state.messageRequestFingerprint='';state.messageRequestId=null;"
  ].join('\n');
  return original
-  .replace(startState,"messageSent:[],messageRequestFingerprint:'',messageRequestId:null,messageInFlight:false,ruleQuery:")
+  .replace(startState,startState.replace('ruleQuery:',"messageRequestFingerprint:'',messageRequestId:null,messageInFlight:false,ruleQuery:"))
   .replace(oldSubmit,newSubmit)
   .replace(success,"    toast(result.already_sent?'ข้อความนี้บันทึกไว้แล้ว ไม่ได้ส่งซ้ำ':result.push_devices>0?")
   .replace(cleanup,"   }finally{state.messageInFlight=false;if(button.isConnected)button.disabled=false}")
