@@ -41,7 +41,10 @@ test('executive snapshot uses as-of-date enrolled roster, not current student ro
   assert.match(q.sql,/e.start_date<=\?/);
   assert.match(q.sql,/e.end_date>\?/);
   assert.doesNotMatch(q.sql,/JOIN students s ON s.classroom_id/);
-  assert.deepEqual(q.args,['2026-11-07','2026-11-07','2026-11-07',3,3,'38','38']);
+  assert.match(q.sql,/e.id=\(\s*SELECT x.id FROM student_enrollments x/);
+  assert.match(q.sql,/ORDER BY x.start_date DESC,x.id DESC LIMIT 1/);
+  assert.deepEqual(q.args,['2026-11-07','2026-11-07','2026-11-07',
+   '2026-11-07','2026-11-07',3,3,'38','38']);
  }finally{m.restore()}
 });
 test('the report distinguishes no attendance records from absent students',async()=>{
