@@ -42,6 +42,16 @@ test('real source audit is read-only and marks forwarded routes unverified rathe
  console.info('RD_MENU_API_AUDIT_COUNTS='+JSON.stringify(result.summary));
  console.info('RD_MENU_API_POTENTIAL_501='+JSON.stringify(result.routes.filter(r=>r.status==='UNMAPPED_501').slice(0,35).map(r=>({route:r.route,files:r.files}))));
  console.info('RD_MENU_WRITE_ROUTES='+JSON.stringify(result.routes.filter(r=>r.status==='WRITE_NOT_EXECUTED').map(r=>({route:r.route,method:r.method,files:r.files,dynamic:r.dynamic}))));
+ console.info('RD_WRITE_CONTRACT_SUMMARY='+JSON.stringify(result.write_contract_summary));
+ console.info('RD_WRITE_CONTRACT_FINDINGS='+JSON.stringify(result.routes.filter(r=>r.write_contract&&r.write_contract.status!=='FORWARDED_METHOD_UNVERIFIED').map(r=>({route:r.route,status:r.write_contract.status,codes:r.write_contract.status_codes}))));
+ assert.equal(result.simulated_only,true);
+ assert.equal(result.live_requests_sent,false);
+ assert.equal(result.sql_writes,false);
+ assert.equal(Object.values(result.write_contract_summary).reduce((a,b)=>a+b,0),result.discovered_write_routes);
+ assert.ok(result.discovered_write_routes>=40);
+ assert.ok(result.routes.filter(r=>r.write_contract).every(r=>r.write_contract.role_observations.length===5));
+ assert.ok(result.routes.filter(r=>r.write_contract).every(r=>r.write_contract.targets.every(x=>x.startsWith('api/'))));
+ assert.ok(!JSON.stringify(result).includes('password_hash'));
  const counted=Object.values(result.summary).reduce((n,x)=>n+x,0);
  assert.equal(counted,result.total_routes);
  assert.equal(result.critical.length,Audit.CRITICAL.length);
