@@ -617,3 +617,30 @@ test('advisor gap list respects backend 403 and does not forward POST or near-ma
  }
  assert.equal(admin.calls.length,0);
 });
+
+
+test('period attendance Report tab maps through native read-only period-report API, never 501',async()=>{
+ for(const mainMount of [false,true]){
+  const env=setup('teacher',{mainMount});
+  const url=(mainMount?base+'api/':old)+'my-timetable/report?from=2026-11-01&to=2026-11-10';
+  const response=await env.fetch(url);
+  assert.equal(response.status,200);
+  assert.equal(env.calls.length,1);
+  assert.equal(env.calls[0].url,base+'api/legacy-preview/period-report?from=2026-11-01&to=2026-11-10');
+  assert.equal(env.calls[0].method,'GET');
+  assert.equal(env.calls[0].credentials,'same-origin');
+  assert.equal(env.calls[0].headers.has('authorization'),false);
+ }
+});
+test('period Report does not let shim forward writes or unrelated near-match report routes',async()=>{
+ const env=setup('teacher');
+ for(const [route,method] of [
+  ['my-timetable/report','POST'],
+  ['my-timetable/report/summary','GET'],
+  ['my-timetable/reports','GET']
+ ]){
+  const response=await env.fetch(old+route,{method});
+  assert.equal(response.status,501);
+ }
+ assert.equal(env.calls.length,0);
+});
