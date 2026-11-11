@@ -13,13 +13,14 @@ test('scanner extracts literal menu APIs, method and dynamic fragments without e
   "api('/api/affairs/cases',{method:'POST',body:{}})",
   "api(\`/api/alerts/\${id}/review\`,{method:'POST',body:{}})",
   "api('/api/late/qr/auto-'+studentId+'/correct',{method:'POST',body:{}})",
+  "api('/api/admin/import/preview',{\\n method:'POST',body:{}})",
   "const example='/api/never-used';"
  ].join('\n');
  const got=Audit.callsIn(code,'fixture.js');
  assert.deepEqual(got.map(r=>[r.route,r.method]),[
   ['/api/attendance','GET'],['/api/portal/children','GET'],
   ['/api/affairs/cases','POST'],['/api/alerts/:param/review','POST'],
-  ['/api/late/qr/auto-','POST']
+  ['/api/late/qr/auto-','POST'],['/api/admin/import/preview','POST']
  ]);
  assert.equal(got[3].dynamic,true);
  assert.equal(got[4].dynamic,true,'a concatenated path must not be called a missing literal route');
