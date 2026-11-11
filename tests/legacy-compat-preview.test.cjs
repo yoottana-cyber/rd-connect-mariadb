@@ -19,6 +19,12 @@ function setup(role='teacher',labOptions={}){
     readiness:'WARNINGS_PRESENT',check_summary:{PASS:12,WARN:1,FAIL:0,UNKNOWN:0},
     production_accepted:false,checks:[{id:'ACTIVE_ADMIN',status:'PASS',detail:{count:1}}]};
   }
+  else if(route==='admin/rd-care/advisor-gaps'){
+   if(role!=='admin')return new Response(JSON.stringify({ok:false,error:'admin_only'}),{
+    status:403,headers:{'Content-Type':'application/json'}});
+   result={ok:true,report:'RD_CARE_ADVISOR_GAPS_READ_ONLY_V1',read_only:true,
+    items:[{id:'41',label:'ม.1/1',grade:1,room:1}],more:false};
+  }
   else if(route==='dashboard')result={students:3,day:'2026-11-04',attendance:{present:2,absent:1}};
   else if(route.startsWith('legacy-preview/history/dashboard?date='))result={
    rooms:1,students:3,daily:3,period:2,absent_period:1,alerts:1,late:1,
@@ -577,4 +583,37 @@ test('compatibility bridge preserves backend 403 and denies writes or similarly 
   assert.equal(r.status,501,route+' '+method);
  }
  assert.equal(admin.calls.length,0,'unmapped admin operations must never reach DB');
+});
+
+
+test('Admin advisor-gaps GET reaches native API through both legacy and root shims',async()=>{
+ for(const mainMount of [false,true]){
+  const admin=setup('admin',{mainMount});
+  const url=mainMount?base+'api/admin/rd-care/advisor-gaps':
+   old+'admin/rd-care/advisor-gaps';
+  const r=await admin.fetch(url);
+  assert.equal(r.status,200);
+  assert.deepEqual((await r.json()).items,[{id:'41',label:'ม.1/1',grade:1,room:1}]);
+  assert.equal(admin.calls.length,1);
+  assert.equal(admin.calls[0].url,base+'api/admin/rd-care/advisor-gaps');
+  assert.equal(admin.calls[0].credentials,'same-origin');
+  assert.equal(admin.calls[0].headers.has('authorization'),false);
+ }
+});
+test('advisor gap list respects backend 403 and does not forward POST or near-match paths',async()=>{
+ const teacher=setup('teacher');
+ const denied=await teacher.fetch(old+'admin/rd-care/advisor-gaps');
+ assert.equal(denied.status,403);
+ assert.equal(teacher.calls.length,1);
+ const admin=setup('admin');
+ for(const [method,route] of [
+  ['POST','admin/rd-care/advisor-gaps'],
+  ['PUT','admin/rd-care/advisor-gaps'],
+  ['GET','admin/rd-care/advisor-gaps/other'],
+  ['GET','admin/rd-care/advisor-gap']
+ ]){
+  const r=await admin.fetch(old+route,{method});
+  assert.equal(r.status,501);
+ }
+ assert.equal(admin.calls.length,0);
 });
