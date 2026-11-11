@@ -1,0 +1,92 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const Audit=require('../src/rd-care-menu-api-live.cjs');
+const D=require('../src/database.cjs');
+const Server=require('../src/server.cjs');
+const env={RD_PUBLIC_ORIGIN:'https://ratsada.ac.th',RD_APP_SECRET:'a'.repeat(64),
+ RD_APP_MOUNT:'/web/rd-connect-rebuild-lab',RD_DB_NAME:'ratsadaa_rebuild_lab',
+ RD_OPERATION_MODE:'live',RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1'};
+test('scanner extracts literal menu APIs, method and dynamic fragments without executing them',()=>{
+ const code=[
+  "api('/api/attendance?kind=daily&date='+selected)",
+  "call('/api/portal/children')",
+  "api('/api/affairs/cases',{method:'POST',body:{}})",
+  "api(\`/api/alerts/\${id}/review\`,{method:'POST',body:{}})",
+  "const example='/api/never-used';"
+ ].join('\n');
+ const got=Audit.callsIn(code,'fixture.js');
+ assert.deepEqual(got.map(r=>[r.route,r.method]),[
+  ['/api/attendance','GET'],['/api/portal/children','GET'],
+  ['/api/affairs/cases','POST'],['/api/alerts/:param/review','POST']
+ ]);
+ assert.equal(got[3].dynamic,true);
+ assert.equal(got.some(x=>x.route.includes('never-used')),false);
+});
+test('real source audit is read-only and marks forwarded routes unverified rather than working',async()=>{
+ const result=await Audit.audit();
+ assert.equal(result.report,'RD_CARE_MENU_API_STATIC_AUDIT_V1');
+ assert.equal(result.read_only,true);
+ assert.equal(result.live_requests_sent,false);
+ assert.equal(result.sql_writes,false);
+ assert.equal(result.production_accepted,false);
+ assert.ok(result.source_js_files>=40);
+ assert.ok(result.request_sites>=50);
+ assert.ok(result.total_routes>=50);
+ assert.equal(result.routes.length,result.total_routes);
+ assert.ok(result.routes.some(x=>x.status==='WRITE_NOT_EXECUTED'));
+ assert.ok(result.routes.some(x=>x.status==='FORWARDED_BACKEND_UNVERIFIED'));
+ const counted=Object.values(result.summary).reduce((n,x)=>n+x,0);
+ assert.equal(counted,result.total_routes);
+ assert.equal(result.critical.length,Audit.CRITICAL.length);
+ for(const c of result.critical){
+  assert.notEqual(c.status,'NOT_FOUND',c.route);
+  assert.notEqual(c.status,'UNMAPPED_501',c.route);
+ }
+ const period=result.routes.find(x=>x.route==='/api/my-timetable/report'&&x.method==='GET');
+ assert.ok(period);
+ assert.equal(period.status,'FORWARDED_BACKEND_UNVERIFIED');
+ assert.ok(result.routes.every(x=>!Object.hasOwn(x,'username')&&!Object.hasOwn(x,'student_no')));
+});
+test('a deliberately unsupported GET is identified as 501, while the live report path is forwarded',async()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const bridge=fs.readFileSync(path.join(__dirname,'../src/legacy-compat-preview.js'),'utf8');
+ const server=fs.readFileSync(path.join(__dirname,'../src/server.cjs'),'utf8');
+ const broken=await Audit.probe('/api/this-was-never-mapped',bridge,server);
+ assert.equal(broken.status,'UNMAPPED_501');
+ const mapped=await Audit.probe('/api/my-timetable/report',bridge,server);
+ assert.equal(mapped.status,'FORWARDED_BACKEND_UNVERIFIED');
+ assert.equal(mapped.backend,'literal_path_present_method_unverified');
+});
+test('Admin gate denies all other roles before starting source audit',async()=>{
+ for(const role of ['teacher','affairs','student','guardian']){
+  await assert.rejects(()=>Audit.adminAudit({id:5,role}),{status:403});
+ }
+});
+async function request(role='admin',method='GET',cookie=true){
+ const original=D.one,output={};
+ D.one=async(_db,sql)=>{
+  assert.match(sql,/FROM sessions/);
+  return {id:2,username:'TEST',display_name:'TEST',role,
+   csrf_hash:'a'.repeat(64)};
+ };
+ try{
+  const req={url:env.RD_APP_MOUNT+'/api/admin/rd-care/menu-api-audit',method,
+   headers:cookie?{cookie:'rd_session='+'a'.repeat(64)}:{}};
+  const res={writeHead(status,headers){output.status=status;output.headers=headers},
+   end(body){output.body=JSON.parse(String(body||'{}'))}};
+  await Server.handle(req,res,{cfg:Server.config(env),p:{getConnection:async()=>({release(){}})}});
+  return output;
+ }finally{D.one=original}
+}
+test('native report API is Admin-only, no-store and refuses write methods',async()=>{
+ const admin=await request();
+ assert.equal(admin.status,200);
+ assert.equal(admin.body.report,'RD_CARE_MENU_API_STATIC_AUDIT_V1');
+ assert.equal(admin.headers['Cache-Control'],'no-store');
+ assert.equal(admin.body.sql_writes,false);
+ assert.equal((await request('teacher')).status,403);
+ assert.equal((await request('guardian')).status,403);
+ assert.equal((await request('student')).status,403);
+ assert.equal((await request('admin','POST')).status,403);
+ assert.equal((await request('admin','GET',false)).status,401);
+});
