@@ -1100,6 +1100,8 @@ function cleanLiveUi(name,source){
   text=require('./rd-care-portal-dashboard-ui.cjs').patchPortalDashboard(text);
   text=text.replace("from './guardian-push.js';","from './guardian-push.js?rd_push=20261106_v49';");
   return replaceAll(text,[
+   ['ใช้บัญชีที่โรงเรียนออกให้และต้องเปลี่ยนรหัสผ่านชั่วคราวในการเข้าใช้ครั้งแรก',
+    'ใช้บัญชีที่โรงเรียนออกให้ สามารถเปลี่ยนรหัสผ่านภายหลังได้ในเมนูบัญชี'],
    ["<div class=\"field\"><label for=\"lateQrReason\">สาเหตุที่มาสาย (ไม่บังคับ)</label>",
     "<p class=\"rd-portal-help\">ระบบบันทึกเวลาจากเซิร์ฟเวอร์ ส่วนสาเหตุยังไม่รองรับการจัดเก็บในฐานข้อมูลรุ่นนี้</p>"],
    ["<textarea id=\"lateQrReason\" maxlength=\"300\" name=\"reason\" placeholder=\"ระบุสาเหตุที่มาสาย\"></textarea></div>",""],
