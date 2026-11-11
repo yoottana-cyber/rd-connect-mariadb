@@ -6,7 +6,7 @@ const C=require('../src/core.cjs'),D=require('../src/database.cjs');
 const Settings=require('../src/legacy-school-settings-live.cjs');
 const Service=require('../src/service.cjs');
 const student={id:21,role:'student'};
-function rig({active=true,existing=false}={}){
+function rig({active=true,existing=false,existingApproved=false,dailyStatus='late',dailyActor=21}={}){
  const calls=[],state={commits:0,rollbacks:0};
  const db={
   async beginTransaction(){calls.push({kind:'begin'})},
@@ -20,7 +20,10 @@ function rig({active=true,existing=false}={}){
    assert.match(sql,/FOR UPDATE/);
    return [active?[{student_id:99}]:[]];
   }
-  if(sql.startsWith('SELECT id FROM late_records WHERE'))return [existing?[{id:73}]:[]];
+  if(sql.startsWith('SELECT id,state FROM late_records WHERE'))
+   return [existing||existingApproved?[{id:73,state:existingApproved?'approved':'cancelled'}]:[]];
+  if(sql.startsWith('SELECT status,recorded_by FROM daily_attendance WHERE'))
+   return [[{status:dailyStatus,recorded_by:dailyActor}][0]];
   if(sql.startsWith('SELECT sl.account_id AS id')||sql.startsWith('SELECT DISTINCT a.teacher_id FROM classroom_advisors'))return [[]];
   if(sql.startsWith('INSERT INTO')||sql.startsWith('UPDATE'))return [{affectedRows:1}];
   throw Error('unexpected SQL '+sql);
@@ -66,4 +69,28 @@ test('re-scanning an already approved QR day cannot enqueue late notices twice',
   assert.equal(r.calls.some(x=>x.sql?.startsWith('INSERT INTO late_records')),false);
   assert.equal(r.calls.some(x=>x.sql?.startsWith('INSERT INTO notification_outbox')),false);
  }finally{r.restore()}
+});
+
+test('repeat approved QR scan confirms existing receipt without another push or attendance write',async()=>{
+ const r=rig({existingApproved:true});
+ try{
+  const result=await Service.lateSelf(r.pool,student);
+  assert.deepEqual(result,{ok:true,school_date:'2026-11-09',replayed:true});
+  assert.equal(r.state.commits,1);
+  assert.equal(r.state.rollbacks,0);
+  assert.equal(r.calls.some(x=>x.sql?.startsWith('INSERT INTO late_records')),false);
+  assert.equal(r.calls.some(x=>x.sql?.startsWith('INSERT INTO daily_attendance')),false);
+  assert.equal(r.calls.some(x=>x.sql?.startsWith('INSERT INTO notification_outbox')),false);
+ }finally{r.restore()}
+});
+test('repeat QR scan refuses stale teacher-edited daily state',async()=>{
+ for(const opts of [{dailyStatus:'present'},{dailyActor:7}]){
+  const r=rig({existingApproved:true,...opts});
+  try{
+   await assert.rejects(()=>Service.lateSelf(r.pool,student),
+    {status:409,code:'late_already_recorded'});
+   assert.equal(r.state.commits,0);
+   assert.equal(r.state.rollbacks,1);
+  }finally{r.restore()}
+ }
 });
