@@ -15,7 +15,11 @@ function patch(source){
  const startState=original.includes("messageSent:[],messageRecipientError:'',ruleQuery:")?
   "messageSent:[],messageRecipientError:'',ruleQuery:":"messageSent:[],ruleQuery:";
  const success="    toast(result.push_devices>0?";
- const cleanup="   }finally{if(button.isConnected)button.disabled=false}";
+ const cleanup=[
+  "    state.messageStudent=null;state.messageMatches=[];state.messageSearch='';",
+  "    await messages();",
+  "   }finally{if(button.isConnected)button.disabled=false}"
+ ].join('\n');
  const history="Number(x.push_delivered)>0?'Push ตอบรับแล้ว • ยังไม่อ่าน'";
  if(![oldSubmit,startState,success,cleanup,history].every(x=>original.includes(x)))
   return original; // never install a partial patch on a different RAR variant
@@ -41,7 +45,9 @@ function patch(source){
   .replace(startState,startState.replace('ruleQuery:',"messageRequestFingerprint:'',messageRequestId:null,messageInFlight:false,ruleQuery:"))
   .replace(oldSubmit,newSubmit)
   .replace(success,"    toast(result.already_sent?'ข้อความนี้บันทึกไว้แล้ว ไม่ได้ส่งซ้ำ':result.push_devices>0?")
-  .replace(cleanup,"   }finally{state.messageInFlight=false;if(button.isConnected)button.disabled=false}")
+  .replace(cleanup,cleanup.replace(
+   "   }finally{if(button.isConnected)button.disabled=false}",
+   "   }finally{state.messageInFlight=false;if(button.isConnected)button.disabled=false}"))
   .replace(history,"Number(x.push_delivered)>0?'ผู้ให้บริการรับ Push แล้ว (ยังไม่ยืนยันว่ามือถือได้รับ) • ยังไม่อ่าน'")
   +'\n/* '+MARK+' */\n';
 }
