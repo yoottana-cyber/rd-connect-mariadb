@@ -54,6 +54,7 @@
   teacher_account_required:'เมนูจัดการตารางสอนสำหรับบัญชีครูผู้สอนหรือครูฝ่ายกิจการเท่านั้น กรุณาเข้าสู่ระบบด้วยบัญชีครูใน LAB',
   lab_timetable_write_disabled:'ยังไม่ได้เปิดให้เพิ่มตารางสอนใน LAB กรุณาตั้ง RD_LEGACY_TIMETABLE_WRITE_LAB=1 แล้ว Restart แอป LAB',
   timetable_conflict:'ตารางสอนซ้ำกับคาบที่มีอยู่แล้ว กรุณาเปลี่ยนวัน คาบ หรือห้องเรียน',
+  grade_head_changed_reload:'หัวหน้าระดับถูกแก้ไขจากบัญชีอื่นแล้ว ระบบไม่เขียนทับ กรุณาโหลดรายชื่อใหม่ก่อนบันทึก',
   timetable_has_attendance_history:'ไม่สามารถแก้ไขหรือลบตารางสอนที่เคยมีประวัติเช็กชื่อแล้วได้',
   not_owner:'แก้ไขและลบได้เฉพาะตารางสอนที่ครูสร้างเป็นเจ้าของเท่านั้น',
   invalid_lab_timetable_input:'ข้อมูลตารางสอนไม่ถูกต้อง กรุณาตรวจสอบห้อง วัน คาบ และชื่อวิชา',
@@ -696,9 +697,15 @@
    try{body=JSON.parse(init.body||'{}');
     if(!body||Array.isArray(body)||typeof body!=='object')throw Error('invalid')}
    catch{return problem('invalid_json',400)}
-   return upstream('legacy-preview/'+route,'POST',{
+   const response=await upstream('legacy-preview/'+route,'POST',{
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
    });
+   if(route==='affairs/heads'&&!response.ok){
+    const error=await response.clone().json().catch(()=>({}));
+    if(error.error==='grade_head_changed_reload')
+     return problem('grade_head_changed_reload',409);
+   }
+   return response;
   }
   // Existing conduct and score features use their own permission gates.
   if(method==='GET'&&route==='affairs/behavior/monitor/summary')
