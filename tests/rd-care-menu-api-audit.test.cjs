@@ -41,6 +41,7 @@ test('real source audit is read-only and marks forwarded routes unverified rathe
  assert.ok(result.routes.some(x=>x.status==='FORWARDED_BACKEND_UNVERIFIED'));
  console.info('RD_MENU_API_AUDIT_COUNTS='+JSON.stringify(result.summary));
  console.info('RD_MENU_API_POTENTIAL_501='+JSON.stringify(result.routes.filter(r=>r.status==='UNMAPPED_501').slice(0,35).map(r=>({route:r.route,files:r.files}))));
+ console.info('RD_MENU_WRITE_ROUTES='+JSON.stringify(result.routes.filter(r=>r.status==='WRITE_NOT_EXECUTED').map(r=>({route:r.route,method:r.method,files:r.files,dynamic:r.dynamic}))));
  const counted=Object.values(result.summary).reduce((n,x)=>n+x,0);
  assert.equal(counted,result.total_routes);
  assert.equal(result.critical.length,Audit.CRITICAL.length);
