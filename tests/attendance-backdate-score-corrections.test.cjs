@@ -27,6 +27,8 @@ function rig(options={}){
     return result(o.daily==null?[]:[{status:state.status}]);
    if(sql==='SELECT status FROM daily_attendance WHERE student_id=? AND school_date=?')
     return result(o.daily==null?[]:[{status:state.status}]);
+   if(sql==='SELECT status FROM period_attendance WHERE student_id=? AND timetable_id=? AND school_date=? FOR UPDATE')
+    return result(o.period==null?[]:[{status:o.period}]);
    if(sql.startsWith('SELECT id FROM late_records WHERE student_id='))
     return result(o.qrApproved?[{id:91}]:[]);
    if(sql.startsWith('SELECT id FROM behavior_incidents WHERE student_id='))
@@ -199,4 +201,51 @@ test('score reversal rejects an active incident ledger linked to a different chi
  await assert.rejects(()=>S.periodWrite(r.pool,teacher,period('present')),
   {status:409,code:'attendance_score_conflict'});
  assert.equal(r.state.commits,0);
+});
+
+test('daily stale attendance from second teacher is rejected atomically before notification',async()=>{
+ const r=rig({daily:'absent',incidentIds:[]});
+ await assert.rejects(()=>S.dailyWrite(r.pool,teacher,{...daily('present'),
+  entries:[{student_id:11,status:'present',expected_status:'present'}]}),
+  {status:409,code:'attendance_changed_reload'});
+ assert.equal(r.state.commits,0);
+ assert.equal(r.state.rollbacks,1);
+ assert.equal(r.state.writes.length,0);
+});
+test('daily unrecorded baseline is not allowed to overwrite a subsequently created row',async()=>{
+ const r=rig({daily:'leave',incidentIds:[]});
+ await assert.rejects(()=>S.dailyWrite(r.pool,teacher,{...daily('absent'),
+  entries:[{student_id:11,status:'absent',expected_status:null}]}),
+  {status:409,code:'attendance_changed_reload'});
+ assert.equal(r.state.writes.length,0);
+});
+test('daily matching baseline preserves repeat-submit behavior without double notification',async()=>{
+ const r=rig({daily:'present',incidentIds:[]});
+ await S.dailyWrite(r.pool,teacher,{...daily('present'),
+  entries:[{student_id:11,status:'present',expected_status:'present'}]});
+ assert.equal(r.state.commits,1);
+ assert.equal(r.state.writes.filter(x=>x.sql.startsWith('INSERT INTO notification_outbox')).length,0);
+});
+test('period stale register rejects a competing edit before restoring truancy',async()=>{
+ const r=rig({period:'absent',incidentIds:[71],daily:'present'});
+ await assert.rejects(()=>S.periodWrite(r.pool,teacher,{...period('present'),
+  entries:[{student_id:11,status:'present',expected_status:'present'}]}),
+  {status:409,code:'attendance_changed_reload'});
+ assert.equal(r.state.commits,0);
+ assert.equal(r.state.rollbacks,1);
+ assert.equal(r.state.writes.length,0);
+});
+test('period actual truancy baseline accepts authorized correction and voids linked score once',async()=>{
+ const r=rig({period:'absent',daily:'present',incidentIds:[71],conduct:25,adjustment:0});
+ const result=await S.periodWrite(r.pool,teacher,{...period('present'),
+  entries:[{student_id:11,status:'present',expected_status:'truancy'}]});
+ assert.equal(result.truancyReversed,1);
+ assert.equal(r.state.commits,1);
+});
+test('invalid expected attendance status rejected without writing',async()=>{
+ const r=rig({daily:'present',incidentIds:[]});
+ await assert.rejects(()=>S.dailyWrite(r.pool,teacher,{...daily('present'),
+  entries:[{student_id:11,status:'present',expected_status:'truancy'}]}),
+  {status:400,code:'invalid_expected_attendance_status'});
+ assert.equal(r.state.writes.length,0);
 });
