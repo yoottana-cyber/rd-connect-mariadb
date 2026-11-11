@@ -21,6 +21,8 @@ function rig(opts={}){
    return (opts.tables||R.CORE).map(TABLE_NAME=>({TABLE_NAME}));
   if(q.includes('FROM notification_outbox GROUP BY state'))
    return [{state:'queued',n:4},{state:'sent',n:3},{state:'processing',n:1}];
+  if(q.includes('SELECT c.id,c.label,c.grade,c.room FROM classrooms c'))
+   return opts.roomGaps??[{id:41,label:'ม.1/1',grade:1,room:1},{id:42,label:'ม.1/2',grade:1,room:2}];
   if(q.includes('FROM accounts WHERE active=1 GROUP BY role'))return [
    {role:'admin',n:1},{role:'teacher',n:95},{role:'affairs',n:5},
    {role:'student',n:1751},{role:'guardian',n:620}];
@@ -115,8 +117,8 @@ test('non-admin cannot run even first schema or aggregate query',async()=>{
   assert.equal(mock.sql.length,0);
  }finally{mock.restore()}
 });
-async function apiCall(mock,{role='admin',cookie=true,method='GET'}={}){
- const raw=base+'/api/admin/rd-care/readiness';
+async function apiCall(mock,{role='admin',cookie=true,method='GET',route='readiness'}={}){
+ const raw=base+'/api/admin/rd-care/'+route;
  const request={url:raw,method,headers:cookie?{cookie:'rd_session='+TOKEN}:{}};
  const output={};
  const response={writeHead(status,headers){output.status=status;output.headers=headers},
@@ -241,4 +243,59 @@ test('invalid portal aggregate counts report UNKNOWN rather than negative missin
   assert.equal(report.readiness,'REQUIRES_INVESTIGATION');
   assert.equal(Object.hasOwn(report.counts,'portal_students_without_accounts'),false);
  }finally{mock.restore()}
+});
+
+
+test('advisor gap list is read-only, uses same active-role rule, and contains room labels only',async()=>{
+ const mock=rig();
+ try{
+  const data=await R.advisorGaps({},admin);
+  assert.equal(data.report,'RD_CARE_ADVISOR_GAPS_READ_ONLY_V1');
+  assert.equal(data.read_only,true);
+  assert.deepEqual(data.items,[
+   {id:'41',label:'ม.1/1',grade:1,room:1},
+   {id:'42',label:'ม.1/2',grade:1,room:2}
+  ]);
+  assert.equal(data.more,false);
+  const sql=mock.sql.find(x=>x.q.includes('SELECT c.id,c.label,c.grade,c.room FROM classrooms c'));
+  assert.ok(sql);
+  assert.match(sql.q,/a\.active=1 AND a\.role IN \('admin','teacher','affairs'\)/);
+  assert.match(sql.q,/WHERE ca\.classroom_id=c\.id/);
+  assert.match(sql.q,/ORDER BY c\.grade,c\.room,c\.id LIMIT 201/);
+  assert.ok(mock.sql.every(x=>/^\s*SELECT/.test(x.q)));
+  assert.doesNotMatch(JSON.stringify(data),/student_no|full_name|password|username|account_id/);
+ }finally{mock.restore()}
+});
+test('advisor gap list enforces Admin before any SQL and returns bounded results',async()=>{
+ const many=Array.from({length:201},(_,i)=>({id:i+1,label:'ห้อง '+(i+1),grade:1,room:i+1}));
+ const mock=rig({roomGaps:many});
+ try{
+  for(const u of [{role:'teacher',id:4},{role:'affairs',id:5},{role:'student',id:6},{role:'guardian',id:7}]){
+   await assert.rejects(()=>R.advisorGaps({},u),{status:403});
+  }
+  assert.equal(mock.sql.length,0);
+  const data=await R.advisorGaps({},admin);
+  assert.equal(data.items.length,200);
+  assert.equal(data.more,true);
+ }finally{mock.restore()}
+});
+test('HTTP advisor gap endpoint accepts Admin GET only and never writes to DB',async()=>{
+ const mock=rig();
+ try{
+  const anonymous=await apiCall(mock,{cookie:false,route:'advisor-gaps'});
+  assert.equal(anonymous.status,401);
+  const out=await apiCall(mock,{route:'advisor-gaps'});
+  assert.equal(out.status,200);
+  assert.equal(out.body.report,'RD_CARE_ADVISOR_GAPS_READ_ONLY_V1');
+  assert.equal(out.body.items.length,2);
+  assert.equal(out.headers['Cache-Control'],'no-store');
+  const post=await apiCall(mock,{route:'advisor-gaps',method:'POST'});
+  assert.notEqual(post.status,200);
+ }finally{mock.restore()}
+ const mockTeacher=rig({role:'teacher'});
+ try{
+  const forbidden=await apiCall(mockTeacher,{route:'advisor-gaps'});
+  assert.equal(forbidden.status,403);
+  assert.equal(mockTeacher.sql.some(x=>x.q.includes('SELECT c.id,c.label,c.grade,c.room')),false);
+ }finally{mockTeacher.restore()}
 });
