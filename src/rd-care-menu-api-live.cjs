@@ -43,10 +43,11 @@ function callsIn(source,file){
  for(const match of source.matchAll(pattern)){
   const raw=match[2],route=normalize(raw);
   if(!route.startsWith('/api/'))continue;
-  // Do not let a later call on the next line turn this GET into a false POST.
-  const tail=source.slice(match.index+match[0].length,match.index+match[0].length+200).split(/\r?\n/)[0];
+  // Interpret options on this call only. Allow POST methods on the next
+  // line, but never borrow method options from a subsequent API call.
+  const tail=source.slice(match.index+match[0].length,match.index+match[0].length+250);
   const verb=tail.match(/^\s*,\s*\{\s*method\s*:\s*['"\x60](GET|POST|PUT|PATCH|DELETE)/i)||
-   (/^\s*\+/.test(tail)?tail.match(/,\s*\{\s*method\s*:\s*['"\x60](GET|POST|PUT|PATCH|DELETE)/i):null);
+   tail.match(/^\s*\+[^)\r\n]{0,150},\s*\{\s*method\s*:\s*['"\x60](GET|POST|PUT|PATCH|DELETE)/i);
   const method=verb?verb[1].toUpperCase():'GET';
   const line=source.slice(0,match.index).split('\n').length;
   list.push({route,method,source_file:file,line,
