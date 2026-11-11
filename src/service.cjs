@@ -126,27 +126,41 @@ async function memberOnDate(db,studentId,roomId,date,lock=false){
 async function guardTruancyReversal(db,studentId,incidentIds){
  if(!incidentIds.length)return 0;
  const sid=C.id(studentId),ids=incidentIds.map(C.id);
- const linked=await rows(db,`SELECT b.id,b.points_applied,
-  COALESCE(SUM(e.points),0) AS points,
-  SUM(CASE WHEN e.id IS NOT NULL AND e.score_type<>'conduct' THEN 1 ELSE 0 END) AS wrong_type,
-  SUM(CASE WHEN e.id IS NOT NULL AND e.student_id<>b.student_id THEN 1 ELSE 0 END) AS wrong_student
-  FROM behavior_incidents b
-  LEFT JOIN score_entries e ON e.incident_id=b.id AND e.is_void=0
-  WHERE b.student_id=? AND b.source='truancy' AND b.is_void=0
-   AND b.id IN (${ids.map(()=>'?').join(',')}) GROUP BY b.id,b.points_applied`,
-  [sid,...ids]);
- if(linked.length!==ids.length||linked.some(x=>
-  !Number.isSafeInteger(Number(x.points))||Number(x.points)!==Number(x.points_applied)||
-  Number(x.wrong_type)>0||Number(x.wrong_student)>0))
-  throw C.err(409,'attendance_score_conflict');
- const reversal=linked.reduce((total,x)=>total+Number(x.points),0);
- if(!reversal)return 0;
- const totals=await rows(db,
-  "SELECT score_type,COALESCE(SUM(points),0) AS points FROM score_entries WHERE student_id=? AND is_void=0 AND score_type IN ('conduct','adjustment') GROUP BY score_type",
-  [sid]);
- const score=Object.fromEntries(totals.map(x=>[x.score_type,Number(x.points)]));
- if(!Number.isFinite(score.conduct??0)||!Number.isFinite(score.adjustment??0)||
-  (score.conduct||0)-reversal<(score.adjustment||0))
+ if(new Set(ids).size!==ids.length)throw C.err(409,'attendance_score_conflict');
+ // Locking reads see the most recent committed ledger, even if a prior
+ // non-locking authorization query established an older REPEATABLE READ view.
+ const incidents=await rows(db,`SELECT id,points_applied FROM behavior_incidents
+  WHERE student_id=? AND source='truancy' AND is_void=0
+   AND id IN (${ids.map(()=>'?').join(',')}) FOR UPDATE`,[sid,...ids]);
+ if(incidents.length!==ids.length)throw C.err(409,'attendance_score_conflict');
+ let reversal=0;
+ for(const incident of incidents){
+  const ledger=await rows(db,`SELECT student_id,score_type,points FROM score_entries
+   WHERE incident_id=? AND is_void=0 FOR UPDATE`,[incident.id]);
+  const expected=Number(incident.points_applied);
+  if(!Number.isSafeInteger(expected)||expected<=0||ledger.length===0||
+     ledger.some(entry=>String(entry.student_id)!==String(sid)||
+      entry.score_type!=='conduct'||!Number.isSafeInteger(Number(entry.points))||
+      Number(entry.points)<=0))
+   throw C.err(409,'attendance_score_conflict');
+  const sum=ledger.reduce((total,entry)=>total+Number(entry.points),0);
+  if(!Number.isSafeInteger(sum)||sum!==expected)
+   throw C.err(409,'attendance_score_conflict');
+  reversal+=sum;
+ }
+ if(!Number.isSafeInteger(reversal))throw C.err(409,'attendance_score_conflict');
+ const balances=await rows(db,`SELECT score_type,points FROM score_entries
+  WHERE student_id=? AND is_void=0 AND score_type IN ('conduct','adjustment')
+  FOR UPDATE`,[sid]);
+ let conduct=0,adjustment=0;
+ for(const entry of balances){
+  const value=Number(entry.points);
+  if(!Number.isSafeInteger(value)||value<=0)throw C.err(409,'attendance_score_conflict');
+  if(entry.score_type==='conduct')conduct+=value;
+  else if(entry.score_type==='adjustment')adjustment+=value;
+ }
+ if(!Number.isSafeInteger(conduct)||!Number.isSafeInteger(adjustment)||
+    conduct-reversal<adjustment)
   throw C.err(409,'attendance_score_conflict');
  return reversal;
 }
