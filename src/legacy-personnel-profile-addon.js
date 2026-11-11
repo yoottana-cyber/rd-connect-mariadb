@@ -35,6 +35,8 @@
   personnel_name_required:'กรุณาระบุคำนำหน้า ชื่อ และนามสกุล',
   personnel_username_exists:'Username นี้มีอยู่แล้ว กรุณาเลือกชื่ออื่น',
   personnel_profile_conflict:'ข้อมูลทะเบียนบุคลากรไม่สอดคล้อง กรุณาติดต่อผู้ดูแลระบบ',
+  personnel_profile_changed_reload:'ข้อมูลบุคลากรถูกแก้ไขจากอีกหน้าจอแล้ว กรุณาโหลดข้อมูลล่าสุดก่อนบันทึกอีกครั้ง',
+  personnel_revision_required:'เวอร์ชันข้อมูลหมดอายุ กรุณาโหลดหน้าแก้ไขใหม่ก่อนบันทึก',
   personnel_password_minimum:'รหัสผ่านใหม่สั้นเกินไป (ครูอย่างน้อย 10 ตัว ฝ่ายกิจการอย่างน้อย 12 ตัว)',
   invalid_personnel_mobile:'เบอร์มือถือไม่ถูกต้อง (ต้องเป็นเลขไทยมือถือ 10 หลักขึ้นต้น 0)',
   invalid_personnel_national_id:'เลขบัตรประชาชนต้องมี 13 หลัก',
@@ -76,6 +78,11 @@
   ['subject','ครูกลุ่มสาระ',null,false],['mobile_no','เบอร์มือถือ',10,false]
  ];
  function build(form,data,{admin=false}={}){
+  // Every browser edit must carry the original backend revision, including
+  // self-service forms. Never silently submit an unversioned old form.
+  if(typeof data.revision!=='string'||!/^[a-f0-9]{64}$/.test(data.revision))
+   throw Error('ไม่พบเวอร์ชันข้อมูล กรุณาโหลดหน้าแก้ไขใหม่');
+  form.dataset.rdPersonnelRevision=data.revision;
   const grid=node('div',null,'rd-personnel-profile-grid');
   grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px';
   for(const [key,label,max,required] of fields){
@@ -134,6 +141,7 @@
   data.password=String(data.password||'');
   data.national_id=String(data.national_id||'').trim();
   data.username2=String(data.username2||'').trim().toLowerCase();
+  data.revision=String(form.dataset.rdPersonnelRevision||'');
   // Existing legacy Admin form has a computed display_name; the new API
   // derives it from the three name fields and does not accept duplicates.
   delete data.display_name;delete data.student_affairs;
