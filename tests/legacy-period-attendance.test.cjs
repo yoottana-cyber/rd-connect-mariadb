@@ -36,9 +36,13 @@ function rig(notesInstalled=false){
     const status=state.daily.get(String(args[0]));
     return [status?[{status}]:[]];
    }
-   if(sql.startsWith('SELECT id,is_void FROM behavior_incidents')){
+   if(sql.startsWith('SELECT id,is_void,points_applied FROM behavior_incidents')){
     const x=state.incidents.get(String(args[0]));
-    return [x?[{id:x.id,is_void:x.is_void}]:[]];
+    return [x?[{id:x.id,is_void:x.is_void,points_applied:10}]:[]];
+   }
+   if(sql.startsWith('SELECT student_id,score_type,points,is_void FROM score_entries WHERE incident_id=')){
+    return [[...state.scores].filter(([,v])=>String(v.incident_id)===String(args[0])).map(([sid,v])=>
+     ({student_id:Number(sid),score_type:'conduct',points:v.points,is_void:v.is_void}))];
    }
    if(sql.startsWith('SELECT b.id,b.points_applied')){
     const selected=new Set(args.slice(1).map(String));
@@ -214,4 +218,19 @@ test('opted-in LIVE period enqueues truancy notices once for new or restored cas
  assert.equal(x.truancy_new,1);
  assert.equal(r.state.outbox.length,first*3,'restoration produces a new notice after correction');
  assert.equal(r.state.scores.size,1,'restoring never duplicates score entries');
+});
+
+test('period status reads use a locking current read after locking the pupil',async()=>{
+ const r=rig();
+ let queried=false;
+ const execute=r.db.execute.bind(r.db);
+ r.db.execute=async(sql,args)=>{
+  if(sql.startsWith('SELECT status FROM daily_attendance WHERE student_id=')){
+   queried=true;
+   assert.match(sql,/FOR UPDATE$/,'status must not use a stale transaction snapshot');
+  }
+  return execute(sql,args);
+ };
+ await P.write(r.p,r.teacher,r.body(['present','absent']));
+ assert.equal(queried,true);
 });
