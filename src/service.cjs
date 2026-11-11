@@ -128,7 +128,8 @@ async function guardTruancyReversal(db,studentId,incidentIds){
  const sid=C.id(studentId),ids=incidentIds.map(C.id);
  const linked=await rows(db,`SELECT b.id,b.points_applied,
   COALESCE(SUM(e.points),0) AS points,
-  SUM(CASE WHEN e.id IS NOT NULL AND e.score_type<>'conduct' THEN 1 ELSE 0 END) AS wrong_type
+  SUM(CASE WHEN e.id IS NOT NULL AND e.score_type<>'conduct' THEN 1 ELSE 0 END) AS wrong_type,
+  SUM(CASE WHEN e.id IS NOT NULL AND e.student_id<>b.student_id THEN 1 ELSE 0 END) AS wrong_student
   FROM behavior_incidents b
   LEFT JOIN score_entries e ON e.incident_id=b.id AND e.is_void=0
   WHERE b.student_id=? AND b.source='truancy' AND b.is_void=0
@@ -136,7 +137,7 @@ async function guardTruancyReversal(db,studentId,incidentIds){
   [sid,...ids]);
  if(linked.length!==ids.length||linked.some(x=>
   !Number.isSafeInteger(Number(x.points))||Number(x.points)!==Number(x.points_applied)||
-  Number(x.wrong_type)>0))
+  Number(x.wrong_type)>0||Number(x.wrong_student)>0))
   throw C.err(409,'attendance_score_conflict');
  const reversal=linked.reduce((total,x)=>total+Number(x.points),0);
  if(!reversal)return 0;
@@ -396,4 +397,4 @@ async function dashboard(db,u){
  const [present]=await db.execute('SELECT status,COUNT(*) AS n FROM daily_attendance WHERE school_date=? GROUP BY status',[day]);
  return {students:Number(students[0].n),day,attendance:Object.fromEntries(present.map(x=>[x.status,Number(x.n)]))};
 }
-module.exports={deny,staff,admin,dateWindow,notifyAdvisors,notifyStudent,rooms,dailyRooms,visibleStudents,studentAllowed,scoreStudentAllowed,teacherRoom,students,scoreRoster,advisers,setAdvisors,timetableList,scheduleWrite,dailyRead,dailyWrite,periodRead,periodWrite,scores,addIncident,scoreAdd,voidIncident,lateSelf,lateQueue,records,dashboard};
+module.exports={deny,staff,admin,dateWindow,guardTruancyReversal,notifyAdvisors,notifyStudent,rooms,dailyRooms,visibleStudents,studentAllowed,scoreStudentAllowed,teacherRoom,students,scoreRoster,advisers,setAdvisors,timetableList,scheduleWrite,dailyRead,dailyWrite,periodRead,periodWrite,scores,addIncident,scoreAdd,voidIncident,lateSelf,lateQueue,records,dashboard};
