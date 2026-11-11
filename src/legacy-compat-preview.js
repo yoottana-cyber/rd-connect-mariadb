@@ -171,6 +171,8 @@
   invalid_student_request:'ข้อมูลนักเรียนไม่ถูกต้อง กรุณาตรวจสอบช่องกรอก',
   personnel_import_write_disabled:'ศูนย์นำเข้าบุคลากรยังไม่ได้เปิดสิทธิ์บันทึกข้อมูลใน MariaDB',
   personnel_profile_schema_install_required:'ฐานข้อมูลยังไม่มีตาราง personnel_profiles กรุณาติดตั้ง db/010_personnel_profiles_live.sql ด้วยผู้ดูแลฐานข้อมูล',
+  personnel_profile_changed_reload:'ข้อมูลทะเบียนบุคลากรถูกเปลี่ยนจากหน้าจออื่น กรุณาโหลดข้อมูลล่าสุดก่อนบันทึก',
+  personnel_revision_required:'เวอร์ชันข้อมูลบุคลากรไม่ถูกต้อง กรุณาโหลดหน้าแก้ไขใหม่',
   personnel_username_exists:'ชื่อผู้ใช้นี้มีอยู่แล้ว กรุณาเลือกชื่อใหม่',
   personnel_account_requires_teacher_or_staff:'เพิ่มบัญชีให้เฉพาะครูและฝ่ายกิจการได้ เจ้าหน้าที่ทั่วไป/ผู้บริหารเก็บเป็นทะเบียนบุคลากรในศูนย์นำเข้า',
   personnel_national_id_required:'โปรดกรอกเลขบัตรประชาชน 13 หลัก',
@@ -981,6 +983,8 @@
     parsed=JSON.parse(init.body||'{}');
     if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('invalid');
    }catch{return problem('invalid_personnel_account_request',400)}
+   if(typeof parsed.revision!=='string'||!/^[a-f0-9]{64}$/.test(parsed.revision))
+    return problem('personnel_revision_required',400);
    return upstream('legacy-preview/'+route,'POST',{
     headers:{'Content-Type':'application/json'},body:JSON.stringify(parsed)
    });
