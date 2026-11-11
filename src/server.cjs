@@ -299,6 +299,8 @@ async function api(req,uri,p,res,cfg){
    return LegacyScore.rules(db,u);
   if(uri.pathname==='/api/legacy-preview/adjust/rules')
    return LegacyAdjust.rules(db,u);
+  if(uri.pathname==='/api/legacy-preview/adjust/rules/all')
+   return LegacyAdjust.listAll(db,u);
   if(uri.pathname==='/api/legacy-preview/score/policy'){
    const result=await LegacyPolicy.catalog(db,u);
    return {...result,
