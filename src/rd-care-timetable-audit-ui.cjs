@@ -1,6 +1,7 @@
 'use strict';
 const MARK='RD_CARE_COMPLETE_TIMETABLE_AUDIT_V1';
 const CHANGES=[
+  ["<small>รายการตารางสอนทั้งหมด</small>","<small>รายการตารางสอนที่แสดง</small>"],
   [
     "data.items.filter(x=>Number(x.active)===1).length",
     "Number(data.active_count??data.items.filter(x=>Number(x.active)===1).length)"
