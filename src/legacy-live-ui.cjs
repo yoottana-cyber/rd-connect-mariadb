@@ -938,6 +938,7 @@ function patchScoreRecorderClassrooms(source){
 }
 function cleanLiveUi(name,source){
  let text=addNotificationsNavigation(name,source);
+ text=require('./rd-care-timetable-head-ui.cjs').patch(name,text);
  if(name==='admin-settings.js'){
   // Keep username as the option value's underlying account ID, not as a
   // visible suffix beside a teacher's name in adviser/teaching dropdowns.
@@ -1013,6 +1014,8 @@ function cleanLiveUi(name,source){
    "from './portal-ui.js?rd_dashboard=20261110_v60';");
   text=text.replace(/from (['"])\.\/advisor-import\.js(?:\?[^'"]*)?\1;/,
    "from './advisor-import.js?rd_multi_room=20261108_v57';");
+  text=text.replace(/from (['"])\.\/my-timetable\.js(?:\?[^'"]*)?\1;/,
+   "from './my-timetable.js?rd_head_schedule=20261111_v1';");
   // Force a new browser module URL after the score detail bugfix.
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
    "from './student-affairs.js?rd_affairs_trends=20261105_v26';");
