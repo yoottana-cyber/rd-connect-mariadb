@@ -54,6 +54,8 @@
   teacher_account_required:'เมนูจัดการตารางสอนสำหรับบัญชีครูผู้สอนหรือครูฝ่ายกิจการเท่านั้น กรุณาเข้าสู่ระบบด้วยบัญชีครูใน LAB',
   lab_timetable_write_disabled:'ยังไม่ได้เปิดให้เพิ่มตารางสอนใน LAB กรุณาตั้ง RD_LEGACY_TIMETABLE_WRITE_LAB=1 แล้ว Restart แอป LAB',
   timetable_conflict:'ตารางสอนซ้ำกับคาบที่มีอยู่แล้ว กรุณาเปลี่ยนวัน คาบ หรือห้องเรียน',
+  timetable_changed_reload:'ตารางสอนนี้ถูกแก้ไขจากอีกหน้าจอแล้ว ไม่ได้เขียนทับ กรุณาโหลดรายการล่าสุดก่อนแก้ไขหรือลบ',
+  invalid_expected_timetable:'ข้อมูลตารางสอนเดิมไม่ครบ กรุณาโหลดหน้าตารางสอนใหม่',
   grade_head_changed_reload:'หัวหน้าระดับถูกแก้ไขจากบัญชีอื่นแล้ว ระบบไม่เขียนทับ กรุณาโหลดรายชื่อใหม่ก่อนบันทึก',
   timetable_has_attendance_history:'ไม่สามารถแก้ไขหรือลบตารางสอนที่เคยมีประวัติเช็กชื่อแล้วได้',
   not_owner:'แก้ไขและลบได้เฉพาะตารางสอนที่ครูสร้างเป็นเจ้าของเท่านั้น',
@@ -1237,6 +1239,14 @@
      if(!Number.isInteger(first)||!Number.isInteger(last))throw Error('invalid periods');
      payload={classroom_id:body.classroom_id,day_of_week:body.day_of_week,
       period_start:first,period_end:last,subject_code:body.subject_code,subject:body.subject};
+     if(lessonAction&&Object.hasOwn(body,'expected'))payload.expected=body.expected;
+    }catch{return problem('invalid_lab_timetable_input',400)}
+   }else{
+    try{
+     const body=JSON.parse(init.body||'{}');
+     if(!body||typeof body!=='object'||Array.isArray(body)||
+        Object.keys(body).some(key=>key!=='expected'))throw Error('invalid');
+     if(Object.hasOwn(body,'expected'))payload.expected=body.expected;
     }catch{return problem('invalid_lab_timetable_input',400)}
    }
    // Never accept user-submitted teacher_id; MariaDB binds owner to authenticated cookie.
@@ -1247,7 +1257,8 @@
    if(!r.ok){
     const err=await r.clone().json().catch(()=>({}));
     if(['lab_timetable_write_disabled','teacher_account_required','timetable_conflict',
-      'timetable_has_attendance_history','not_owner','invalid_timetable','invalid_lab_timetable_input'].includes(err.error))
+      'timetable_has_attendance_history','not_owner','invalid_timetable','invalid_lab_timetable_input',
+      'timetable_changed_reload','invalid_expected_timetable'].includes(err.error))
      return problem(err.error,r.status);
    }
    return r;
