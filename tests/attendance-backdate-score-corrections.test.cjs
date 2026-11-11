@@ -152,3 +152,19 @@ for(const [name,ledger] of [
   assert.equal(r.state.writes.some(x=>x.sql.startsWith('UPDATE score_entries SET is_void=0')),false);
  });
 }
+
+test('period truancy decision uses current locked daily attendance after concurrent correction',async()=>{
+ const r=rig({daily:'present'});
+ const exec=r.db.execute.bind(r.db);
+ r.db.execute=async(sql,args)=>{
+  if(sql.startsWith('SELECT status FROM daily_attendance WHERE student_id=? AND school_date=?')){
+   if(sql.endsWith('FOR UPDATE'))return [[{status:'absent'}]];
+   return [[{status:'present'}]];
+  }
+  return exec(sql,args);
+ };
+ const result=await S.periodWrite(r.pool,teacher,period('absent'));
+ assert.equal(result.truancyNew,0,'daily absence suppresses duplicate truancy');
+ assert.equal(r.state.writes.filter(x=>x.sql.startsWith('INSERT INTO behavior_incidents')).length,0);
+ assert.equal(r.state.commits,1);
+});
