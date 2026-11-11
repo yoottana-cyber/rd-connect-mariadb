@@ -1217,6 +1217,10 @@
   if(method==='GET'&&route==='my-timetable/week-status'){
    return upstream('legacy-preview/period-week-status'+url.search);
   }
+  // Original "รายงานการเช็กชื่อ" tab. No writes or cross-teacher access:
+  // server validates date limits and binds course ownership to the cookie.
+  if(method==='GET'&&route==='my-timetable/report')
+   return upstream('legacy-preview/period-report'+url.search);
   if(method==='GET'&&route==='school/period-clock'){
    const r=await upstream('legacy-preview/period-clock');
    if(!r.ok)return r;
