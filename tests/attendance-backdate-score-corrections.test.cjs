@@ -31,10 +31,16 @@ function rig(options={}){
     return result(o.qrApproved?[{id:91}]:[]);
    if(sql.startsWith('SELECT id FROM behavior_incidents WHERE student_id='))
     return result(state.incidentVoid?[]:o.incidentIds.map(id=>({id})));
-   if(sql.startsWith('SELECT b.id,b.points_applied'))
+   if(sql.startsWith('SELECT id,points_applied FROM behavior_incidents'))
     return result(o.inconsistent?[]:args.slice(1).map(id=>({
-     id,points_applied:o.incidentPoints,points:o.incidentPoints
+     id,points_applied:o.incidentPoints
     })));
+   if(sql.startsWith('SELECT student_id,score_type,points FROM score_entries'))
+    return result(o.ledger===undefined?
+     [{student_id:11,score_type:'conduct',points:o.incidentPoints}]:o.ledger);
+   if(sql.startsWith('SELECT score_type,points FROM score_entries'))
+    return result([{score_type:'conduct',points:o.conduct},
+     {score_type:'adjustment',points:o.adjustment}]);
    if(sql.startsWith('SELECT score_type,COALESCE(SUM(points),0) AS points FROM score_entries'))
     return result([{score_type:'conduct',points:o.conduct},
      {score_type:'adjustment',points:o.adjustment}]);
@@ -167,4 +173,30 @@ test('period truancy decision uses current locked daily attendance after concurr
  assert.equal(result.truancyNew,0,'daily absence suppresses duplicate truancy');
  assert.equal(r.state.writes.filter(x=>x.sql.startsWith('INSERT INTO behavior_incidents')).length,0);
  assert.equal(r.state.commits,1);
+});
+
+test('score reversal uses a current locking read instead of pre-lock score snapshot',async()=>{
+ const r=rig({daily:'present',conduct:20,adjustment:0});
+ const original=r.db.execute.bind(r.db);
+ let sawCurrent=false;
+ r.db.execute=async(sql,args)=>{
+  if(sql.startsWith('SELECT score_type,points FROM score_entries')){
+   assert.match(sql,/FOR UPDATE$/);
+   sawCurrent=true;
+   return [[{score_type:'conduct',points:20},
+            {score_type:'adjustment',points:15}]];
+  }
+  return original(sql,args);
+ };
+ await assert.rejects(()=>S.dailyWrite(r.pool,teacher,daily('absent')),
+  {status:409,code:'attendance_score_conflict'});
+ assert.equal(sawCurrent,true);
+ assert.equal(r.state.commits,0);
+ assert.equal(r.state.rollbacks,1);
+});
+test('score reversal rejects an active incident ledger linked to a different child',async()=>{
+ const r=rig({ledger:[{student_id:12,score_type:'conduct',points:10}]});
+ await assert.rejects(()=>S.periodWrite(r.pool,teacher,period('present')),
+  {status:409,code:'attendance_score_conflict'});
+ assert.equal(r.state.commits,0);
 });
