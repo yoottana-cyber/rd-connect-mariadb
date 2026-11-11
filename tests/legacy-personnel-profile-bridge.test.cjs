@@ -8,7 +8,7 @@ const base='/web/rd-connect-rebuild-lab/';
 const csrf='f'.repeat(64);
 const fields={title:'นาย',firstname:'วิชัย',lastname:'ตัวอย่าง',username2:'teacher01',
  role:'3',position:'3',person_type:'1',subject:'2',mobile_no:'0812345678',
- national_id:'',password:''};
+ national_id:'',password:'',revision:'b'.repeat(64)};
 function browser(role='teacher'){
  const calls=[];
  const native=async(input,init={})=>{
@@ -91,4 +91,31 @@ test('browser addon only calls supported bridge routes and includes desktop/mobi
  assert.match(addon,/rdPersonnelSelf/);
  assert.match(addon,/stopImmediatePropagation/);
  assert.match(addon,/delete data\.display_name/);
+});
+
+test('old or invalid profile submissions stop before the protected personnel write',async()=>{
+ const {window,calls}=browser('admin');
+ const uri=base+'api/admin/personnel-profile/2';
+ for(const body of [
+  {...fields,revision:undefined},
+  {...fields,revision:'x'.repeat(64)},
+  {...fields,revision:null}
+ ]){
+  const response=await window.fetch(uri,{method:'POST',body:JSON.stringify(body)});
+  assert.equal(response.status,400);
+  assert.equal((await response.json()).error_code,'personnel_revision_required');
+ }
+ assert.equal(calls.filter(x=>x.url.includes('legacy-preview/admin/personnel-profile')).length,0);
+});
+test('editor sends backend revision in protected self and admin requests',async()=>{
+ for(const role of ['teacher','admin']){
+  const {window,calls}=browser(role);
+  const url=role==='admin'?base+'api/admin/personnel-profile/2':
+   base+'api/personnel/profile/me';
+  const res=await window.fetch(url,{method:'POST',body:JSON.stringify(fields)});
+  assert.equal(res.status,200);
+  const forwarded=JSON.parse(calls.at(-1).body);
+  assert.equal(forwarded.revision,'b'.repeat(64));
+  assert.equal(calls.at(-1).csrf,csrf);
+ }
 });
