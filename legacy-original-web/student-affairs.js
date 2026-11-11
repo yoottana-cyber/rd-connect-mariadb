@@ -243,7 +243,8 @@ export function createStudentAffairs({api,mount,safeRun,toast,rooms}){
    if(button)button.disabled=true;
    try{
     await api('/api/affairs/heads',{method:'POST',body:{
-     grade:Number(el.dataset.affairsHead),teacher_user_id:value
+     grade:Number(el.dataset.affairsHead),teacher_user_id:value,
+     expected_teacher_user_id:Number(el.dataset.expectedHead)||null
     }});
     toast('บันทึกหัวหน้าระดับแล้ว');await people();
    }finally{if(button?.isConnected)button.disabled=false}
