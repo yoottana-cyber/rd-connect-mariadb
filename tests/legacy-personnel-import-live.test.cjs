@@ -301,3 +301,43 @@ test('existing import center is enhanced by an optional LIVE script, without tou
  const lab=request('personnel-import-addon.js','lab');
  assert.equal(lab.status,404);
 });
+
+test('personnel import refuses a profile already linked to a different account',async()=>{
+ const db=fixture();
+ db.accounts.set('teacher1',{id:7,username:'teacher1',display_name:'ครูหนึ่ง',
+  role:'teacher',active:1});
+ db.profiles.set('teacher1',{username:'teacher1',account_id:8});
+ const before=await P.preview(db.connection,admin,body([sample()],'update'));
+ assert.equal(before.items[0].status,'error');
+ assert.match(before.items[0].message,/บัญชีอื่น/);
+ const writesBefore=db.writes.length;
+ await assert.rejects(()=>P.commit(db.pool,admin,body([sample()],'update'),secret),
+  {status:409,code:'personnel_import_conflict'});
+ assert.equal(db.commits,0);
+ assert.equal(db.rollbacks,1);
+ assert.equal(db.profiles.get('teacher1').account_id,8);
+ assert.equal(db.accounts.get('teacher1').display_name,'ครูหนึ่ง');
+ assert.equal(db.writes.slice(writesBefore).some(x=>x.sql?.startsWith('UPDATE personnel_profiles')),false);
+});
+test('personnel import never reclaims a linked profile when its original account was renamed',async()=>{
+ const db=fixture();
+ db.profiles.set('teacher1',{username:'teacher1',account_id:44});
+ const preview=await P.preview(db.connection,admin,body([sample()],'update'));
+ assert.equal(preview.items[0].status,'error');
+ await assert.rejects(()=>P.commit(db.pool,admin,body([sample()],'update'),secret),
+  {status:409,code:'personnel_import_conflict'});
+ assert.equal(db.accounts.has('teacher1'),false);
+ assert.equal(db.profiles.get('teacher1').account_id,44);
+});
+test('personnel import may safely link an unassigned profile to its matching existing account',async()=>{
+ const db=fixture();
+ db.accounts.set('teacher1',{id:7,username:'teacher1',display_name:'ครูหนึ่ง',
+  role:'teacher',active:1});
+ db.profiles.set('teacher1',{username:'teacher1',account_id:null});
+ const preview=await P.preview(db.connection,admin,body([sample()],'update'));
+ assert.equal(preview.items[0].status,'update');
+ const saved=await P.commit(db.pool,admin,body([sample()],'update'),secret);
+ assert.equal(saved.updated,1);
+ assert.equal(db.profiles.get('teacher1').account_id,7);
+ assert.equal(db.commits,1);
+});
