@@ -14,7 +14,12 @@ const NEW=BASE+'api/';
 const ORIGIN='https://rd-audit.invalid';
 const OBSOLETE=new Set([
  '/api/student/late/report','/api/late/self/code','/api/late/self/requests',
- '/api/late'
+ '/api/late',
+ // Old single-student adjustment has been removed from the served Cases UI;
+ // the criteria Excel controls were removed until their backend is available.
+ '/api/affairs/behavior/adjust',
+ '/api/affairs/behavior/rules/import/preview',
+ '/api/affairs/behavior/rules/import/commit'
 ]);
 const CRITICAL=Object.freeze([
  '/api/auth/me','/api/dashboard','/api/my-timetable',
@@ -56,7 +61,7 @@ function callsIn(source,file){
  }
  return list;
 }
-function browser(role,source){
+function browser(role,source,{confirm=false}={}){
  const calls=[];
  const raw=async(url,options={})=>{
   calls.push({url:String(url),method:options.method||'GET'});
@@ -73,7 +78,7 @@ function browser(role,source){
   return new Response(JSON.stringify(value),{status:200,
    headers:{'Content-Type':'application/json'}});
  };
- const win={fetch:raw,confirm:()=>false};
+ const win={fetch:raw,confirm:()=>confirm};
  const document={currentScript:{src:ORIGIN+BASE+'original-ui/compat-preview.js'}};
  const location={href:ORIGIN+BASE+'original-ui/',origin:ORIGIN};
  vm.runInNewContext(source,{window:win,document,location,URL,Headers,Response,
@@ -125,6 +130,70 @@ async function probe(route,bridge,server){
  return {status:unmapped?'UNMAPPED_501':forwarded.length?'FORWARDED_BACKEND_UNVERIFIED':
   'INPUT_PERMISSION_OR_DYNAMIC_REVIEW',backend};
 }
+// POST calls are executed only against an in-memory Response stub; even the
+// "upstream" fetch is the locally captured mock, never network or MariaDB.
+// No production credentials, student identities or real event bodies are used.
+function syntheticWriteRoute(route){
+ const examples={
+  '/api/behavior/records':'/api/behavior/records/1/delete',
+  '/api/late/qr/auto-':'/api/late/qr/auto-1/delete',
+  '/api/alerts/:param/review':'/api/alerts/1/review'
+ };
+ return examples[route]||route.replaceAll(':param','1');
+}
+function syntheticWriteBody(route){
+ if(route==='/api/attendance')return {
+  kind:'daily',date:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',
+   year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),
+  classroom_id:1,items:[{student_id:1,status:'present'}]};
+ if(route==='/api/portal/late/qr')return {token:'a'.repeat(32),reason:''};
+ if(route==='/api/auth/login')return {username:'MOCK_ONLY',password:'MOCK_ONLY'};
+ if(route==='/api/portal/auth/login')return {
+  username:'MOCK_ONLY',password:'MOCK_ONLY',role:'student'};
+ if(route.includes('subscribe'))return {subscription:{
+  endpoint:'https://push.invalid/mock',keys:{p256dh:'MOCK',auth:'MOCK'}}};
+ if(route==='/api/affairs/behavior/adjust/bulk'||route==='/api/affairs/behavior/record/bulk')
+  return {student_ids:[1],request_id:'00000000-0000-4000-8000-000000000001',
+   adjustment_rule_id:1,rule_id:1,reason:'MOCK_ONLY'};
+ if(route==='/api/affairs/behavior/adjust/preview')
+  return {student_ids:[1],adjustment_rule_id:1,reason:'MOCK_ONLY'};
+ if(route==='/api/alerts/:param/review')return {state:'confirmed'};
+ return {};
+}
+async function probeWrite(row,bridge,server){
+ const example=syntheticWriteRoute(row.route),relative=example.slice('/api/'.length);
+ const records=[],paths=new Set();
+ for(const role of ['admin','teacher','affairs','student','guardian']){
+  const client=browser(role,bridge,{confirm:true});
+  try{
+   const response=await client.fetch(OLD+relative,{
+    method:row.method,headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(syntheticWriteBody(row.route))});
+   const forwarded=client.calls.filter(c=>c.method===row.method&&
+    c.url.startsWith(NEW)).map(c=>new URL(c.url,ORIGIN).pathname);
+   for(const target of forwarded)paths.add(target);
+   records.push({role,status:response.status,forwarded:forwarded.length>0});
+  }catch{
+   // An incomplete mock (e.g. a browser-only dependency) is not a backend bug.
+   records.push({role,status:null,forwarded:false});
+  }
+ }
+ const targets=[...paths].sort();
+ // This only indicates that the source text mentions the target. It does not
+ // prove a matching HTTP method, eligibility gate, body schema or DB success.
+ const matching=targets.filter(p=>server.includes("'"+p+"'")||server.includes('"'+p+'"'));
+ const status=targets.length?'FORWARDED_METHOD_UNVERIFIED':
+  records.every(r=>r.status===501)?'POTENTIAL_501':
+  records.some(r=>r.status===501)?'MIXED_GUARDS_OR_501':
+  records.every(r=>r.status===405)?'METHOD_BLOCKED':
+  records.every(r=>r.status===null)?'SIMULATION_UNAVAILABLE':
+  'INPUT_PERMISSION_OR_CONFIRMATION_GUARD';
+ return {status,targets:targets.map(p=>p.slice(BASE.length)), // normalized next
+  source_path_mentioned:matching.length>0,
+  status_codes:[...new Set(records.map(r=>r.status).filter(x=>x!==null))].sort(),
+  role_observations:records.map(r=>({role:r.role,status:r.status,
+   forwarded:r.forwarded}))};
+}
 async function audit({ui=UI,bridgePath=BRIDGE,serverPath=SERVER}={}){
  const bridge=fs.readFileSync(bridgePath,'utf8'),server=fs.readFileSync(serverPath,'utf8');
  const files=jsFiles(ui),sites=files.flatMap(file=>{
@@ -158,7 +227,8 @@ async function audit({ui=UI,bridgePath=BRIDGE,serverPath=SERVER}={}){
  for(const row of routes.values()){
   const item={...row,files:row.files.sort()};
   if(row.obsolete){item.status='OBSOLETE_OR_INACTIVE_UI';item.backend='not_checked'}
-  else if(row.method!=='GET'){item.status='WRITE_NOT_EXECUTED';item.backend='not_checked'}
+  else if(row.method!=='GET'){item.status='WRITE_NOT_EXECUTED';item.backend='not_checked';
+   item.write_contract=await probeWrite(row,bridge,server);}
   else if(row.dynamic){item.status='DYNAMIC_ROUTE_REVIEW';item.backend='not_checked'}
   else Object.assign(item,await probe(row.route,bridge,server));
   list.push(item);
@@ -168,13 +238,21 @@ async function audit({ui=UI,bridgePath=BRIDGE,serverPath=SERVER}={}){
   FORWARDED_BACKEND_UNVERIFIED:4,OBSOLETE_OR_INACTIVE_UI:5};
  list.sort((a,b)=>(rank[a.status]??9)-(rank[b.status]??9)||
   a.route.localeCompare(b.route));
- const summary={};
- for(const row of list)summary[row.status]=(summary[row.status]||0)+1;
+ const summary={},write_contract_summary={};
+ for(const row of list){
+  summary[row.status]=(summary[row.status]||0)+1;
+  if(row.method!=='GET'){
+   const status=row.obsolete?'RETIRED_UI':row.write_contract?.status||'SIMULATION_UNAVAILABLE';
+   write_contract_summary[status]=(write_contract_summary[status]||0)+1;
+  }
+ }
  return {report:'RD_CARE_MENU_API_STATIC_AUDIT_V1',read_only:true,
   live_requests_sent:false,sql_writes:false,production_accepted:false,
   warning:'ผลตรวจใช้เบราว์เซอร์จำลองโดยไม่มีการเชื่อมฐานข้อมูลหรือยิง API จริง การส่งต่อสำเร็จไม่รับรองการทำงานหลัง Deploy',
   source_js_files:files.length,request_sites:sites.length,
-  total_routes:list.length,summary,critical:CRITICAL.map(route=>{
+  total_routes:list.length,summary,write_contract_summary,
+  discovered_write_routes:list.filter(x=>x.method!=='GET').length,
+  simulated_only:true,critical:CRITICAL.map(route=>{
    const row=list.find(x=>x.route===route&&x.method==='GET');
    return {route,status:row?.status||'NOT_FOUND'};
   }),routes:list};
@@ -183,4 +261,4 @@ async function adminAudit(user){
  School.admin(user); // deny before reading any source files or running a browser shim
  return audit();
 }
-module.exports={audit,adminAudit,jsFiles,callsIn,normalize,probe,CRITICAL,OBSOLETE};
+module.exports={audit,adminAudit,jsFiles,callsIn,normalize,probe,probeWrite,syntheticWriteBody,syntheticWriteRoute,CRITICAL,OBSOLETE};
