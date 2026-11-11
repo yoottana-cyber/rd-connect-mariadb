@@ -205,7 +205,7 @@ async function api(req,uri,p,res,cfg){
      uri.pathname==='/api/legacy-preview/period-report'&&req.method==='GET')
   return require('./legacy-period-report-live.cjs').report(db,u,
    uri.searchParams.get('from'),uri.searchParams.get('to'),
-   uri.searchParams.get('timetable_id'));
+   uri.searchParams.get('timetable_id'),uri.searchParams.get('page'));
  // Exact legacy timetable editor: teacher-owned records only, LAB preview only.
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
     uri.pathname==='/api/legacy-preview/classrooms/catalog'&&req.method==='GET'){
