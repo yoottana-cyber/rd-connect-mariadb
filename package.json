@@ -22,7 +22,9 @@
     "db:diagnose": "node scripts/rd-db-diagnose.cjs",
     "live:check-offline": "node --test tests/rd-live-check.test.cjs",
     "live:check": "node scripts/rd-live-check.cjs",
-    "ui:parity-audit": "node scripts/legacy-ui-contract-audit.cjs"
+    "ui:parity-audit": "node scripts/legacy-ui-contract-audit.cjs",
+    "menu:api-audit": "node scripts/rd-menu-api-audit.cjs",
+    "menu:api-check": "node scripts/rd-menu-api-audit.cjs --check"
   },
   "dependencies": {
     "mysql2": "^3.15.3",
