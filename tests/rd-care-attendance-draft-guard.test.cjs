@@ -9,6 +9,8 @@ const strip=source=>source.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm
 
 test('LIVE staff attendance protects unsaved teaching notes on period date change',()=>{
  assert.match(served,/RD_CARE_ATTENDANCE_DATE_DRAFT_GUARD_V1/);
+ assert.match(served,/RD_CARE_ATTENDANCE_STALE_WRITE_GUARD_V2/);
+ assert.match(served,/attendanceServerStatuses=Object.fromEntries\(entries.map/);
  assert.doesNotMatch(archive,/RD_CARE_ATTENDANCE_DATE_DRAFT_GUARD_V1/);
  assert.equal(Live.cleanLiveUi('app.js',served),served);
  assert.doesNotThrow(()=>new Function(strip(served)));
@@ -83,7 +85,8 @@ test('confirmed attendance POST is not reported as an uncertain save when a read
  const button={disabled:false,isConnected:true,textContent:'ยืนยันและบันทึกทั้งห้อง'};
  const state={kind:'daily',tab:'attendance',roomId:4,date:'2026-11-10',slotId:null,
   students:[{id:17},{id:18}],statuses:{17:'present',18:'absent'},
-  teachingNote:'',attendanceSaving:false,attendanceBaseline:null,pushFeedback:null};
+  teachingNote:'',attendanceSaving:false,attendanceBaseline:null,pushFeedback:null,
+  attendanceServerStatuses:{17:'present',18:'leave'}};
  const ctx={
   state,
   $:sel=>sel==='#saveAttendance'?button:null,
@@ -91,6 +94,7 @@ test('confirmed attendance POST is not reported as an uncertain save when a read
   api:async(route,opts)=>{
    assert.equal(route,'/api/attendance');
    assert.equal(opts.method,'POST');postCount++;
+   assert.deepEqual(opts.body.entries.map(entry=>entry.expected_status),['present','leave']);
    if(postFails)throw Error('write request timed out');
    return {saved:2};
   },
@@ -119,4 +123,30 @@ test('confirmed attendance POST is not reported as an uncertain save when a read
  assert.equal(refreshes,1);
  assert.equal(feedback.some(x=>/บันทึกเช็กชื่อสำเร็จแล้ว/.test(x.message)),false);
  assert.equal(state.attendanceSaving,false);
+});
+
+test('attendance browser explains definite 409 as a conflict and never retries the POST automatically',async()=>{
+ const begin=served.indexOf('async function saveAttendance(){');
+ const end=served.indexOf('\nasync function loadLate(){',begin);
+ const src=served.slice(begin,end);
+ const button={disabled:false,isConnected:true,textContent:'ยืนยัน'};
+ const controls=[{disabled:false,isConnected:true}];
+ const state={kind:'daily',date:'2026-11-10',roomId:4,slotId:null,
+  students:[{id:17}],statuses:{17:'absent'},attendanceServerStatuses:{17:'present'},
+  attendanceSaving:false,attendanceBaseline:null,pushFeedback:null};
+ let posts=0;
+ const ctx={
+  state,$:()=>button,$$:()=>controls,confirm:()=>true,
+  api:async()=>{posts++;const err=new Error('ข้อมูลเช็กชื่อถูกแก้ไข');
+   err.httpStatus=409;err.errorCode='attendance_changed_reload';throw err;},
+  toast:()=>{},takeAttendanceSnapshot:()=>({}),
+  loadAttendance:async()=>{throw Error('should not reload draft automatically')},
+  updateAttendanceDraftNotice:()=>{}
+ };
+ const save=new Function(...Object.keys(ctx),src+'\nreturn saveAttendance;')(...Object.values(ctx));
+ await assert.rejects(()=>save(),/ระบบไม่ได้เขียนทับ/);
+ assert.equal(posts,1);
+ assert.equal(state.attendanceSaving,false);
+ assert.equal(state.statuses[17],'absent','local unsaved changes retained');
+ assert.equal(button.disabled,false);
 });
