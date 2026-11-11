@@ -73,3 +73,19 @@ test('teacher and Student Affairs staff can award schoolwide scores without gain
   {status:403,code:'not_assigned'});
  assert.equal(await S.teacherRoom(db,affairs,11,'daily'),true);
 });
+
+test('served admin teacher selectors display names without exposing username suffixes',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const UI=require('../src/legacy-live-ui.cjs');
+ const raw=fs.readFileSync(path.join(__dirname,'../legacy-original-web/admin-settings.js'),'utf8');
+ assert.equal(raw.split('${safe(u.display_name)} (@${safe(u.username)})').length-1,2,
+  'original menu has two dropdowns to adapt');
+ const served=UI.cleanLiveUi('admin-settings.js',raw);
+ assert.notEqual(served,raw);
+ assert.equal(served.includes('${safe(u.display_name)} (@${safe(u.username)})'),false);
+ assert.equal(served.split('${safe(u.display_name)}').length>=3,true);
+ assert.match(served,/\\$\\{u\\.id\\}/,'staff options must still submit account IDs');
+ assert.match(served,/\\$\\{u\\.role==='staff'/,'staff duties remain labeled');
+ assert.equal(served.includes('staffPasswordLabel'),true,
+  'manual account form should remain intact');
+});
