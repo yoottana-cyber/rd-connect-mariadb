@@ -1070,6 +1070,12 @@ function cleanLiveUi(name,source){
  }
  if(name==='portal-ui.js'){
   text=patchPortalSelfPasswordUi(text);
+  // The original pre-QR temporary-code late report has no live API.
+  // Avoid exposing a button which returns HTTP 501 to students.
+  text=text.replace(
+   "'<button type=\"button\" id=\"studentLateEntry\" class=\"button secondary full\">แจ้งมาสายด้วยรหัสจากครูเวร (แบบเดิม)</button>'",
+   "'<p class=\"muted\">นักเรียนที่มาสายให้สแกน QR ณ จุดลงชื่อมาสายของโรงเรียน</p>'"
+  ).replace("   select('#studentLateEntry')?.addEventListener('click',onLegacyLateReport);",'');
   // Leave the original RAR UI unchanged. Explain authentication failures
   // without revealing whether a named account exists in school records.
   const loginStart=text.indexOf("select('#portalLoginForm').addEventListener('submit'");
