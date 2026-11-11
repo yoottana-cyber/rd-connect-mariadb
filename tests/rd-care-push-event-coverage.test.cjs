@@ -35,8 +35,10 @@ test('late QR queues advisers with same active-role-safe lookup, and has a dupli
  const end=source.indexOf('async function lateQueue(',beginning);
  assert.ok(beginning>0&&end>beginning);
  const late=source.slice(beginning,end);
- assert.match(late,/SELECT id FROM late_records WHERE student_id=\? AND school_date=\? FOR UPDATE/);
- assert.match(late,/if\(existing\)throw C\.err\(409,'late_already_recorded'\)/);
+ assert.match(late,/SELECT id,state FROM late_records WHERE student_id=\? AND school_date=\? FOR UPDATE/);
+ assert.match(late,/if\(existing\)\{/);
+ assert.match(late,/existing\.state==='approved'/);
+ assert.match(late,/throw C\.err\(409,'late_already_recorded'\)/);
  assert.match(late,/notifyStudent\(db,sid,'late'/);
  assert.match(late,/notifyAdvisors\(db,sid,'late'/);
  assert.doesNotMatch(late,/for\(const a of advisors\)await insertOutbox/);
