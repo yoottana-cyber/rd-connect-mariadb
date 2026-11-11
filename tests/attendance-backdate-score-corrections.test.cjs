@@ -74,7 +74,7 @@ test('backdated daily absence rolls back all attendance changes if prior adjustm
  await assert.rejects(()=>S.dailyWrite(r.pool,teacher,daily('absent')),
   {code:'attendance_score_conflict',status:409});
  assert.equal(r.state.commits,0);assert.equal(r.state.rollbacks,1);
- assert.ok(r.state.events.some(x=>x.sql.startsWith('SELECT b.id,b.points_applied')));
+ assert.ok(r.state.events.some(x=>x.sql.startsWith('SELECT id,points_applied FROM behavior_incidents')));
  assert.equal(r.state.writes.some(x=>x.sql.startsWith('UPDATE score_entries')),false);
  assert.equal(r.state.writes.some(x=>x.sql.startsWith('INSERT INTO notification_outbox')),false);
 });
