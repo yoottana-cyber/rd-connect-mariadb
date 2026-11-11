@@ -14,3 +14,10 @@ test('student login no longer advertises pre-QR late request with no working API
  assert.equal(Live.cleanLiveUi('portal-ui.js',served),served);
  assert.doesNotThrow(()=>new Function(served.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')));
 });
+
+
+test('student/guardian login copy no longer falsely requires a first-login password change',()=>{
+ assert.match(original,/ต้องเปลี่ยนรหัสผ่านชั่วคราวในการเข้าใช้ครั้งแรก/);
+ assert.doesNotMatch(served,/ต้องเปลี่ยนรหัสผ่านชั่วคราวในการเข้าใช้ครั้งแรก/);
+ assert.match(served,/สามารถเปลี่ยนรหัสผ่านภายหลังได้ในเมนูบัญชี/);
+});
