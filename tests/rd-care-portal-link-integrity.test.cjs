@@ -113,5 +113,5 @@ test('live UI identifies both people before linking, labels suspended relationsh
  assert.doesNotThrow(()=>new Function(served.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')));
  const appSource=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8');
  const app=Live.cleanLiveUi('app.js',appSource);
- assert.match(app,/portal-admin\.js\?rd_portal_status=20261112_v2/);
+ assert.match(app,/portal-admin\.js\?rd_portal_status=20261112_v3/);
 });
