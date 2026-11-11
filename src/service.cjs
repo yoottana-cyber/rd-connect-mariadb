@@ -180,6 +180,12 @@ async function dailyRead(db,u,roomId,date){
 async function dailyWrite(pool,u,data){staff(u);const roomId=C.id(data.classroom_id),date=dateWindow(data.school_date);if(!Array.isArray(data.entries)||data.entries.length<1||data.entries.length>120)throw C.err(400,'invalid_attendance_entries');if(new Set(data.entries.map(x=>String(x.student_id))).size!==data.entries.length)throw C.err(400,'duplicate_student');return tx(pool,async db=>{
  await teacherRoom(db,u,roomId,'daily');await one(db,'SELECT id FROM classrooms WHERE id=? FOR UPDATE',[roomId]);
  for(const e of data.entries){const sid=C.id(e.student_id);if(!C.ATTENDANCE.includes(e.status))throw C.err(400,'invalid_status');const student=await memberOnDate(db,sid,roomId,date,true);if(!student)throw C.err(403,'student_not_in_room');const priorDaily=await one(db,'SELECT status FROM daily_attendance WHERE student_id=? AND school_date=? FOR UPDATE',[sid,date]);
+  if(Object.hasOwn(e,'expected_status')){
+   if(e.expected_status!==null&&!C.ATTENDANCE.includes(e.expected_status))
+    throw C.err(400,'invalid_expected_attendance_status');
+   if((priorDaily?.status??null)!==e.expected_status)
+    throw C.err(409,'attendance_changed_reload');
+  }
   // A QR-approved late mark is owned by the duty-station correction flow:
   // silently editing daily_attendance would strand an approved late_record.
   if(priorDaily?.status==='late'&&e.status!=='late'){
@@ -242,14 +248,23 @@ async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.
    throw C.err(409,'stale_lab_period_roster');
  }
  let truancyNew=0,truancyReversed=0;
- for(const e of data.entries){const sid=C.id(e.student_id);if(!(legacySplit?['present','absent','leave','truancy']:C.PERIOD).includes(e.status))throw C.err(400,'invalid_status');const s=await memberOnDate(db,sid,t.classroom_id,date,true);if(!s)throw C.err(403,'student_not_in_room');await db.execute('INSERT INTO period_attendance(student_id,timetable_id,school_date,status,recorded_by) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE status=VALUES(status),recorded_by=VALUES(recorded_by)',[sid,tid,date,e.status==='truancy'?'absent':e.status,u.id]);
+ for(const e of data.entries){const sid=C.id(e.student_id);if(!(legacySplit?['present','absent','leave','truancy']:C.PERIOD).includes(e.status))throw C.err(400,'invalid_status');const s=await memberOnDate(db,sid,t.classroom_id,date,true);if(!s)throw C.err(403,'student_not_in_room');
+ const prior=await one(db,"SELECT id,is_void,points_applied FROM behavior_incidents WHERE student_id=? AND timetable_id=? AND school_date=? AND source='truancy' FOR UPDATE",[sid,tid,date]);
+ if(Object.hasOwn(e,'expected_status')){
+  const status=e.expected_status;
+  if(status!==null&&!['present','absent','leave','truancy'].includes(status))
+   throw C.err(400,'invalid_expected_attendance_status');
+  const previous=await one(db,'SELECT status FROM period_attendance WHERE student_id=? AND timetable_id=? AND school_date=? FOR UPDATE',[sid,tid,date]);
+  const effective=previous?.status==='absent'&&prior&&!Number(prior.is_void)?'truancy':(previous?.status??null);
+  if(effective!==status)throw C.err(409,'attendance_changed_reload');
+ }
+ await db.execute('INSERT INTO period_attendance(student_id,timetable_id,school_date,status,recorded_by) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE status=VALUES(status),recorded_by=VALUES(recorded_by)',[sid,tid,date,e.status==='truancy'?'absent':e.status,u.id]);
  // Reverse a prior truancy event when marked present/leave or daily absent.
  // Read the committed daily state after acquiring the student's FOR UPDATE lock.
  // A plain consistent read can reuse an earlier REPEATABLE READ snapshot.
  const daily=await one(db,'SELECT status FROM daily_attendance WHERE student_id=? AND school_date=? FOR UPDATE',[sid,date]);if(legacySplit&&e.status==='truancy'&&daily?.status==='absent')
   throw C.err(409,'daily_absent_truancy_conflict');
  const shouldTruant=(legacySplit?e.status==='truancy':e.status==='absent')&&daily?.status!=='absent';
- const prior=await one(db,"SELECT id,is_void,points_applied FROM behavior_incidents WHERE student_id=? AND timetable_id=? AND school_date=? AND source='truancy' FOR UPDATE",[sid,tid,date]);
  if(!shouldTruant&&prior&&!prior.is_void){
   await guardTruancyReversal(db,sid,[prior.id]);
   truancyReversed++;
