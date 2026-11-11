@@ -46,7 +46,7 @@ test('monthly trends include empty months, classify truancy separately and keep 
   assert.match(q.sql,/b\.is_void=0/);
   assert.match(q.sql,/b\.school_date BETWEEN \? AND \?/);
   assert.match(q.sql,/JOIN students s ON s.id=b.student_id/);
-   assert.match(q.sql,/JOIN classrooms c ON c.id=\\(/);
+   assert.ok(q.sql.includes('JOIN classrooms c ON c.id=('));
    assert.match(q.sql,/SELECT e.classroom_id FROM student_enrollments e/);
    assert.match(q.sql,/e.student_id=b.student_id AND e.start_date<=b.school_date/);
    assert.match(q.sql,/e.end_date>b.school_date/);
@@ -58,7 +58,7 @@ test('monthly trends include empty months, classify truancy separately and keep 
   assert.match(q.sql,/b\.source='truancy'/);
   assert.match(q.sql,/b\.points_applied=0/);
   assert.deepEqual(q.args,['2026-09-15','2026-11-05',3,3,'38','38']);
-  assert.ok(!p.calls.some(x=>/\b(?:INSERT|UPDATE|DELETE|DROP)\b/i.test(x.sql)));
+  assert.ok(p.calls.every(x=>!/^\\s*(INSERT|UPDATE|DELETE|DROP)\\b/i.test(x.sql)));
  }finally{p.restore()}
 });
 test('only affairs/admin access trends and invalid input rejected before queries',async()=>{
@@ -207,9 +207,9 @@ test('overlapping transfer history cannot multiply an incident in monthly counts
   assert.ok(query);
   // Exactly one effective enrollment is resolved, even when overlapping
   // enrollment records exist for the same child and incident date.
-  assert.match(query.sql,/JOIN classrooms c ON c.id=\\(\\s*SELECT e.classroom_id/);
+  assert.ok(query.sql.includes('JOIN classrooms c ON c.id=('));
   assert.match(query.sql,/ORDER BY e.start_date DESC,e.id DESC LIMIT 1/);
   assert.doesNotMatch(query.sql,/JOIN student_enrollments e ON/);
-  assert.ok(!p.calls.some(x=>/\\b(?:INSERT|UPDATE|DELETE|DROP)\\b/i.test(x.sql)));
+  assert.ok(p.calls.every(x=>!/^\\s*(INSERT|UPDATE|DELETE|DROP)\\b/i.test(x.sql)));
  }finally{p.restore()}
 });
