@@ -79,8 +79,12 @@ test('clearing a grade head verifies the prior appointment, not account role',as
   expected_teacher_user_id:8}),{status:403});
 });
 test('head management markup and submission include original ID to prevent stale edits',()=>{
- const markup=fs.readFileSync(path.join(__dirname,'../legacy-original-web/affairs-people-table.js'),'utf8');
- const ui=fs.readFileSync(path.join(__dirname,'../legacy-original-web/student-affairs.js'),'utf8');
+ const LiveUI=require('../src/legacy-live-ui.cjs');
+ const source=fs.readFileSync(path.join(__dirname,'../legacy-original-web/affairs-people-table.js'),'utf8');
+ const markup=LiveUI.cleanLiveUi('affairs-people-table.js',source);
+ const ui=LiveUI.cleanLiveUi('student-affairs.js',
+  fs.readFileSync(path.join(__dirname,'../legacy-original-web/student-affairs.js'),'utf8'));
+ assert.notEqual(markup,source,'live adapter must leave immutable original untouched');
  const render=new Function(markup.replace(/^export /gm,'')+
   '\nreturn advisorManagementMarkup;')();
  const page=render({teachers:[{id:8,display_name:'ครูฝ่ายกิจการ',username:'affairs8',role:'staff',active:1}],
