@@ -240,6 +240,8 @@ test('staff UI exposes own profile and Admin full edit without modifying origina
  assert.match(addon,/ข้อมูลส่วนตัว/);
  assert.match(addon,/adminPersonnelEdit/);
  assert.match(addon,/current_password/);
+ assert.match(addon,/form\.dataset\.rdPersonnelRevision=data\.revision/);
+ assert.match(addon,/data\.revision=String\(form\.dataset\.rdPersonnelRevision/);
  assert.match(addon,/stopImmediatePropagation/);
  assert.match(original,/name="display_name"/);
  assert.doesNotMatch(original,/rdProfileEdit/);
