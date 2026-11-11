@@ -408,6 +408,12 @@ async function api(req,uri,p,res,cfg){
     !writeEnabled(cfg,'adjust')))throw C.err(403,'lab_policy_write_disabled');
   return LegacyPolicy.setActive(p,u,policyState[1],policyState[2],await reqBody(req));
  }
+ // Original affairs criteria form: distinct contract from rule-code creation.
+ if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/adjust/rules/original-form'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'adjust'))throw C.err(403,'lab_adjust_write_disabled');
+  return LegacyAdjust.saveOriginalRule(p,u,await reqBody(req));
+ }
  if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/adjust/rules'){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
      !writeEnabled(cfg,'adjust'))throw C.err(403,'lab_adjust_write_disabled');
