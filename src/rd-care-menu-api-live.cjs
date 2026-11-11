@@ -46,7 +46,7 @@ function callsIn(source,file){
   const method=verb?verb[1].toUpperCase():'GET';
   const line=source.slice(0,match.index).split('\n').length;
   list.push({route,method,source_file:file,line,
-   dynamic:route.includes(':param')||(/\/$/.test(raw)&&/^\s*\+/.test(tail)),
+   dynamic:route.includes(':param')||(!raw.includes('?')&&/^\s*\+/.test(tail)),
    obsolete:OBSOLETE.has(route)});
  }
  return list;
