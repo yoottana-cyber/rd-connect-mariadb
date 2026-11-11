@@ -237,5 +237,63 @@ async function attendanceSnapshot(db,u,params={}){
   coverage_percent:values.enrolled?
    Math.round(values.checked*10000/values.enrolled)/100:0};
 }
+// Student-level daily roster, reconstructed from enrollment on the report date.
+// Inactive students are included when they belonged to the school on that day.
+async function attendanceRoster(db,u,params={}){
+ authorize(u);
+ const f=filters(params);
+ if(f.classroom_id){
+  const room=await D.one(db,'SELECT id,grade FROM classrooms WHERE id=?',[f.classroom_id]);
+  if(!room)throw C.err(404,'report_classroom_not_found');
+  if(f.grade&&Number(room.grade)!==f.grade)
+   throw C.err(400,'report_classroom_grade_mismatch');
+ }
+ const sql=`SELECT s.student_no,s.full_name,e.roll_no,
+  c.id AS classroom_id,c.label AS classroom_label,c.grade,c.room,
+  d.status AS attendance_status
+  FROM student_enrollments e
+  JOIN students s ON s.id=e.student_id
+  JOIN classrooms c ON c.id=e.classroom_id
+  LEFT JOIN daily_attendance d ON d.student_id=e.student_id AND d.school_date=?
+  WHERE e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)
+   AND e.id=(
+    SELECT x.id FROM student_enrollments x WHERE x.student_id=e.student_id
+     AND x.start_date<=? AND (x.end_date IS NULL OR x.end_date>?)
+    ORDER BY x.start_date DESC,x.id DESC LIMIT 1
+   )
+   AND (?=0 OR c.grade=?) AND (? IS NULL OR c.id=?)
+  ORDER BY c.grade,c.room,e.roll_no,s.student_no LIMIT 5001`;
+ const rows=await D.rows(db,sql,[f.to,f.to,f.to,f.to,f.to,
+  f.grade,f.grade,f.classroom_id,f.classroom_id]);
+ if(rows.length>5000)throw C.err(413,'daily_roster_report_too_large');
+ const statuses=new Set(['present','absent','late','leave']);
+ const items=rows.map(row=>{
+  const status=row.attendance_status==null?'unchecked':String(row.attendance_status);
+  const roll=row.roll_no==null?null:Number(row.roll_no);
+  if(!statuses.has(status)&&status!=='unchecked')
+   throw C.err(500,'invalid_daily_roster_report');
+  if(roll!==null&&(!Number.isSafeInteger(roll)||roll<0)||
+     !Number.isSafeInteger(Number(row.grade))||Number(row.grade)<1||
+     !String(row.student_no||'').trim()||!String(row.classroom_label||'').trim())
+   throw C.err(500,'invalid_daily_roster_report');
+  return {student_no:String(row.student_no),full_name:String(row.full_name||''),
+   roll_no:roll,classroom_id:String(row.classroom_id),
+   classroom_label:String(row.classroom_label),grade:Number(row.grade),
+   status};
+ });
+ const summary={enrolled:items.length,checked:0,unchecked:0,
+  present:0,late:0,absent:0,leave_count:0};
+ for(const item of items){
+  if(item.status==='unchecked')summary.unchecked++;
+  else{
+   summary.checked++;
+   const field=item.status==='leave'?'leave_count':item.status;
+   summary[field]++;
+  }
+ }
+ return {read_only:true,school_date:f.to,filters:f,
+  roster_basis:'latest_student_enrollment_on_school_date',
+  items,summary};
+}
 module.exports={authorize,filters,emptyTotals,addStats,report,
- TREND_TYPES,summarizeTrends,trends,attendanceSnapshot};
+ TREND_TYPES,summarizeTrends,trends,attendanceSnapshot,attendanceRoster};
