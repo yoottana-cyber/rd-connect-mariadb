@@ -219,4 +219,30 @@ async function scan(db,user,env=process.env){
   counts,checks,
   note:'This report checks selected database invariants only. Verify real login, all five roles, save flows and handset Push separately.'};
 }
-module.exports={scan,CORE,integer};
+
+/**
+ * Return at most 200 active room labels lacking any eligible adviser.
+ * Called only after an explicit Admin click; never expose student/staff details.
+ * Mirrors the ADVISOR_ACCESS_LINKS count's active-role predicate.
+ */
+async function advisorGaps(db,user){
+ S.admin(user);
+ const records=await D.rows(db,[
+  'SELECT c.id,c.label,c.grade,c.room FROM classrooms c',
+  'WHERE c.active=1 AND NOT EXISTS (',
+  'SELECT 1 FROM classroom_advisors ca JOIN accounts a',
+  "ON a.id=ca.teacher_id AND a.active=1 AND a.role IN ('admin','teacher','affairs')",
+  'WHERE ca.classroom_id=c.id)',
+  'ORDER BY c.grade,c.room,c.id LIMIT 201'
+ ].join(' '));
+ if(!Array.isArray(records))throw Error('invalid_advisor_room_rows');
+ const items=records.slice(0,200).map(row=>{
+  const id=String(row.id),grade=Number(row.grade),room=Number(row.room);
+  if(!/^\d{1,20}$/.test(id)||!Number.isSafeInteger(grade)||
+    !Number.isSafeInteger(room)||grade<1||room<1)throw Error('invalid_advisor_room');
+  return {id,label:String(row.label),grade,room};
+ });
+ return {ok:true,report:'RD_CARE_ADVISOR_GAPS_READ_ONLY_V1',
+  read_only:true,items,more:records.length>200};
+}
+module.exports={scan,advisorGaps,CORE,integer};
