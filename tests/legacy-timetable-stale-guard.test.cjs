@@ -51,7 +51,7 @@ test('same teacher may update the matching lesson; school affairs teacher retain
 test('stale archive fails, matching archive succeeds and attendance history remains protected',async()=>{
  const old=rig();
  await assert.rejects(()=>S.scheduleWrite(old.pool,teacher,{},22,true,
-  {...baseline(),period_end:5}),{status:409,code:'timetable_changed_reload'});
+  {...baseline(),day_of_week:3}),{status:409,code:'timetable_changed_reload'});
  assert.equal(old.state.archives,0);
  const good=rig();
  await S.scheduleWrite(good.pool,teacher,{},22,true,baseline());
