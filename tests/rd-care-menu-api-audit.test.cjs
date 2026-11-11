@@ -160,3 +160,35 @@ test('retired score or criteria tools are not falsely flagged as active broken w
  }
  assert.ok(result.write_contract_summary.RETIRED_UI>=3);
 });
+
+
+test('daily and period attendance are separately simulated with correct bodies and never write live data',async()=>{
+ const result=await Audit.audit();
+ const item=result.routes.find(x=>x.route==='/api/attendance'&&x.method==='POST');
+ assert.ok(item);
+ const variants=item.write_contract.scenarios;
+ assert.deepEqual(variants.map(x=>x.kind),['daily','period']);
+ assert.ok(variants.every(x=>x.status==='FORWARDED_METHOD_UNVERIFIED'));
+ assert.ok(variants[0].targets.includes('api/legacy-preview/attendance/daily'));
+ assert.ok(variants[1].targets.includes('api/legacy-preview/attendance/period'));
+ const daily=Audit.syntheticWriteBody('/api/attendance','daily');
+ const period=Audit.syntheticWriteBody('/api/attendance','period');
+ assert.equal(daily.kind,'daily');assert.equal(period.kind,'period');
+ assert.equal(daily.entries[0].status,'present');
+ assert.equal(period.entries[0].status,'present');
+ assert.equal(period.timetable_id,1);
+ assert.equal(Object.hasOwn(daily,'timetable_id'),false);
+ assert.equal(result.live_requests_sent,false);
+});
+test('the supported student QR late request is simulated only with gate token and student role',async()=>{
+ assert.deepEqual(Audit.syntheticWriteBody('/api/portal/late/qr'),{token:'gate',reason:''});
+ const result=await Audit.audit();
+ const qr=result.routes.find(x=>x.route==='/api/portal/late/qr'&&x.method==='POST');
+ assert.ok(qr);
+ assert.equal(qr.write_contract.status,'FORWARDED_METHOD_UNVERIFIED');
+ assert.ok(qr.write_contract.targets.includes('api/legacy-preview/late/qr'));
+ const student=qr.write_contract.role_observations.find(x=>x.role==='student');
+ const guardian=qr.write_contract.role_observations.find(x=>x.role==='guardian');
+ assert.equal(student.forwarded,true);
+ assert.equal(guardian.forwarded,false);
+});
