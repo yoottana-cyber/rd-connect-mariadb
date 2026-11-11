@@ -128,6 +128,12 @@ async function indexedProfiles(db,items,lock=false){
  }
 }
 function classify(item,account,profile,mode){
+ // Username alone is not permission to steal an existing personnel profile.
+ // A profile already linked to another account is an integrity conflict;
+ // only an unlinked profile may be attached to the matching account.
+ if(profile?.account_id!=null&&
+    (!account||String(profile.account_id)!==String(account.id)))
+  return {status:'error',message:'ทะเบียนบุคลากรเชื่อมกับบัญชีอื่น กรุณาตรวจสอบความสัมพันธ์ก่อนนำเข้า'};
  if(account&&(!['teacher','affairs'].includes(account.role)))
   return {status:'error',message:'Username นี้เป็นบัญชีที่มีสิทธิ์อื่น ห้ามเขียนทับ'};
  if(account&&Number(account.active)!==1)
