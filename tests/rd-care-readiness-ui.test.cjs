@@ -123,3 +123,77 @@ test('health panel reveals safe HTTP status and actionable remedy instead of a g
   assert.equal(button.disabled,false);
  }
 });
+
+
+test('Admin can inspect active rooms missing advisers on demand, then open staff administration',async()=>{
+ const begin=served.indexOf(" $('#rdCareReadinessRun')?.addEventListener('click',");
+ const finish=served.indexOf(" $('#refreshDashboard')?.addEventListener",begin);
+ assert.ok(begin>0&&finish>begin);
+ const node=tag=>({
+  tag,textContent:'',isConnected:true,disabled:false,style:{},children:[],events:{},
+  setAttribute(name,value){this[name]=value},
+  addEventListener(name,handler){this.events[name]=handler},
+  append(child){this.children.push(child)}
+ });
+ const target=node('div'),run=node('button'),navigation=[];
+ const payload={readiness:'WARNINGS_PRESENT',
+  check_summary:{PASS:12,WARN:1,FAIL:0,UNKNOWN:0},
+  checks:[{id:'ADVISOR_ACCESS_LINKS',status:'WARN',
+   detail:{invalid_accounts:0,rooms_without_active_advisors:2}}]};
+ const calls=[];
+ const api=async endpoint=>{
+  calls.push(endpoint);
+  if(endpoint==='/api/admin/rd-care/readiness')return payload;
+  if(endpoint==='/api/admin/rd-care/advisor-gaps')return {
+   ok:true,report:'RD_CARE_ADVISOR_GAPS_READ_ONLY_V1',read_only:true,more:false,
+   items:[{id:'44',label:'ม.1/2',grade:1,room:2},{id:'45',label:'<script>alert(1)</script>',grade:1,room:3}]
+  };
+  throw Error('unexpected '+endpoint);
+ };
+ const ui=new Function('$','safeRun','api','state','document','showTab',served.slice(begin,finish));
+ ui(id=>id==='#rdCareReadinessRun'?run:id==='#rdCareReadinessResult'?target:null,
+  fn=>fn(),api,{tab:'dashboard'},{createElement:node},name=>navigation.push(name));
+ assert.equal(calls.length,0);
+ await run.events.click();
+ assert.deepEqual(calls,['/api/admin/rd-care/readiness']);
+ const gapsButton=target.children.find(x=>x.textContent==='ดูรายชื่อห้องที่ยังไม่มีครูที่ปรึกษา');
+ assert.ok(gapsButton,'only the WARN check exposes a room list action');
+ await gapsButton.events.click();
+ assert.deepEqual(calls,['/api/admin/rd-care/readiness','/api/admin/rd-care/advisor-gaps']);
+ const output=target.children[target.children.indexOf(gapsButton)+1];
+ assert.match(output.textContent,/2 ห้อง/);
+ const list=output.children.find(x=>x.tag==='ol');
+ assert.deepEqual(list.children.map(x=>x.textContent),['ม.1/2','<script>alert(1)</script>']);
+ assert.ok(list.style.maxHeight);
+ const open=output.children.find(x=>x.tag==='button');
+ assert.match(open.textContent,/ครูและระบบ/);
+ await open.events.click();
+ assert.deepEqual(navigation,['admin']);
+ assert.equal(list.children.some(x=>Object.hasOwn(x,'innerHTML')),false);
+});
+test('room gap listing handles failed GET privately and leaves readiness report visible',async()=>{
+ const begin=served.indexOf(" $('#rdCareReadinessRun')?.addEventListener('click',");
+ const finish=served.indexOf(" $('#refreshDashboard')?.addEventListener",begin);
+ const node=tag=>({
+  tag,textContent:'',isConnected:true,disabled:false,style:{},children:[],events:{},
+  setAttribute(){},addEventListener(name,fn){this.events[name]=fn},
+  append(x){this.children.push(x)}
+ });
+ const target=node('div'),btn=node('button');
+ const ui=new Function('$','safeRun','api','state','document',served.slice(begin,finish));
+ ui(id=>id==='#rdCareReadinessRun'?btn:id==='#rdCareReadinessResult'?target:null,
+  fn=>fn(),async url=>{
+   if(url.includes('/readiness'))return {readiness:'WARNINGS_PRESENT',check_summary:{WARN:1},
+    checks:[{id:'ADVISOR_ACCESS_LINKS',status:'WARN',detail:{rooms_without_active_advisors:1}}]};
+   const error=new Error('PRIVATE_MYSQL_HOST_NAME');
+   error.httpStatus=403;throw error;
+  },{tab:'dashboard'},{createElement:node});
+ await btn.events.click();
+ const gap=target.children.find(x=>x.tag==='button');
+ assert.ok(gap);
+ await gap.events.click();
+ const output=target.children[target.children.indexOf(gap)+1];
+ assert.match(output.textContent,/HTTP 403/);
+ assert.doesNotMatch(output.textContent,/PRIVATE_MYSQL_HOST_NAME/);
+ assert.equal(gap.disabled,false);
+});
