@@ -21,7 +21,7 @@ test('the original timetable auditor UI remains immutable and patched module com
 test('admin sees accurate active total and warning when conflict pair is off-screen',async()=>{
  let html='',requests=0;
  const nodes=new Map();
- const document={querySelector(id)=>{
+ const document={querySelector(id){
   if(!nodes.has(id))nodes.set(id,{addEventListener(){}});
   return nodes.get(id);
  }};
