@@ -45,11 +45,14 @@ async function report(db,u,from,to,timetableId=null,pageInput=null){
    'FROM timetables t JOIN classrooms c ON c.id=t.classroom_id',
    'LEFT JOIN period_attendance p ON p.timetable_id=t.id',
    'AND p.school_date BETWEEN ? AND ?',
-   'WHERE t.teacher_id=? AND t.active=1',
+   'WHERE t.teacher_id=? AND (t.active=1 OR EXISTS (',
+   'SELECT 1 FROM period_attendance historical',
+   'WHERE historical.timetable_id=t.id AND historical.school_date BETWEEN ? AND ?',
+   '))',
    'GROUP BY t.id,t.classroom_id,t.day_of_week,t.period_start,t.period_end,',
    't.subject,t.subject_code,c.label',
    'ORDER BY t.day_of_week,t.period_start,t.classroom_id,t.id'
-  ].join(' '),[start,end,C.id(u.id)]);
+  ].join(' '),[start,end,C.id(u.id),start,end]);
   return {items:rows.map(x=>({...x,
    timetable_id:n(x.timetable_id),
    day_of_week:n(x.day_of_week),period:n(x.period),end_period:n(x.end_period),
@@ -61,9 +64,17 @@ async function report(db,u,from,to,timetableId=null,pageInput=null){
  const id=C.id(timetableId);
  // Do not trust a lesson ID from the client. Check ownership before student SQL.
  const slot=await D.one(db,
-  'SELECT id,classroom_id FROM timetables WHERE id=? AND teacher_id=? AND active=1',
+  'SELECT id,classroom_id,active FROM timetables WHERE id=? AND teacher_id=?',
   [id,C.id(u.id)]);
  if(!slot)throw C.err(404,'teacher_course_not_found');
+ if(Number(slot.active)===0){
+  // An archived lesson may be read only for dates where attendance exists.
+  // History is not deleted when a teacher removes the lesson from their timetable.
+  const historic=await D.one(db,
+   'SELECT 1 AS ok FROM period_attendance WHERE timetable_id=? AND school_date BETWEEN ? AND ? LIMIT 1',
+   [id,start,end]);
+  if(!historic)throw C.err(404,'teacher_course_not_found');
+ }
  const records=await D.rows(db,[
   "SELECT DATE_FORMAT(p.school_date,'%Y-%m-%d') AS school_date,",
   's.student_no,s.full_name,',
