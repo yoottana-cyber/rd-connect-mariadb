@@ -10,14 +10,19 @@ function mock(options={}){
  const before={tx:D.tx,one:D.one,rows:D.rows,log:D.log,notifyStudent:S.notifyStudent};
  const calls=[],db={async execute(sql,args){
   calls.push({sql,args});
-  if(sql.startsWith('SELECT b.id,b.points_applied')){
-   const incidents=options.incidents||[];
-   return [options.ledger||incidents.map(v=>({
-    id:v.id,points_applied:10,points:10,wrong_type:0,wrong_student:0
+  if(sql.startsWith('SELECT id,points_applied FROM behavior_incidents')){
+   return [(options.incidents||[]).map(v=>({
+    id:v.id,points_applied:options.ledger?.find(x=>x.id===v.id)?.points_applied??10
    }))];
   }
-  if(sql.startsWith('SELECT score_type,COALESCE(SUM(points),0) AS points FROM score_entries')){
-   return [options.totals||[{score_type:'conduct',points:25},{score_type:'adjustment',points:5}]];
+  if(sql.startsWith('SELECT student_id,score_type,points FROM score_entries')){
+   const v=options.ledger?.find(x=>String(x.id)===String(args[0]));
+   return [[{student_id:v?.wrong_student?999:55,
+    score_type:v?.wrong_type?'merit':'conduct',points:v?.points??10}]];
+  }
+  if(sql.startsWith('SELECT score_type,points FROM score_entries')){
+   return [(options.totals||[{score_type:'conduct',points:25},
+    {score_type:'adjustment',points:5}]).map(x=>({score_type:x.score_type,points:x.points}))];
   }
   return [{affectedRows:options.affectedRows??1}];
  }};
