@@ -1323,6 +1323,8 @@
   // The server authenticates the HttpOnly session and enforces S.admin(u).
   if(method==='GET'&&route==='admin/rd-care/readiness')
    return upstream('admin/rd-care/readiness');
+  if(method==='GET'&&route==='admin/rd-care/advisor-gaps')
+   return upstream('admin/rd-care/advisor-gaps');
   // Hard deny all other routes, especially any write/action. No DB mutation.
   return problem('legacy_api_not_yet_mapped');
  };
