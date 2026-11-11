@@ -232,7 +232,7 @@ async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.
  const daily=await one(db,'SELECT status FROM daily_attendance WHERE student_id=? AND school_date=?',[sid,date]);if(legacySplit&&e.status==='truancy'&&daily?.status==='absent')
   throw C.err(409,'daily_absent_truancy_conflict');
  const shouldTruant=(legacySplit?e.status==='truancy':e.status==='absent')&&daily?.status!=='absent';
- const prior=await one(db,"SELECT id,is_void FROM behavior_incidents WHERE student_id=? AND timetable_id=? AND school_date=? AND source='truancy' FOR UPDATE",[sid,tid,date]);
+ const prior=await one(db,"SELECT id,is_void,points_applied FROM behavior_incidents WHERE student_id=? AND timetable_id=? AND school_date=? AND source='truancy' FOR UPDATE",[sid,tid,date]);
  if(!shouldTruant&&prior&&!prior.is_void){
   await guardTruancyReversal(db,sid,[prior.id]);
   truancyReversed++;
@@ -248,7 +248,23 @@ async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.
  }
  else if(shouldTruant){let incidentId=prior?.id;
  const freshOrRestored=!prior||!!prior.is_void;
- if(prior&&prior.is_void){truancyNew++;await db.execute('UPDATE behavior_incidents SET is_void=0 WHERE id=?',[prior.id]);await db.execute('UPDATE score_entries SET is_void=0 WHERE incident_id=?',[prior.id])}
+ if(prior&&prior.is_void){
+  // A cancelled incident may only be restored with its original, intact ledger.
+  // Otherwise restoring it would silently resurrect missing or unrelated scores.
+  const ledger=await rows(db,
+   'SELECT student_id,score_type,points,is_void FROM score_entries WHERE incident_id=? FOR UPDATE',
+   [prior.id]);
+  const expected=Number(prior.points_applied);
+  if(!Number.isSafeInteger(expected)||expected<=0||ledger.length===0||
+     ledger.some(row=>String(row.student_id)!==String(sid)||
+      row.score_type!=='conduct'||Number(row.is_void)!==1||
+      !Number.isSafeInteger(Number(row.points))||Number(row.points)<=0)||
+     ledger.reduce((sum,row)=>sum+Number(row.points),0)!==expected)
+   throw C.err(409,'attendance_score_conflict');
+  truancyNew++;
+  await db.execute('UPDATE behavior_incidents SET is_void=0 WHERE id=?',[prior.id]);
+  await db.execute('UPDATE score_entries SET is_void=0 WHERE incident_id=?',[prior.id]);
+ }
  else if(!prior){truancyNew++;const [ins]=await db.execute("INSERT INTO behavior_incidents(student_id,rule_id,recorded_by,reason,school_date,warning_number,points_applied,source,timetable_id) VALUES(?,NULL,?,'หนีเรียนรายคาบ',?,0,10,'truancy',?)",[sid,u.id,date,tid]);incidentId=ins.insertId;await db.execute("INSERT INTO score_entries(student_id,actor_id,score_type,points,reason,incident_id) VALUES(?,?,'conduct',10,'หนีเรียนรายคาบ',?)",[sid,u.id,incidentId])}
  // Notify once for a newly recorded OR restored truancy. Repeated unchanged
  // check-ins never enqueue a second notification or create a score entry.
