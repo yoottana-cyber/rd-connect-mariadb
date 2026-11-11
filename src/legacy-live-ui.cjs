@@ -961,6 +961,7 @@ function cleanLiveUi(name,source){
   console.warn('RD_SCORE_INTEGRITY_UI_ANCHOR_MISSING');
   return text;
  }
+ if(name==='period-center.js')return require('./rd-care-period-report-ui.cjs').patch(text);
  if(name==='score-recording.js')return require('./rd-care-score-retry-guard.cjs').patchScoreRecording(patchScoreRecorderClassrooms(text));
  if(name==='behavior-adjustment.js')return require('./rd-care-score-retry-guard.cjs').patchBehaviorAdjustment(text);
  if(name==='app.js'){
