@@ -177,9 +177,14 @@ async function trends(db,u,params={}){
   SUM(b.points_applied) AS points_deducted
   FROM behavior_incidents b
   JOIN students s ON s.id=b.student_id
-  JOIN student_enrollments e ON e.student_id=s.id AND e.start_date<=b.school_date
-   AND (e.end_date IS NULL OR e.end_date>b.school_date)
-  JOIN classrooms c ON c.id=e.classroom_id
+  -- A single incident must not be multiplied by overlapping enrollment rows.
+  -- Select exactly one effective classroom at the incident date (latest start/id).
+  JOIN classrooms c ON c.id=(
+   SELECT e.classroom_id FROM student_enrollments e
+   WHERE e.student_id=b.student_id AND e.start_date<=b.school_date
+    AND (e.end_date IS NULL OR e.end_date>b.school_date)
+   ORDER BY e.start_date DESC,e.id DESC LIMIT 1
+  )
   LEFT JOIN conduct_rules cr ON cr.id=b.rule_id
   WHERE b.is_void=0 AND b.school_date BETWEEN ? AND ?
    AND (?=0 OR c.grade=?) AND (? IS NULL OR c.id=?)
