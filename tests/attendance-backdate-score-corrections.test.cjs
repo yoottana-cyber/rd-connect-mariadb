@@ -42,7 +42,7 @@ function rig(options={}){
      [{student_id:11,score_type:'conduct',points:o.incidentPoints}]:o.ledger);
    if(sql.startsWith('SELECT score_type,points FROM score_entries'))
     return result([{score_type:'conduct',points:o.conduct},
-     {score_type:'adjustment',points:o.adjustment}]);
+     {score_type:'adjustment',points:o.adjustment}].filter(x=>x.points>0));
    if(sql.startsWith('SELECT score_type,COALESCE(SUM(points),0) AS points FROM score_entries'))
     return result([{score_type:'conduct',points:o.conduct},
      {score_type:'adjustment',points:o.adjustment}]);
