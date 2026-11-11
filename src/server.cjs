@@ -199,6 +199,13 @@ async function api(req,uri,p,res,cfg){
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
      uri.pathname==='/api/legacy-preview/period-clock'&&req.method==='GET')
   return LegacyPeriod.clock(db,u);
+ // The original period-center "Report" tab must use a real teacher-owned,
+ // read-only MariaDB report. No timetable changes or attendance writes.
+ if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
+     uri.pathname==='/api/legacy-preview/period-report'&&req.method==='GET')
+  return require('./legacy-period-report-live.cjs').report(db,u,
+   uri.searchParams.get('from'),uri.searchParams.get('to'),
+   uri.searchParams.get('timetable_id'));
  // Exact legacy timetable editor: teacher-owned records only, LAB preview only.
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'&&
     uri.pathname==='/api/legacy-preview/classrooms/catalog'&&req.method==='GET'){
