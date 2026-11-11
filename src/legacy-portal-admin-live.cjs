@@ -14,7 +14,9 @@ function pageOpts(q={}){
  const limit=integer(q.limit,25,250,'invalid_portal_limit');
  const search=String(q.q??'').trim();
  if(search.length>100||/[\x00-\x1f]/.test(search))throw C.err(400,'invalid_portal_search');
- return {page,limit,search:search.replace(/[\\%_]/g,s=>'\\'+s)};
+ const status=q.status==null||q.status===''?'all':String(q.status);
+ if(!['all','active','suspended'].includes(status))throw C.err(400,'invalid_portal_status_filter');
+ return {page,limit,status,search:search.replace(/[\\%_]/g,s=>'\\'+s)};
 }
 async function summary(db,u){
  S.admin(u);
@@ -33,6 +35,7 @@ async function accounts(db,u,q={}){
  S.admin(u);
  if(!['student','guardian'].includes(q.role))throw C.err(400,'invalid_portal_role');
  const f=pageOpts(q),args=[q.role],where=['a.role=?'];
+ if(f.status!=='all'){where.push('a.active=?');args.push(f.status==='active'?1:0)}
  if(f.search){where.push('(a.username LIKE ? OR a.display_name LIKE ? OR s.student_no LIKE ?)');
   args.push(...Array(3).fill('%'+f.search+'%'))}
  const from=['FROM accounts a','LEFT JOIN student_account_links sl ON sl.account_id=a.id',
@@ -48,6 +51,7 @@ async function accounts(db,u,q={}){
 }
 async function links(db,u,q={}){
  S.admin(u);const f=pageOpts(q),where=[],args=[];
+ if(f.status!=='all'){where.push('g.active=?');args.push(f.status==='active'?1:0)}
  if(f.search){where.push('(g.username LIKE ? OR g.display_name LIKE ? OR s.student_no LIKE ? OR s.full_name LIKE ?)');
   args.push(...Array(4).fill('%'+f.search+'%'))}
  const from=['FROM guardian_student_links gl',
