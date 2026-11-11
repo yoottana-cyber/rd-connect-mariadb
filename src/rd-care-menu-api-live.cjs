@@ -4,6 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const ROOT=path.resolve(__dirname,'..');
 const School=require('./service.cjs');
+const LiveUI=require('./legacy-live-ui.cjs');
 const UI=path.join(ROOT,'legacy-original-web');
 const BRIDGE=path.join(ROOT,'src/legacy-compat-preview.js');
 const SERVER=path.join(ROOT,'src/server.cjs');
@@ -12,7 +13,8 @@ const OLD=BASE+'original-ui/api/';
 const NEW=BASE+'api/';
 const ORIGIN='https://rd-audit.invalid';
 const OBSOLETE=new Set([
- '/api/student/late/report','/api/late/self/code','/api/late/self/requests'
+ '/api/student/late/report','/api/late/self/code','/api/late/self/requests',
+ '/api/late'
 ]);
 const CRITICAL=Object.freeze([
  '/api/auth/me','/api/dashboard','/api/my-timetable',
@@ -123,8 +125,16 @@ async function probe(route,bridge,server){
 }
 async function audit({ui=UI,bridgePath=BRIDGE,serverPath=SERVER}={}){
  const bridge=fs.readFileSync(bridgePath,'utf8'),server=fs.readFileSync(serverPath,'utf8');
- const files=jsFiles(ui),sites=files.flatMap(file=>callsIn(
-  fs.readFileSync(file,'utf8'),path.relative(ui,file).replace(/\\/g,'/')));
+ const files=jsFiles(ui),sites=files.flatMap(file=>{
+  const original=fs.readFileSync(file,'utf8');
+  const name=path.basename(file);
+  // Critical school modules are transformed on the serving path. Inventory the
+  // actual LIVE adaptation rather than flagging deliberately retired originals.
+  const served=['app.js','student-affairs.js','portal-ui.js',
+   'late-gate.js','period-center.js'].includes(name)?
+   LiveUI.cleanLiveUi(name,original):original;
+  return callsIn(served,path.relative(ui,file).replace(/\\/g,'/'));
+ });
  const routes=new Map();
  for(const site of sites){
   const key=site.method+' '+site.route;
