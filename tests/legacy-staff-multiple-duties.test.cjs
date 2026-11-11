@@ -84,8 +84,8 @@ test('served admin teacher selectors display names without exposing username suf
  assert.notEqual(served,raw);
  assert.equal(served.includes('${safe(u.display_name)} (@${safe(u.username)})'),false);
  assert.equal(served.split('${safe(u.display_name)}').length>=3,true);
- assert.match(served,/\\$\\{u\\.id\\}/,'staff options must still submit account IDs');
- assert.match(served,/\\$\\{u\\.role==='staff'/,'staff duties remain labeled');
+ assert.ok(served.includes('${u.id}'),'staff options must still submit account IDs');
+ assert.ok(served.includes("${u.role==='staff'"),'staff duties remain labeled');
  assert.equal(served.includes('staffPasswordLabel'),true,
   'manual account form should remain intact');
 });
