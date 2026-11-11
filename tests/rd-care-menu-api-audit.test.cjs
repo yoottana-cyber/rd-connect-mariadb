@@ -111,3 +111,52 @@ test('native report API is Admin-only, no-store and refuses write methods',async
  assert.equal((await request('admin','POST')).status,403);
  assert.equal((await request('admin','GET',false)).status,401);
 });
+
+
+test('all major school mutation families have a simulated five-role outcome, never a real write',async()=>{
+ const result=await Audit.audit();
+ const critical=[
+  '/api/attendance','/api/my-timetable','/api/portal/late/qr',
+  '/api/affairs/behavior/record/bulk','/api/affairs/behavior/adjust/bulk',
+  '/api/affairs/behavior/adjust/preview','/api/affairs/cases',
+  '/api/admin/advisors/commit','/api/admin/transfer-plans',
+  '/api/admin/unified-import/commit','/api/admin/portal/import',
+  '/api/affairs/remind','/api/push/subscribe'
+ ];
+ for(const route of critical){
+  const item=result.routes.find(x=>x.route===route&&x.method==='POST');
+  assert.ok(item,'missing audited write '+route);
+  assert.equal(item.status,'WRITE_NOT_EXECUTED',route);
+  assert.ok(item.write_contract,route);
+  assert.notEqual(item.write_contract.status,'POTENTIAL_501',route);
+  assert.equal(item.write_contract.role_observations.length,5,route);
+  assert.ok(item.write_contract.status_codes.every(Number.isSafeInteger),route);
+ }
+ assert.equal(result.live_requests_sent,false);
+ assert.equal(result.sql_writes,false);
+ assert.equal(result.production_accepted,false);
+});
+test('simulated unsupported POST is identified as 501 without allowing network access',async()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const bridge=fs.readFileSync(path.join(__dirname,'../src/legacy-compat-preview.js'),'utf8');
+ const server=fs.readFileSync(path.join(__dirname,'../src/server.cjs'),'utf8');
+ const finding=await Audit.probeWrite({route:'/api/not-a-real-school-write',method:'POST'},bridge,server);
+ assert.equal(finding.status,'POTENTIAL_501');
+ assert.equal(finding.targets.length,0);
+ assert.equal(finding.role_observations.length,5);
+ assert.ok(finding.role_observations.every(x=>x.forwarded===false));
+});
+test('retired score or criteria tools are not falsely flagged as active broken write actions',async()=>{
+ const result=await Audit.audit();
+ for(const route of [
+  '/api/affairs/behavior/adjust',
+  '/api/affairs/behavior/rules/import/preview',
+  '/api/affairs/behavior/rules/import/commit'
+ ]){
+  const item=result.routes.find(x=>x.route===route&&x.method==='POST');
+  assert.ok(item,route);
+  assert.equal(item.status,'OBSOLETE_OR_INACTIVE_UI',route);
+  assert.equal(item.write_contract,undefined);
+ }
+ assert.ok(result.write_contract_summary.RETIRED_UI>=3);
+});
