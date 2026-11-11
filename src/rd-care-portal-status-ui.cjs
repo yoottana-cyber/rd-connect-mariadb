@@ -28,6 +28,18 @@ const CHANGES=[
   [
     "import {fetchPortalRows,pageWindow,normalizePageSize,PORTAL_PAGE_SIZES} from './portal-table.js';",
     "import {fetchPortalRows,pageWindow,normalizePageSize,PORTAL_PAGE_SIZES} from './portal-table.js?rd_portal_filter=20261112_v1';"
+  ],
+  [
+    "data-status-portal=\"${a.id}\" data-active=\"${a.active?0:1}\"",
+    "data-status-portal=\"${a.id}\" data-active=\"${a.active?0:1}\" data-expected-active=\"${a.active?1:0}\""
+  ],
+  [
+    "method:'POST',body:{active:Number(b.dataset.active)}});toast('ปรับสถานะแล้ว');await load();",
+    "method:'POST',body:{active:Number(b.dataset.active),expected_active:Number(b.dataset.expectedActive)}});toast('ปรับสถานะแล้ว');await load();"
+  ],
+  [
+    "   if(!confirm('ยืนยันการเปลี่ยนสถานะบัญชี? เซสชันเดิมจะถูกยกเลิก'))return;",
+    "   const account=accounts.find(x=>Number(x.id)===Number(b.dataset.statusPortal));\n   if(!account){toast('ไม่พบบัญชีในรายการปัจจุบัน กรุณาโหลดข้อมูลใหม่');return}\n   if(!confirm('ยืนยัน'+(Number(b.dataset.active)?'เปิดใช้งาน':'ระงับ')+\n    'บัญชี '+account.display_name+' ('+account.username+')?'+\n    '\\\\nเมื่อเปลี่ยนสถานะ เซสชันเดิมของบัญชีจะถูกยกเลิก'))return;"
   ]
 ];
 function patch(input){
