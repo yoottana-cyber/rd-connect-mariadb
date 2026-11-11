@@ -18,7 +18,7 @@ const CRITICAL=Object.freeze([
  '/api/auth/me','/api/dashboard','/api/my-timetable',
  '/api/my-timetable/report','/api/admin/users','/api/affairs/attendance',
  '/api/portal/children','/api/admin/rd-care/readiness',
- '/api/admin/rd-care/advisor-gaps'
+ '/api/admin/rd-care/advisor-gaps','/api/admin/rd-care/menu-api-audit'
 ]);
 function jsFiles(dir){
  return fs.readdirSync(dir,{withFileTypes:true}).flatMap(entry=>{
