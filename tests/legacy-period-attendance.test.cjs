@@ -32,6 +32,10 @@ function rig(notesInstalled=false){
    if(sql.startsWith('SELECT id FROM students WHERE classroom_id='))
     return [state.roster.map(id=>({id}))];
    if(sql.startsWith('SELECT id FROM students WHERE id='))return [state.roster.includes(Number(args[0]))?[{id:args[0]}]:[]];
+   if(sql.startsWith('SELECT status FROM period_attendance WHERE student_id=')){
+    const status=state.period.get(String(args[0]));
+    return [status?[{status}]:[]];
+   }
    if(sql.startsWith('SELECT status FROM daily_attendance WHERE student_id=')){
     const status=state.daily.get(String(args[0]));
     return [status?[{status}]:[]];
@@ -234,4 +238,31 @@ test('period status reads use a locking current read after locking the pupil',as
  };
  await P.write(r.p,r.teacher,r.body(['present','absent']));
  assert.equal(queried,true);
+});
+
+test('period bridge detects stale attendance without writing new records',async()=>{
+ const r=rig();
+ await P.write(r.p,r.teacher,r.body(['leave','present']));
+ const before=r.state.commit;
+ const stale={...r.body(['present','present']),
+  entries:[{student_id:11,status:'present',expected_status:'present'},
+           {student_id:12,status:'present',expected_status:'present'}]};
+ await assert.rejects(()=>P.write(r.p,r.teacher,stale),
+  {status:409,code:'attendance_changed_reload'});
+ assert.equal(r.state.commit,before);
+ assert.equal(r.state.period.get('11'),'leave');
+});
+test('period bridge accepts matching expected statuses including originally empty records',async()=>{
+ const r=rig();
+ const first={...r.body(['present','absent']),
+  entries:[{student_id:11,status:'present',expected_status:null},
+           {student_id:12,status:'absent',expected_status:null}]};
+ await P.write(r.p,r.teacher,first);
+ const second={...first,entries:[
+  {student_id:11,status:'present',expected_status:'present'},
+  {student_id:12,status:'absent',expected_status:'absent'}]};
+ const result=await P.write(r.p,r.teacher,second);
+ assert.equal(result.saved,2);
+ assert.equal(result.truancy_new,0);
+ assert.equal(r.state.incidents.size,0);
 });
