@@ -133,7 +133,7 @@ test('attendance browser explains definite 409 as a conflict and never retries t
  // Legacy Preview also fixes the archived single-element controls selector.
  const src=served.slice(begin,end).replace(
   "const controls=$('#room,#day,#periodDay,#slot,#markAll,#teachingNote,[data-student]');",
-  "const controls="+String.fromCharCode(36,36)+"('#room,#day,#periodDay,#slot,#markAll,#teachingNote,[data-student]');"
+  ()=>"const controls="+String.fromCharCode(36,36)+"('#room,#day,#periodDay,#slot,#markAll,#teachingNote,[data-student]');"
  );
  const button={disabled:false,isConnected:true,textContent:'ยืนยัน'};
  const controls=[{disabled:false,isConnected:true}];
