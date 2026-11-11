@@ -141,12 +141,15 @@ function syntheticWriteRoute(route){
  };
  return examples[route]||route.replaceAll(':param','1');
 }
-function syntheticWriteBody(route){
+function syntheticWriteBody(route,variant='daily'){
  if(route==='/api/attendance')return {
-  kind:'daily',date:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',
+  kind:variant==='period'?'period':'daily',
+  date:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',
    year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),
-  classroom_id:1,items:[{student_id:1,status:'present'}]};
- if(route==='/api/portal/late/qr')return {token:'a'.repeat(32),reason:''};
+  classroom_id:1,
+  ...(variant==='period'?{timetable_id:1}:{}),
+  entries:[{student_id:1,status:'present'}]};
+ if(route==='/api/portal/late/qr')return {token:'gate',reason:''};
  if(route==='/api/auth/login')return {username:'MOCK_ONLY',password:'MOCK_ONLY'};
  if(route==='/api/portal/auth/login')return {
   username:'MOCK_ONLY',password:'MOCK_ONLY',role:'student'};
@@ -160,7 +163,7 @@ function syntheticWriteBody(route){
  if(route==='/api/alerts/:param/review')return {state:'confirmed'};
  return {};
 }
-async function probeWrite(row,bridge,server){
+async function probeWrite(row,bridge,server,{variant='daily'}={}){
  const example=syntheticWriteRoute(row.route),relative=example.slice('/api/'.length);
  const records=[],paths=new Set();
  for(const role of ['admin','teacher','affairs','student','guardian']){
@@ -168,7 +171,7 @@ async function probeWrite(row,bridge,server){
   try{
    const response=await client.fetch(OLD+relative,{
     method:row.method,headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(syntheticWriteBody(row.route))});
+    body:JSON.stringify(syntheticWriteBody(row.route,variant))});
    const forwarded=client.calls.filter(c=>c.method===row.method&&
     c.url.startsWith(NEW)).map(c=>new URL(c.url,ORIGIN).pathname);
    for(const target of forwarded)paths.add(target);
@@ -228,7 +231,15 @@ async function audit({ui=UI,bridgePath=BRIDGE,serverPath=SERVER}={}){
   const item={...row,files:row.files.sort()};
   if(row.obsolete){item.status='OBSOLETE_OR_INACTIVE_UI';item.backend='not_checked'}
   else if(row.method!=='GET'){item.status='WRITE_NOT_EXECUTED';item.backend='not_checked';
-   item.write_contract=await probeWrite(row,bridge,server);}
+   item.write_contract=await probeWrite(row,bridge,server);
+   if(row.route==='/api/attendance'){
+    const period=await probeWrite(row,bridge,server,{variant:'period'});
+    item.write_contract.scenarios=[
+     {kind:'daily',status:item.write_contract.status,targets:item.write_contract.targets},
+     {kind:'period',status:period.status,targets:period.targets}
+    ];
+   }
+  }
   else if(row.dynamic){item.status='DYNAMIC_ROUTE_REVIEW';item.backend='not_checked'}
   else Object.assign(item,await probe(row.route,bridge,server));
   list.push(item);
