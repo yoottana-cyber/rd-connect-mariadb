@@ -17,8 +17,17 @@ const n=value=>{
  if(!Number.isSafeInteger(count)||count<0)throw Error('unexpected_report_count');
  return count;
 };
-async function report(db,u,from,to,timetableId=null){
+const MAX_DETAIL_PAGES=100;
+function validatePage(raw){
+ if(raw==null||raw==='')return 1;
+ const value=String(raw);
+ if(!/^[1-9][0-9]{0,2}$/.test(value)||Number(value)>MAX_DETAIL_PAGES)
+  throw C.err(400,'invalid_report_page');
+ return Number(value);
+}
+async function report(db,u,from,to,timetableId=null,pageInput=null){
  const {start,end}=validateRange(u,from,to);
+ const page=validatePage(pageInput);
  if(timetableId==null||timetableId===''){
   const rows=await D.rows(db,[
    'SELECT t.id AS timetable_id,t.classroom_id,t.day_of_week,',
@@ -71,10 +80,10 @@ async function report(db,u,from,to,timetableId=null){
   'FROM period_attendance p JOIN students s ON s.id=p.student_id',
   'WHERE p.timetable_id=? AND p.school_date BETWEEN ? AND ?',
   "AND p.status IN ('absent','leave')",
-  'ORDER BY p.school_date DESC,s.student_no,p.id LIMIT 501'
- ].join(' '),[slot.classroom_id,id,start,end]);
+  'ORDER BY p.school_date DESC,s.student_no,p.id LIMIT 501 OFFSET ?'
+ ].join(' '),[slot.classroom_id,id,start,end,(page-1)*MAX_DETAILS]);
  let teaching_logs=[],notes_available=false;
- if(await Notes.installed(db)){
+ if(page===1&&await Notes.installed(db)){
   notes_available=true;
   const notes=await D.rows(db,[
    "SELECT DATE_FORMAT(school_date,'%Y-%m-%d') AS school_date,",
@@ -86,7 +95,8 @@ async function report(db,u,from,to,timetableId=null){
   teaching_logs=notes.slice(0,MAX_DETAILS);
  }
  return {items:records.slice(0,MAX_DETAILS),teaching_logs,
-  limited:records.length>MAX_DETAILS,teaching_note_available:notes_available,
+  limited:records.length>MAX_DETAILS,has_more:records.length>MAX_DETAILS,
+  page,page_size:MAX_DETAILS,teaching_note_available:notes_available,
   read_only:true};
 }
-module.exports={validateRange,report,MAX_DETAILS};
+module.exports={validateRange,validatePage,report,MAX_DETAILS,MAX_DETAIL_PAGES};
