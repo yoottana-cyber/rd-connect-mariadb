@@ -14,7 +14,12 @@ Module._load=original;
 const admin={id:1,role:'admin'},teacher={id:2,role:'teacher'};
 function fixture(rows){
  const old=D.rows,calls=[];
- D.rows=async(_db,sql,args=[])=>{calls.push({sql,args});return rows};
+ D.rows=async(_db,sql,args=[])=>{
+  calls.push({sql,args});
+  if(sql.includes('FROM timetables t WHERE t.active=1'))
+   return rows.filter(x=>Number(x.active)===1);
+  return rows;
+ };
  return {calls,restore(){D.rows=old}};
 }
 test('student statistics returns active and paused counts including empty classrooms',async()=>{
@@ -58,7 +63,12 @@ test('timetable collision auditor covers teacher and room overlaps for double pe
   assert.deepEqual(r.clashes[1].causes,['classroom']);
   assert.deepEqual(r.clashes[0].periods,[2]);
   assert.equal(r.truncated,false);
+  assert.equal(r.active_count,3);
+  assert.equal(r.clashes_complete,true);
+  assert.equal(r.unshown_conflict_count,0);
   assert.match(mock.calls[0].sql,/JOIN accounts a ON a.id=t.teacher_id/);
+  assert.match(mock.calls[1].sql,/FROM timetables t WHERE t.active=1/);
+  assert.match(mock.calls[1].sql,/LIMIT 10001/);
  }finally{mock.restore()}
 });
 test('same teacher and same room in a double period is ONE conflict pair',()=>{
@@ -79,6 +89,8 @@ test('large timetable inventory marks incomplete scan instead of saying no confl
  try{
   const r=await Menu.timetableAudit({},admin);
   assert.equal(r.items.length,3000);assert.equal(r.truncated,true);
+  assert.equal(r.active_count,0);assert.equal(r.clashes_complete,true);
+  assert.deepEqual(r.clashes,[]);
  }finally{mock.restore()}
 });
 const base='/web/rd-connect-rebuild-lab/';
@@ -207,4 +219,37 @@ test('student-room inventory allows zero inactive rows and provides full valid t
   assert.equal(data.items[0].inactive_count,0);
   assert.deepEqual(data.totals,{active_students:36,inactive_students:4,active_rooms:2});
  }finally{m.restore()}
+});
+
+test('hidden active 3001st lesson still triggers a fully counted timetable conflict',async()=>{
+ const entries=Array.from({length:3001},(_,i)=>({
+  id:i+1,teacher_user_id:i+200,classroom_id:i+4000,
+  day_of_week:1,period:1,end_period:1,active:1,
+  classroom_label:'ม.1/1',teacher_name:'ครู'
+ }));
+ entries[3000].teacher_user_id=entries[0].teacher_user_id;
+ const mock=fixture(entries);
+ try{
+  const result=await Menu.timetableAudit({},admin);
+  assert.equal(result.items.length,3000);
+  assert.equal(result.truncated,true);
+  assert.equal(result.active_count,3001);
+  assert.equal(result.clashes_complete,true);
+  assert.equal(result.unshown_conflict_count,1);
+  assert.deepEqual(result.clashes.map(x=>[x.first_id,x.second_id]),[[1,3001]]);
+  assert.deepEqual(result.clashes[0].causes,['teacher']);
+  assert.ok(mock.calls.every(x=>/^\s*SELECT/.test(x.sql)));
+ }finally{mock.restore()}
+});
+test('audit refuses an oversized active schedule rather than displaying false clean result',async()=>{
+ const active=Array.from({length:10001},(_,i)=>({
+  id:i+1,teacher_user_id:i+1,classroom_id:i+1,
+  day_of_week:1,period:1,end_period:1,active:1
+ }));
+ const mock=fixture(active);
+ try{
+  await assert.rejects(()=>Menu.timetableAudit({},admin),
+   {status:413,code:'timetable_audit_too_large'});
+  assert.equal(mock.calls.length,2);
+ }finally{mock.restore()}
 });
