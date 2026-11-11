@@ -108,6 +108,23 @@ async function timetableAudit(db,u){
   period:Number(x.period),end_period:Number(x.end_period),
   active:Number(x.active)
  }));
- return {items,clashes:timetableClashes(items),truncated};
+ // Display pagination is deliberately capped, but conflicts must be checked
+ // against the complete ACTIVE schedule, not only the first 3,000 display rows.
+ const active=await D.rows(db,`SELECT t.id,t.teacher_id AS teacher_user_id,
+  t.classroom_id,t.day_of_week,t.period_start AS period,
+  t.period_end AS end_period,t.active
+  FROM timetables t WHERE t.active=1
+  ORDER BY t.day_of_week,t.period_start,t.id LIMIT 10001`);
+ if(active.length>10000)throw C.err(413,'timetable_audit_too_large');
+ const normalized=active.map(x=>({
+  id:positive(x.id),teacher_user_id:positive(x.teacher_user_id),
+  classroom_id:positive(x.classroom_id),day_of_week:positive(x.day_of_week),
+  period:positive(x.period),end_period:positive(x.end_period),active:1
+ }));
+ const clashes=timetableClashes(normalized);
+ const visible=new Set(items.map(x=>x.id));
+ return {items,clashes,truncated,read_only:true,clashes_complete:true,
+  active_count:active.length,
+  unshown_conflict_count:clashes.filter(x=>!visible.has(x.first_id)||!visible.has(x.second_id)).length};
 }
 module.exports={studentStatistics,timetableClashes,timetableAudit};
