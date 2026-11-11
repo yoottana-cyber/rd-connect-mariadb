@@ -48,6 +48,10 @@ function rig(opts={}){
    student_links:opts.studentLinks??1751,
    guardian_covered_students:opts.guardianCoverage??1751};
   if(q.includes('FROM late_records l'))return {n:opts.lateConflicts||0};
+  if(q.includes('FROM score_entries e LEFT JOIN behavior_incidents b'))
+   return {n:opts.orphanConduct||0};
+  if(q.includes('AS inconsistent_incidents'))
+   return {n:opts.scoreIncidentMismatch||0};
   if(q.includes('AS over_adjusted'))return {n:opts.scoreConflicts||0};
   throw Error('unexpected one query: '+q);
  };
@@ -74,6 +78,8 @@ test('admin readiness returns aggregate counts, verified signals and no personal
   assert.deepEqual(report.checks.find(x=>x.id==='PUSH_OUTBOX').detail.states,{queued:4,sent:3,processing:1});
   assert.equal(report.checks.find(x=>x.id==='SCHEMA_CHECKSUM').status,'PASS');
   assert.equal(report.checks.find(x=>x.id==='SCORE_ADJUSTMENT_BALANCE').status,'PASS');
+  assert.equal(report.checks.find(x=>x.id==='BEHAVIOR_SCORE_LEDGER').status,'PASS');
+  assert.equal(report.checks.find(x=>x.id==='BEHAVIOR_SCORE_LEDGER').detail.orphan_active_conduct_scores,0);
   assert.equal(report.checks.find(x=>x.id==='PUSH_CONFIGURATION').status,'WARN');
   const output=JSON.stringify(report);
   assert.doesNotMatch(output,/student_no|full_name|password|endpoint|subscription_id|token|csrf/);
@@ -298,4 +304,40 @@ test('HTTP advisor gap endpoint accepts Admin GET only and never writes to DB',a
   assert.equal(forbidden.status,403);
   assert.equal(mockTeacher.sql.some(x=>x.q.includes('SELECT c.id,c.label,c.grade,c.room')),false);
  }finally{mockTeacher.restore()}
+});
+
+
+test('post-write score ledger flags active conduct linked to void incidents and mismatched incident points',async()=>{
+ const mock=rig({orphanConduct:3,scoreIncidentMismatch:2});
+ try{
+  const r=await R.scan({},admin,env);
+  const check=r.checks.find(x=>x.id==='BEHAVIOR_SCORE_LEDGER');
+  assert.ok(check);
+  assert.equal(check.status,'FAIL');
+  assert.deepEqual(check.detail,{orphan_active_conduct_scores:3,incidents_with_score_mismatch:2});
+  assert.equal(r.counts.orphan_active_conduct_scores,3);
+  assert.equal(r.counts.incidents_with_score_mismatch,2);
+  assert.equal(r.readiness,'REQUIRES_INVESTIGATION');
+  const probes=mock.sql.filter(x=>x.q.includes('score_entries e')||x.q.includes('AS inconsistent_incidents'));
+  assert.equal(probes.length,2);
+  assert.ok(probes.every(x=>/^\s*SELECT/.test(x.q)));
+  assert.ok(probes[0].q.includes("e.is_void=0 AND e.score_type='conduct'"));
+  assert.ok(probes[1].q.includes('b.points_applied>0'),'zero-point warnings must not be flagged as mismatches');
+  assert.ok(probes[1].q.includes('SUM(CASE WHEN'));
+  assert.equal(r.production_accepted,false);
+ }finally{mock.restore()}
+});
+test('score-ledger SQL read error is UNKNOWN without disclosing private error text',async()=>{
+ const mock=rig();
+ const old=D.one;
+ D.one=async(db,sql,args)=>{
+  if(sql.includes('AS inconsistent_incidents'))throw Error('PRIVATE_MARIADB_HOST');
+  return old(db,sql,args);
+ };
+ try{
+  const r=await R.scan({},admin,env);
+  assert.equal(r.checks.find(x=>x.id==='BEHAVIOR_SCORE_LEDGER').status,'UNKNOWN');
+  assert.equal(r.readiness,'REQUIRES_INVESTIGATION');
+  assert.doesNotMatch(JSON.stringify(r),/PRIVATE_MARIADB_HOST/);
+ }finally{mock.restore()}
 });
