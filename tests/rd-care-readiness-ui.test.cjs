@@ -197,3 +197,52 @@ test('room gap listing handles failed GET privately and leaves readiness report 
  assert.doesNotMatch(output.textContent,/PRIVATE_MYSQL_HOST_NAME/);
  assert.equal(gap.disabled,false);
 });
+
+
+test('menu/API audit panel is visible only to Admin and runs only on click',async()=>{
+ assert.match(dashboard('admin'),/id="rdCareMenuApiRun"/);
+ for(const role of ['teacher','staff','student','guardian'])
+  assert.doesNotMatch(dashboard(role),/id="rdCareMenuApiRun"/);
+ const begin=served.indexOf(" $('#rdCareMenuApiRun')?.addEventListener('click',");
+ const end=served.indexOf(" $('#refreshDashboard')?.addEventListener",begin);
+ assert.ok(begin>0&&end>begin);
+ const node=tag=>({tag,textContent:'',isConnected:true,disabled:false,
+  style:{},events:{},children:[],addEventListener(name,fn){this.events[name]=fn},
+  append(x){this.children.push(x)}});
+ const button=node('button'),target=node('div'),requests=[];
+ const testAudit={report:'RD_CARE_MENU_API_STATIC_AUDIT_V1',total_routes:76,
+  summary:{UNMAPPED_501:2,FORWARDED_BACKEND_UNVERIFIED:58,WRITE_NOT_EXECUTED:9,DYNAMIC_ROUTE_REVIEW:7},
+  routes:[{route:'/api/no-handler',status:'UNMAPPED_501',files:['app.js']},
+   {route:'<script>window.evil()</script>',status:'UNMAPPED_501',files:['report.js']},
+   {route:'/api/dashboard',status:'FORWARDED_BACKEND_UNVERIFIED',files:['app.js']}]};
+ const api=async url=>{requests.push(url);return testAudit};
+ const run=new Function('$','safeRun','api','state','document',served.slice(begin,end));
+ run(id=>id==='#rdCareMenuApiRun'?button:id==='#rdCareMenuApiResult'?target:null,
+  fn=>fn(),api,{tab:'dashboard'},{createElement:node});
+ assert.equal(requests.length,0);
+ await button.events.click();
+ assert.deepEqual(requests,['/api/admin/rd-care/menu-api-audit']);
+ assert.match(target.textContent,/76 เส้นทาง/);
+ assert.match(target.children[0].textContent,/เส้นทางอาจตอบ 501: 2/);
+ const list=target.children.find(x=>x.tag==='ol');
+ assert.ok(list);
+ assert.equal(list.children.length,2);
+ assert.equal(list.children[1].textContent,'<script>window.evil()</script> — report.js');
+ assert.equal(list.children.some(x=>Object.hasOwn(x,'innerHTML')),false);
+ assert.match(target.children.at(-1).textContent,/ไม่ได้เรียกฐานข้อมูลจริง/);
+ assert.equal(button.disabled,false);
+});
+test('menu/API audit error is shown without leaking backend messages or secrets',async()=>{
+ const begin=served.indexOf(" $('#rdCareMenuApiRun')?.addEventListener('click',");
+ const end=served.indexOf(" $('#refreshDashboard')?.addEventListener",begin);
+ const button={isConnected:true,disabled:false,addEventListener(_key,fn){this.click=fn}};
+ const target={isConnected:true,textContent:'',append(){}};
+ const run=new Function('$','safeRun','api','state','document',served.slice(begin,end));
+ run(id=>id==='#rdCareMenuApiRun'?button:id==='#rdCareMenuApiResult'?target:null,
+  fn=>fn(),async()=>{const e=new Error('MYSQL_PASSWORD=secret');e.httpStatus=500;throw e},
+  {tab:'dashboard'},{createElement:()=>({})});
+ await button.click();
+ assert.match(target.textContent,/HTTP 500/);
+ assert.doesNotMatch(target.textContent,/MYSQL_PASSWORD|secret/);
+ assert.equal(button.disabled,false);
+});
