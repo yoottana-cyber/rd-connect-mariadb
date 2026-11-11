@@ -967,6 +967,7 @@ function cleanLiveUi(name,source){
  if(name==='affairs-report-xlsx.js')return require('./legacy-executive-report-ui.cjs').patchXlsx(text);
  if(name==='student-statistics.js')return require('./rd-care-student-statistics-ui.cjs').patch(text);
  if(name==='timetable-audit.js')return require('./rd-care-timetable-audit-ui.cjs').patch(text);
+ if(name==='portal-admin.js')return require('./rd-care-portal-relationship-ui.cjs').patch(text);
  if(name==='teacher-score-monitor.js'){
   // Warn about schoolwide ledger inconsistencies without changing scores.
   const needle="    <div class=\"score-monitor-notice\">";
@@ -1014,7 +1015,7 @@ function cleanLiveUi(name,source){
   ]);
   // Invalidate cached admin accounts JS after the one-time reset-display fix.
   text=text.replace(/from (['"])\.\/portal-admin\.js(?:\?[^'"]*)?\1;/,
-   "from './portal-admin.js?rd_reset=20261106_v52';");
+   "from './portal-admin.js?rd_guardian_links=20261112_v1';");
   text=text.replace(/from (['"])\.\/portal-ui\.js(?:\?[^'"]*)?\1;/,
    "from './portal-ui.js?rd_dashboard=20261110_v60';");
   text=text.replace(/from (['"])\.\/advisor-import\.js(?:\?[^'"]*)?\1;/,
