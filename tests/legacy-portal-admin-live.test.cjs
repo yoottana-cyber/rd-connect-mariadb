@@ -295,7 +295,7 @@ test('live guardian password reset reveals the one-time secret before any table 
  assert.doesNotThrow(()=>new Function(rendered.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')));
  const app=Live.cleanLiveUi('app.js',
   fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8'));
- assert.match(app,/portal-admin\.js\?rd_portal_status=20261112_v2/);
+ assert.match(app,/portal-admin\.js\?rd_portal_status=20261112_v3/);
  assert.match(original,/await load\(\{username:account.username,temporary_password:r.temporary_password\}\)/,
   'immutable original RAR asset was not modified');
 });
