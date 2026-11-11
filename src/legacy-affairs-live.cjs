@@ -89,12 +89,38 @@ async function checkTeacher(db,id){
  if(!r)throw C.err(400,'teacher_not_found');
 }
 async function setHead(p,u,body){
- affairs(u);isObject(body,['grade','teacher_user_id']);
+ affairs(u);isObject(body,['grade','teacher_user_id','expected_teacher_user_id']);
  const g=grade(body.grade),teacher=optionalTeacher(body.teacher_user_id);
+ const checked=Object.hasOwn(body,'expected_teacher_user_id');
+ const expected=checked?optionalTeacher(body.expected_teacher_user_id):null;
  return tx(p,async db=>{
   if(teacher)await checkTeacher(db,teacher);
   const key='school_grade_head_'+g;
-  if(teacher){
+  if(checked){
+   // A current locking read prevents a stale administrator page from
+   // silently overwriting a head assigned by another staff member.
+   const row=await one(db,
+    'SELECT setting_value FROM app_settings WHERE setting_key=? FOR UPDATE',[key]);
+   const current=row?.setting_value==null?null:optionalTeacher(row.setting_value);
+   if(current!==expected)throw C.err(409,'grade_head_changed_reload');
+   if(current===teacher)return {ok:true,grade:g,teacher_user_id:teacher,unchanged:true};
+   if(teacher){
+    if(current){
+     await db.execute('UPDATE app_settings SET setting_value=? WHERE setting_key=?',[teacher,key]);
+    }else{
+     try{
+      // Do not upsert an absent key: a concurrent first assignment must win.
+      await db.execute('INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?)',
+       [key,teacher]);
+     }catch(error){
+      if(error?.code==='ER_DUP_ENTRY'||error?.code==='ER_LOCK_DEADLOCK')
+       throw C.err(409,'grade_head_changed_reload');
+      throw error;
+     }
+    }
+   }else await db.execute('DELETE FROM app_settings WHERE setting_key=?',[key]);
+  }else if(teacher){
+   // Backward compatibility for older clients without an expected value.
    await db.execute(`INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?)
     ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)`,[key,teacher]);
   }else await db.execute('DELETE FROM app_settings WHERE setting_key=?',[key]);
