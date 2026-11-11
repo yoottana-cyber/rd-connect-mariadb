@@ -181,7 +181,7 @@ async function probeWrite(row,bridge,server){
  const targets=[...paths].sort();
  // This only indicates that the source text mentions the target. It does not
  // prove a matching HTTP method, eligibility gate, body schema or DB success.
- const matching=targets.filter(p=>server.includes("'"+p+"'")||server.includes('"'+p+'"'));
+ const matching=targets.filter(p=>{const apiPath=p.slice(BASE.length-1);return server.includes("'"+apiPath+"'")||server.includes('"'+apiPath+'"');});
  const status=targets.length?'FORWARDED_METHOD_UNVERIFIED':
   records.every(r=>r.status===501)?'POTENTIAL_501':
   records.some(r=>r.status===501)?'MIXED_GUARDS_OR_501':
