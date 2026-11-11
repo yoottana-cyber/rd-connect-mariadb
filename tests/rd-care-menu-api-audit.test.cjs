@@ -47,6 +47,10 @@ test('real source audit is read-only and marks forwarded routes unverified rathe
   assert.notEqual(c.status,'NOT_FOUND',c.route);
   assert.notEqual(c.status,'UNMAPPED_501',c.route);
  }
+ const retired=result.routes.find(x=>x.route==='/api/late'&&x.method==='GET');
+ assert.equal(retired?.status,'OBSOLETE_OR_INACTIVE_UI');
+ assert.equal(result.routes.some(x=>x.route==='/api/affairs/behavior/summary'),false,
+  'the deployed affairs UI must be scanned after its live route rewrite');
  const period=result.routes.find(x=>x.route==='/api/my-timetable/report'&&x.method==='GET');
  assert.ok(period);
  assert.equal(period.status,'FORWARDED_BACKEND_UNVERIFIED');
