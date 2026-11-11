@@ -15,6 +15,12 @@ function rig({schema=true,awards=0}={}){
     return [state.schema?[{TABLE_NAME:'merit_rules'},{TABLE_NAME:'score_bulk_requests'},{TABLE_NAME:'merit_awards'}]:[]];
    if(sql.includes("TABLE_NAME IN ('adjustment_rules','adjustment_awards')"))
     return [state.schema?[{TABLE_NAME:'adjustment_rules'},{TABLE_NAME:'adjustment_awards'}]:[]];
+   if(sql==='SELECT id,code,title AS name,points,active FROM adjustment_rules ORDER BY id')
+    return [state.rows.map(x=>({id:x.id,code:x.code,name:x.title,
+     points:x.points,active:x.active}))];
+   if(sql==='SELECT id,code,title AS name,points,active FROM adjustment_rules WHERE active=1 ORDER BY id')
+    return [state.rows.filter(x=>x.active).map(x=>({id:x.id,code:x.code,name:x.title,
+     points:x.points,active:x.active}))];
    if(sql.startsWith('SELECT id,title,points,active FROM adjustment_rules WHERE id=')){
     const row=state.rows.find(x=>String(x.id)===String(args[0]));
     return [row?[{...row}]:[]];
@@ -130,4 +136,31 @@ test('bad original criteria input never forwards a write, and teachers cannot sa
  const res=await notAllowed.fetch(base+'api/affairs/behavior/adjustment-rules',{method:'POST',body:JSON.stringify(form())});
  assert.equal(res.status,403);
  assert.deepEqual(notAllowed.calls.map(x=>x.url),[base+'api/me']);
+});
+
+test('inactive criteria remain visible to admin/affairs but not teacher scoring pickers',async()=>{
+ const r=rig();
+ const first=await Adjust.saveOriginalRule(r.pool,admin,form());
+ await Adjust.saveOriginalRule(r.pool,admin,form({id:first.id,active:false}));
+ const db=await r.pool.getConnection();
+ const all=await Adjust.listAll(db,affairs);
+ assert.equal(all.available,true);
+ assert.deepEqual(all.items.map(x=>({id:x.id,active:x.active})),[{id:first.id,active:0}]);
+ const active=await Adjust.rules(db,teacher);
+ assert.deepEqual(active.items,[]);
+ await assert.rejects(()=>Adjust.listAll(db,teacher),{status:403,code:'forbidden'});
+ await Adjust.saveOriginalRule(r.pool,admin,form({id:first.id,active:true}));
+ const reopened=await Adjust.listAll(db,admin);
+ assert.equal(reopened.items[0].active,1);
+ assert.equal((await Adjust.rules(db,teacher)).items.length,1);
+});
+test('administrative GET uses all-criteria API and ordinary scoring endpoint stays active-only',async()=>{
+ const b=bridge('affairs');
+ const reply=await b.fetch(base+'api/affairs/behavior/adjustment-rules');
+ assert.equal(reply.status,200);
+ assert.deepEqual(b.calls.map(x=>x.url),[
+  base+'api/legacy-preview/adjust/rules/all']);
+ const src=fs.readFileSync(path.resolve(__dirname,'../src/server.cjs'),'utf8');
+ assert.match(src,/LegacyAdjust\.listAll\(db,u\)/);
+ assert.match(src,/LegacyAdjust\.rules\(db,u\)/);
 });
