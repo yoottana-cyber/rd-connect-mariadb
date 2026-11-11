@@ -37,6 +37,8 @@
   invalid_lab_daily_attendance:'ข้อมูลเช็กชื่อไม่ถูกต้อง กรุณาโหลดรายชื่อใหม่ก่อนบันทึก',
   date_out_of_write_window:'แก้ไขเช็กชื่อย้อนหลังได้ไม่เกิน 14 วัน และไม่สามารถเลือกวันในอนาคตได้',
   stale_lab_daily_roster:'รายชื่อนักเรียนมีการเปลี่ยนแปลง กรุณาโหลดหน้าเช็กชื่อใหม่แล้วบันทึกอีกครั้ง',
+  attendance_changed_reload:'ข้อมูลเช็กชื่อถูกแก้ไขจากบัญชีอื่นแล้ว ระบบไม่เขียนทับ กรุณาโหลดข้อมูลล่าสุดและตรวจสถานะใหม่ก่อนบันทึก',
+  invalid_expected_attendance_status:'สถานะเดิมสำหรับตรวจสอบข้อมูลเช็กชื่อไม่ถูกต้อง กรุณาโหลดหน้านี้ใหม่',
   lab_daily_save_cancelled:'ยกเลิกการบันทึกเช็กชื่อในระบบทดสอบ',
   lab_period_write_disabled:'การบันทึกเช็กชื่อรายคาบใน LAB ยังปิดอยู่ กรุณาเปิด RD_LEGACY_PERIOD_WRITE_LAB=1 หลังสำรองข้อมูล',
   invalid_lab_period_attendance:'ข้อมูลเช็กชื่อรายคาบไม่ถูกต้อง กรุณาโหลดรายชื่อใหม่',
@@ -427,7 +429,7 @@
      const e=await r.clone().json().catch(()=>({}));
      if(['lab_period_write_disabled','invalid_lab_period_attendance','invalid_lab_period_status',
        'stale_lab_period_roster','daily_absent_truancy_conflict','teaching_note_schema_not_installed','invalid_teaching_note',
-       'period_room_mismatch','wrong_weekday','attendance_score_conflict'].includes(e.error))
+       'period_room_mismatch','wrong_weekday','attendance_score_conflict','attendance_changed_reload','invalid_expected_attendance_status'].includes(e.error))
       return problem(e.error,r.status);
     }
     return r;
@@ -456,7 +458,7 @@
    });
    if(!r.ok){
     const e=await r.clone().json().catch(()=>({}));
-    if(['lab_daily_write_disabled','invalid_lab_daily_attendance','stale_lab_daily_roster','attendance_score_conflict','late_qr_requires_admin_correction'].includes(e.error))
+    if(['lab_daily_write_disabled','invalid_lab_daily_attendance','stale_lab_daily_roster','attendance_score_conflict','late_qr_requires_admin_correction','attendance_changed_reload','invalid_expected_attendance_status'].includes(e.error))
      return problem(e.error,r.status);
    }
    return r;
