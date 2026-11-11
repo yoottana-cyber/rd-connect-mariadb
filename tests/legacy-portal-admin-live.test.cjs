@@ -204,7 +204,7 @@ test('served original portal forms use valid password lengths and honest archive
 test('guardian import replaces password and clears only guardian login lock',async()=>{
  const x=stub({one(sql){
   if(sql.includes('FROM students WHERE student_no'))return {id:99,full_name:'นักเรียน'};
-  if(sql.includes('FROM accounts WHERE username=? FOR UPDATE'))return {id:31,role:'guardian'};
+  if(sql.includes('FROM accounts WHERE username=? FOR UPDATE'))return {id:31,role:'guardian',active:1};
   if(sql.includes('FROM guardian_student_links'))return {guardian_id:31};
  }});
  try{
@@ -220,7 +220,7 @@ test('guardian import replaces password and clears only guardian login lock',asy
 test('student reimport preserves renamed Username when column is blank and refreshes the school roster name',async()=>{
  const f=stub({one(sql){
   if(sql.includes('FROM students WHERE student_no'))return {id:99,full_name:'ชื่อใหม่จากทะเบียน'};
-  if(sql.includes('FROM student_account_links sl'))return {id:31,username:'student_custom',role:'student'};
+  if(sql.includes('FROM student_account_links sl'))return {id:31,username:'student_custom',role:'student',active:1};
   return null;
  }});
  try{
@@ -235,7 +235,7 @@ test('student reimport preserves renamed Username when column is blank and refre
 test('explicit conflicting student Username during reimport is rejected without silently renaming the account',async()=>{
  const f=stub({one(sql){
   if(sql.includes('FROM students WHERE student_no'))return {id:99,full_name:'ชื่อนักเรียน'};
-  if(sql.includes('FROM student_account_links sl'))return {id:31,username:'student_custom',role:'student'};
+  if(sql.includes('FROM student_account_links sl'))return {id:31,username:'student_custom',role:'student',active:1};
   return null;
  }});
  try{
@@ -248,7 +248,7 @@ test('explicit conflicting student Username during reimport is rejected without 
 test('student import stops if linked account has a different portal role',async()=>{
  const f=stub({one(sql){
   if(sql.includes('FROM students WHERE student_no'))return {id:99,full_name:'ชื่อนักเรียน'};
-  if(sql.includes('FROM student_account_links sl'))return {id:31,username:'019460',role:'guardian'};
+  if(sql.includes('FROM student_account_links sl'))return {id:31,username:'019460',role:'guardian',active:1};
   return null;
  }});
  try{
@@ -261,7 +261,7 @@ test('student import stops if linked account has a different portal role',async(
 test('normal guardian import without password preserves existing lock and password',async()=>{
  const x=stub({one(sql){
   if(sql.includes('FROM students WHERE student_no'))return {id:99,full_name:'นักเรียน'};
-  if(sql.includes('FROM accounts WHERE username=? FOR UPDATE'))return {id:31,role:'guardian'};
+  if(sql.includes('FROM accounts WHERE username=? FOR UPDATE'))return {id:31,role:'guardian',active:1};
   if(sql.includes('FROM guardian_student_links'))return {guardian_id:31};
  }});
  try{
@@ -295,7 +295,7 @@ test('live guardian password reset reveals the one-time secret before any table 
  assert.doesNotThrow(()=>new Function(rendered.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')));
  const app=Live.cleanLiveUi('app.js',
   fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8'));
- assert.match(app,/portal-admin\.js\?rd_reset=20261106_v52/);
+ assert.match(app,/portal-admin\.js\?rd_guardian_links=20261112_v1/);
  assert.match(original,/await load\(\{username:account.username,temporary_password:r.temporary_password\}\)/,
   'immutable original RAR asset was not modified');
 });
