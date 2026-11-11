@@ -938,6 +938,17 @@ function patchScoreRecorderClassrooms(source){
 }
 function cleanLiveUi(name,source){
  let text=addNotificationsNavigation(name,source);
+ if(name==='admin-settings.js'){
+  // Keep username as the option value's underlying account ID, not as a
+  // visible suffix beside a teacher's name in adviser/teaching dropdowns.
+  // Account search and audit remain unchanged.
+  const visible='\${safe(u.display_name)} (@\${safe(u.username)})';
+  if(text.split(visible).length!==3){
+   console.warn('RD_CARE_STAFF_DROPDOWN_LAYOUT_VARIANT');
+   return text;
+  }
+  return text.replaceAll(visible,'\${safe(u.display_name)}');
+ }
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
  if(name==='score-policy-lab.js')return replaceAll(text,policyMessages);
  if(name==='score-history.js')return text.replace(
