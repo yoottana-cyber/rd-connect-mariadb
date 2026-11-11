@@ -34,6 +34,15 @@ async function rules(db,u){
  const items=await D.rows(db,'SELECT id,code,title AS name,points,active FROM adjustment_rules WHERE active=1 ORDER BY id');
  return {items:items.map(x=>({...x,points:Number(x.points)})),available:true};
 }
+// Administrative list includes suspended criteria for reactivation.
+// Classroom adjustment pickers continue using rules(): active entries only.
+async function listAll(db,u){
+ S.deny(['admin','affairs'],u);
+ if(!await ready(db))return {items:[],available:false};
+ const items=await D.rows(db,
+  'SELECT id,code,title AS name,points,active FROM adjustment_rules ORDER BY id');
+ return {items:items.map(x=>({...x,points:Number(x.points),active:Number(x.active)})),available:true};
+}
 async function rule(db,id){
  const found=await D.one(db,'SELECT id,code,title AS name,points,active FROM adjustment_rules WHERE id=? AND active=1',[id]);
  if(!found)throw C.err(404,'adjustment_rule_not_found');
@@ -162,4 +171,4 @@ async function saveOriginalRule(pool,u,input){
   return {ok:true,id:Number(id),updated:detailsChanged||activeChanged};
  });
 }
-module.exports={idsFrom,ready,rules,preview,submit,createRule,saveOriginalRule};
+module.exports={idsFrom,ready,rules,listAll,preview,submit,createRule,saveOriginalRule};
