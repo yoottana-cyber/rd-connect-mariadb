@@ -967,6 +967,7 @@ function cleanLiveUi(name,source){
  if(name==='affairs-report-xlsx.js')return require('./legacy-executive-report-ui.cjs').patchXlsx(text);
  if(name==='student-statistics.js')return require('./rd-care-student-statistics-ui.cjs').patch(text);
  if(name==='timetable-audit.js')return require('./rd-care-timetable-audit-ui.cjs').patch(text);
+ if(name==='portal-table.js')return require('./rd-care-portal-list-filter.cjs').patch(text);
  if(name==='teacher-score-monitor.js'){
   // Warn about schoolwide ledger inconsistencies without changing scores.
   const needle="    <div class=\"score-monitor-notice\">";
@@ -1014,7 +1015,7 @@ function cleanLiveUi(name,source){
   ]);
   // Invalidate cached admin accounts JS after the one-time reset-display fix.
   text=text.replace(/from (['"])\.\/portal-admin\.js(?:\?[^'"]*)?\1;/,
-   "from './portal-admin.js?rd_guardian_links=20261112_v1';");
+   "from './portal-admin.js?rd_portal_status=20261112_v2';");
   text=text.replace(/from (['"])\.\/portal-ui\.js(?:\?[^'"]*)?\1;/,
    "from './portal-ui.js?rd_dashboard=20261110_v60';");
   text=text.replace(/from (['"])\.\/advisor-import\.js(?:\?[^'"]*)?\1;/,
@@ -1168,7 +1169,8 @@ function cleanLiveUi(name,source){
   text=patchPortalResetCredentialDisplay(text);
   // The MariaDB account hashing policy requires 8+ characters; never claim
   // that 4-character passwords can be saved. Keep old menu layouts intact.
-  return require('./rd-care-portal-relationship-ui.cjs').patch(replaceAll(text,[
+  return require('./rd-care-portal-status-ui.cjs').patch(
+   require('./rd-care-portal-relationship-ui.cjs').patch(replaceAll(text,[
    ['minlength="4" maxlength="128"','minlength="8" maxlength="128"'],
    ['อย่างน้อย 4 ตัวอักษร','อย่างน้อย 8 ตัวอักษร'],
    ['placeholder="ตั้งรหัสผู้ปกครอง"','placeholder="อย่างน้อย 8 ตัวอักษร"'],
@@ -1177,7 +1179,7 @@ function cleanLiveUi(name,source){
     'นำบัญชีออก '+"'+account.display_name+'"+' พร้อมยกเลิกเซสชัน/สิทธิ์ที่เชื่อมโยง?'],
    ['ลบบัญชีแล้ว ข้อมูลการเช็กชื่อและคะแนนนักเรียนยังอยู่',
     'นำบัญชีออกจากระบบแล้ว ประวัติเช็กชื่อและคะแนนยังอยู่']
-  ]));
+  ])));
  }
  if(name==='portal-roster-import.js'){
   return replaceAll(text,[
