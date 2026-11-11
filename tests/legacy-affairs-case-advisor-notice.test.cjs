@@ -114,7 +114,7 @@ test('original case screen shows manual advisor button and staff notification ce
  assert.match(n,/api\('\/api\/notifications'\)/);
  assert.match(n,/rd-affairs-advisor-inbox/);
  assert.match(a,/notification-settings\.js\?rd_notify_review=20261108_v55/);
- assert.match(a,/student-affairs\.js\?rd_affairs_trends=20261105_v26/);
+ assert.match(a,/student-affairs\.js\?rd_daily_roster=20261111_v1/);
  for(const [name,js] of [['student-affairs.js',c],['notification-settings.js',n]]){
   assert.equal(Live.cleanLiveUi(name,js),js,'must be idempotent');
   assert.doesNotThrow(()=>new Function(js.replace(/^import .*;$/gm,'').replace(/^export /gm,'')));
