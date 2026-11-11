@@ -42,6 +42,20 @@ function fixture({account={},profile={},noProfile=false,taken=false,reserved=fal
  release(){}};
  return {db,events,state,pool:{getConnection:async()=>db}};
 }
+// Simulate the current editor: each POST includes a revision fetched from
+// the same account/profile. Older tests keep their original behavioral scope.
+async function clientSave(pool,user,id,data,secretValue){
+ let version;
+ try{
+  if(pool?.getConnection&&data&&typeof data==='object'&&!Array.isArray(data)){
+   const db=await pool.getConnection();
+   version=(await Profile.profile(db,user,id)).revision;
+  }
+ }catch{/* authorization and missing-account cases are tested by save itself */}
+ const body=data&&typeof data==='object'&&!Array.isArray(data)?
+  {...data,revision:data.revision??version}:data;
+ return Profile.save(pool,user,id,body,secretValue);
+}
 test('the existing full Add Account fields are editable, validated and normalized',()=>{
  const f=Profile.inputFields(info);
  assert.equal(f.display_name,'นางสาวสมหญิง ตัวอย่าง');
@@ -78,7 +92,7 @@ test('teacher updates their own name, mobile, position and subject without chang
  const f=fixture();
  const data={...info,title:'นาย',firstname:'สมชาย',lastname:'ผู้สอน',
   subject:'3',mobile_no:'0895551234'};
- const out=await Profile.save(f.pool,teacher,null,data,secret);
+ const out=await clientSave(f.pool,teacher,null,data,secret);
  assert.equal(out.ok,true);assert.equal(out.login_role,'teacher');
  assert.equal(out.display_name,'นายสมชาย ผู้สอน');assert.equal(out.relogin,false);
  assert.equal(f.state.commits,1);assert.equal(f.state.rollbacks,0);
@@ -98,11 +112,11 @@ test('teacher updates their own name, mobile, position and subject without chang
 test('self-service never allows changing login role, active status or another person',async()=>{
  const f=fixture();
  for(const b of [{...info,login_role:'affairs'},{...info,active:0}]){
-  await assert.rejects(()=>Profile.save(f.pool,teacher,null,b,secret),
+  await assert.rejects(()=>clientSave(f.pool,teacher,null,b,secret),
    {code:'personnel_self_permission_denied'});
  }
- await assert.rejects(()=>Profile.save(f.pool,teacher,4,info,secret),{code:'admin_required'});
- await assert.rejects(()=>Profile.save(f.pool,guardian,null,info,secret),{code:'staff_role_required'});
+ await assert.rejects(()=>clientSave(f.pool,teacher,4,info,secret),{code:'admin_required'});
+ await assert.rejects(()=>clientSave(f.pool,guardian,null,info,secret),{code:'staff_role_required'});
  assert.equal(f.events.filter(v=>v.sql?.startsWith('UPDATE accounts')).length,0);
 });
 test('self changes to username, national ID and password require current password',async()=>{
@@ -112,13 +126,13 @@ test('self changes to username, national ID and password require current passwor
   {...info,password:'BrandNewSecret321'}
  ]){
   const f=fixture();
-  await assert.rejects(()=>Profile.save(f.pool,teacher,null,next,secret),
+  await assert.rejects(()=>clientSave(f.pool,teacher,null,next,secret),
    {code:'incorrect_password'});
   assert.equal(f.state.rollbacks,1);assert.equal(f.state.commits,0);
   assert.equal(f.events.some(v=>v.sql?.startsWith('UPDATE accounts')),false);
  }
  const f=fixture();
- const out=await Profile.save(f.pool,teacher,null,
+ const out=await clientSave(f.pool,teacher,null,
   {...info,username2:'renamed_teacher',password:'BrandNewSecret321',
    current_password:current},secret);
  assert.equal(out.relogin,true);assert.equal(out.username,'renamed_teacher');
@@ -130,7 +144,7 @@ test('self changes to username, national ID and password require current passwor
 });
 test('a changed national identifier is encrypted and never returned or logged as plaintext',async()=>{
  const f=fixture();const id='1234567890123';
- const v=await Profile.save(f.pool,teacher,null,
+ const v=await clientSave(f.pool,teacher,null,
   {...info,national_id:id,current_password:current},secret);
  const p=f.events.find(x=>x.sql?.startsWith('UPDATE personnel_profiles SET'));
  assert.ok(Buffer.isBuffer(p.args[10]));
@@ -141,7 +155,7 @@ test('a changed national identifier is encrypted and never returned or logged as
 });
 test('Admin can change staff login role and status, and revokes sessions atomically',async()=>{
  const f=fixture();
- const result=await Profile.save(f.pool,admin,2,{...info,login_role:'affairs',active:0,
+ const result=await clientSave(f.pool,admin,2,{...info,login_role:'affairs',active:0,
    role:'4',position:'12'},secret);
  assert.equal(result.login_role,'affairs');assert.equal(result.active,false);
  assert.equal(result.relogin,true);
@@ -153,16 +167,16 @@ test('Admin can change staff login role and status, and revokes sessions atomica
 });
 test('Admin cannot promote to admin, nor update or deactivate another admin',async()=>{
  const f=fixture();
- await assert.rejects(()=>Profile.save(f.pool,admin,2,{...info,login_role:'admin'},secret),
+ await assert.rejects(()=>clientSave(f.pool,admin,2,{...info,login_role:'admin'},secret),
   {code:'invalid_personnel_account_request'});
  const second=fixture({account:{id:2,role:'admin'}});
- await assert.rejects(()=>Profile.save(second.pool,admin,2,{...info,login_role:'teacher'},secret),
+ await assert.rejects(()=>clientSave(second.pool,admin,2,{...info,login_role:'teacher'},secret),
   {code:'personnel_account_not_found'});
 });
 test('duplicate account username and reserved personnel-only username roll back safely',async()=>{
  for(const key of ['taken','reserved']){
   const f=fixture({[key]:true});
-  await assert.rejects(()=>Profile.save(f.pool,admin,2,
+  await assert.rejects(()=>clientSave(f.pool,admin,2,
    {...info,username2:'already_taken',login_role:'teacher'},secret),
    {code:'personnel_username_exists'});
   assert.equal(f.state.commits,0);assert.equal(f.state.rollbacks,1);
@@ -171,7 +185,7 @@ test('duplicate account username and reserved personnel-only username roll back 
 });
 test('old accounts without a personnel_profiles row create it when owner first saves',async()=>{
  const f=fixture({noProfile:true});
- const out=await Profile.save(f.pool,teacher,null,{...info},secret);
+ const out=await clientSave(f.pool,teacher,null,{...info},secret);
  assert.equal(out.relogin,false);
  const inserted=f.events.find(v=>v.sql?.startsWith('INSERT INTO personnel_profiles'));
  assert.ok(inserted);
@@ -204,7 +218,7 @@ test('live login page loads a valid optional profile editor script, disabled in 
  };
  const html=request('index.html');
  assert.equal(html.status,200);
- assert.match(html.body,/<script defer src="\.\/personnel-profile-addon\.js\?rd_profile=20261109_v1"><\/script>/);
+ assert.match(html.body,/<script defer src="\.\/personnel-profile-addon\.js\?rd_profile=20261112_v2"><\/script>/);
  assert.doesNotMatch(html.body,/src=\\\\\"\.\/personnel-profile-addon/);
  const addon=request('personnel-profile-addon.js');
  assert.equal(addon.status,200);
@@ -214,7 +228,7 @@ test('live login page loads a valid optional profile editor script, disabled in 
 });
 test('staff source role validation prevents self promotion to executive metadata',async()=>{
  const f=fixture();
- await assert.rejects(()=>Profile.save(f.pool,teacher,null,{...info,role:'5'},secret),
+ await assert.rejects(()=>clientSave(f.pool,teacher,null,{...info,role:'5'},secret),
   {code:'personnel_account_requires_teacher_or_staff'});
  assert.equal(f.state.commits,0);assert.equal(f.state.rollbacks,1);
 });
@@ -222,7 +236,7 @@ test('staff UI exposes own profile and Admin full edit without modifying origina
  const preview=fs.readFileSync(path.resolve(__dirname,'../src/legacy-preview.cjs'),'utf8');
  const addon=fs.readFileSync(path.resolve(__dirname,'../src/legacy-personnel-profile-addon.js'),'utf8');
  const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/admin-settings.js'),'utf8');
- assert.match(preview,/personnel-profile-addon\.js\?rd_profile=20261109_v1/);
+ assert.match(preview,/personnel-profile-addon\.js\?rd_profile=20261112_v2/);
  assert.match(addon,/ข้อมูลส่วนตัว/);
  assert.match(addon,/adminPersonnelEdit/);
  assert.match(addon,/current_password/);
@@ -230,4 +244,66 @@ test('staff UI exposes own profile and Admin full edit without modifying origina
  assert.match(original,/name="display_name"/);
  assert.doesNotMatch(original,/rdProfileEdit/);
  assert.doesNotThrow(()=>new Function(addon));
+});
+
+test('GET returns a change token without exposing credential or national-ID hashes',async()=>{
+ const f=fixture();
+ const result=await Profile.profile(f.db,teacher);
+ assert.match(result.revision,/^[a-f0-9]{64}$/);
+ assert.equal(Object.hasOwn(result,'password_hash'),false);
+ assert.equal(Object.hasOwn(result,'password_salt'),false);
+ assert.equal(Object.hasOwn(result,'national_id_hash'),false);
+ const adminVersion=await Profile.profile(f.db,admin,2);
+ assert.equal(adminVersion.revision,result.revision);
+});
+test('staff editors must provide a valid loaded revision for POST',async()=>{
+ const f=fixture();
+ for(const bad of [undefined,null,'',42,'a'.repeat(63),'x'.repeat(64)]){
+  const body={...info};if(bad!==undefined)body.revision=bad;
+  await assert.rejects(()=>Profile.save(f.pool,teacher,null,body,secret),
+   {status:400,code:'personnel_revision_required'});
+ }
+ assert.equal(f.state.commits,0);
+ assert.equal(f.events.filter(x=>x.sql?.startsWith('UPDATE accounts')).length,0);
+});
+test('stale admin editor cannot overwrite latest self-edited phone/name',async()=>{
+ const previous=fixture();
+ const expected=(await Profile.profile(previous.db,admin,2)).revision;
+ const updated=fixture({profile:{mobile_no:'0899999999',firstname:'สมหญิงใหม่'}});
+ await assert.rejects(()=>Profile.save(updated.pool,admin,2,{
+  ...info,firstname:'แอดมินเปิดข้อมูลเก่า',login_role:'teacher',active:1,
+  revision:expected
+ },secret),{status:409,code:'personnel_profile_changed_reload'});
+ assert.equal(updated.state.commits,0);
+ assert.equal(updated.state.rollbacks,1);
+ assert.equal(updated.events.filter(x=>x.sql?.startsWith('UPDATE accounts')).length,0);
+ assert.equal(updated.events.filter(x=>x.sql?.startsWith('UPDATE personnel_profiles')).length,0);
+ assert.equal(updated.events.some(x=>x.sql?.includes('DELETE FROM sessions')),false);
+});
+test('stale self editor cannot undo new admin role, suspension or password reset',async()=>{
+ const previous=fixture();
+ const version=(await Profile.profile(previous.db,teacher)).revision;
+ for(const change of [
+  {account:{role:'affairs'}},
+  {account:{active:0}},
+  {account:{password_hash:'hash-changed-by-admin'}}
+ ]){
+  const fresh=fixture(change);
+  await assert.rejects(()=>Profile.save(fresh.pool,teacher,null,{
+   ...info,firstname:'แก้จากหน้าเก่า',revision:version
+  },secret),{status:409,code:'personnel_profile_changed_reload'});
+  assert.equal(fresh.events.filter(x=>x.sql?.startsWith('UPDATE accounts')).length,0);
+  assert.equal(fresh.state.rollbacks,1);
+ }
+});
+test('unchanged current revision permits a normal Admin edit and revokes sessions only on permissions change',async()=>{
+ const f=fixture();
+ const version=(await Profile.profile(f.db,admin,2)).revision;
+ const result=await Profile.save(f.pool,admin,2,{
+  ...info,login_role:'affairs',active:1,role:'4',revision:version
+ },secret);
+ assert.equal(result.ok,true);
+ assert.equal(result.login_role,'affairs');
+ assert.equal(f.state.commits,1);
+ assert.ok(f.events.some(x=>x.sql?.startsWith('DELETE FROM sessions')));
 });
