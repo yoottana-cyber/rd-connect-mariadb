@@ -92,6 +92,8 @@ test('confirmed attendance POST is not reported as an uncertain save when a read
   $:sel=>sel==='#saveAttendance'?button:null,
   $$:()=>controls,
   api:async(route,opts)=>{
+   assert.ok(route.startsWith('/api/attendance'));
+   if(!opts)throw Error('readback unavailable');
    assert.equal(route,'/api/attendance');
    assert.equal(opts.method,'POST');postCount++;
    assert.deepEqual(opts.body.entries.map(entry=>entry.expected_status),['present','leave']);
@@ -152,5 +154,53 @@ test('attendance browser explains definite 409 as a conflict and never retries t
  assert.equal(posts,1);
  assert.equal(state.attendanceSaving,false);
  assert.equal(state.statuses[17],'absent','local unsaved changes retained');
+ assert.equal(button.disabled,false);
+});
+
+test('uncertain attendance POST performs read-only reconciliation and does not send twice',async()=>{
+ const Preview=require('../src/legacy-preview.cjs');
+ let code='';
+ Preview.preview({method:'GET'},{
+  writeHead(){},end(bytes){code=String(bytes||'')}
+ },{pathname:'/original-ui/app.js'},
+ {mount:'/web/rd-connect-rebuild-lab',env:{
+  RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1',RD_OPERATION_MODE:'live'
+ }},
+ ()=>({'Content-Security-Policy':"default-src 'self'"}),
+ ()=>{throw Error('unexpected response')});
+ const start=code.indexOf('async function saveAttendance(){');
+ const end=code.indexOf('\nasync function loadLate(){',start);
+ const src=code.slice(start,end);
+ const state={kind:'daily',date:'2026-11-10',roomId:4,slotId:null,
+  students:[{id:17},{id:18}],statuses:{17:'present',18:'leave'},
+  attendanceServerStatuses:{17:null,18:null},attendanceSaving:false,
+  attendanceBaseline:null,pushFeedback:null};
+ const controls=[{disabled:false,isConnected:true}];
+ const button={disabled:false,isConnected:true,textContent:'ยืนยัน'};
+ let posts=0,gets=0;
+ const feedback=[];
+ const ctx={
+  state,$:()=>button,$$:()=>controls,confirm:()=>true,
+  api:async(route,opts)=>{
+   if(opts?.method==='POST'){
+    posts++;
+    throw Error('network timeout after server commit');
+   }
+   gets++;
+   assert.match(route,/^\/api\/attendance\?kind=daily/);
+   return {items:[{student_id:17,status:'present'},{student_id:18,status:'leave'}]};
+  },
+  toast:(message)=>feedback.push(message),
+  loadAttendance:async()=>{throw Error('should not load entire screen')},
+  takeAttendanceSnapshot:()=>({verifiedCurrentValues:true}),
+  updateAttendanceDraftNotice:()=>{}
+ };
+ const save=new Function(...Object.keys(ctx),src+'\nreturn saveAttendance;')(...Object.values(ctx));
+ await save();
+ assert.equal(posts,1,'automatic retry must never cause a second POST');
+ assert.equal(gets,1,'only one read-only check');
+ assert.equal(state.attendanceBaseline.verifiedCurrentValues,true);
+ assert.match(feedback.at(-1),/สถานะในระบบตรงกับรายการที่ส่ง/);
+ assert.equal(state.attendanceSaving,false);
  assert.equal(button.disabled,false);
 });
