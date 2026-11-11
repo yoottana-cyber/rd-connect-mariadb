@@ -157,11 +157,11 @@ test('original Student Affairs reports tab and native UI preserve prior menu and
  assert.match(adapted,/RD_AFFAIRS_REPORT_V25/);
  assert.match(adapted,/\['reports','🧾','รายงานฝ่ายกิจการ'\]/);
  assert.match(adapted,/if\(tab==='reports'\)return createAffairsReportPanel\(\{api,frame,bind,rooms,toast\}\)\.load\(\)/);
- assert.match(adapted,/from '\.\/affairs-report\.js\?rd_affairs_trends=20261105_v26'/);
+ assert.match(adapted,/from '\.\/affairs-report\.js\?rd_daily_roster=20261111_v1'/);
  assert.match(adapted,/await showMonitorDetail\(\)/);
  assert.match(adapted,/id="affairsMonitorRoom"/);
  assert.match(adapted,/data-affairs-case-notify/);
- assert.match(current,/student-affairs\.js\?rd_affairs_trends=20261105_v26/);
+ assert.match(current,/student-affairs\.js\?rd_daily_roster=20261111_v1/);
  assert.equal(Live.cleanLiveUi('student-affairs.js',adapted),adapted);
  assert.doesNotThrow(()=>new Function(transpile(adapted)));
 });
