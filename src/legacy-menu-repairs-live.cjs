@@ -2,6 +2,7 @@
 // Restoration of existing admin-only RD CONNECT views. This module reads
 // live MariaDB only; it never changes school rosters or timetables.
 const D=require('./database.cjs'),S=require('./service.cjs');
+const C=require('./core.cjs');
 function admin(u){S.admin(u)}
 // Fail closed when aggregate data are malformed. Never silently treat a
 // damaged numeric result as zero, which would falsely mark rooms as empty.
