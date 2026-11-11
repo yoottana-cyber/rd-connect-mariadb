@@ -42,7 +42,8 @@ function callsIn(source,file){
   const raw=match[2],route=normalize(raw);
   if(!route.startsWith('/api/'))continue;
   const tail=source.slice(match.index+match[0].length,match.index+match[0].length+150);
-  const verb=tail.match(/^\s*,\s*\{\s*method\s*:\s*['"\x60](GET|POST|PUT|PATCH|DELETE)/i);
+  const verb=tail.match(/^\s*,\s*\{\s*method\s*:\s*['"\x60](GET|POST|PUT|PATCH|DELETE)/i)||
+   (/^\s*\+/.test(tail)?tail.match(/,\s*\{\s*method\s*:\s*['"\x60](GET|POST|PUT|PATCH|DELETE)/i):null);
   const method=verb?verb[1].toUpperCase():'GET';
   const line=source.slice(0,match.index).split('\n').length;
   list.push({route,method,source_file:file,line,
