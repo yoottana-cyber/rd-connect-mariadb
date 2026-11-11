@@ -58,7 +58,8 @@ export function advisorManagementMarkup(roster){
  const heads='<section class="card stack"><h3>หัวหน้าระดับชั้น ม.1–ม.6</h3>'+
   '<p class="muted">ค้นหาชื่อครูได้ ครูผู้สอนและครูฝ่ายกิจการนักเรียนที่ยังใช้งานสามารถเป็นหัวหน้าระดับได้ โดยไม่เปลี่ยนบทบาทหรือสิทธิ์เดิม</p>'+
   '<div class="rd-affairs-people-grid">'+[1,2,3,4,5,6].map(grade=>
-   '<form class="rd-affairs-person" data-affairs-head="'+grade+'">'+
+   '<form class="rd-affairs-person" data-affairs-head="'+grade+'" data-expected-head="'+
+    (Number(headFor(grade)?.teacher_user_id)||'')+'">'+
     '<strong>ระดับชั้นมัธยมศึกษาปีที่ '+grade+'</strong>'+
     '<label>หัวหน้าระดับ'+search(selectedLabel(headFor(grade)?.teacher_user_id,teachers),
      'teacher_user_id','หัวหน้าระดับ ม.'+grade,'พิมพ์ชื่อครู / ว่างเพื่อยกเลิก')+'</label>'+
