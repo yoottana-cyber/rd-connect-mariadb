@@ -700,7 +700,7 @@ function patchAffairsReportUi(source){
   console.warn('RD_AFFAIRS_REPORT_LAYOUT_VARIANT');return text;
  }
  text=text.replace(importAnchor,importAnchor+
-  "\nimport {createAffairsReportPanel} from './affairs-report.js?rd_affairs_trends=20261105_v26';");
+  "\nimport {createAffairsReportPanel} from './affairs-report.js?rd_daily_roster=20261111_v1';");
  text=text.replace(tabAnchor,tabAnchor+",['reports','🧾','รายงานฝ่ายกิจการ']");
 
  text=text.replace(routeAnchor,routeAnchor+"\n  if(tab==='reports')return createAffairsReportPanel({api,frame,bind,rooms,toast}).load();");
@@ -1019,9 +1019,11 @@ function cleanLiveUi(name,source){
    "from './advisor-import.js?rd_multi_room=20261108_v57';");
   text=text.replace(/from (['"])\.\/my-timetable\.js(?:\?[^'"]*)?\1;/,
    "from './my-timetable.js?rd_head_schedule=20261111_v1';");
+  text=text.replace(/from (['"])\.\/period-center\.js(?:\?[^'"]*)?\1;/,
+   "from './period-center.js?rd_history_paging=20261111_v1';");
   // Force a new browser module URL after the score detail bugfix.
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
-   "from './student-affairs.js?rd_affairs_trends=20261105_v26';");
+   "from './student-affairs.js?rd_daily_roster=20261111_v1';");
   text=text.replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
    "from './notification-settings.js?rd_notify_review=20261108_v55';");
   return require('./rd-care-readiness-ui.cjs').patch(
