@@ -32,8 +32,8 @@ test('teacher timetable self-management is LAB-only and requires cookie, CSRF an
   calls.push({type:'catalog',sql,args});
   return [{id:1,grade:1,room:1,label:'ม.1/1'},{id:2,grade:1,room:2,label:'ม.1/2'}];
  };
- S.scheduleWrite=async(_pool,user,input,id,archive)=>{
-  calls.push({type:'write',role:user.role,owner:user.id,input,id,archive});
+ S.scheduleWrite=async(_pool,user,input,id,archive,expected)=>{
+  calls.push({type:'write',role:user.role,owner:user.id,input,id,archive,expected});
   if(input.subject==='Overlap')throw C.err(409,'timetable_conflict');
   return archive?{ok:true}:{id:id||99};
  };
@@ -68,11 +68,21 @@ test('teacher timetable self-management is LAB-only and requires cookie, CSRF an
   assert.equal(inserted.status,200);assert.equal(inserted.body.id,99);
   assert.equal(calls.at(-1).owner,7);
   assert.equal(calls.at(-1).input.teacher_id,'7');
-  const updated=await request(pool,config(),'my-timetable/99/update','POST',{...body,subject:'วิทยาการคำนวณ 2'});
+  const previous={classroom_id:2,day_of_week:4,period_start:3,period_end:4,
+   subject_code:'ว23181',subject:'วิทยาการคำนวณ'};
+  const updated=await request(pool,config(),'my-timetable/99/update','POST',
+   {...body,subject:'วิทยาการคำนวณ 2',expected:previous});
   assert.equal(updated.status,200);assert.equal(calls.at(-1).id,'99');
-  const archived=await request(pool,config(),'my-timetable/99/archive','POST',{});
+  assert.deepEqual(calls.at(-1).expected,previous);
+  const archived=await request(pool,config(),'my-timetable/99/archive','POST',
+   {expected:previous});
   assert.equal(archived.status,200);assert.equal(calls.at(-1).archive,true);
   assert.equal(calls.at(-1).id,'99');
+  assert.deepEqual(calls.at(-1).expected,previous);
+  const badArchive=await request(pool,config(),'my-timetable/99/archive','POST',
+   {unexpected_field:true});
+  assert.equal(badArchive.status,400);
+  assert.equal(badArchive.body.error,'invalid_lab_timetable_input');
   const overlap=await request(pool,config(),'my-timetable','POST',{...body,subject:'Overlap'});
   assert.equal(overlap.status,409);assert.equal(overlap.body.error,'timetable_conflict');
   role='affairs';
