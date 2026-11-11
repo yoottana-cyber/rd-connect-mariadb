@@ -223,13 +223,20 @@ async function api(req,uri,p,res,cfg){
      !writeEnabled(cfg,'timetable'))throw C.err(403,'lab_timetable_write_disabled');
   if(!['teacher','affairs'].includes(u.role))throw C.err(403,'teacher_account_required');
   // The existing schedule service enforces teacher ownership, conflicts and history.
-  if(legacyEdit&&legacyEdit[2]==='archive')
-   return S.scheduleWrite(p,u,{},C.id(legacyEdit[1]),true);
   const body=await reqBody(req);
-  if(Object.keys(body).some(k=>!['classroom_id','day_of_week','period_start','period_end','subject_code','subject'].includes(k)))
+  if(!body||typeof body!=='object'||Array.isArray(body))
    throw C.err(400,'invalid_lab_timetable_input');
-  const input=C.schedule({...body,teacher_id:u.id});
-  return S.scheduleWrite(p,u,input,legacyEdit?C.id(legacyEdit[1]):undefined,false);
+  if(legacyEdit&&legacyEdit[2]==='archive'){
+   if(Object.keys(body).some(k=>k!=='expected'))
+    throw C.err(400,'invalid_lab_timetable_input');
+   return S.scheduleWrite(p,u,{},C.id(legacyEdit[1]),true,body.expected);
+  }
+  if(Object.keys(body).some(k=>!['classroom_id','day_of_week','period_start','period_end','subject_code','subject','expected'].includes(k))||
+     (!legacyEdit&&Object.hasOwn(body,'expected')))
+   throw C.err(400,'invalid_lab_timetable_input');
+  const {expected,...fields}=body;
+  const input=C.schedule({...fields,teacher_id:u.id});
+  return S.scheduleWrite(p,u,input,legacyEdit?C.id(legacyEdit[1]):undefined,false,expected);
  }
 
  // A notification link resolves a real row only for the signed-in account.
