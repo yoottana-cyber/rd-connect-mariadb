@@ -1015,7 +1015,7 @@ function cleanLiveUi(name,source){
   ]);
   // Invalidate cached admin accounts JS after the one-time reset-display fix.
   text=text.replace(/from (['"])\.\/portal-admin\.js(?:\?[^'"]*)?\1;/,
-   "from './portal-admin.js?rd_portal_status=20261112_v2';");
+   "from './portal-admin.js?rd_portal_status=20261112_v3';");
   text=text.replace(/from (['"])\.\/portal-ui\.js(?:\?[^'"]*)?\1;/,
    "from './portal-ui.js?rd_dashboard=20261110_v60';");
   text=text.replace(/from (['"])\.\/advisor-import\.js(?:\?[^'"]*)?\1;/,
