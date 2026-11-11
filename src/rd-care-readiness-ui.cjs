@@ -106,7 +106,7 @@ function patch(source){
  "     target.append(button);target.append(output);",
  "    }",
  "   }",
- "   const note=document.createElement('p');"
+ "   const note=document.createElement('p');",
  "   note.textContent='ผลนี้ไม่ใช่การรับรองว่าเมนูทุกบทบาทหรือมือถือได้รับ Push จริง';",
  "   target.append(note);",
  "  }catch(error){",
