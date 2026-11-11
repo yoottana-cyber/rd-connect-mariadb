@@ -71,6 +71,14 @@ async function correct(pool,u,recordId,body){
   throw C.err(400,'invalid_late_correction');
  const id=C.id(recordId);
  return D.tx(pool,async db=>{
+  // Every attendance and score writer must lock the student first.
+  // QR correction used to lock late_records before the student, which could
+  // deadlock against simultaneous teacher attendance edits.
+  const pointer=await D.one(db,'SELECT student_id FROM late_records WHERE id=?',[id]);
+  if(!pointer)throw C.err(404,'late_record_not_found');
+  const student=await D.one(db,'SELECT id FROM students WHERE id=? FOR UPDATE',
+   [C.id(pointer.student_id)]);
+  if(!student)throw C.err(404,'late_record_not_found');
   const late=await D.one(db,`SELECT id,student_id,
    DATE_FORMAT(school_date,'%Y-%m-%d') AS school_date,state
    FROM late_records WHERE id=? FOR UPDATE`,[id]);
@@ -89,17 +97,15 @@ async function correct(pool,u,recordId,body){
     "SELECT id FROM behavior_incidents WHERE student_id=? AND school_date=? AND source='truancy' AND is_void=0 FOR UPDATE",
     [sid,date]);
    if(incidents.length){
-    const totals=await D.rows(db,
-     "SELECT score_type,COALESCE(SUM(points),0) AS points FROM score_entries WHERE student_id=? AND is_void=0 AND score_type IN ('conduct','adjustment') GROUP BY score_type",
-     [sid]);
-    const score=Object.fromEntries(totals.map(x=>[x.score_type,Number(x.points)]));
-    const deductions=await D.rows(db,
-     `SELECT COALESCE(SUM(e.points),0) AS points FROM score_entries e
-      JOIN behavior_incidents b ON b.id=e.incident_id
-      WHERE b.student_id=? AND b.school_date=? AND b.source='truancy'
-       AND b.is_void=0 AND e.is_void=0`,[sid,date]);
-    if((score.conduct||0)-Number(deductions[0]?.points||0)<(score.adjustment||0))
-     throw C.err(409,'late_correction_score_conflict');
+    // Reuse the same integrity check as daily and period corrections.
+    // Any mismatch rolls back both the QR correction and score changes.
+    try{
+     await S.guardTruancyReversal(db,sid,incidents.map(item=>item.id));
+    }catch(error){
+     if(error?.code==='attendance_score_conflict')
+      throw C.err(409,'late_correction_score_conflict');
+     throw error;
+    }
     for(const incident of incidents){
      await db.execute('UPDATE behavior_incidents SET is_void=1 WHERE id=? AND is_void=0',[incident.id]);
      await db.execute('UPDATE score_entries SET is_void=1 WHERE incident_id=? AND is_void=0',[incident.id]);
