@@ -222,8 +222,14 @@ async function attendanceSnapshot(db,u,params={}){
   JOIN classrooms c ON c.id=e.classroom_id
   LEFT JOIN daily_attendance d ON d.student_id=e.student_id AND d.school_date=?
   WHERE e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)
+   AND e.id=(
+    SELECT x.id FROM student_enrollments x
+    WHERE x.student_id=e.student_id AND x.start_date<=?
+     AND (x.end_date IS NULL OR x.end_date>?)
+    ORDER BY x.start_date DESC,x.id DESC LIMIT 1
+   )
    AND (?=0 OR c.grade=?) AND (? IS NULL OR c.id=?)`;
- const data=await D.one(db,sql,[f.to,f.to,f.to,f.grade,f.grade,f.classroom_id,f.classroom_id])||{};
+ const data=await D.one(db,sql,[f.to,f.to,f.to,f.to,f.to,f.grade,f.grade,f.classroom_id,f.classroom_id])||{};
  const names=['enrolled','checked','present','absent','leave_count','late'];
  const values=Object.fromEntries(names.map(key=>[key,Number(data[key]??0)]));
  if(!names.every(key=>Number.isSafeInteger(values[key])&&values[key]>=0)||
