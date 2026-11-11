@@ -127,14 +127,19 @@ async function reset(p,u,id){
  });
 }
 async function status(p,u,id,b){
- S.admin(u);keys(b,['active']);
+ S.admin(u);keys(b,['active','expected_active']);
  const active=integer(b.active,-1,1,'invalid_portal_status',0);
+ // Do not let an outdated status button undo a suspension by another Admin.
+ // The protected account row is locked in this transaction by account().
+ const expected=integer(b.expected_active,-1,1,'portal_status_revision_required',0);
  return D.tx(p,async db=>{
   const a=await account(db,id);
-  if(Number(a.active)!==active)await db.execute('UPDATE accounts SET active=? WHERE id=?',[active,a.id]);
+  if(Number(a.active)!==expected)throw C.err(409,'portal_status_changed_reload');
+  if(active===expected)return {ok:true,active,changed:false};
+  await db.execute('UPDATE accounts SET active=? WHERE id=?',[active,a.id]);
   await db.execute('DELETE FROM sessions WHERE account_id=?',[a.id]);
   await D.log(db,u.id,active?'portal_account_activated':'portal_account_suspended','accounts',a.id);
-  return {ok:true,active,changed:Number(a.active)!==active};
+  return {ok:true,active,changed:true};
  });
 }
 async function archive(p,u,id,b){
