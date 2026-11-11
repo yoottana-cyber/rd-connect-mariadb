@@ -46,9 +46,12 @@ test('monthly trends include empty months, classify truancy separately and keep 
   assert.match(q.sql,/b\.is_void=0/);
   assert.match(q.sql,/b\.school_date BETWEEN \? AND \?/);
   assert.match(q.sql,/JOIN students s ON s.id=b.student_id/);
-   assert.match(q.sql,/JOIN student_enrollments e ON e.student_id=s.id AND e.start_date<=b.school_date/);
+   assert.match(q.sql,/JOIN classrooms c ON c.id=\\(/);
+   assert.match(q.sql,/SELECT e.classroom_id FROM student_enrollments e/);
+   assert.match(q.sql,/e.student_id=b.student_id AND e.start_date<=b.school_date/);
    assert.match(q.sql,/e.end_date>b.school_date/);
-   assert.match(q.sql,/JOIN classrooms c ON c.id=e.classroom_id/);
+   assert.match(q.sql,/ORDER BY e.start_date DESC,e.id DESC LIMIT 1/);
+   assert.doesNotMatch(q.sql,/JOIN student_enrollments e ON/);
    assert.doesNotMatch(q.sql,/s.active=1/);
    assert.equal(result.classroom_basis,'student_enrollments_on_incident_date');
   assert.match(q.sql,/LEFT JOIN conduct_rules cr ON cr.id=b.rule_id/);
@@ -192,4 +195,21 @@ test('browser bridge enforces same-origin route for trends',async()=>{
  assert.equal(calls[0].url,prefix+'api/legacy-preview/affairs/report/trends?from=2026-09-15&to=2026-11-05&grade=3&classroom_id=38');
  assert.equal(calls[0].options.credentials,'same-origin');
  assert.equal(calls[0].options.cache,'no-store');
+});
+
+test('overlapping transfer history cannot multiply an incident in monthly counts',async()=>{
+ const p=fixture([{ym:'2026-11',category:'minor',rule_title:'การแต่งกาย',events:1,
+  warnings:0,points_deducted:5}]);
+ try{
+  const result=await Report.trends({}, {id:1,role:'admin'},dates);
+  assert.equal(result.summary.events,1);
+  const query=p.calls.find(x=>x.sql?.includes('FROM behavior_incidents b'));
+  assert.ok(query);
+  // Exactly one effective enrollment is resolved, even when overlapping
+  // enrollment records exist for the same child and incident date.
+  assert.match(query.sql,/JOIN classrooms c ON c.id=\\(\\s*SELECT e.classroom_id/);
+  assert.match(query.sql,/ORDER BY e.start_date DESC,e.id DESC LIMIT 1/);
+  assert.doesNotMatch(query.sql,/JOIN student_enrollments e ON/);
+  assert.ok(!p.calls.some(x=>/\\b(?:INSERT|UPDATE|DELETE|DROP)\\b/i.test(x.sql)));
+ }finally{p.restore()}
 });
