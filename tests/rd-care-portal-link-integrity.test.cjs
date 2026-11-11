@@ -44,7 +44,7 @@ test('portal linked guardians remain visible and revocable even when the student
   assert.equal(queries.length,2,'count and listing use the same relationship criteria');
   for(const q of queries){
    assert.match(q.sql,/LEFT JOIN classrooms c ON c.id=s.classroom_id/);
-   assert.doesNotMatch(q.sql,/(?:^|\s)JOIN classrooms c ON c.id=s.classroom_id/);
+   assert.doesNotMatch(q.sql,/JOIN students s ON s.id=gl.student_id JOIN classrooms c/);
   }
   assert.match(x.calls.find(c=>c.type==='rows').sql,/g.active AS guardian_active/);
   assert.match(x.calls.find(c=>c.type==='rows').sql,/s.active AS student_active/);
