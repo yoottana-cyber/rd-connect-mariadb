@@ -1329,6 +1329,8 @@
    return upstream('admin/rd-care/readiness');
   if(method==='GET'&&route==='admin/rd-care/advisor-gaps')
    return upstream('admin/rd-care/advisor-gaps');
+  if(method==='GET'&&route==='admin/rd-care/menu-api-audit')
+   return upstream('admin/rd-care/menu-api-audit');
   // Hard deny all other routes, especially any write/action. No DB mutation.
   return problem('legacy_api_not_yet_mapped');
  };
