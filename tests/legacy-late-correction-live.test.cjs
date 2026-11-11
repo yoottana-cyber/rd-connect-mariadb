@@ -10,6 +10,15 @@ function mock(options={}){
  const before={tx:D.tx,one:D.one,rows:D.rows,log:D.log,notifyStudent:S.notifyStudent};
  const calls=[],db={async execute(sql,args){
   calls.push({sql,args});
+  if(sql.startsWith('SELECT b.id,b.points_applied')){
+   const incidents=options.incidents||[];
+   return [options.ledger||incidents.map(v=>({
+    id:v.id,points_applied:10,points:10,wrong_type:0,wrong_student:0
+   }))];
+  }
+  if(sql.startsWith('SELECT score_type,COALESCE(SUM(points),0) AS points FROM score_entries')){
+   return [options.totals||[{score_type:'conduct',points:25},{score_type:'adjustment',points:5}]];
+  }
   return [{affectedRows:options.affectedRows??1}];
  }};
  D.tx=async(_pool,fn)=>fn(db);
@@ -20,6 +29,8 @@ function mock(options={}){
    return {id:12,student_id:55,school_date:'2026-11-07',
     state:options.lateState||'approved'};
   }
+  if(sql==='SELECT id FROM students WHERE id=? FOR UPDATE')
+   return options.studentMissing?null:{id:55};
   if(sql.includes('FROM daily_attendance WHERE student_id=')){
    if(options.dailyMissing)return null;
    return {id:91,status:options.dailyStatus||'late',recorded_by:options.actor??4};
@@ -51,6 +62,9 @@ test('admin correction requires explicit status/reason and is transactional, not
   const result=await Late.correct({},admin,12,{status:'present',reason:'wrong_scan'});
   assert.deepEqual(result,{ok:true,id:12,school_date:'2026-11-07',status:'present',late_state:'cancelled'});
   assert.ok(m.calls.some(x=>x.sql?.includes('FROM late_records WHERE id=? FOR UPDATE')));
+  const studentLock=m.calls.findIndex(x=>x.sql==='SELECT id FROM students WHERE id=? FOR UPDATE');
+  const qrLock=m.calls.findIndex(x=>x.sql?.includes('FROM late_records WHERE id=? FOR UPDATE'));
+  assert.ok(studentLock>=0&&qrLock>studentLock,'lock pupil before QR row');
   assert.ok(m.calls.some(x=>x.sql?.includes('FROM daily_attendance WHERE student_id=? AND school_date=? FOR UPDATE')));
   assert.ok(m.calls.some(x=>x.sql?.includes('SET status=?,recorded_by=?')));
   assert.ok(m.calls.some(x=>x.sql?.includes("SET state='cancelled'")));
@@ -156,4 +170,20 @@ test('original QR correction URL validates body and sends admin CSRF only',async
  const bad=await window.fetch(prefix+'api/late/qr/auto-12/delete',{method:'POST',body:'{}'});
  assert.equal(bad.status,400);
  assert.equal(calls.length,2);
+});
+
+test('QR correction refuses malformed incident ledger without mutating attendance or scores',async()=>{
+ for(const ledger of [
+  [{id:71,points_applied:10,points:9,wrong_type:0,wrong_student:0}],
+  [{id:71,points_applied:10,points:10,wrong_type:1,wrong_student:0}],
+  [{id:71,points_applied:10,points:10,wrong_type:0,wrong_student:1}]
+ ]){
+  const m=mock({incidents:[{id:71}],ledger});
+  try{
+   await assert.rejects(()=>Late.correct({},admin,12,{status:'absent',reason:'school_review'}),
+    {status:409,code:'late_correction_score_conflict'});
+   assert.equal(m.calls.some(x=>x.sql?.startsWith('UPDATE')),false);
+   assert.equal(m.calls.some(x=>x.notice),false);
+  }finally{m.restore()}
+ }
 });
