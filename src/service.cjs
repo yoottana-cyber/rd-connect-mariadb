@@ -384,7 +384,18 @@ async function lateSelf(pool,u){deny(['student'],u);const now=C.bkkNow();return 
    JOIN students s ON s.id=sl.student_id AND s.active=1
    WHERE sl.account_id=? FOR UPDATE`,[u.id]);
   if(!link)throw C.err(403,'student_account_missing');const sid=link.student_id;
- const existing=await one(db,'SELECT id FROM late_records WHERE student_id=? AND school_date=? FOR UPDATE',[sid,now.day]);if(existing)throw C.err(409,'late_already_recorded');
+ const existing=await one(db,'SELECT id,state FROM late_records WHERE student_id=? AND school_date=? FOR UPDATE',[sid,now.day]);
+ if(existing){
+  // The response to the first scan may be lost. A re-scan confirms the same
+  // approved late record without creating a new event, score or notification.
+  const daily=await one(db,
+   'SELECT status,recorded_by FROM daily_attendance WHERE student_id=? AND school_date=? FOR UPDATE',
+   [sid,now.day]);
+  if(existing.state==='approved'&&daily?.status==='late'&&
+     String(daily.recorded_by)===String(u.id))
+   return {ok:true,school_date:now.day,replayed:true};
+  throw C.err(409,'late_already_recorded');
+ }
  await db.execute("INSERT INTO late_records(student_id,school_date,arrived_at,state) VALUES(?,?,UTC_TIMESTAMP(),'approved')",[sid,now.day]);
  await db.execute("INSERT INTO daily_attendance(student_id,school_date,status,recorded_by) VALUES(?,?,'late',?) ON DUPLICATE KEY UPDATE status='late',recorded_by=VALUES(recorded_by)",[sid,now.day,u.id]);await notifyStudent(db,sid,'late','แจ้งมาสาย',`ลงชื่อมาสายวันที่ ${now.day}`);
  await notifyAdvisors(db,sid,'late','นักเรียนมาสาย',
