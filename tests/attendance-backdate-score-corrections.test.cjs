@@ -40,8 +40,11 @@ function rig(options={}){
      {score_type:'adjustment',points:o.adjustment}]);
    if(sql.startsWith('SELECT * FROM timetables WHERE id='))
     return result([{id:55,classroom_id:3,teacher_id:7,day_of_week:C.weekday(earlier),active:1}]);
-   if(sql.startsWith('SELECT id,is_void FROM behavior_incidents'))
-    return result(o.incidentIds.length?[{id:71,is_void:state.incidentVoid?1:0}]:[]);
+   if(sql.startsWith('SELECT id,is_void,points_applied FROM behavior_incidents'))
+    return result(o.incidentIds.length?[{id:71,is_void:o.restoring?1:(state.incidentVoid?1:0),points_applied:o.incidentPoints}]:[]);
+   if(sql.startsWith('SELECT student_id,score_type,points,is_void FROM score_entries WHERE incident_id='))
+    return result(o.restoreLedger===undefined?
+      [{student_id:11,score_type:'conduct',points:o.incidentPoints,is_void:1}]:o.restoreLedger);
    if(sql.startsWith('SELECT sl.account_id AS id'))return result([{id:42},{id:43}]);
    if(sql.startsWith('SELECT DISTINCT a.teacher_id'))return result([{teacher_id:7}]);
    if(sql.startsWith('INSERT INTO ')||sql.startsWith('UPDATE ')){
@@ -124,3 +127,28 @@ test('bad linked truancy ledger refuses correction even when adjustment total is
   {code:'attendance_score_conflict'});
  assert.equal(r.state.rollbacks,1);
 });
+
+test('restoring a previously void truancy reinstates only a validated matching ledger',async()=>{
+ const r=rig({daily:'present',restoring:true});
+ const result=await S.periodWrite(r.pool,teacher,period('absent'));
+ assert.equal(result.truancyNew,1);
+ assert.equal(r.state.commits,1);
+ assert.equal(r.state.writes.filter(x=>x.sql.startsWith('UPDATE score_entries SET is_void=0')).length,1);
+});
+for(const [name,ledger] of [
+ ['missing',[]],
+ ['wrong_student',[{student_id:12,score_type:'conduct',points:10,is_void:1}]],
+ ['wrong_type',[{student_id:11,score_type:'merit',points:10,is_void:1}]],
+ ['wrong_points',[{student_id:11,score_type:'conduct',points:5,is_void:1}]],
+ ['already_active',[{student_id:11,score_type:'conduct',points:10,is_void:0}]]
+]){
+ test('void truancy restoration rejects '+name+' ledger without reactivating incident',async()=>{
+  const r=rig({daily:'present',restoring:true,restoreLedger:ledger});
+  await assert.rejects(()=>S.periodWrite(r.pool,teacher,period('absent')),
+   {status:409,code:'attendance_score_conflict'});
+  assert.equal(r.state.commits,0);
+  assert.equal(r.state.rollbacks,1);
+  assert.equal(r.state.writes.some(x=>x.sql.startsWith('UPDATE behavior_incidents SET is_void=0')),false);
+  assert.equal(r.state.writes.some(x=>x.sql.startsWith('UPDATE score_entries SET is_void=0')),false);
+ });
+}
