@@ -106,7 +106,8 @@ test('CSV export fetches all pages, preserves Thai UTF-8, and neutralizes formul
  assert.equal(h.downloads.length,1);
  assert.match(h.downloads[0].name,/RD_Care_Period_49_.*\.csv$/);
  const csv=await h.getBlob().text();
- assert.equal(csv.codePointAt(0),0xfeff,'Thai CSV BOM');
+ const firstBytes=Buffer.from(await h.getBlob().arrayBuffer()).subarray(0,3);
+ assert.deepEqual([...firstBytes],[0xef,0xbb,0xbf],'Thai CSV UTF-8 BOM');
  assert.match(csv,/0000501/);
  assert.match(csv,/'=HYPERLINK/);
  assert.match(csv,/นักเรียนถัดไป/);
