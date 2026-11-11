@@ -13,7 +13,7 @@ test('scanner extracts literal menu APIs, method and dynamic fragments without e
   "api('/api/affairs/cases',{method:'POST',body:{}})",
   "api(\`/api/alerts/\${id}/review\`,{method:'POST',body:{}})",
   "api('/api/late/qr/auto-'+studentId+'/correct',{method:'POST',body:{}})",
-  "api('/api/admin/import/preview',{\\n method:'POST',body:{}})",
+  "api('/api/admin/import/preview',{\n method:'POST',body:{}})",
   "const example='/api/never-used';"
  ].join('\n');
  const got=Audit.callsIn(code,'fixture.js');
