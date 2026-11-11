@@ -25,6 +25,12 @@ function setup(role='teacher',labOptions={}){
    result={ok:true,report:'RD_CARE_ADVISOR_GAPS_READ_ONLY_V1',read_only:true,
     items:[{id:'41',label:'ม.1/1',grade:1,room:1}],more:false};
   }
+  else if(route==='admin/rd-care/menu-api-audit'){
+   if(role!=='admin')return new Response(JSON.stringify({ok:false,error:'admin_only'}),{
+    status:403,headers:{'Content-Type':'application/json'}});
+   result={ok:true,report:'RD_CARE_MENU_API_STATIC_AUDIT_V1',read_only:true,
+    total_routes:70,summary:{UNMAPPED_501:2,FORWARDED_BACKEND_UNVERIFIED:47},routes:[]};
+  }
   else if(route==='dashboard')result={students:3,day:'2026-11-04',attendance:{present:2,absent:1}};
   else if(route.startsWith('legacy-preview/history/dashboard?date='))result={
    rooms:1,students:3,daily:3,period:2,absent_period:1,alerts:1,late:1,
@@ -643,4 +649,35 @@ test('period Report does not let shim forward writes or unrelated near-match rep
   assert.equal(response.status,501);
  }
  assert.equal(env.calls.length,0);
+});
+
+
+test('Admin menu contract audit GET works through root and original shim without writing',async()=>{
+ for(const mainMount of [false,true]){
+  const admin=setup('admin',{mainMount});
+  const url=(mainMount?base+'api/':old)+'admin/rd-care/menu-api-audit';
+  const result=await admin.fetch(url);
+  assert.equal(result.status,200);
+  assert.equal((await result.json()).report,'RD_CARE_MENU_API_STATIC_AUDIT_V1');
+  assert.equal(admin.calls.length,1);
+  assert.equal(admin.calls[0].url,base+'api/admin/rd-care/menu-api-audit');
+  assert.equal(admin.calls[0].method,'GET');
+  assert.equal(admin.calls[0].credentials,'same-origin');
+  assert.equal(admin.calls[0].headers.has('authorization'),false);
+ }
+});
+test('menu contract audit keeps server role enforcement, rejects POST and near-match URLs',async()=>{
+ const teacher=setup('teacher');
+ const denied=await teacher.fetch(old+'admin/rd-care/menu-api-audit');
+ assert.equal(denied.status,403);
+ const admin=setup('admin');
+ for(const [method,route] of [
+  ['POST','admin/rd-care/menu-api-audit'],
+  ['PUT','admin/rd-care/menu-api-audit'],
+  ['GET','admin/rd-care/menu-api-audit/extras']
+ ]){
+  const r=await admin.fetch(old+route,{method});
+  assert.equal(r.status,501);
+ }
+ assert.equal(admin.calls.length,0);
 });
