@@ -101,9 +101,20 @@ async function lockScheduleResources(db,old,lesson){
  for(const a of teachers){const r=await one(db,"SELECT id,role FROM accounts WHERE id=? AND active=1 FOR UPDATE",[a]);if(!r||!['teacher','affairs'].includes(r.role))throw C.err(400,'invalid_teacher')}
  for(const r of classrooms){const room=await one(db,'SELECT id FROM classrooms WHERE id=? AND active=1 FOR UPDATE',[r]);if(!room)throw C.err(400,'invalid_classroom')}
 }
-async function scheduleWrite(pool,u,input,entryId,archive=false){staff(u);const newInput=archive?null:C.schedule({...input,teacher_id:u.role==='admin'?input.teacher_id:u.id});return tx(pool,async db=>{
+function checkScheduleBaseline(old,expected){
+ if(expected===undefined)return;
+ const keys=['classroom_id','day_of_week','period_start','period_end','subject_code','subject'];
+ if(!expected||typeof expected!=='object'||Array.isArray(expected)||
+   keys.some(k=>!Object.hasOwn(expected,k))||
+   Object.keys(expected).some(k=>!keys.includes(k)))
+  throw C.err(400,'invalid_expected_timetable');
+ const baseline=C.schedule({...expected,teacher_id:old.teacher_id});
+ if(keys.some(key=>String(baseline[key])!==String(old[key])))
+  throw C.err(409,'timetable_changed_reload');
+}
+async function scheduleWrite(pool,u,input,entryId,archive=false,expected=undefined){staff(u);const newInput=archive?null:C.schedule({...input,teacher_id:u.role==='admin'?input.teacher_id:u.id});return tx(pool,async db=>{
  let old=null;
- if(entryId){old=await one(db,'SELECT * FROM timetables WHERE id=? FOR UPDATE',[C.id(entryId)]);if(!old||!old.active)throw C.err(404,'timetable_not_found');if(u.role!=='admin'&&String(old.teacher_id)!==String(u.id))throw C.err(403,'not_owner');const h=await one(db,'SELECT 1 AS ok FROM period_attendance WHERE timetable_id=? LIMIT 1',[old.id]);if(h)throw C.err(409,'timetable_has_attendance_history')}
+ if(entryId){old=await one(db,'SELECT * FROM timetables WHERE id=? FOR UPDATE',[C.id(entryId)]);if(!old||!old.active)throw C.err(404,'timetable_not_found');if(u.role!=='admin'&&String(old.teacher_id)!==String(u.id))throw C.err(403,'not_owner');checkScheduleBaseline(old,expected);const h=await one(db,'SELECT 1 AS ok FROM period_attendance WHERE timetable_id=? LIMIT 1',[old.id]);if(h)throw C.err(409,'timetable_has_attendance_history')}
  if(archive){await lockScheduleResources(db,old,{teacher_id:String(old.teacher_id),classroom_id:String(old.classroom_id)});await db.execute('UPDATE timetables SET active=0,archived_at=UTC_TIMESTAMP() WHERE id=?',[old.id]);await log(db,u.id,'timetable_archived','timetables',old.id);return {ok:true}}
  if(u.role!=='admin'&&String(newInput.teacher_id)!==String(u.id))throw C.err(403,'not_owner');
  await lockScheduleResources(db,old,newInput);
