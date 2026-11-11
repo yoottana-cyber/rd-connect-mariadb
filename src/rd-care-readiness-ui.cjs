@@ -12,7 +12,7 @@ function patch(source){
   console.warn('RD_CARE_READINESS_DASHBOARD_VARIANT');
   return original;
  }
- const panel='  ${admin?\'<section class="rd-care-dash-section" aria-labelledby="rdCareReadinessTitle"><div class="card"><h3 id="rdCareReadinessTitle">🩺 ตรวจสุขภาพระบบ RD Care</h3><p>สำหรับผู้ดูแลระบบเท่านั้น • อ่านข้อมูลแบบสรุป ไม่แก้ฐานข้อมูล • กดเมื่อต้องการตรวจ</p><button type="button" class="button secondary" id="rdCareReadinessRun">ตรวจสถานะระบบ</button><div id="rdCareReadinessResult" role="status" aria-live="polite"></div></div></section>\':\'\'}';
+ const panel='  ${admin?\'<section class="rd-care-dash-section" aria-labelledby="rdCareReadinessTitle"><div class="card"><h3 id="rdCareReadinessTitle">🩺 ตรวจสุขภาพระบบ RD Care</h3><p>สำหรับผู้ดูแลระบบเท่านั้น • อ่านข้อมูลแบบสรุป ไม่แก้ฐานข้อมูล • กดเมื่อต้องการตรวจ</p><button type="button" class="button secondary" id="rdCareReadinessRun">ตรวจสถานะระบบ</button><div id="rdCareReadinessResult" role="status" aria-live="polite"></div><button type="button" class="button secondary" id="rdCareMenuApiRun">ตรวจเมนูและ API</button><div id="rdCareMenuApiResult" role="status" aria-live="polite"></div></div></section>\':\'\'}';
  const listener=[
  " bindFilters(loadDashboard);",
  " $('#rdCareReadinessRun')?.addEventListener('click',()=>safeRun(async()=>{",
@@ -123,6 +123,43 @@ function patch(source){
  "   target.textContent='ตรวจสถานะระบบไม่สำเร็จ'+(status?' (HTTP '+status+')':'')+' — '+help;",
  "  }",
  "  finally{if(button.isConnected)button.disabled=false;}",
+ " }));",
+ " $('#rdCareMenuApiRun')?.addEventListener('click',()=>safeRun(async()=>{",
+ "  const button=$('#rdCareMenuApiRun'),target=$('#rdCareMenuApiResult');",
+ "  if(!button||!target)return;",
+ "  button.disabled=true;target.textContent='กำลังตรวจเส้นทางหน้าเว็บกับ API แบบไม่ส่งข้อมูลจริง...';",
+ "  try{",
+ "   const report=await api('/api/admin/rd-care/menu-api-audit');",
+ "   if(!target.isConnected||state.tab!=='dashboard')return;",
+ "   const summary=report.summary||{};",
+ "   target.textContent='ผลตรวจโค้ดหน้าเว็บ '+Number(report.total_routes||0)+' เส้นทาง';",
+ "   const overview=document.createElement('p');",
+ "   overview.textContent='เส้นทางอาจตอบ 501: '+Number(summary.UNMAPPED_501||0)+",
+ "    ' • ส่งต่อแล้ว (ยังไม่ตรวจ Backend จริง): '+Number(summary.FORWARDED_BACKEND_UNVERIFIED||0)+",
+ "    ' • เขียนข้อมูลที่ไม่ทดสอบ: '+Number(summary.WRITE_NOT_EXECUTED||0)+",
+ "    ' • รูปแบบซับซ้อนต้องตรวจเพิ่ม: '+Number(summary.DYNAMIC_ROUTE_REVIEW||0);",
+ "   target.append(overview);",
+ "   const suspect=(report.routes||[]).filter(x=>x.status==='UNMAPPED_501');",
+ "   const label=document.createElement('p');",
+ "   label.textContent=suspect.length?'เส้นทางที่ควรตรวจซ่อมก่อน (สูงสุด 20 รายการ):':",
+ "    'ไม่พบ 501 ในเส้นทาง GET ที่จำลองได้ แต่ยังต้องตรวจฟังก์ชันจริง';",
+ "   target.append(label);",
+ "   const list=document.createElement('ol');",
+ "   list.style.maxHeight='300px';list.style.overflowY='auto';",
+ "   for(const route of suspect.slice(0,20)){",
+ "    const line=document.createElement('li');",
+ "    line.textContent=String(route.route||'')+' — '+(route.files||[]).join(', ');",
+ "    list.append(line);",
+ "   }",
+ "   if(suspect.length)target.append(list);",
+ "   const note=document.createElement('p');",
+ "   note.textContent='ผลนี้เป็นการตรวจโค้ดและจำลอง API ภายในเซิร์ฟเวอร์ ไม่ได้เรียกฐานข้อมูลจริง ไม่ทดสอบคำสั่งบันทึกหรือสิทธิ์ครบทุกบทบาท';",
+ "   target.append(note);",
+ "  }catch(error){",
+ "   const status=Number(error?.httpStatus||0);",
+ "   if(target.isConnected)target.textContent='ตรวจเมนู API ไม่สำเร็จ'+(status?' (HTTP '+status+')':'')+",
+ "    ' กรุณาตรวจไฟล์ API และตัวแปลงบนเซิร์ฟเวอร์';",
+ "  }finally{if(button.isConnected)button.disabled=false;}",
  " }));",
  " $('#refreshDashboard')?.addEventListener"
  ].join('\n');
