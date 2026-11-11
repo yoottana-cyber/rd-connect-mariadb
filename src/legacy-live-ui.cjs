@@ -961,7 +961,8 @@ function cleanLiveUi(name,source){
   ['ลบรายการและปรับยอดคะแนนใหม่แล้ว',
    'ยกเลิกรายการและคำนวณยอดคะแนนใหม่แล้ว']
  ]));
- if(name==='affairs-report.js')return require('./legacy-executive-report-ui.cjs').patchPanel(text);
+ if(name==='affairs-report.js')return require('./rd-care-report-export-guard.cjs').patch(
+  require('./legacy-executive-report-ui.cjs').patchPanel(text));
  if(name==='affairs-report-xlsx.js')return require('./legacy-executive-report-ui.cjs').patchXlsx(text);
  if(name==='teacher-score-monitor.js'){
   // Warn about schoolwide ledger inconsistencies without changing scores.
