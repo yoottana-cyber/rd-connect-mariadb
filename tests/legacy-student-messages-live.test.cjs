@@ -238,7 +238,10 @@ test('served original UI generates message UUID and does not claim Push delivere
  const ui=require('../src/legacy-live-ui.cjs');
  const affairs=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/student-affairs.js'),'utf8');
  const served=ui.cleanLiveUi('student-affairs.js',affairs);
- assert.match(served,/request_id:crypto.randomUUID\(\)/);
+ assert.match(served,/request_id:state\.messageRequestId/);
+ assert.match(served,/state\.messageRequestId=crypto\.randomUUID\(\)/);
+ assert.match(served,/RD_CARE_AFFAIRS_MESSAGE_STABLE_RETRY_V1/);
+ assert.doesNotMatch(served,/request_id:crypto\.randomUUID\(\)/);
  assert.match(served,/เข้าคิว Push \(ยังไม่ยืนยันการส่งถึงอุปกรณ์\)/);
  assert.equal(ui.cleanLiveUi('student-affairs.js',served),served);
  const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
