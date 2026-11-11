@@ -25,6 +25,8 @@ test('student statistics returns active and paused counts including empty classr
   assert.equal(data.items.length,2);
   assert.deepEqual(data.items[0],{id:1,grade:1,room:1,label:'ม.1/1',student_count:40,inactive_count:2});
   assert.equal(data.items[1].student_count,0);
+  assert.deepEqual(data.totals,{active_students:40,inactive_students:3,active_rooms:2});
+  assert.equal(data.read_only,true);
   assert.match(mock.calls[0].sql,/LEFT JOIN students s ON s.classroom_id=c.id/);
   assert.match(mock.calls[0].sql,/WHERE c.active=1/);
   assert.match(mock.calls[0].sql,/s.active=0/);
@@ -169,4 +171,40 @@ test('native keep-alive extends only remembered cookie sessions after CSRF and r
   const portal=await request('portal/auth/keep-alive');
   assert.equal(portal.status,409); // student role is allowed, but session not remembered
  }finally{D.one=oldOne}
+});
+
+test('administrator room totals reject negative, fractional, duplicate or non-finite aggregate results',async()=>{
+ const base={id:8,grade:2,room:1,label:'ม.2/1',student_count:'40',inactive_count:'0'};
+ for(const rows of [
+  [{...base,student_count:'bad'}],
+  [{...base,student_count:-1}],
+  [{...base,student_count:'1.5'}],
+  [{...base,student_count:'9007199254740992'}],
+  [{...base,inactive_count:'Infinity'}],
+  [{...base,inactive_count:{amount:2}}],
+  [{...base,grade:7}],
+  [{...base,label:null}],
+  [{...base,id:0}],
+  [{...base},{...base,id:9}],
+  [{...base},{...base,id:9,room:1}]
+ ]){
+  const m=fixture(rows);
+  try{
+   await assert.rejects(()=>Menu.studentStatistics({},admin),
+    {status:500,code:'invalid_student_statistics'});
+   assert.ok(m.calls.every(x=>/^\s*SELECT/.test(x.sql)));
+  }finally{m.restore()}
+ }
+});
+test('student-room inventory allows zero inactive rows and provides full valid totals',async()=>{
+ const m=fixture([
+  {id:'11',grade:'4',room:'2',label:'ม.4/2',student_count:null,inactive_count:null},
+  {id:12,grade:4,room:3,label:'ม.4/3',student_count:'36',inactive_count:'4'}
+ ]);
+ try{
+  const data=await Menu.studentStatistics({},admin);
+  assert.equal(data.items[0].student_count,0);
+  assert.equal(data.items[0].inactive_count,0);
+  assert.deepEqual(data.totals,{active_students:36,inactive_students:4,active_rooms:2});
+ }finally{m.restore()}
 });
