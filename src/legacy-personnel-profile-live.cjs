@@ -2,10 +2,11 @@
 // Full staff profile updates, sharing the same personnel_profiles storage and
 // sanitizers as the existing manual Add Account form. No new schema.
 const C=require('./core.cjs'),D=require('./database.cjs'),Personnel=require('./legacy-personnel-import-live.cjs');
+const crypto=require('node:crypto');
 const {POSITION,PERSON_TYPE,SUBJECT}=Personnel;
 const STAFF=new Set(['teacher','affairs','admin']);
 const WRITABLE=new Set(['title','firstname','lastname','username2','role','position',
- 'person_type','subject','mobile_no','national_id','password','login_role','active','current_password']);
+ 'person_type','subject','mobile_no','national_id','password','login_role','active','current_password','revision']);
 function text(v,max){
  if(typeof v!=='string')throw C.err(400,'invalid_personnel_field');
  const s=v.trim();
@@ -44,6 +45,18 @@ function inputFields(body){
  return {username,title,firstname,lastname,display_name,source_role,
   position_code,person_type_code,subject_code,mobile_no,national_id,password};
 }
+// Change token covers the account credential, role and EVERY persisted
+// personnel field. It is derived server-side and never exposes password hashes
+// or full identity numbers. A stale browser form cannot overwrite newer data.
+const savedFieldNames=['username','account_id','title','firstname','lastname',
+ 'source_role','position_code','person_type_code','subject_code','mobile_no',
+ 'national_id_hash'];
+function revision(account,detail){
+ const credentials=['id','username','display_name','role','active',
+  'password_salt','password_hash'].map(k=>String(account[k]??''));
+ const personal=detail===null?null:savedFieldNames.map(k=>String(detail[k]??''));
+ return crypto.createHash('sha256').update(JSON.stringify([credentials,personal])).digest('hex');
+}
 function authorize(u,accountId){
  if(!STAFF.has(u?.role))throw C.err(403,'staff_role_required');
  const self=accountId==null||String(accountId)===String(u.id);
@@ -52,16 +65,16 @@ function authorize(u,accountId){
 }
 async function profile(db,u,accountId=null){
  const {id,self}=authorize(u,accountId);
- const account=await D.one(db,'SELECT id,username,display_name,role,active FROM accounts WHERE id=?',[id]);
+ const account=await D.one(db,'SELECT id,username,display_name,role,active,password_salt,password_hash FROM accounts WHERE id=?',[id]);
  if(!account||!STAFF.has(account.role)||(!self&&account.role==='admin'))
   throw C.err(404,'personnel_account_not_found');
  let detail=null;
- try{detail=await D.one(db,`SELECT title,firstname,lastname,source_role,position_code,
-  person_type_code,subject_code,mobile_no,national_id_last4
+ try{detail=await D.one(db,`SELECT username,account_id,title,firstname,lastname,source_role,position_code,
+  person_type_code,subject_code,mobile_no,national_id_last4,national_id_hash
   FROM personnel_profiles WHERE account_id=? OR (username=? AND account_id IS NULL)
   ORDER BY account_id DESC LIMIT 1`,[id,account.username]);}
  catch(e){if(e?.code!=='ER_NO_SUCH_TABLE')throw e}
- return {ok:true,account_id:Number(account.id),username:account.username,
+ return {ok:true,revision:revision(account,detail),account_id:Number(account.id),username:account.username,
   username2:account.username,display_name:account.display_name,login_role:account.role,
   active:Number(account.active)===1,self,
   title:detail?.title||'',firstname:detail?.firstname||'',
@@ -107,11 +120,17 @@ async function save(pool,u,accountId,body,secret){
    body.active===false||body.active===0||body.active==='0'?0:NaN);
   if(![0,1].includes(active))throw C.err(400,'invalid_account_status');
   if(self&&!active)throw C.err(403,'personnel_self_permission_denied');
-  const profiles=await D.rows(db,`SELECT username,account_id FROM personnel_profiles
+  const profiles=await D.rows(db,`SELECT username,account_id,title,firstname,lastname,
+   source_role,position_code,person_type_code,subject_code,mobile_no,national_id_hash
+   FROM personnel_profiles
    WHERE account_id=? OR username=? FOR UPDATE`,[id,old.username]);
   if(profiles.length>1||profiles.some(x=>x.account_id!=null&&String(x.account_id)!==id))
    throw C.err(409,'personnel_profile_conflict');
   const original=profiles[0]||null;
+  if(typeof body.revision!=='string'||!/^[a-f0-9]{64}$/.test(body.revision))
+   throw C.err(400,'personnel_revision_required');
+  if(revision(old,original)!==body.revision)
+   throw C.err(409,'personnel_profile_changed_reload');
   if(changingLogin){
    const taken=await D.one(db,'SELECT id FROM accounts WHERE username=? AND id<>? FOR UPDATE',
     [data.username,id]);
@@ -155,4 +174,4 @@ async function save(pool,u,accountId,body,secret){
    display_name:data.display_name,login_role:role,active:active===1,relogin};
  });
 }
-module.exports={authorize,inputFields,profile,save};
+module.exports={authorize,inputFields,revision,profile,save};
