@@ -171,6 +171,37 @@ async function scan(db,user,env=process.env){
   return {status:counts.approved_late_without_daily?'WARN':'PASS',
    detail:{records:counts.approved_late_without_daily}};
  });
+ // Cross-check the committed score/incident ledger after edits and voids.
+ // A voided incident with an active conduct score, or an active incident whose
+ // applied points disagree with its active scores, merits Admin investigation.
+ await check('BEHAVIOR_SCORE_LEDGER',async()=>{
+  if(!tables?.has('behavior_incidents')||!tables.has('score_entries'))
+   return {status:'UNKNOWN'};
+  const [orphans,imbalanced]=await Promise.all([
+   D.one(db,[
+    'SELECT COUNT(*) AS n FROM score_entries e',
+    'LEFT JOIN behavior_incidents b ON b.id=e.incident_id',
+    "WHERE e.is_void=0 AND e.score_type='conduct'",
+    'AND (e.incident_id IS NULL OR b.id IS NULL OR b.is_void<>0 OR b.student_id<>e.student_id)'
+   ].join(' ')),
+   D.one(db,[
+    'SELECT COUNT(*) AS n FROM (',
+    'SELECT b.id FROM behavior_incidents b',
+    'LEFT JOIN score_entries e ON e.incident_id=b.id AND e.is_void=0',
+    'WHERE b.is_void=0 AND b.points_applied>0',
+    'GROUP BY b.id,b.points_applied',
+    "HAVING COALESCE(SUM(CASE WHEN e.score_type='conduct' THEN e.points ELSE 0 END),0)<>b.points_applied",
+    "OR COALESCE(SUM(CASE WHEN e.score_type<>'conduct' THEN 1 ELSE 0 END),0)>0",
+    ') AS inconsistent_incidents'
+   ].join(' '))
+  ]);
+  counts.orphan_active_conduct_scores=integer(orphans);
+  counts.incidents_with_score_mismatch=integer(imbalanced);
+  return {status:counts.orphan_active_conduct_scores||
+    counts.incidents_with_score_mismatch?'FAIL':'PASS',
+   detail:{orphan_active_conduct_scores:counts.orphan_active_conduct_scores,
+    incidents_with_score_mismatch:counts.incidents_with_score_mismatch}};
+ });
  await check('SCORE_ADJUSTMENT_BALANCE',async()=>{
   if(!tables?.has('score_entries'))return {status:'UNKNOWN'};
   const row=await D.one(db,[
