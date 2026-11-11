@@ -26,11 +26,11 @@ async function write(pool,u,body,{livePush=false,allowHistorical=false}={}){
   throw C.err(400,'invalid_lab_period_attendance');
  const seen=new Set();
  const entries=body.entries.map(x=>{
-  if(!x||typeof x!=='object'||Object.keys(x).some(k=>!['student_id','status'].includes(k))||
+  if(!x||typeof x!=='object'||Object.keys(x).some(k=>!['student_id','status','expected_status'].includes(k))||
      !STATUS.has(x.status))throw C.err(400,'invalid_lab_period_status');
   const sid=C.id(x.student_id);
   if(seen.has(sid))throw C.err(409,'stale_lab_period_roster');
-  seen.add(sid);return {student_id:sid,status:x.status};
+  seen.add(sid);return {student_id:sid,status:x.status,...(Object.hasOwn(x,'expected_status')?{expected_status:x.expected_status}:{})};
  });
  const saved=await S.periodWrite(pool,u,{timetable_id:tid,school_date:body.date,entries},{
   legacySplit:true,requireCompleteRoster:true,requiredRoomId:room,suppressNotifications:!livePush,
