@@ -3,6 +3,23 @@
 // live MariaDB only; it never changes school rosters or timetables.
 const D=require('./database.cjs'),S=require('./service.cjs');
 function admin(u){S.admin(u)}
+// Fail closed when aggregate data are malformed. Never silently treat a
+// damaged numeric result as zero, which would falsely mark rooms as empty.
+function count(value){
+ if(value===null||value===undefined)return 0; // SUM of an empty LEFT JOIN
+ if(typeof value!=='number'&&typeof value!=='string')
+  throw C.err(500,'invalid_student_statistics');
+ const raw=String(value);
+ if(!/^(0|[1-9][0-9]*)$/.test(raw))throw C.err(500,'invalid_student_statistics');
+ const result=Number(raw);
+ if(!Number.isSafeInteger(result))throw C.err(500,'invalid_student_statistics');
+ return result;
+}
+function positive(value){
+ const n=count(value);
+ if(n<1)throw C.err(500,'invalid_student_statistics');
+ return n;
+}
 async function studentStatistics(db,u){
  admin(u);
  const sql=`SELECT c.id,c.grade,c.room,c.label,
@@ -16,11 +33,23 @@ async function studentStatistics(db,u){
  const items=await D.rows(db,sql);
  if(items.length>5000)throw Object.assign(new Error('room_inventory_too_large'),
   {code:'room_inventory_too_large',status:413});
- return {items:items.map(x=>({
-  id:Number(x.id),grade:Number(x.grade),room:Number(x.room),
-  label:String(x.label),student_count:Number(x.student_count||0),
-  inactive_count:Number(x.inactive_count||0)
- }))};
+ const seenIds=new Set(),seenRooms=new Set(),out=[];
+ let students=0,inactive=0;
+ for(const item of items){
+  const id=positive(item.id),grade=positive(item.grade),room=positive(item.room);
+  const label=typeof item.label==='string'?item.label.trim():'';
+  if(grade>6||!label||seenIds.has(id)||seenRooms.has(grade+':'+room))
+   throw C.err(500,'invalid_student_statistics');
+  seenIds.add(id);seenRooms.add(grade+':'+room);
+  const student_count=count(item.student_count);
+  const inactive_count=count(item.inactive_count);
+  students+=student_count;inactive+=inactive_count;
+  if(!Number.isSafeInteger(students)||!Number.isSafeInteger(inactive))
+   throw C.err(500,'invalid_student_statistics');
+  out.push({id,grade,room,label,student_count,inactive_count});
+ }
+ return {items:out,totals:{active_students:students,inactive_students:inactive,
+  active_rooms:out.length},read_only:true};
 }
 // One active timetable item can clash with another because they share either
 // a teacher or a classroom in the same day and period. Two-period slots are
