@@ -44,17 +44,18 @@ function rig(notesInstalled=false){
     return [[...state.scores].filter(([,v])=>String(v.incident_id)===String(args[0])).map(([sid,v])=>
      ({student_id:Number(sid),score_type:'conduct',points:v.points,is_void:v.is_void}))];
    }
-   if(sql.startsWith('SELECT b.id,b.points_applied')){
+   if(sql.startsWith('SELECT id,points_applied FROM behavior_incidents')){
     const selected=new Set(args.slice(1).map(String));
     const found=[...state.incidents.values()].filter(x=>selected.has(String(x.id))&&!x.is_void);
-    return [found.map(x=>{
-     const score=[...state.scores.values()].find(y=>String(y.incident_id)===String(x.id)&&!y.is_void);
-     return {id:x.id,points_applied:10,points:score?.points||0};
-    })];
+    return [found.map(x=>({id:x.id,points_applied:10}))];
    }
-   if(sql.startsWith('SELECT score_type,COALESCE(SUM(points),0) AS points FROM score_entries')){
-    const conduct=[...state.scores.values()].filter(x=>!x.is_void).reduce((sum,x)=>sum+x.points,0);
-    return [[{score_type:'conduct',points:conduct},{score_type:'adjustment',points:0}]];
+   if(sql.startsWith('SELECT student_id,score_type,points FROM score_entries')){
+    return [[...state.scores].filter(([,x])=>String(x.incident_id)===String(args[0])&&!x.is_void)
+     .map(([sid,x])=>({student_id:Number(sid),score_type:'conduct',points:x.points}))];
+   }
+   if(sql.startsWith('SELECT score_type,points FROM score_entries')){
+    const active=[...state.scores].filter(([sid,x])=>String(sid)===String(args[0])&&!x.is_void);
+    return [active.map(([,x])=>({score_type:'conduct',points:x.points}))];
    }
    if(sql.startsWith('SELECT student_id FROM behavior_incidents')){
     return [[...state.incidents].filter(([,x])=>!x.is_void).map(([id])=>({student_id:id}))];
