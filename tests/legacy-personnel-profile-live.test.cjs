@@ -283,15 +283,17 @@ test('stale admin editor cannot overwrite latest self-edited phone/name',async()
 test('stale self editor cannot undo new admin role, suspension or password reset',async()=>{
  const previous=fixture();
  const version=(await Profile.profile(previous.db,teacher)).revision;
- for(const change of [
-  {account:{role:'affairs'}},
-  {account:{active:0}},
-  {account:{password_hash:'hash-changed-by-admin'}}
+ for(const [change,expected] of [
+  [{account:{role:'affairs'}},{status:409,code:'personnel_profile_changed_reload'}],
+  // A suspended account must be denied outright before any stale-write test:
+  // stale session privileges must not be used to restore the account.
+  [{account:{active:0}},{status:403,code:'personnel_self_permission_denied'}],
+  [{account:{password_hash:'hash-changed-by-admin'}},{status:409,code:'personnel_profile_changed_reload'}]
  ]){
   const fresh=fixture(change);
   await assert.rejects(()=>Profile.save(fresh.pool,teacher,null,{
    ...info,firstname:'แก้จากหน้าเก่า',revision:version
-  },secret),{status:409,code:'personnel_profile_changed_reload'});
+  },secret),expected);
   assert.equal(fresh.events.filter(x=>x.sql?.startsWith('UPDATE accounts')).length,0);
   assert.equal(fresh.state.rollbacks,1);
  }
