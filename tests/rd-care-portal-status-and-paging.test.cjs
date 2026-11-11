@@ -114,24 +114,35 @@ test('live Admin menu status dropdown controls server queries while retaining ol
  assert.equal(Live.cleanLiveUi('portal-admin.js',ui),ui);
  const factory=new Function('planStudentAccounts','createPortalRosterImport',
   'fetchPortalRows','pageWindow','normalizePageSize','PORTAL_PAGE_SIZES',
-  'document','sessionStorage','FormData',
+  'document','sessionStorage','FormData','confirm',
   ui.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')+
   '\nreturn createPortalAdmin;');
- const events=new Map(),elements=new Map(),requests=[],views=[];
+ const events=new Map(),elements=new Map(),requests=[],views=[],writes=[];
  const document={
   querySelector(id){if(!elements.has(id))elements.set(id,{
    addEventListener(event,fn){events.set(id+':'+event,fn)},
    value:'',isConnected:true
   });return elements.get(id)},
-  querySelectorAll(){return []}
+  querySelectorAll(selector){
+   if(selector==='[data-status-portal]'){
+    return [{dataset:{statusPortal:'19',active:'1',expectedActive:'0'},
+     isConnected:true,disabled:false,addEventListener(event,fn){
+      events.set('status-button:'+event,fn);
+     }}];
+   }
+   return [];
+  }
  };
  const FormData=class{constructor(form){this.values=form.values||{}}get(k){return this.values[k]}};
  const create=factory(()=>({items:[],ready:[],skipped:[]}),
   ()=>({render(){}}),table().fetchPortalRows,table().pageWindow,
   table().normalizePageSize,table().PORTAL_PAGE_SIZES,
-  document,{getItem(){return null}},FormData);
- const app=create({api:async url=>{
+  document,{getItem(){return null}},FormData,()=>true);
+ const app=create({api:async (url,init)=>{
   requests.push(url);
+  if(url.includes('/status')&&init?.method==='POST'){
+   writes.push(init.body);return {ok:true};
+  }
   if(url==='/api/admin/portal/summary')return {
    student_accounts:1,guardian_accounts:1,links:0,students_without_guardian:0};
   if(url.startsWith('/api/admin/portal/accounts?')){
@@ -158,6 +169,12 @@ test('live Admin menu status dropdown controls server queries while retaining ol
  assert.match(requests.at(-1),/q=19/);
  await events.get('#portalSearchClear:click')();
  assert.doesNotMatch(requests.at(-1),/status=|q=/);
+ assert.match(ui,/data-expected-active="\$\{a.active\?1:0\}"/);
+ const toggle=events.get('status-button:click');
+ assert.equal(typeof toggle,'function');
+ await toggle();
+ assert.deepEqual(writes.at(-1),{active:1,expected_active:0});
+ assert.match(requests.at(-2),/admin\/portal\/accounts\/19\/status/);
  const rawApp=fs.readFileSync(path.join(__dirname,'../legacy-original-web/app.js'),'utf8');
  assert.match(Live.cleanLiveUi('app.js',rawApp),/portal-admin\.js\?rd_portal_status=20261112_v3/);
  assert.match(ui,/portal-table\.js\?rd_portal_filter=20261112_v1/);
