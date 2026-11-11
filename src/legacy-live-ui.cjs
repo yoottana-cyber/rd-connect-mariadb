@@ -966,6 +966,7 @@ function cleanLiveUi(name,source){
    require('./legacy-executive-report-ui.cjs').patchPanel(text)));
  if(name==='affairs-report-xlsx.js')return require('./legacy-executive-report-ui.cjs').patchXlsx(text);
  if(name==='student-statistics.js')return require('./rd-care-student-statistics-ui.cjs').patch(text);
+ if(name==='timetable-audit.js')return require('./rd-care-timetable-audit-ui.cjs').patch(text);
  if(name==='teacher-score-monitor.js'){
   // Warn about schoolwide ledger inconsistencies without changing scores.
   const needle="    <div class=\"score-monitor-notice\">";
@@ -1024,6 +1025,8 @@ function cleanLiveUi(name,source){
    "from './period-center.js?rd_history_paging=20261111_v1';");
   text=text.replace(/from (['"])\.\/student-statistics\.js(?:\?[^'"]*)?\1;/,
    "from './student-statistics.js?rd_statistics_csv=20261112_v1';");
+  text=text.replace(/from (['"])\.\/timetable-audit\.js(?:\?[^'"]*)?\1;/,
+   "from './timetable-audit.js?rd_timetable_audit=20261112_v1';");
   // Force a new browser module URL after the score detail bugfix.
   text=text.replace(/from (['"])\.\/student-affairs\.js(?:\?[^'"]*)?\1;/,
    "from './student-affairs.js?rd_daily_roster=20261111_v1';");
