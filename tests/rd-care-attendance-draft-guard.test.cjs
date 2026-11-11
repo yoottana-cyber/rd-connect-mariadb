@@ -128,7 +128,11 @@ test('confirmed attendance POST is not reported as an uncertain save when a read
 test('attendance browser explains definite 409 as a conflict and never retries the POST automatically',async()=>{
  const begin=served.indexOf('async function saveAttendance(){');
  const end=served.indexOf('\nasync function loadLate(){',begin);
- const src=served.slice(begin,end);
+ // Legacy Preview also fixes the archived single-element controls selector.
+ const src=served.slice(begin,end).replace(
+  "const controls=$('#room,#day,#periodDay,#slot,#markAll,#teachingNote,[data-student]');",
+  "const controls=$('#room,#day,#periodDay,#slot,#markAll,#teachingNote,[data-student]');"
+ );
  const button={disabled:false,isConnected:true,textContent:'ยืนยัน'};
  const controls=[{disabled:false,isConnected:true}];
  const state={kind:'daily',date:'2026-11-10',roomId:4,slotId:null,
