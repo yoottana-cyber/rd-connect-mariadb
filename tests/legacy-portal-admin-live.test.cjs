@@ -133,7 +133,7 @@ test('password reset revokes sessions, status disables access and archive preser
    c.sql==='DELETE FROM login_attempts WHERE username=?');
   assert.deepEqual(unlock?.args,['guardian01'],
    'administrator password reset must clear the affected account lock');
-  const status=await Portal.status({},admin,3,{active:0});
+  const status=await Portal.status({},admin,3,{active:0,expected_active:1});
   assert.equal(status.active,0);
   const deleted=await Portal.archive({},admin,3,{confirm:'guardian01'});
   assert.equal(deleted.history_retained,true);
@@ -343,4 +343,27 @@ test('one-time reset credential display supports copy and erases the visible pas
  assert.equal(inputs['[data-reset-secret]'].value,'');
  assert.equal(inputs['[data-reset-username]'].value,'');
  assert.equal(events.closed,1);
+});
+
+test('portal status toggle must match the version seen by Admin; stale changes never revoke sessions',async()=>{
+ const x=stub({one(sql){
+  if(sql.includes('FROM accounts WHERE id='))
+   return {id:3,username:'guardian03',role:'guardian',active:0};
+ }});
+ try{
+  await assert.rejects(()=>Portal.status({},admin,3,{active:1}),{
+   status:400,code:'portal_status_revision_required'
+  });
+  await assert.rejects(()=>Portal.status({},admin,3,{active:1,expected_active:1}),{
+   status:409,code:'portal_status_changed_reload'
+  });
+  const unchanged=await Portal.status({},admin,3,{active:0,expected_active:0});
+  assert.deepEqual(unchanged,{ok:true,active:0,changed:false});
+  assert.equal(x.calls.filter(c=>c.type==='write'||c.type==='audit').length,0);
+  const activated=await Portal.status({},admin,3,{active:1,expected_active:0});
+  assert.deepEqual(activated,{ok:true,active:1,changed:true});
+  assert.equal(x.calls.filter(c=>c.type==='write'&&c.sql.startsWith('UPDATE accounts')).length,1);
+  assert.equal(x.calls.filter(c=>c.type==='write'&&c.sql.startsWith('DELETE FROM sessions')).length,1);
+  assert.equal(x.calls.filter(c=>c.type==='audit').length,1);
+ }finally{x.restore()}
 });
