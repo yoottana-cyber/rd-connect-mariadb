@@ -189,7 +189,7 @@ async function api(req,uri,p,res,cfg){
   }
   const result=await S.dailyWrite(p,u,{
    classroom_id:roomId,school_date:body.date,
-   entries:body.entries.map(x=>({student_id:C.id(x.student_id),status:x.status}))
+   entries:body.entries.map(x=>({student_id:C.id(x.student_id),status:x.status,...(Object.hasOwn(x,'expected_status')?{expected_status:x.expected_status}:{})}))
   });
   return {ok:true,saved:result.count,lab_only:true};
  }
