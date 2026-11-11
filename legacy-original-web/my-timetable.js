@@ -8,9 +8,6 @@ export const periodChoices=Array.from({length:10},(_,index)=>{
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const id=x=>Number(x)||0;
 const periodName=slot=>slot.period===slot.end_period?String(slot.period):slot.period+'-'+slot.end_period;
-const lessonSnapshot=slot=>({classroom_id:Number(slot.classroom_id),
- day_of_week:Number(slot.day_of_week),period_start:Number(slot.period_start),
- period_end:Number(slot.period_end),subject_code:String(slot.subject_code),subject:String(slot.subject)});
 export function createMyTimetable({api,mount,toast,refreshRooms,safeRun,openPeriodAttendance}){
  let lessons=[],rooms=[],editId=null,periodClock=[],clockSettings=null;
  async function load(){
@@ -70,11 +67,6 @@ export function createMyTimetable({api,mount,toast,refreshRooms,safeRun,openPeri
     const payload={classroom_id:id(data.get('classroom_id')),day_of_week:id(data.get('day_of_week')),
       period:parts[0],end_period:parts[1]||parts[0],
       subject_code:String(data.get('subject_code')).trim(),subject:String(data.get('subject')).trim()};
-    if(editId){
-     const previous=lessons.find(row=>row.id===editId);
-     if(!previous)throw Error('ไม่พบตารางสอนเดิม กรุณาโหลดข้อมูลใหม่');
-     payload.expected=lessonSnapshot(previous);
-    }
     await api(editId?'/api/my-timetable/'+editId+'/update':'/api/my-timetable',{method:'POST',body:payload});
     editId=null;
     await refreshRooms();
@@ -92,7 +84,7 @@ export function createMyTimetable({api,mount,toast,refreshRooms,safeRun,openPeri
    if(!lesson||!confirm('ลบคาบ '+periodName(lesson)+' วิชา '+lesson.subject+'? (หากเคยเช็กชื่อแล้วระบบจะไม่อนุญาต)'))return;
    button.disabled=true;
    try{
-    await api('/api/my-timetable/'+lesson.id+'/archive',{method:'POST',body:{expected:lessonSnapshot(lesson)}});
+    await api('/api/my-timetable/'+lesson.id+'/archive',{method:'POST',body:{}});
     editId=null;await refreshRooms();await load();toast('ลบรายการตารางสอนแล้ว');
    }finally{if(button.isConnected)button.disabled=false}
   })));
