@@ -29,6 +29,8 @@
   status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}
  });
  const reasons={
+  invalid_adjustment_rule_form:'ข้อมูลเกณฑ์ปรับพฤติกรรมไม่ถูกต้อง กรุณาตรวจชื่อ คะแนน และสถานะเปิดใช้งาน',
+  adjustment_rule_has_history:'เกณฑ์นี้มีประวัติการปรับคะแนนแล้ว จึงแก้ชื่อหรือคะแนนเดิมไม่ได้ ให้ปิดเกณฑ์เดิมและสร้างเกณฑ์ใหม่',
   legacy_api_not_yet_mapped:'เมนูนี้อยู่ระหว่างเชื่อมต่อกับ MariaDB ในระบบทดสอบ จึงยังไม่สามารถบันทึกหรือโหลดข้อมูลส่วนนี้ได้',
   historical_roster_not_supported_in_lab:'ระบบทดสอบยังไม่รองรับทะเบียนนักเรียนย้อนหลัง กรุณาเลือกวันที่ปัจจุบัน',
   historical_dashboard_not_supported_in_lab:'ข้อมูลภาพรวมย้อนหลังยังไม่พร้อมในระบบทดสอบ',
@@ -812,6 +814,40 @@
    }
    if(!['admin','staff'].includes(staffRole))return problem('forbidden',403);
    return upstream('legacy-preview/score/policy');
+  }
+  // Original Student Affairs rule form differs from the advanced rule-code API.
+  // Require current credentials, validate all submitted fields and preserve
+  // backend errors such as history-protected criteria.
+  if(method==='POST'&&route==='affairs/behavior/adjustment-rules'){
+   let body;
+   try{
+    body=JSON.parse(init.body||'{}');
+    const keys=Object.keys(body||{});
+    if(!body||Array.isArray(body)||typeof body!=='object'||
+       keys.some(k=>!['id','name','points','active'].includes(k))||
+       typeof body.name!=='string'||!body.name.trim()||
+       body.name.length>120||/[<>\\x00-\\x1f]/.test(body.name)||
+       !Number.isSafeInteger(body.points)||body.points<1||body.points>50||
+       typeof body.active!=='boolean'||
+       (Object.hasOwn(body,'id')&&
+        (!Number.isSafeInteger(body.id)||body.id<1)))throw Error('invalid');
+   }catch{return problem('invalid_adjustment_rule_form',400)}
+   const auth=await upstream('me');if(!auth.ok)return auth;
+   const data=await auth.json(),user=asStaff(data.account);
+   if(!user||!['admin','staff'].includes(user.role))return problem('affairs_only',403);
+   csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
+   if(!csrf)return problem('csrf_required',403);
+   const response=await upstream('legacy-preview/adjust/rules/original-form','POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
+   if(!response.ok){
+    const error=await response.clone().json().catch(()=>({}));
+    if(['invalid_adjustment_rule_form','invalid_adjustment_points',
+      'adjustment_rule_has_history','adjustment_rule_not_found',
+      'adjustment_schema_not_installed','lab_adjust_write_disabled'].includes(error.error))
+     return problem(error.error,response.status);
+   }
+   return response;
   }
   // Original Student Affairs delete button must only suspend a rule.
   // Historical scores and adjustment awards remain untouched.
