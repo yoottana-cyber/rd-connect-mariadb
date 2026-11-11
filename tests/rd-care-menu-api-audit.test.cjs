@@ -12,14 +12,17 @@ test('scanner extracts literal menu APIs, method and dynamic fragments without e
   "call('/api/portal/children')",
   "api('/api/affairs/cases',{method:'POST',body:{}})",
   "api(\`/api/alerts/\${id}/review\`,{method:'POST',body:{}})",
+  "api('/api/late/qr/auto-'+studentId+'/correct',{method:'POST',body:{}})",
   "const example='/api/never-used';"
  ].join('\n');
  const got=Audit.callsIn(code,'fixture.js');
  assert.deepEqual(got.map(r=>[r.route,r.method]),[
   ['/api/attendance','GET'],['/api/portal/children','GET'],
-  ['/api/affairs/cases','POST'],['/api/alerts/:param/review','POST']
+  ['/api/affairs/cases','POST'],['/api/alerts/:param/review','POST'],
+  ['/api/late/qr/auto-','GET']
  ]);
  assert.equal(got[3].dynamic,true);
+ assert.equal(got[4].dynamic,true,'a concatenated path must not be called a missing literal route');
  assert.equal(got.some(x=>x.route.includes('never-used')),false);
 });
 test('real source audit is read-only and marks forwarded routes unverified rather than working',async()=>{
