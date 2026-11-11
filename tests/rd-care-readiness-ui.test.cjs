@@ -229,7 +229,7 @@ test('menu/API audit panel is visible only to Admin and runs only on click',asyn
  assert.equal(list.children.length,2);
  assert.equal(list.children[1].textContent,'<script>window.evil()</script> — report.js');
  assert.equal(list.children.some(x=>Object.hasOwn(x,'innerHTML')),false);
- assert.match(target.children.at(-1).textContent,/ไม่ได้เรียกฐานข้อมูลจริง/);
+ assert.match(target.children.at(-1).textContent,/ไม่ได้บันทึกข้อมูลจริง/);
  assert.equal(button.disabled,false);
 });
 test('menu/API audit error is shown without leaking backend messages or secrets',async()=>{
