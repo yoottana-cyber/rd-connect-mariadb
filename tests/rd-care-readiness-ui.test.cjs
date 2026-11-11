@@ -246,3 +246,47 @@ test('menu/API audit error is shown without leaking backend messages or secrets'
  assert.doesNotMatch(target.textContent,/MYSQL_PASSWORD|secret/);
  assert.equal(button.disabled,false);
 });
+
+
+test('Admin menu/API panel lists all simulated writes in an expandable safe-text section',async()=>{
+ const begin=served.indexOf(" $('#rdCareMenuApiRun')?.addEventListener('click',");
+ const end=served.indexOf(" $('#refreshDashboard')?.addEventListener",begin);
+ assert.ok(begin>0&&end>begin);
+ const node=tag=>({
+  tag,textContent:'',isConnected:true,disabled:false,
+  style:{},events:{},children:[],
+  append(child){this.children.push(child)},
+  addEventListener(name,fn){this.events[name]=fn}
+ });
+ const button=node('button'),target=node('div');
+ const response={
+  total_routes:60,discovered_write_routes:3,
+  summary:{UNMAPPED_501:0,FORWARDED_BACKEND_UNVERIFIED:20,WRITE_NOT_EXECUTED:2},
+  write_contract_summary:{FORWARDED_METHOD_UNVERIFIED:1,
+   INPUT_PERMISSION_OR_CONFIRMATION_GUARD:1,RETIRED_UI:1},
+  routes:[
+   {route:'/api/attendance',method:'POST',files:['app.js'],status:'WRITE_NOT_EXECUTED',
+    write_contract:{status:'FORWARDED_METHOD_UNVERIFIED'}},
+   {route:'/api/portal/late/qr',method:'POST',files:['portal-ui.js'],status:'WRITE_NOT_EXECUTED',
+    write_contract:{status:'INPUT_PERMISSION_OR_CONFIRMATION_GUARD'}},
+   {route:'<img src=x onerror=alert(1)>',method:'POST',files:['obsolete.js'],
+    obsolete:true,status:'OBSOLETE_OR_INACTIVE_UI'}
+  ]
+ };
+ const fn=new Function('$','safeRun','api','state','document',served.slice(begin,end));
+ fn(id=>id==='#rdCareMenuApiRun'?button:id==='#rdCareMenuApiResult'?target:null,
+  job=>job(),async()=>response,{tab:'dashboard'},{createElement:node});
+ await button.events.click();
+ assert.match(target.textContent,/จำลองเส้นทางบันทึก 3 รายการ/);
+ assert.match(target.children[1].textContent,/ส่งต่อได้แต่ยังไม่ยืนยัน Backend 1/);
+ const drawer=target.children.find(x=>x.tag==='details');
+ assert.ok(drawer);
+ assert.match(drawer.children[0].textContent,/ทั้ง 3 เส้นทาง/);
+ const rows=drawer.children[1].children;
+ assert.equal(rows.length,3);
+ assert.match(rows[0].textContent,/ไม่ได้ทดสอบ Backend จริง/);
+ assert.match(rows[1].textContent,/ข้อมูล สิทธิ์ หรือการยืนยันที่ถูกต้อง/);
+ assert.equal(rows[2].textContent.includes('<img src=x onerror=alert(1)>'),true);
+ assert.ok(rows.every(x=>!Object.hasOwn(x,'innerHTML')));
+ assert.equal(button.disabled,false);
+});
