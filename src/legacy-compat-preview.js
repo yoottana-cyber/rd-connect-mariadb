@@ -1317,6 +1317,12 @@
    const date=url.searchParams.get('date')||todayBkk();
    return upstream('legacy-preview/history/dashboard?date='+encodeURIComponent(date));
   }
+  // RD Care Admin Dashboard: forward the exact READ-ONLY readiness route.
+  // Use captured native fetch, not the legacy shim, to avoid HTTP 501 and
+  // recursion when oldApi and newApi are identical at the application root.
+  // The server authenticates the HttpOnly session and enforces S.admin(u).
+  if(method==='GET'&&route==='admin/rd-care/readiness')
+   return upstream('admin/rd-care/readiness');
   // Hard deny all other routes, especially any write/action. No DB mutation.
   return problem('legacy_api_not_yet_mapped');
  };
