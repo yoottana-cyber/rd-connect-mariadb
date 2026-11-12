@@ -177,6 +177,6 @@ test('live Admin menu status dropdown controls server queries while retaining ol
  assert.ok(requests.some(url=>/admin\/portal\/accounts\/19\/status/.test(url)));
  assert.match(requests.at(-1),/role=guardian/);
  const rawApp=fs.readFileSync(path.join(__dirname,'../legacy-original-web/app.js'),'utf8');
- assert.match(Live.cleanLiveUi('app.js',rawApp),/portal-admin\.js\?rd_portal_status=20261112_v3/);
+ assert.match(Live.cleanLiveUi('app.js',rawApp),/portal-admin\.js\?rd_portal_bulk=20261112_v4/);
  assert.match(ui,/portal-table\.js\?rd_portal_filter=20261112_v1/);
 });
