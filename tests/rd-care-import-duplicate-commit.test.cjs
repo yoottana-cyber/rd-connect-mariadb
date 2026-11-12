@@ -46,3 +46,22 @@ test('same student may legitimately be imported again in a separate commit reque
   assert.equal(calls,2);
  }finally{Admin.unifiedImport=old}
 });
+
+test('Preview shows duplicate username errors on both rows before any data writes',async()=>{
+ const queries=[];
+ const db={execute:async(sql)=>{queries.push(sql);throw Error('SQL should not run for duplicate preview items')}};
+ const data={account_mode:'with_accounts',students:[
+  row(19460,1,'same-username'),row(19461,2,'same-username')]};
+ const result=await Import.preview(db,admin,data);
+ assert.deepEqual(result.items.map(x=>x.status),['error','error']);
+ assert.ok(result.items.every(x=>/Username ซ้ำ/.test(x.message)));
+ assert.equal(queries.length,0);
+});
+test('Preview treats case-only student ID differences as same pupil',async()=>{
+ const db={execute:async()=>{throw Error('SQL should not run for duplicate preview items')}};
+ const result=await Import.preview(db,admin,{account_mode:'roster_only',students:[
+  {...row(19460,1,''),student_no:'AbC19460'},
+  {...row(19461,2,''),student_no:'abc19460'}]});
+ assert.deepEqual(result.items.map(x=>x.status),['error','error']);
+ assert.ok(result.items.every(x=>/เลขประจำตัวนักเรียนซ้ำ/.test(x.message)));
+});
