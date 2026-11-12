@@ -48,6 +48,8 @@ function rig(opts={}){
    student_links:opts.studentLinks??1751,
    guardian_covered_students:opts.guardianCoverage??1751};
   if(q.includes('FROM late_records l'))return {n:opts.lateConflicts||0};
+  if(q.includes('FROM behavior_incidents b')&&q.includes('LEFT JOIN period_attendance p'))
+   return {n:opts.truancyConflicts||0};
   if(q.includes('FROM score_entries e LEFT JOIN behavior_incidents b'))
    return {n:opts.orphanConduct||0};
   if(q.includes('AS inconsistent_incidents'))
@@ -322,7 +324,8 @@ test('post-write score ledger flags active conduct linked to void incidents and 
   assert.equal(probes.length,2);
   assert.ok(probes.every(x=>/^\s*SELECT/.test(x.q)));
   assert.ok(probes[0].q.includes("e.is_void=0 AND e.score_type='conduct'"));
-  assert.ok(probes[1].q.includes('b.points_applied>0'),'zero-point warnings must not be flagged as mismatches');
+  assert.match(probes[1].q,/WHERE b.is_void=0/,
+   'zero-point warnings must be checked; zero points with no ledger should pass');
   assert.ok(probes[1].q.includes('SUM(CASE WHEN'));
   assert.equal(r.production_accepted,false);
  }finally{mock.restore()}
@@ -339,5 +342,46 @@ test('score-ledger SQL read error is UNKNOWN without disclosing private error te
   assert.equal(r.checks.find(x=>x.id==='BEHAVIOR_SCORE_LEDGER').status,'UNKNOWN');
   assert.equal(r.readiness,'REQUIRES_INVESTIGATION');
   assert.doesNotMatch(JSON.stringify(r),/PRIVATE_MARIADB_HOST/);
+ }finally{mock.restore()}
+});
+
+test('read-only readiness detects truancy conflicts against daily and period attendance',async()=>{
+ const mock=rig({truancyConflicts:2});
+ try{
+  const report=await R.scan({},admin,env);
+  const check=report.checks.find(c=>c.id==='TRUANCY_ATTENDANCE_CONSISTENCY');
+  assert.equal(check.status,'FAIL');
+  assert.equal(check.detail.records,2);
+  assert.equal(report.counts.truancy_attendance_conflicts,2);
+  assert.equal(report.readiness,'REQUIRES_INVESTIGATION');
+  const query=mock.sql.find(x=>x.q.includes('LEFT JOIN period_attendance p'));
+  assert.ok(query);
+  assert.match(query.q,/b.source='truancy' AND b.is_void=0/);
+  assert.match(query.q,/p.status<>'absent'/);
+  assert.match(query.q,/d.status='absent'/);
+  assert.ok(mock.sql.every(x=>/^\\s*SELECT/i.test(x.q)));
+ }finally{mock.restore()}
+});
+test('missing daily or period table leaves cross-check UNKNOWN and does not fabricate PASS',async()=>{
+ const mock=rig({tables:R.CORE.filter(x=>x!=='period_attendance')});
+ try{
+  const report=await R.scan({},admin,env);
+  const check=report.checks.find(c=>c.id==='TRUANCY_ATTENDANCE_CONSISTENCY');
+  assert.equal(check.status,'UNKNOWN');
+  assert.equal(check.detail.reason,'required_table_unavailable');
+  assert.equal(report.readiness,'REQUIRES_INVESTIGATION');
+  assert.equal(mock.sql.some(x=>x.q.includes('LEFT JOIN period_attendance p')),false);
+ }finally{mock.restore()}
+});
+test('read-only ledger probe also includes warning-only incidents so phantom deduction can be found',async()=>{
+ const mock=rig();
+ try{
+  const report=await R.scan({},admin,env);
+  assert.equal(report.checks.find(c=>c.id==='BEHAVIOR_SCORE_LEDGER').status,'PASS');
+  const sql=mock.sql.find(x=>x.q.includes('AS inconsistent_incidents'));
+  assert.ok(sql);
+  assert.match(sql.q,/WHERE b.is_void=0/);
+  assert.doesNotMatch(sql.q,/WHERE b.is_void=0 AND b.points_applied>0/);
+  assert.match(sql.q,/COALESCE\\(SUM\\(CASE WHEN e.score_type='conduct'/);
  }finally{mock.restore()}
 });

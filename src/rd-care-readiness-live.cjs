@@ -188,7 +188,7 @@ async function scan(db,user,env=process.env){
     'SELECT COUNT(*) AS n FROM (',
     'SELECT b.id FROM behavior_incidents b',
     'LEFT JOIN score_entries e ON e.incident_id=b.id AND e.is_void=0',
-    'WHERE b.is_void=0 AND b.points_applied>0',
+    'WHERE b.is_void=0',
     'GROUP BY b.id,b.points_applied',
     "HAVING COALESCE(SUM(CASE WHEN e.score_type='conduct' THEN e.points ELSE 0 END),0)<>b.points_applied",
     "OR COALESCE(SUM(CASE WHEN e.score_type<>'conduct' THEN 1 ELSE 0 END),0)>0",
@@ -201,6 +201,24 @@ async function scan(db,user,env=process.env){
     counts.incidents_with_score_mismatch?'FAIL':'PASS',
    detail:{orphan_active_conduct_scores:counts.orphan_active_conduct_scores,
     incidents_with_score_mismatch:counts.incidents_with_score_mismatch}};
+ });
+ // Cross-check attendance records against the active truancy incidents
+ // created by periodWrite. Daily absence voids per-period truancy records;
+ // an active one with missing/changed period status is a ledger discrepancy.
+ await check('TRUANCY_ATTENDANCE_CONSISTENCY',async()=>{
+  if(['behavior_incidents','daily_attendance','period_attendance'].some(t=>!tables?.has(t)))
+   return {status:'UNKNOWN',detail:{reason:'required_table_unavailable'}};
+  const row=await D.one(db,[
+   'SELECT COUNT(*) AS n FROM behavior_incidents b',
+   'LEFT JOIN period_attendance p ON p.student_id=b.student_id',
+   'AND p.timetable_id=b.timetable_id AND p.school_date=b.school_date',
+   'LEFT JOIN daily_attendance d ON d.student_id=b.student_id AND d.school_date=b.school_date',
+   "WHERE b.source='truancy' AND b.is_void=0",
+   "AND (p.student_id IS NULL OR p.status<>'absent' OR d.status='absent')"
+  ].join(' '));
+  counts.truancy_attendance_conflicts=integer(row);
+  return {status:counts.truancy_attendance_conflicts?'FAIL':'PASS',
+   detail:{records:counts.truancy_attendance_conflicts}};
  });
  await check('SCORE_ADJUSTMENT_BALANCE',async()=>{
   if(!tables?.has('score_entries'))return {status:'UNKNOWN'};
