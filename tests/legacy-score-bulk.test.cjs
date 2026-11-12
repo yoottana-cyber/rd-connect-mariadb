@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const Score=require('../src/legacy-score-bulk.cjs'),C=require('../src/core.cjs');
 function uuid(i){return '00000000-0000-4000-8000-'+String(i).padStart(12,'0')}
 function mock(){
- const state={requests:new Map(),incidents:[],scores:[],meritAwards:[],audits:[],saves:0,rollbacks:0,commits:0,
+ const state={requests:new Map(),incidents:[],scores:[],meritAwards:[],audits:[],outbox:[],saves:0,rollbacks:0,commits:0,
   allowed:new Set(['11','12','13']),nextId:100};
  const rules=new Map([
   ['1',{id:1,title:'ความผิดเล็กน้อย',category:'minor',points:5,warnings_free:2}],
@@ -11,7 +11,7 @@ function mock(){
   ['3',{id:3,title:'ความผิดร้ายแรง',category:'serious',points:20,warnings_free:0}]
  ]);
  const snap=()=>({requests:structuredClone(state.requests),incidents:structuredClone(state.incidents),
-  scores:structuredClone(state.scores),meritAwards:structuredClone(state.meritAwards),audits:structuredClone(state.audits),nextId:state.nextId});
+  scores:structuredClone(state.scores),meritAwards:structuredClone(state.meritAwards),audits:structuredClone(state.audits),outbox:structuredClone(state.outbox),nextId:state.nextId});
  const db={
   async beginTransaction(){state.before=snap()},
   async commit(){state.commits++;delete state.before},
@@ -41,6 +41,14 @@ function mock(){
     return [state.allowed.has(String(args[2]))?[{ok:1}]:[]];
    if(sql.startsWith('SELECT COUNT(*) AS n FROM behavior_incidents'))
     return [[{n:state.incidents.filter(x=>x.sid===String(args[0])&&x.rule===String(args[1])).length}]];
+   if(sql.startsWith('SELECT sl.account_id AS id FROM student_account_links'))
+    return [[{id:1000+Number(args[0])},{id:2000+Number(args[0])}]];
+   if(sql.startsWith('SELECT DISTINCT a.teacher_id FROM classroom_advisors'))
+    return [[{teacher_id:99},{teacher_id:98}]];
+   if(sql.startsWith('INSERT INTO notification_outbox')){
+    state.outbox.push({recipient_id:args[0],event_key:args[1],title:args[2],body:args[3]});
+    return [{affectedRows:1}];
+   }
    if(sql.startsWith('INSERT INTO behavior_incidents')){
     const id=++state.nextId;state.incidents.push({id,sid:String(args[0]),rule:String(args[1]),warn:args[5],points:args[6]});return [{insertId:id}];
    }
@@ -70,9 +78,13 @@ test('minor misconduct warns twice, deducts on third, and exactly replays the sa
  const one=await Score.submit(r.p,teacher,payload(1,1));
  assert.equal(one.warned,1);assert.equal(one.deducted,0);
  assert.equal(r.state.incidents[0].warn,1);
+ assert.equal(one.push.events,4,'one student, one guardian and two advisers');
+ assert.equal(r.state.outbox.length,4);
+ assert.ok(r.state.outbox.every(x=>x.title.includes('ตักเตือน')||x.title.includes('คำเตือน')));
  const replay=await Score.submit(r.p,teacher,payload(1,1));
  assert.equal(replay.replayed,true);
  assert.equal(r.state.incidents.length,1,'request ID replay cannot insert another incident');
+ assert.equal(r.state.outbox.length,4,'request ID replay cannot resend notifications');
  const two=await Score.submit(r.p,teacher,payload(1,2));
  assert.equal(two.warned,1);assert.equal(two.deducted,0);
  const three=await Score.submit(r.p,teacher,payload(1,3));
@@ -82,6 +94,9 @@ test('minor misconduct warns twice, deducts on third, and exactly replays the sa
  assert.equal(r.state.scores[0].type,'conduct');
  assert.equal(r.state.scores[0].points,5);
  assert.equal(r.state.requests.size,3);
+ assert.equal(r.state.outbox.length,12);
+ assert.equal(r.state.outbox.filter(x=>x.title.includes('หักคะแนน')).length,2,'student and guardian receive deduction');
+ assert.equal(r.state.outbox.filter(x=>x.title.includes('ถูกหักคะแนน')).length,2,'both advisers receive deduction');
  assert.equal(r.state.commits,4);
  assert.equal(r.state.audits.filter(x=>x.action==='lab_conduct_recorded').length,3);
 });
@@ -100,6 +115,7 @@ test('negative ID means school merit rule, records positive goodness only, no Pu
  const result=await Score.submit(r.p,teacher,payload(-7,19,[11,12],'ช่วยจัดห้อง'));
  assert.equal(result.count,2);assert.equal(result.merit_total,16);assert.equal(result.deducted,0);
  assert.equal(result.push.reason,'lab_push_disabled');
+ assert.equal(r.state.outbox.length,0,'merit remains outside the requested misconduct notice scope');
  assert.equal(r.state.scores.filter(x=>x.type==='merit').length,2);
  assert.equal(r.state.incidents.length,0);
  assert.equal(r.state.scores[0].points,8);
@@ -118,6 +134,7 @@ test('altering payload with same UUID is rejected, and failure midway rolls back
  await assert.rejects(()=>Score.submit(r.p,teacher,payload(1,22,[11,12])),{code:'student_not_found'});
  assert.equal(r.state.incidents.length,1,'first pupil write must be rolled back');
  assert.equal(r.state.requests.size,1,'failed request ID also rolls back');
+ assert.equal(r.state.outbox.length,4,'failed batch cannot persist partial notifications');
  assert.ok(r.state.rollbacks>=2);
 });
 test('invalid imported conduct points stop the whole batch before a student ledger write',async()=>{

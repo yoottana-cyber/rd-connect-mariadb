@@ -45,22 +45,25 @@ test('late QR queues advisers with same active-role-safe lookup, and has a dupli
 });
 test('existing score, period and daily event producers remain conditional on real mutations',()=>{
  const code=fs.readFileSync(path.resolve(__dirname,'../src/service.cjs'),'utf8');
- assert.match(code,/await notifyStudent\(db,sid,'behavior','แจ้งรายการพฤติกรรม'/);
+ assert.match(code,/await notifyStudent\(db,sid,'behavior',points>0\?/);
+ assert.match(code,/await notifyAdvisors\(db,sid,'behavior',points>0\?/);
  assert.match(code,/await notifyStudent\(db,sid,'score','แจ้งคะแนน'/);
  assert.match(code,/if\(priorDaily\?\.status!==e\.status\)/);
  assert.match(code,/if\(freshOrRestored&&!opts\.suppressNotifications\)/);
  assert.match(code,/if\(!shouldTruant&&prior&&!prior\.is_void\)/);
  assert.match(code,/await notifyStudent\(db,sid,'truancy','แก้ไขรายการหนีเรียน'/);
 });
-test('LAB-only bulk score and adjustment stay notification-free until separately approved',()=>{
+test('approved conduct bulk generates scoped notifications; unrelated adjustment stays notification-free',()=>{
  const score=fs.readFileSync(path.resolve(__dirname,'../src/legacy-score-bulk.cjs'),'utf8');
  const adjust=fs.readFileSync(path.resolve(__dirname,'../src/legacy-adjustment-lab.cjs'),'utf8');
  const server=fs.readFileSync(path.resolve(__dirname,'../src/server.cjs'),'utf8');
- for(const src of [score,adjust]){
-  assert.match(src,/lab_push_disabled/);
-  assert.doesNotMatch(src,/notifyStudent\(|INSERT INTO notification_outbox/);
-  assert.match(src,/SELECT payload_sha256,result_json FROM score_bulk_requests/);
- }
+ assert.match(score,/S.notifyStudent\(db,sid,'behavior'/);
+ assert.match(score,/S.notifyAdvisors\(db,sid,'behavior'/);
+ assert.match(score,/delivery_not_confirmed/);
+ assert.match(score,/SELECT payload_sha256,result_json FROM score_bulk_requests/);
+ assert.match(adjust,/lab_push_disabled/);
+ assert.doesNotMatch(adjust,/notifyStudent\(|INSERT INTO notification_outbox/);
+ assert.match(adjust,/SELECT payload_sha256,result_json FROM score_bulk_requests/);
  assert.match(server,/!writeEnabled\(cfg,'score'\)/);
  assert.match(server,/!writeEnabled\(cfg,'adjust'\)/);
 });

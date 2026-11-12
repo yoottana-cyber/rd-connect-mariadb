@@ -35,7 +35,7 @@ test('guardian must have student link before reading any student history',async(
   assert.equal(queryCount,0);
   allowed=true;
   const result=await P.records({},guardian,17,today,today);
-  assert.equal(result.read_only,true);assert.equal(queryCount,7);
+  assert.equal(result.read_only,true);assert.equal(queryCount,8);
   assert.equal(result.behavior_remaining,0);
   assert.deepEqual(result.daily,[]);
   assert.deepEqual(result.period,[]);
@@ -49,12 +49,18 @@ test('record adapter separates daily, period, late, true truancy and scores with
   if(sql.includes('FROM daily_attendance'))return [{school_date:'2026-11-04',status:'present'}];
   if(sql.includes('FROM period_attendance'))return [{school_date:'2026-11-04',status:'absent',period:2,subject:'Science'}];
   if(sql.includes('FROM late_records'))return [];
+  if(sql.includes('FROM behavior_incidents bi LEFT JOIN conduct_rules'))return [
+   {id:40,school_date:'2026-11-04',source:'manual',warning_number:3,
+    points_applied:10,reason:'ผิดระเบียบ',rule_name:'ความผิด',warnings_free:2},
+   {id:41,school_date:'2026-11-04',source:'manual',warning_number:1,
+    points_applied:0,reason:'เตือนระเบียบ',rule_name:'ความผิด',warnings_free:2}
+  ];
   if(sql.includes('FROM behavior_incidents'))return [{school_date:'2026-11-04',period:2,subject:'Science'}];
   if(sql.includes('GROUP BY score_type'))return [
    {score_type:'merit',amount:20},{score_type:'conduct',amount:10},{score_type:'adjustment',amount:5}];
   if(sql.includes('FROM score_entries'))return [
    {score_type:'merit',points:20,reason:'ดี',created_at:'2026-11-04'},
-   {score_type:'conduct',points:10,reason:'หนีเรียน',created_at:'2026-11-04'},
+   {score_type:'conduct',incident_id:40,points:10,reason:'ผิดระเบียบ',created_at:'2026-11-04'},
    {score_type:'adjustment',points:5,reason:'ปรับพฤติกรรม',created_at:'2026-11-04'}
   ];
   throw Error('unexpected query');
@@ -67,7 +73,12 @@ test('record adapter separates daily, period, late, true truancy and scores with
   assert.equal(d.good_total,20);
   assert.equal(d.behavior_remaining,5);
   assert.deepEqual(d.all_time_scores,{behavior_deducted:10,behavior_adjusted:5,behavior_remaining:5,good_total:20});
-  assert.equal(d.behavior.length,2);
+  assert.equal(d.behavior.length,3,'charged incident, warning-only incident and adjustment');
+  assert.equal(d.behavior.filter(x=>x.is_warning).length,1);
+  assert.equal(d.behavior.find(x=>x.is_warning).points,0);
+  assert.equal(d.behavior.filter(x=>x.score_type==='conduct'&&x.points===10).length,1,
+   'linked score entry must not duplicate the incident history');
+  assert.equal(d.behavior.find(x=>x.is_warning).warning_no,1);
   const [daily,period,late,truancy]=sqls.slice(0,4).map(x=>x.sql);
   for(const q of [daily,period,late,truancy]){
    assert.match(q,/JOIN student_enrollments e/);
