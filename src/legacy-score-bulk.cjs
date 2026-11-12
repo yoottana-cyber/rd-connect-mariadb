@@ -141,9 +141,9 @@ async function submit(pool,u,input){
     // payload deliberately contains no names, student numbers or scores.
     const pupilLabel=String(pupil.full_name||'นักเรียน').slice(0,70);
     const detail=('นักเรียน '+pupilLabel+' • '+name+' วันที่ '+b.date+' • '+outcome).slice(0,240);
-    noticesQueued+=await S.notifyStudent(db,sid,'behavior',
+    noticesQueued+=await S.notifyStudent(db,sid,points>0?'score':'behavior',
      points>0?'แจ้งหักคะแนนพฤติกรรม':'แจ้งตักเตือนพฤติกรรม',detail);
-    noticesQueued+=await S.notifyAdvisors(db,sid,'behavior',
+    noticesQueued+=await S.notifyAdvisors(db,sid,points>0?'score':'behavior',
      points>0?'แจ้งนักเรียนถูกหักคะแนน':'แจ้งนักเรียนได้รับคำเตือน',
      ('ห้องที่ปรึกษา • '+detail).slice(0,255),pupil.classroom_id);
    }

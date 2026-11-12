@@ -99,6 +99,8 @@ test('minor misconduct warns twice, deducts on third, and exactly replays the sa
  assert.equal(r.state.outbox.length,12);
  assert.equal(r.state.outbox.filter(x=>x.title==='แจ้งหักคะแนนพฤติกรรม').length,2,'student and guardian receive deduction');
  assert.equal(r.state.outbox.filter(x=>x.title.includes('ถูกหักคะแนน')).length,2,'both advisers receive deduction');
+ assert.equal(r.state.outbox.filter(x=>x.event_key==='score').length,4,'deductions use school score push switch');
+ assert.equal(r.state.outbox.filter(x=>x.event_key==='behavior').length,8,'warnings use school behavior push switch');
  assert.equal(r.state.commits,4);
  assert.equal(r.state.audits.filter(x=>x.action==='lab_conduct_recorded').length,3);
 });

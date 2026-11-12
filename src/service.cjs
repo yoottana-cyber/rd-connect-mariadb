@@ -380,8 +380,8 @@ async function addIncident(pool,u,data){staff(u);const sid=C.id(data.student_id)
  const [count]=await db.execute('SELECT COUNT(*) AS n FROM behavior_incidents WHERE student_id=? AND rule_id=? AND is_void=0',[sid,rid]);const warn=Number(count[0].n)+1;const points=warn>Number(rule.warnings_free)?Number(rule.points):0;
  const [res]=await db.execute("INSERT INTO behavior_incidents(student_id,rule_id,recorded_by,reason,school_date,warning_number,points_applied) VALUES(?,?,?,?,?,?,?)",[sid,rid,u.id,C.saneString(data.reason||rule.title,255),date,warn,points]);if(points>0)await db.execute("INSERT INTO score_entries(student_id,actor_id,score_type,points,reason,incident_id) VALUES(?,?,'conduct',?,?,?)",[sid,u.id,points,rule.title,res.insertId]);const outcome=points>0?'หักคะแนน '+points+' คะแนน':'ตักเตือนครั้งที่ '+warn+' จาก '+Number(rule.warnings_free);
  const detail=('รายการพฤติกรรม '+rule.title+' วันที่ '+date+' • '+outcome).slice(0,240);
- await notifyStudent(db,sid,'behavior',points>0?'แจ้งหักคะแนนพฤติกรรม':'แจ้งตักเตือนพฤติกรรม',detail);
- await notifyAdvisors(db,sid,'behavior',points>0?'แจ้งนักเรียนถูกหักคะแนน':'แจ้งนักเรียนได้รับคำเตือน',
+ await notifyStudent(db,sid,points>0?'score':'behavior',points>0?'แจ้งหักคะแนนพฤติกรรม':'แจ้งตักเตือนพฤติกรรม',detail);
+ await notifyAdvisors(db,sid,points>0?'score':'behavior',points>0?'แจ้งนักเรียนถูกหักคะแนน':'แจ้งนักเรียนได้รับคำเตือน',
   ('นักเรียนในห้องที่ปรึกษามี'+detail).slice(0,255));
  await log(db,u.id,'incident_created','behavior_incidents',res.insertId);
  return {id:res.insertId,warning_number:warn,points_applied:points};
