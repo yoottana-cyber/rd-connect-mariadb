@@ -3,6 +3,12 @@ on:
   push:
     branches: [main, 'feature/exact-original-ui-rar-20261104']
   pull_request:
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: 'Optional 40-char SHA actually deployed on school server, for changed-files inventory only'
+        required: false
+        type: string
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -19,3 +25,34 @@ jobs:
       - run: node --check src/operations.cjs
       - run: node --check public/app.js
       - run: node --check public/parity.js
+      - run: node --check scripts/rd-release-bundle.cjs
+  release-bundle:
+    name: Create verified full-runtime ZIP (never deploy)
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare runtime bundle outside repository
+        env:
+          RD_RELEASE_BASE: ${{ inputs.base_sha }}
+        run: |
+          node scripts/rd-release-bundle.cjs --commit "$GITHUB_SHA" --out "$RUNNER_TEMP/rd-care-stage"
+      - name: ZIP full tracked runtime (no secrets, no database)
+        run: |
+          cd "$RUNNER_TEMP/rd-care-stage"
+          zip -q -r "$RUNNER_TEMP/RD-Care-FULL-Runtime.zip" .
+      - name: Upload handoff artifact for WinSCP
+        uses: actions/upload-artifact@v4
+        with:
+          name: RD-Care-FULL-Runtime-${{ github.run_number }}
+          path: ${{ runner.temp }}/RD-Care-FULL-Runtime.zip
+          if-no-files-found: error
+          retention-days: 14
