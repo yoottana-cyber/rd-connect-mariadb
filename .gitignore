@@ -14,3 +14,7 @@ logs/
 .cache/
 .tmp/
 .DS_Store
+
+# Generated only for deployment; avoid committing a server-specific manifest.
+src/rd-release-build.json
+RD-Care-FULL-Runtime.zip
