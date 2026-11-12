@@ -4,7 +4,7 @@ const C=require('../src/core.cjs'),P=require('../src/legacy-period-attendance.cj
 const today=C.bkkNow().day,weekday=C.weekday(today);
 function rig(notesInstalled=false){
  const state={roster:[11,12],period:new Map(),daily:new Map(),incidents:new Map(),
-  scores:new Map(),notes:new Map(),notesInstalled,logs:[],outbox:[],rollback:0,commit:0,nextId:90,fail:false};
+  scores:new Map(),notes:new Map(),notesInstalled,logs:[],outbox:[],rollback:0,commit:0,nextId:90,fail:false,priorTruancyCount:0};
  const clone=()=>({
   period:new Map(state.period),daily:new Map(state.daily),
   incidents:new Map([...state.incidents].map(([k,v])=>[k,{...v}])),
@@ -40,9 +40,13 @@ function rig(notesInstalled=false){
     const status=state.daily.get(String(args[0]));
     return [status?[{status}]:[]];
    }
-   if(sql.startsWith('SELECT id,is_void,points_applied FROM behavior_incidents')){
+   if(sql.startsWith('SELECT id,is_void,points_applied,warning_number FROM behavior_incidents')){
     const x=state.incidents.get(String(args[0]));
-    return [x?[{id:x.id,is_void:x.is_void,points_applied:10}]:[]];
+    return [x?[{...x}]:[]];
+   }
+   if(sql.startsWith("SELECT COUNT(*) AS n FROM behavior_incidents WHERE student_id=? AND source='truancy'")){
+    return [[{n:state.priorTruancyCount+
+      [...state.incidents.values()].filter(x=>!x.is_void).length}]];
    }
    if(sql.startsWith('SELECT student_id,score_type,points,is_void FROM score_entries WHERE incident_id=')){
     return [[...state.scores].filter(([,v])=>String(v.incident_id)===String(args[0])).map(([sid,v])=>
@@ -74,10 +78,12 @@ function rig(notesInstalled=false){
     state.period.set(String(args[0]),args[3]);return [{}];
    }
    if(sql.startsWith('INSERT INTO behavior_incidents')){
-    const id=++state.nextId;state.incidents.set(String(args[0]),{id,is_void:0});return [{insertId:id}];
+    const id=++state.nextId;
+    state.incidents.set(String(args[0]),{id,is_void:0,warning_number:args[3],points_applied:args[4]});
+    return [{insertId:id}];
    }
    if(sql.startsWith('INSERT INTO score_entries')){
-    state.scores.set(String(args[0]),{incident_id:args[2],is_void:0,points:10});return [{}];
+    state.scores.set(String(args[0]),{incident_id:args[3],is_void:0,points:args[2]});return [{}];
    }
    if(sql.startsWith('UPDATE behavior_incidents SET is_void=')){
     const x=[...state.incidents.values()].find(x=>x.id===args[0]);
@@ -109,24 +115,25 @@ test('LAB period distinguishes plain absent from truancy and generates no Push',
  result=await P.write(r.p,r.teacher,r.body(['truancy','absent']));
  assert.equal(result.truancy_new,1);
  assert.equal(r.state.incidents.size,1);
- assert.equal(r.state.scores.size,1);
- assert.equal(r.state.scores.get('11').points,10);
+ assert.equal(r.state.scores.size,0,'first warning has no deduction ledger');
+ assert.equal(r.state.incidents.get('11').warning_number,1);
+ assert.equal(r.state.incidents.get('11').points_applied,0);
  assert.equal(r.state.outbox.length,0);
  assert.equal(result.push.reason,'lab_push_disabled');
  const records=await P.read(r.db,r.teacher,'55',today);
  assert.deepEqual(records.items.map(x=>x.status),['truancy','absent']);
  result=await P.write(r.p,r.teacher,r.body(['truancy','absent']));
  assert.equal(result.truancy_new,0);
- assert.equal(r.state.scores.size,1);
+ assert.equal(r.state.scores.size,0);
  result=await P.write(r.p,r.teacher,r.body(['present','absent']));
  assert.equal(result.truancy_reversed,1);
  assert.equal(r.state.incidents.get('11').is_void,1);
- assert.equal(r.state.scores.get('11').is_void,1);
+ assert.equal(r.state.scores.size,0,'reversing a warning has no score entry');
  result=await P.write(r.p,r.teacher,r.body(['truancy','absent']));
  assert.equal(result.truancy_new,1);
- assert.equal(r.state.scores.size,1,'reactivate same score entry, never duplicate');
+ assert.equal(r.state.scores.size,0,'restoring warning never creates score entry');
  assert.equal(r.state.incidents.get('11').is_void,0);
- assert.equal(r.state.scores.get('11').is_void,0);
+ assert.equal(r.state.incidents.get('11').warning_number,1);
 });
 test('LAB period rejects stale rosters, other rooms, daily-absent truancy and rolls back entirely',async()=>{
  const r=rig();
@@ -222,7 +229,7 @@ test('opted-in LIVE period enqueues truancy notices once for new or restored cas
  x=await P.write(r.p,r.teacher,r.body(['truancy','absent']),{livePush:true});
  assert.equal(x.truancy_new,1);
  assert.equal(r.state.outbox.length,first*3,'restoration produces a new notice after correction');
- assert.equal(r.state.scores.size,1,'restoring never duplicates score entries');
+ assert.equal(r.state.scores.size,0,'restoring a warning never creates a score entry');
 });
 
 test('period status reads use a locking current read after locking the pupil',async()=>{
@@ -265,4 +272,22 @@ test('period bridge accepts matching expected statuses including originally empt
  assert.equal(result.saved,2);
  assert.equal(result.truancy_new,0);
  assert.equal(r.state.incidents.size,0);
+});
+
+test('third truancy deducts ten after two existing active warnings, but a repeat cannot charge twice',async()=>{
+ const r=rig();
+ r.state.priorTruancyCount=2;
+ const payload=r.body(['truancy','absent']);
+ const first=await P.write(r.p,r.teacher,payload,{livePush:true});
+ assert.equal(first.truancy_new,1);
+ assert.equal(r.state.incidents.get('11').warning_number,3);
+ assert.equal(r.state.incidents.get('11').points_applied,10);
+ assert.equal(r.state.scores.get('11').points,10);
+ const notices=r.state.outbox.filter(x=>x.args[1]==='truancy');
+ assert.equal(notices.length,3);
+ assert.ok(notices.every(x=>String(x.args[3]).includes('หักคะแนน 10')));
+ const second=await P.write(r.p,r.teacher,payload,{livePush:true});
+ assert.equal(second.truancy_new,0);
+ assert.equal(r.state.outbox.length,3);
+ assert.equal(r.state.scores.size,1);
 });
