@@ -6,11 +6,11 @@ const escape=v=>String(v??'').replace(/[&<>"']/g,ch=>({
  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
 }[ch]));
 const CHUNK=15,MAX=500,PAGE=30;
-const LABELS={good:'ความดี',minor:'เล็กน้อย',moderate:'ปานกลาง',serious:'ร้ายแรง',very_serious:'ร้ายแรงมาก'};
-const belongs=(category,mode)=>mode==='good'?category==='good':category!=='good';
+const LABELS={good:'ความดี',adjustment:'ปรับพฤติกรรม',minor:'เล็กน้อย',moderate:'ปานกลาง',serious:'ร้ายแรง',very_serious:'ร้ายแรงมาก'};
+const belongs=(category,mode)=>mode==='good'?category==='good':mode==='adjustment'?category==='adjustment':['minor','moderate','serious','very_serious'].includes(category);
 
 export function parseCriteriaExcelRows(raw,mode){
- if(!['good','behavior'].includes(mode)||!Array.isArray(raw)||!raw.length)
+ if(!['good','behavior','adjustment'].includes(mode)||!Array.isArray(raw)||!raw.length)
   throw Error('ไม่พบข้อมูล Excel หรือประเภทเกณฑ์ไม่ถูกต้อง');
  const cols=raw[0].slice(0,5).map(x=>String(x??'').trim().toLowerCase()).join(',');
  if(cols!=='rule_id,category,name,points,active'||
@@ -32,12 +32,14 @@ export function parseCriteriaExcelRows(raw,mode){
   const key=category+':'+name.toLocaleLowerCase('th');
   let error='';
   if(r.slice(5).some(x=>String(x??'').trim()))error='ไฟล์มีข้อมูลเกิน 5 คอลัมน์';
-  else if(rule_id!==null&&(!Number.isSafeInteger(rule_id)||rule_id<1))error='รหัสเกณฑ์ไม่ถูกต้อง';
+  else if(rule_id!==null&&(!Number.isSafeInteger(rule_id)||rule_id===0||(rule_id<0&&mode!=='good')))error='รหัสเกณฑ์ไม่ถูกต้อง';
   else if(!Object.hasOwn(LABELS,category)||!belongs(category,mode))error='หมวดเกณฑ์ไม่ตรงกับหน้าปัจจุบัน';
   else if(name.length<2||name.length>120||/[\u0000-\u001f\u007f]/.test(name))error='ชื่อเกณฑ์ต้องมี 2–120 ตัวอักษร';
   else if(!Number.isSafeInteger(points)||points===0||
-   (mode==='good'&&points<0)||(mode==='behavior'&&points>0))
-   error='คะแนนต้องเป็นจำนวนเต็มที่ไม่เป็นศูนย์ (ความดีเป็นบวก / ความผิดเป็นลบ)';
+   (mode==='good'&&(points<1||points>100000))||
+   (mode==='behavior'&&(points>0||-points>4294967295))||
+   (mode==='adjustment'&&(points<1||points>50)))
+   error='คะแนนไม่ถูกต้อง: ความผิดเป็นลบ / ความดี 1–100000 / ปรับพฤติกรรม 1–50';
   else if(active===null)error='active ต้องเป็น 1 หรือ 0';
   else if(names.has(key)||(rule_id!==null&&ids.has(rule_id)))error='ชื่อหรือรหัสเกณฑ์ซ้ำในไฟล์';
   names.add(key);if(rule_id!==null)ids.add(rule_id);
@@ -48,13 +50,14 @@ export function parseCriteriaExcelRows(raw,mode){
 export function createCriteriaExcelImport({api,toast}){
  const states={
   good:{filename:'',rows:[],preview:[],importId:null,busy:false,done:0,status:'',page:1,filter:'all',completed:false},
-  behavior:{filename:'',rows:[],preview:[],importId:null,busy:false,done:0,status:'',page:1,filter:'all',completed:false}
+  behavior:{filename:'',rows:[],preview:[],importId:null,busy:false,done:0,status:'',page:1,filter:'all',completed:false},
+  adjustment:{filename:'',rows:[],preview:[],importId:null,busy:false,done:0,status:'',page:1,filter:'all',completed:false}
  };
  let currentRules=[];
  let currentRefresh=async()=>{};
  const state=mode=>states[mode];
  function markup(mode){
-  if(!['good','behavior'].includes(mode))return '';
+  if(!['good','behavior','adjustment'].includes(mode))return '';
   const st=state(mode),errors=st.preview.filter(x=>x.error).length;
   const shown=st.filter==='errors'?st.preview.filter(x=>x.error):st.preview;
   const pages=Math.max(1,Math.ceil(shown.length/PAGE)),page=Math.min(st.page,pages);
@@ -62,7 +65,7 @@ export function createCriteriaExcelImport({api,toast}){
   const visible=shown.slice((page-1)*PAGE,page*PAGE);
   return `<div class="rd-criteria-import-block">
    <div class="row between">
-    <h4>📄 นำเข้าเกณฑ์${mode==='good'?'ความดี':'ความผิด'}จาก Excel</h4>
+    <h4>📄 นำเข้าเกณฑ์${mode==='good'?'ความดี':mode==='adjustment'?'ปรับพฤติกรรม':'ความผิด'}จาก Excel</h4>
     <button type="button" class="button secondary" id="affairsCriteriaDownload">
      ⬇️ ดาวน์โหลดไฟล์ Excel ตัวอย่าง</button>
    </div>
@@ -140,7 +143,7 @@ export function createCriteriaExcelImport({api,toast}){
  async function submit(mode,refresh){
   const st=state(mode);
   if(st.busy||st.completed||st.rows.length===0||st.preview.some(x=>x.error))return;
-  if(!confirm('ยืนยันนำเข้าเกณฑ์'+(mode==='good'?'คะแนนความดี':'ความผิด')+
+  if(!confirm('ยืนยันนำเข้าเกณฑ์'+(mode==='good'?'คะแนนความดี':mode==='adjustment'?'ปรับพฤติกรรม':'ความผิด')+
    ' '+st.rows.length+' รายการ? การเพิ่ม/อัปเดตเกณฑ์ไม่เปลี่ยนประวัติคะแนนนักเรียนที่บันทึกแล้ว'))return;
   st.busy=true;update(mode);
   try{
