@@ -163,6 +163,9 @@ test('original XLSX/CSV UI serves efficient 200-preview / 20-commit under live m
  assert.equal(output.status,200);
  assert.match(output.text,/ROSTER_PREVIEW_CHUNK=200/);
  assert.match(output.text,/ROSTER_COMMIT_CHUNK=20/);
+ assert.match(output.text,/values\.password\.length<8\|\|values\.password\.length>128/);
+ assert.match(output.text,/Password ต้องยาว 8–128 ตัว/);
+ assert.doesNotMatch(output.text,/Password ต้องยาว 4–128 ตัว/);
  assert.match(output.text,/ตรวจสอบการเชื่อมต่อ MariaDB/);
  assert.doesNotMatch(output.text,/Worker Free/);
 });
