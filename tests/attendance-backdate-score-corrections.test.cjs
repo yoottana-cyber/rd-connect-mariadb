@@ -48,7 +48,9 @@ function rig(options={}){
      {score_type:'adjustment',points:o.adjustment}]);
    if(sql.startsWith('SELECT * FROM timetables WHERE id='))
     return result([{id:55,classroom_id:3,teacher_id:7,day_of_week:C.weekday(earlier),active:1}]);
-   if(sql.startsWith('SELECT id,is_void,points_applied FROM behavior_incidents'))
+   if(sql.startsWith("SELECT COUNT(*) AS n FROM behavior_incidents WHERE student_id=? AND source='truancy'"))
+    return result([{n:0}]);
+   if(sql.startsWith('SELECT id,is_void,points_applied,warning_number FROM behavior_incidents'))
     return result(o.incidentIds.length?[{id:71,is_void:o.restoring?1:(state.incidentVoid?1:0),points_applied:o.incidentPoints}]:[]);
    if(sql.startsWith('SELECT student_id,score_type,points,is_void FROM score_entries WHERE incident_id='))
     return result(o.restoreLedger===undefined?
