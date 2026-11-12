@@ -126,8 +126,11 @@ test('original student affairs workbench keeps protected manual editor and valid
  assert.match(html,/กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง/);
  assert.match(html,/\$\{criteria\.markup\(kind\)\}/);
  assert.match(html,/criteria\.bind\(kind,isAdjustment\?state\.adjustmentRules:state\.rules/);
- assert.match(html,/isGood\|\|isAdjustment\?'hidden':''/);
- assert.match(html,/if\(isGood\|\|isAdjustment\)target\.querySelectorAll/);
+ assert.doesNotMatch(html,/isGood\|\|isAdjustment\?'hidden':''/);
+ assert.match(html,/id="affairsRuleForm" class="stack"/);
+ assert.match(html,/isGood\?'\/api\/affairs\/behavior\/merit-rules'/);
+ assert.doesNotMatch(html,/if\(isGood\|\|isAdjustment\)target\.querySelectorAll/);
+ assert.match(html,/kind==='good'\?'\/api\/affairs\/behavior\/merit-rules\/delete'/);
  assert.match(html,/async function rules/);
  assert.match(fs.readFileSync(path.join(__dirname,'../legacy-original-web/student-affairs.js'),'utf8'),
   /\$\{criteria\.markup\(kind\)\}/);
