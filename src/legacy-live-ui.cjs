@@ -1128,7 +1128,7 @@ function cleanLiveUi(name,source){
   }
   text=require('./rd-care-portal-dashboard-ui.cjs').patchPortalDashboard(text);
   text=text.replace("from './guardian-push.js';","from './guardian-push.js?rd_push=20261106_v49';");
-  return replaceAll(text,[
+  return require('./rd-care-portal-alerts-ui.cjs').patch(replaceAll(text,[
    ['ใช้บัญชีที่โรงเรียนออกให้และต้องเปลี่ยนรหัสผ่านชั่วคราวในการเข้าใช้ครั้งแรก',
     'ใช้บัญชีที่โรงเรียนออกให้ สามารถเปลี่ยนรหัสผ่านภายหลังได้ในเมนูบัญชี'],
    ["<div class=\"field\"><label for=\"lateQrReason\">สาเหตุที่มาสาย (ไม่บังคับ)</label>",
@@ -1140,15 +1140,15 @@ function cleanLiveUi(name,source){
     "การตั้งค่าการแจ้งเตือนสามารถจัดการได้ในแท็บบัญชี"],
    ["การทดสอบไม่สร้างประวัติการเข้าเรียน",""],
    ["Push ทดสอบไม่สร้างรายการนักเรียน",""]
-  ]);
+  ]));
  }
  if(name==='admin-notification-policy.js'){
-  return replaceAll(text,[
+  return require('./rd-care-push-bulk-ui.cjs').patch(replaceAll(text,[
    ['เฉพาะอุปกรณ์ที่สมัครรับ Push ด้วยตนเองเท่านั้นที่จะรับแจ้งเตือนได้',
     'สวิตช์นี้ตั้งค่าสิทธิ์ส่ง Push ของโรงเรียน ไม่รับรองว่าระบบจัดส่ง Push กำลังทำงาน ต้องเปิดบริการจัดส่งแยกต่างหาก และส่งเฉพาะอุปกรณ์ที่ยินยอม'],
    ['การแจ้งเตือนคะแนนจะไม่ส่งย้อนหลัง',
     'รายการคิวที่ถูกปิดจะไม่ถูกส่งย้อนหลังเมื่อเปิดใช้งานอีกครั้ง']
-  ]);
+  ]));
  }
  if(name==='term-snapshots.js'){
   // Read-only preview works before 007 is installed, but capture requires storage.
