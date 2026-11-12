@@ -1235,5 +1235,10 @@ function cleanLiveUi(name,source){
  return text;
 }
 const liveCss=css=>css+"\n/* Hide obsolete import diagnostics only; allow real, self-owned Push tests. */\n"+
- "#pilotImportHolder,#unifiedCheckApi{display:none!important}\n";
+ "#pilotImportHolder,#unifiedCheckApi{display:none!important}\n"+
+ "/* Visible, non-interactive release indicator; does not cover footer buttons. */\n"+
+ ".rd-care-version-label{display:block;width:fit-content;margin:12px auto 8px;"+
+ "padding:3px 9px;border-radius:20px;font:12px/1.5 system-ui,sans-serif;"+
+ "color:var(--muted,#64748b);background:var(--surface,#f1f5f9);text-align:center;"+
+ "pointer-events:none}\n";
 module.exports={cleanLiveUi,addNotificationsNavigation,patchNotificationOpenInStaffApp,patchNotificationSettingsTimeout,liveCss};
