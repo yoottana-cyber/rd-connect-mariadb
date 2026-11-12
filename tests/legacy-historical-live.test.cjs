@@ -38,7 +38,7 @@ test('historical roster comes from enrollment on exact date, not current live ro
   assert.deepEqual(history.items.map(s=>s.id),[11,12]);
   assert.equal(history.roster_info.source,'student_enrollments');
   const sql=x.calls.find(c=>c.sql?.includes('FROM student_enrollments'));
-  assert.deepEqual(sql.args,['1',historicalDate,historicalDate]);
+  assert.deepEqual(sql.args,['1',historicalDate,historicalDate,historicalDate,historicalDate]);
   assert.match(sql.sql,/e.start_date<=\?/);
   assert.match(sql.sql,/e.end_date>\?/);
   assert.equal(x.calls.filter(c=>c.type==='current').length,0);
