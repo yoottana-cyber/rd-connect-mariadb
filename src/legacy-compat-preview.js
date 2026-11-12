@@ -722,6 +722,25 @@
    return upstream('legacy-preview/student-search'+url.search);
   if(method==='GET'&&route==='affairs/behavior/rules')
    return upstream('legacy-preview/score/rules');
+  // Original XLSX import: authenticate and forward only to a dedicated endpoint.
+  if(method==='POST'&&[
+   'affairs/behavior/rules/import/preview',
+   'affairs/behavior/rules/import/commit'
+  ].includes(route)){
+   const check=await upstream('me');if(!check.ok)return check;
+   const data=await check.json(),user=asStaff(data.account);
+   if(!user||!['admin','staff'].includes(user.role))return problem('affairs_only',403);
+   csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
+   if(!csrf)return problem('csrf_required',403);
+   let body;
+   try{
+    body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||typeof body!=='object')throw Error();
+   }catch{return problem('invalid_criteria_import',400)}
+   return upstream('legacy-preview/'+route,'POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
+  }
   if(method==='GET'&&route==='affairs/behavior/conduct-policy')
    return upstream('legacy-preview/score/conduct-policy');
   // Administration needs inactive rules as well so they can be reactivated.
