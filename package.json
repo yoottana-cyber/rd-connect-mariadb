@@ -16,6 +16,8 @@
     "db:verify": "node scripts/schema.cjs --verify",
     "admin:create": "node scripts/admin.cjs",
     "release:gate": "node scripts/release-gate.cjs",
+    "release:bundle": "node scripts/rd-release-bundle.cjs",
+    "release:postcheck": "node scripts/rd-release-postcheck.cjs",
     "push:dispatch": "node scripts/push-dispatch.cjs",
     "push:dispatch:live": "node scripts/push-live-dispatch.cjs",
     "db:diagnose-offline": "node --test tests/rd-db-diagnose.test.cjs",
