@@ -10,6 +10,9 @@ function patch(source){
  try{
   one('records:null,truancy:[],from:', 'records:null,truancy:[],notifications:[],notificationHistoryAvailable:false,notificationPreferences:[],notificationPreferencesAvailable:false,from:');
   one("'behaviorHistory','late','messages','account'];","'behaviorHistory','alerts','late','messages','account'];");
+  // Include the new student alert tab in setPortalView's role whitelist.
+  one("['home','attendance','behaviorHistory','late','messages','account'];",
+   "['home','attendance','behaviorHistory','alerts','late','messages','account'];");
   one("['behaviorHistory','⭐','คะแนน'],['late','◷','มาสาย'],['messages','✉','ข้อความ'],['account','☷','บัญชี']","['behaviorHistory','⭐','คะแนน'],['alerts','🔔','แจ้งเตือน'],['late','◷','มาสาย'],['messages','✉','ข้อความ'],['account','☷','บัญชี']");
   one('state.account=null;state.children=[];state.records=null;', 'state.account=null;state.children=[];state.records=null;state.notifications=[];state.notificationPreferences=[];state.notificationHistoryAvailable=false;state.notificationPreferencesAvailable=false;');
   one("state.token='';state.account=null;state.records=null;state.children=[];", "state.token='';state.account=null;state.records=null;state.notifications=[];state.notificationPreferences=[];state.notificationHistoryAvailable=false;state.notificationPreferencesAvailable=false;state.children=[];");
@@ -24,6 +27,13 @@ function patch(source){
   one(old,newPanel);
   const before='    ${r?'+tick+'<section class="rd-portal-card"><div class="rd-portal-section-heading"><div>';
   one(before,'    ${notificationSettingsMarkup()}\n'+before);
+  // A warning does not have a score entry: show 0, not a negative amount.
+  // A charged incident is a deduction even when its warning_number is 3+.
+  one("score_label:e.score_type==='adjustment'?'ปรับพฤติกรรม':Number(e.warning_no)>0?'ตักเตือนครั้งที่ '+e.warning_no:'ความผิด'})),",
+   "score_label:e.score_type==='adjustment'?'ปรับพฤติกรรม':(e.source==='truancy'?'หนีเรียน • ':'')+(e.is_warning?('เตือนครั้งที่ '+Number(e.warning_no)+' / '+Number(e.warning_limit||2)):('หักคะแนน (ครั้งที่ '+(Number(e.warning_no)||'ไม่ระบุ')+')')),"+
+   "score_view:e.score_type==='adjustment'?('+'+Number(e.points)):Number(e.points)>0?('-'+Number(e.points)):'0'})),");
+  one("['record_date','วันที่'],['score_label','ประเภท'],['points','คะแนน'],['reason','รายละเอียด']",
+   "['record_date','วันที่'],['score_label','ประเภท'],['score_view','คะแนน'],['reason','รายละเอียด']");
   one('  bindDateFilters();\n  root.querySelectorAll',BINDING);
   return s+'\n/* '+MARK+' */';
  }catch(error){console.warn('RD_CARE_PORTAL_PUSH_LAYOUT_VARIANT',error.message);return original}
