@@ -1,0 +1,22 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+test('targeted missing adjustment schema uses only additive compatible tables',()=>{
+ const root=path.resolve(__dirname,'..');
+ const sql=fs.readFileSync(path.join(root,'db/012_install_only_missing_adjustment_tables_20261112.sql'),'utf8');
+ const original=fs.readFileSync(path.join(root,'db/004_adjustment_lab.sql'),'utf8');
+ const creates=[...sql.matchAll(/CREATE TABLE IF NOT EXISTS ([a-z_]+) \(/g)].map(x=>x[1]);
+ assert.deepEqual(creates,['adjustment_rules','adjustment_awards']);
+ creates.forEach(name=>assert.ok(original.includes('CREATE TABLE '+name+' (')));
+ assert.match(sql,/USE ratsadaa_rebuild_lab;/);
+ assert.match(sql,/id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY/);
+ assert.match(sql,/score_entry_id BIGINT UNSIGNED NOT NULL PRIMARY KEY/);
+ assert.match(sql,/FOREIGN KEY\(score_entry_id\) REFERENCES score_entries\(id\) ON DELETE RESTRICT/);
+ assert.match(sql,/FOREIGN KEY\(adjustment_rule_id\) REFERENCES adjustment_rules\(id\) ON DELETE RESTRICT/);
+ assert.match(sql,/ix_adjustment_award_date/);
+ assert.match(sql,/ix_adjustment_rule_active/);
+ assert.match(sql,/information_schema\.KEY_COLUMN_USAGE/);
+ assert.doesNotMatch(sql,/^\s*(DROP|TRUNCATE|ALTER|DELETE|UPDATE|INSERT|REPLACE|SET FOREIGN_KEY_CHECKS)\b/im);
+});
