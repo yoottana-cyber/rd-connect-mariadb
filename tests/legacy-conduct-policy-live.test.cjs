@@ -108,6 +108,7 @@ test('school affairs catalog includes inactive conduct criteria and good rules w
  assert.equal(view.items[0].points,-5);
  assert.equal(view.items[1].category,'good');
  assert.equal(view.items[1].id,-2);
+ assert.equal(view.merit_available,true);
  assert.ok(r.calls.every(([sql])=>sql.startsWith('SELECT')));
 });
 function served(name){
@@ -144,4 +145,15 @@ test('original UI route forwards create, update, and soft archive through sessio
  assert.match(server,/LegacyConduct\.suspend\(p,u,body\)/);
  assert.match(server,/!writeEnabled\(cfg,'admin'\)/);
  assert.match(server,/LegacyConduct\.catalog\(db,u\)/);
+});
+
+test('served live UI warns about missing score tables and never edits the archive',()=>{
+ const ui=served('student-affairs.js');
+ assert.match(ui,/adjustments\.available===false/);
+ assert.match(ui,/data\.merit_available===false/);
+ assert.match(ui,/disabled title="ระบบเกณฑ์คะแนนยังไม่พร้อม"/);
+ assert.match(ui,/missing_tables/);
+ const bridge=served('compat-preview.js');
+ assert.match(bridge,/ยังไม่มีตารางระบบคะแนน\/ปรับพฤติกรรมที่จำเป็น/);
+ assert.doesNotMatch(bridge,/ยังไม่สามารถบันทึกการปรับพฤติกรรมได้ กรุณาติดต่อผู้ดูแลระบบ/);
 });

@@ -15,6 +15,10 @@ function rig({schema=true,awards=0}={}){
     return [state.schema?[{TABLE_NAME:'merit_rules'},{TABLE_NAME:'score_bulk_requests'},{TABLE_NAME:'merit_awards'}]:[]];
    if(sql.includes("TABLE_NAME IN ('adjustment_rules','adjustment_awards')"))
     return [state.schema?[{TABLE_NAME:'adjustment_rules'},{TABLE_NAME:'adjustment_awards'}]:[]];
+   if(sql.includes("TABLE_NAME IN ('merit_rules','score_bulk_requests','merit_awards','adjustment_rules','adjustment_awards')"))
+    return [state.schema?[
+     {TABLE_NAME:'merit_rules'},{TABLE_NAME:'score_bulk_requests'},{TABLE_NAME:'merit_awards'},
+     {TABLE_NAME:'adjustment_rules'},{TABLE_NAME:'adjustment_awards'}]:[]];
    if(sql==='SELECT id,code,title AS name,points,active FROM adjustment_rules ORDER BY id')
     return [state.rows.map(x=>({id:x.id,code:x.code,name:x.title,
      points:x.points,active:x.active}))];
@@ -163,4 +167,16 @@ test('administrative GET uses all-criteria API and ordinary scoring endpoint sta
  const src=fs.readFileSync(path.resolve(__dirname,'../src/server.cjs'),'utf8');
  assert.match(src,/LegacyAdjust\.listAll\(db,u\)/);
  assert.match(src,/LegacyAdjust\.rules\(db,u\)/);
+});
+
+test('read-only readiness lists missing MariaDB prerequisites instead of showing empty criteria as ready',async()=>{
+ const r=rig({schema:false});
+ const db=await r.pool.getConnection();
+ const result=await Adjust.listAll(db,admin);
+ assert.equal(result.available,false);
+ assert.deepEqual(result.missing_tables,
+  ['merit_rules','score_bulk_requests','merit_awards','adjustment_rules','adjustment_awards']);
+ assert.equal(result.reason,'adjustment_schema_not_installed');
+ assert.equal(r.state.rows.length,0);
+ assert.equal(r.state.commits,0);
 });
