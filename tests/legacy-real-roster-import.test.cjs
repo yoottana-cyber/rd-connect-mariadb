@@ -38,6 +38,29 @@ test('admin batch preview queries existing IDs without returning passwords',asyn
  assert.ok(!JSON.stringify(res).includes('abcdefgh'));
  await assert.rejects(()=>Import.preview(d,teacher,{account_mode:'roster_only',students:[row()]}),{code:'forbidden'});
 });
+test('preview marks every duplicate student-number row as an error before attempting to import',async()=>{
+ const d=db(['19462']);
+ const same={...row(),source_row:17,roll_no:2,full_name:'คนละชื่อ'};
+ const distinct={...row(19462),source_row:18,roll_no:3};
+ const result=await Import.preview(d,admin,{
+  account_mode:'roster_only',students:[row(),same,distinct]
+ });
+ assert.deepEqual(result.items.map(x=>x.status),['error','error','update']);
+ assert.deepEqual(result.items.map(x=>x.source_row),[12,17,18]);
+ assert.ok(result.items.slice(0,2).every(x=>/เลขประจำตัวนักเรียนซ้ำ/.test(x.message)));
+ assert.equal(d.calls.length,1);
+ assert.deepEqual(d.calls[0].params,['19462'],
+  'only unique numbers may be queried for ready/update hints');
+ assert.ok(!JSON.stringify(result).includes('คนละชื่อ'));
+});
+test('preview with only duplicated numbers returns row errors without touching MariaDB',async()=>{
+ const d=db();
+ const result=await Import.preview(d,admin,{
+  account_mode:'roster_only',students:[row(),{...row(),source_row:13}]
+ });
+ assert.deepEqual(result.items.map(x=>x.status),['error','error']);
+ assert.equal(d.calls.length,0);
+});
 test('commits at most 20 students per transaction, maps per-row outcomes, no credentials in replies',async()=>{
  const prior=Admin.unifiedImport;let captured;
  Admin.unifiedImport=async(p,u,data)=>{captured={p,u,data};
