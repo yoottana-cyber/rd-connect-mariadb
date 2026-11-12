@@ -10,9 +10,6 @@ function patch(source){
  try{
   one('records:null,truancy:[],from:', 'records:null,truancy:[],notifications:[],notificationHistoryAvailable:false,notificationPreferences:[],notificationPreferencesAvailable:false,from:');
   one("'behaviorHistory','late','messages','account'];","'behaviorHistory','alerts','late','messages','account'];");
-  // Include the new student alert tab in setPortalView's role whitelist.
-  one("['home','attendance','behaviorHistory','late','messages','account'];",
-   "['home','attendance','behaviorHistory','alerts','late','messages','account'];");
   one("['behaviorHistory','⭐','คะแนน'],['late','◷','มาสาย'],['messages','✉','ข้อความ'],['account','☷','บัญชี']","['behaviorHistory','⭐','คะแนน'],['alerts','🔔','แจ้งเตือน'],['late','◷','มาสาย'],['messages','✉','ข้อความ'],['account','☷','บัญชี']");
   one('state.account=null;state.children=[];state.records=null;', 'state.account=null;state.children=[];state.records=null;state.notifications=[];state.notificationPreferences=[];state.notificationHistoryAvailable=false;state.notificationPreferencesAvailable=false;');
   one("state.token='';state.account=null;state.records=null;state.children=[];", "state.token='';state.account=null;state.records=null;state.notifications=[];state.notificationPreferences=[];state.notificationHistoryAvailable=false;state.notificationPreferencesAvailable=false;state.children=[];");
