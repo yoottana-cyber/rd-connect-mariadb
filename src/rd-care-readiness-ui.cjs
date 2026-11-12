@@ -12,7 +12,7 @@ function patch(source){
   console.warn('RD_CARE_READINESS_DASHBOARD_VARIANT');
   return original;
  }
- const panel='  ${admin?\'<section class="rd-care-dash-section" aria-labelledby="rdCareReadinessTitle"><div class="card"><h3 id="rdCareReadinessTitle">🩺 ตรวจสุขภาพระบบ RD Care</h3><p>สำหรับผู้ดูแลระบบเท่านั้น • อ่านข้อมูลแบบสรุป ไม่แก้ฐานข้อมูล • กดเมื่อต้องการตรวจ</p><button type="button" class="button secondary" id="rdCareReadinessRun">ตรวจสถานะระบบ</button><div id="rdCareReadinessResult" role="status" aria-live="polite"></div><button type="button" class="button secondary" id="rdCareMenuApiRun">ตรวจเมนูและ API</button><div id="rdCareMenuApiResult" role="status" aria-live="polite"></div></div></section>\':\'\'}';
+ const panel='  ${admin?\'<section class="rd-care-dash-section" aria-labelledby="rdCareReadinessTitle"><div class="card"><h3 id="rdCareReadinessTitle">🩺 ตรวจสุขภาพระบบ RD Care</h3><p>สำหรับผู้ดูแลระบบเท่านั้น • อ่านข้อมูลแบบสรุป ไม่แก้ฐานข้อมูล • กดเมื่อต้องการตรวจ</p><button type="button" class="button secondary" id="rdCareReadinessRun">ตรวจสถานะระบบ</button><div id="rdCareReadinessResult" role="status" aria-live="polite"></div><button type="button" class="button secondary" id="rdCareMenuApiRun">ตรวจเมนูและ API</button><div id="rdCareMenuApiResult" role="status" aria-live="polite"></div><hr><h4>เวอร์ชันเว็บไซต์และการ Deploy</h4><p>ตรวจไฟล์บนเซิร์ฟเวอร์เทียบกับชุด Release และเชื่อมต่อฐานข้อมูลแบบอ่านอย่างเดียว</p><button type="button" class="button secondary" id="rdCareReleaseCheck">ตรวจสถานะ Deploy</button><div id="rdCareReleaseResult" role="status" aria-live="polite"></div></div></section>\':\'\'}';
  const listener=[
  " bindFilters(loadDashboard);",
  " $('#rdCareReadinessRun')?.addEventListener('click',()=>safeRun(async()=>{",
@@ -211,6 +211,35 @@ function patch(source){
  "   if(target.isConnected)target.textContent='ตรวจเมนู API ไม่สำเร็จ'+(status?' (HTTP '+status+')':'')+",
  "    ' กรุณาตรวจไฟล์ API และตัวแปลงบนเซิร์ฟเวอร์';",
  "  }finally{if(button.isConnected)button.disabled=false;}",
+ " }));",
+ " $('#rdCareReleaseCheck')?.addEventListener('click',()=>safeRun(async()=>{",
+ "  const button=$('#rdCareReleaseCheck'),target=$('#rdCareReleaseResult');",
+ "  if(!button||!target)return;",
+ "  button.disabled=true;target.textContent='กำลังตรวจไฟล์ Release บนเซิร์ฟเวอร์และฐานข้อมูลแบบอ่านอย่างเดียว...';",
+ "  try{",
+ "   const report=await api('/api/admin/rd-care/release-status');",
+ "   if(!target.isConnected||state.tab!=='dashboard')return;",
+ "   const r=report.release||{};",
+ "   const headline=report.status==='READY'?'ไฟล์ตรงกับ Release และฐานข้อมูลตอบกลับปกติ':",
+ "    r.status==='UNVERIFIED'?'ยังไม่พบชุด Release ที่ตรวจยืนยันได้บนเซิร์ฟเวอร์':",
+ "    'ต้องตรวจไฟล์และเวอร์ชันบนเซิร์ฟเวอร์ก่อนสรุปว่า Deploy สำเร็จ';",
+ "   target.textContent=headline;",
+ "   const facts=[",
+ "    'สถานะไฟล์: '+String(r.status||'ไม่ทราบ'),",
+ "    'Commit: '+String(r.commit||'ไม่มีข้อมูล'),",
+ "    'เวอร์ชันที่คาดหวัง: '+String(r.expected_fingerprint||'ไม่มีข้อมูล'),",
+ "    'เวอร์ชันที่ Node.js เริ่มทำงาน: '+String(r.startup_fingerprint||'ไม่มีข้อมูล'),",
+ "    'เวอร์ชันไฟล์ปัจจุบัน: '+String(r.current_fingerprint||'ไม่มีข้อมูล'),",
+ "    'ไฟล์ที่ตรวจ: '+Number(r.file_count||0)+' รายการ',",
+ "    'รายการไม่ตรง: '+Number(r.mismatch_count||0)+' รายการ',",
+ "    'เชื่อมฐานข้อมูลอ่านอย่างเดียว: '+String(report.db_readonly||'ไม่ทราบ')",
+ "   ];",
+ "   for(const value of facts){const p=document.createElement('p');p.textContent=value;target.append(p)}",
+ "   if(r.restart_required){const p=document.createElement('p');p.textContent='ไฟล์ถูกเปลี่ยนหลัง Node.js เริ่มทำงาน กรุณาตรวจการ Deploy และ Restart';target.append(p)}",
+ "   for(const name of [...(r.missing||[]),...(r.changed||[]),...(r.extra||[])].slice(0,20)){const p=document.createElement('p');p.textContent='ไฟล์ต้องตรวจ: '+String(name);target.append(p)}",
+ "   const note=document.createElement('p');note.textContent='ผลนี้ไม่รับรองการใช้งานทุกเมนูหรือ Push; ต้องตรวจรับเพิ่มเติมด้วยผู้ใช้จริง';target.append(note);",
+ "  }catch(error){const h=Number(error?.httpStatus||0);if(target.isConnected)target.textContent='ตรวจ Release ไม่สำเร็จ'+(h?' (HTTP '+h+')':'')+' กรุณาตรวจสิทธิ์ Admin และการอัปเดต Backend';}",
+ "  finally{if(button.isConnected)button.disabled=false}",
  " }));",
  " $('#refreshDashboard')?.addEventListener"
  ].join('\n');
