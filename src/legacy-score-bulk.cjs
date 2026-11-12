@@ -104,7 +104,7 @@ async function submit(pool,u,input){
   const reason=b.reason||name;
   const meritReason=b.reason?name+' • '+b.reason:name;
   if(meritReason.length>255)throw C.err(400,'invalid_score_reason');
-  let warned=0,deducted=0,meritTotal=0;
+  let warned=0,deducted=0,meritTotal=0,noticesQueued=0;
   for(const sid of b.studentIds){
    const pupil=await D.one(db,'SELECT id,classroom_id FROM students WHERE id=? AND active=1 FOR UPDATE',[sid]);
    if(!pupil)throw C.err(404,'student_not_found');
@@ -133,11 +133,22 @@ async function submit(pool,u,input){
      deducted++;
     }else warned++;
     await D.log(db,u.id,'lab_conduct_recorded','behavior_incidents',incident.insertId);
+    // The same transaction covers incident, ledger and outbox. A replay
+    // returns the saved result before this loop; no duplicate notification.
+    const outcome=points>0?'หักคะแนน '+points+' คะแนน':
+     'ตักเตือนครั้งที่ '+warningNumber+' จาก '+Number(rule.warnings_free);
+    const detail=('รายการพฤติกรรม '+name+' วันที่ '+b.date+' • '+outcome).slice(0,240);
+    noticesQueued+=await S.notifyStudent(db,sid,'behavior',
+     points>0?'แจ้งหักคะแนนพฤติกรรม':'แจ้งตักเตือนพฤติกรรม',detail);
+    noticesQueued+=await S.notifyAdvisors(db,sid,'behavior',
+     points>0?'แจ้งนักเรียนถูกหักคะแนน':'แจ้งนักเรียนได้รับคำเตือน',
+     ('นักเรียนในห้องที่ปรึกษามี'+detail).slice(0,255),pupil.classroom_id);
    }
   }
   const result={ok:true,count:b.studentIds.length,warned,deducted,
    merit_total:meritTotal,lab_only:true,
-   push:{ready:false,reason:'lab_push_disabled',events:0}};
+   push:{ready:false,reason:b.rule.type==='merit'?'lab_push_disabled':'delivery_not_confirmed',
+    events:noticesQueued,delivery_confirmed:false}};
   await db.execute('UPDATE score_bulk_requests SET result_json=? WHERE actor_id=? AND request_id=?',
    [JSON.stringify(result),u.id,b.requestId]);
   await D.log(db,u.id,'lab_score_bulk_committed','score_bulk_requests',b.requestId);

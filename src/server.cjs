@@ -369,9 +369,10 @@ async function api(req,uri,p,res,cfg){
    return LegacyRead.adminStudentSearch(db,u,uri.searchParams.get('query'));
  }
 
- // Full original UI conduct/merit bulk writer: LAB ONLY, default OFF.
- // Transactions and request-id uniqueness ensure retry after timeout cannot
- // repeat a charge. The module does not enqueue Push to any real recipients.
+ // Full original UI conduct/merit bulk writer: explicitly gated score writes.
+ // Transactions and request-id uniqueness prevent duplicate charges or alerts.
+ // New conduct warnings/deductions enqueue recipient-scoped notifications;
+ // device delivery remains separately gated by policy, consent and worker.
  if(req.method==='POST'&&[
   '/api/legacy-preview/score/bulk',
   '/api/legacy-preview/score/merit-rules'

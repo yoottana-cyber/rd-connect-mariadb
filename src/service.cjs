@@ -12,8 +12,9 @@ const staff=u=>deny(['admin','teacher','affairs'],u);
 const admin=u=>deny(['admin'],u);
 function dateWindow(date){const v=C.ymd(date);const now=C.bkkNow().day;const age=(Date.parse(now+'T00:00:00Z')-Date.parse(v+'T00:00:00Z'))/86400000;if(age<0||age>14)throw C.err(400,'date_out_of_write_window');return v}
 const insertOutbox=async(db,accountId,key,title,body)=>{
- await db.execute("INSERT INTO notification_outbox(recipient_id,event_key,title,body,url) SELECT ?,?,?,?,? WHERE COALESCE((SELECT setting_value FROM app_settings WHERE setting_key=?),'1')<>'0'",
+ const [result]=await db.execute("INSERT INTO notification_outbox(recipient_id,event_key,title,body,url) SELECT ?,?,?,?,? WHERE COALESCE((SELECT setting_value FROM app_settings WHERE setting_key=?),'1')<>'0'",
   [accountId,key,title,body,'/','school_push_'+key]);
+ return Number(result?.affectedRows)||0;
 };
 async function notifyAdvisors(db,studentId,key,title,body,classroomId=null){
  // For backdated lessons, notify the advisers of the recorded class,
@@ -21,12 +22,16 @@ async function notifyAdvisors(db,studentId,key,title,body,classroomId=null){
  const advisors=classroomId==null?
   await rows(db,"SELECT DISTINCT a.teacher_id FROM classroom_advisors a JOIN students s ON s.classroom_id=a.classroom_id JOIN accounts t ON t.id=a.teacher_id AND t.active=1 AND t.role IN ('admin','teacher','affairs') WHERE s.id=?",[studentId]):
   await rows(db,"SELECT DISTINCT a.teacher_id FROM classroom_advisors a JOIN accounts t ON t.id=a.teacher_id AND t.active=1 AND t.role IN ('admin','teacher','affairs') WHERE a.classroom_id=?",[C.id(classroomId)]);
- for(const x of advisors)await insertOutbox(db,x.teacher_id,key,title,body);
+ let queued=0;
+ for(const x of advisors)queued+=await insertOutbox(db,x.teacher_id,key,title,body);
+ return queued;
 }
 async function notifyStudent(db,studentId,key,title,body){
  const people=await rows(db,`SELECT sl.account_id AS id FROM student_account_links sl JOIN accounts a ON a.id=sl.account_id AND a.active=1 AND a.role='student' WHERE sl.student_id=?
  UNION SELECT gl.guardian_id AS id FROM guardian_student_links gl JOIN accounts a ON a.id=gl.guardian_id AND a.active=1 AND a.role='guardian' WHERE gl.student_id=?`,[studentId,studentId]);
- for(const p of people)await insertOutbox(db,p.id,key,title,body);
+ let queued=0;
+ for(const p of people)queued+=await insertOutbox(db,p.id,key,title,body);
+ return queued;
 }
 async function dailyRooms(db,u){
  staff(u);
@@ -373,7 +378,13 @@ async function scores(db,u,studentId){const sid=C.id(studentId);if(!await studen
 async function addIncident(pool,u,data){staff(u);const sid=C.id(data.student_id),rid=C.id(data.rule_id),date=dateWindow(data.school_date);return tx(pool,async db=>{
  if(!await scoreStudentAllowed(db,u,sid))throw C.err(403,'forbidden');await one(db,'SELECT id FROM students WHERE id=? FOR UPDATE',[sid]);const rule=await one(db,'SELECT * FROM conduct_rules WHERE id=? AND active=1',[rid]);if(!rule)throw C.err(404,'rule_not_found');if(['serious','very_serious'].includes(rule.category)&&!['admin','affairs'].includes(u.role))throw C.err(403,'affairs_only');
  const [count]=await db.execute('SELECT COUNT(*) AS n FROM behavior_incidents WHERE student_id=? AND rule_id=? AND is_void=0',[sid,rid]);const warn=Number(count[0].n)+1;const points=warn>Number(rule.warnings_free)?Number(rule.points):0;
- const [res]=await db.execute("INSERT INTO behavior_incidents(student_id,rule_id,recorded_by,reason,school_date,warning_number,points_applied) VALUES(?,?,?,?,?,?,?)",[sid,rid,u.id,C.saneString(data.reason||rule.title,255),date,warn,points]);if(points>0)await db.execute("INSERT INTO score_entries(student_id,actor_id,score_type,points,reason,incident_id) VALUES(?,?,'conduct',?,?,?)",[sid,u.id,points,rule.title,res.insertId]);await notifyStudent(db,sid,'behavior','แจ้งรายการพฤติกรรม',rule.title);await log(db,u.id,'incident_created','behavior_incidents',res.insertId);return {id:res.insertId,warning_number:warn,points_applied:points};
+ const [res]=await db.execute("INSERT INTO behavior_incidents(student_id,rule_id,recorded_by,reason,school_date,warning_number,points_applied) VALUES(?,?,?,?,?,?,?)",[sid,rid,u.id,C.saneString(data.reason||rule.title,255),date,warn,points]);if(points>0)await db.execute("INSERT INTO score_entries(student_id,actor_id,score_type,points,reason,incident_id) VALUES(?,?,'conduct',?,?,?)",[sid,u.id,points,rule.title,res.insertId]);const outcome=points>0?'หักคะแนน '+points+' คะแนน':'ตักเตือนครั้งที่ '+warn+' จาก '+Number(rule.warnings_free);
+ const detail=('รายการพฤติกรรม '+rule.title+' วันที่ '+date+' • '+outcome).slice(0,240);
+ await notifyStudent(db,sid,'behavior',points>0?'แจ้งหักคะแนนพฤติกรรม':'แจ้งตักเตือนพฤติกรรม',detail);
+ await notifyAdvisors(db,sid,'behavior',points>0?'แจ้งนักเรียนถูกหักคะแนน':'แจ้งนักเรียนได้รับคำเตือน',
+  ('นักเรียนในห้องที่ปรึกษามี'+detail).slice(0,255));
+ await log(db,u.id,'incident_created','behavior_incidents',res.insertId);
+ return {id:res.insertId,warning_number:warn,points_applied:points};
 })}
 async function scoreAdd(pool,u,data){staff(u);
  const sid=C.id(data.student_id),kind=data.score_type;
