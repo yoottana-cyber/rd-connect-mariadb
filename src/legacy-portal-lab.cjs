@@ -31,7 +31,7 @@ async function records(db,u,studentId,from,to){
    'AND e.start_date<=d.school_date AND (e.end_date IS NULL OR e.end_date>d.school_date) '+
    'JOIN classrooms c ON c.id=e.classroom_id '+
    'WHERE d.student_id=? AND d.school_date BETWEEN ? AND ? ORDER BY d.school_date DESC',args),
-  D.rows(db,'SELECT p.school_date,p.status,t.subject,t.period_start AS period,c.label AS classroom_label,e.roll_no FROM period_attendance p '+
+  D.rows(db,'SELECT p.school_date,CASE WHEN p.status=\'absent\' AND EXISTS (SELECT 1 FROM behavior_incidents b WHERE b.student_id=p.student_id AND b.timetable_id=p.timetable_id AND b.school_date=p.school_date AND b.source=\'truancy\' AND b.is_void=0) THEN \'truancy\' ELSE p.status END AS status,t.subject,t.period_start AS period,c.label AS classroom_label,e.roll_no FROM period_attendance p '+
    'JOIN timetables t ON t.id=p.timetable_id '+
    'JOIN student_enrollments e ON e.student_id=p.student_id AND e.classroom_id=t.classroom_id '+
    'AND e.start_date<=p.school_date AND (e.end_date IS NULL OR e.end_date>p.school_date) '+
@@ -42,7 +42,7 @@ async function records(db,u,studentId,from,to){
    'AND e.start_date<=l.school_date AND (e.end_date IS NULL OR e.end_date>l.school_date) '+
    'JOIN classrooms c ON c.id=e.classroom_id '+
    'WHERE l.student_id=? AND l.school_date BETWEEN ? AND ? ORDER BY l.school_date DESC',args),
-  D.rows(db,'SELECT bi.school_date,t.period_start AS period,t.subject,c.label AS classroom_label,e.roll_no FROM behavior_incidents bi '+
+  D.rows(db,'SELECT bi.school_date,bi.warning_number,bi.points_applied,t.period_start AS period,t.subject,c.label AS classroom_label,e.roll_no FROM behavior_incidents bi '+
    'JOIN timetables t ON t.id=bi.timetable_id '+
    'JOIN student_enrollments e ON e.student_id=bi.student_id AND e.classroom_id=t.classroom_id '+
    'AND e.start_date<=bi.school_date AND (e.end_date IS NULL OR e.end_date>bi.school_date) '+
@@ -81,7 +81,7 @@ async function guardianTruancy(db,u,from,to){
  if(u.role!=='guardian')throw C.err(403,'guardian_required');
  const span=range(from,to);
  const items=await D.rows(db,'SELECT s.id AS student_id,s.full_name,c.label AS classroom_label,'+
- 'bi.school_date,t.period_start AS period,t.subject '+
+ 'bi.school_date,bi.warning_number,bi.points_applied,t.period_start AS period,t.subject '+
  'FROM behavior_incidents bi JOIN guardian_student_links g ON g.student_id=bi.student_id AND g.guardian_id=? '+
  'JOIN students s ON s.id=bi.student_id AND s.active=1 '+
  'JOIN timetables t ON t.id=bi.timetable_id '+
