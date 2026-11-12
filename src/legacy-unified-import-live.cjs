@@ -117,6 +117,20 @@ async function commit(p,u,b){
  S.admin(u);
  const raw=validate(b,20);
  const prepared=raw.map(x=>convert(x,b.account_mode));
+ // Never apply two conflicting identities from the same API batch, even
+ // if a caller bypasses the original Excel/CSV preview in the browser.
+ // Reimporting a single student on another day remains an allowed update.
+ const ids=new Set(),usernames=new Set();
+ for(const row of prepared){
+  const id=row.student_no.toLowerCase();
+  if(ids.has(id))throw C.err(409,'duplicate_import_student_no');
+  ids.add(id);
+  if(row.student_username){
+   if(usernames.has(row.student_username))
+    throw C.err(409,'duplicate_import_username');
+   usernames.add(row.student_username);
+  }
+ }
  try{
   const result=await A.unifiedImport(p,u,{items:prepared,update:true});
   return {ok:true,count:result.count,items:savedRows(result)};
