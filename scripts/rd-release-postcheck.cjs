@@ -54,6 +54,10 @@ function options(argv=process.argv.slice(2)){
    throw Error('usage: --url https://domain/mount --expected 20_HEX_DIGITS');
   o[argv[i]]=argv[i+1];
  }
+ if(!o['--url']||!o['--expected'])
+  throw Error('postcheck_url_and_expected_required');
+ baseUrl(o['--url']);
+ if(!SHA20.test(o['--expected']))throw Error('postcheck_expected_fingerprint_required');
  return {url:o['--url'],expected:o['--expected']};
 }
 if(require.main===module)run(options()).then(result=>{
