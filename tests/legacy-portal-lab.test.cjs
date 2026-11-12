@@ -56,9 +56,9 @@ test('record adapter separates daily, period, late, true truancy and scores with
     points_applied:0,reason:'เตือนระเบียบ',rule_name:'ความผิด',warnings_free:2}
   ];
   if(sql.includes('FROM behavior_incidents'))return [{school_date:'2026-11-04',period:2,subject:'Science'}];
-  if(sql.includes('GROUP BY score_type'))return [
+  if(sql.includes('GROUP BY se.score_type'))return [
    {score_type:'merit',amount:20},{score_type:'conduct',amount:10},{score_type:'adjustment',amount:5}];
-  if(sql.includes('FROM score_entries'))return [
+  if(sql.includes('FROM score_entries se'))return [
    {score_type:'merit',points:20,reason:'ดี',created_at:'2026-11-04'},
    {score_type:'conduct',incident_id:40,points:10,reason:'ผิดระเบียบ',created_at:'2026-11-04'},
    {score_type:'adjustment',points:5,reason:'ปรับพฤติกรรม',created_at:'2026-11-04'}
@@ -119,8 +119,8 @@ test('all-time scores use a separate, authorized, unbounded aggregate and never 
  S.studentAllowed=async(_db,u,id)=>u.role==='guardian'&&id==='17';
  D.rows=async(_db,sql,args)=>{
   queries.push({sql,args});
-  if(sql.includes('FROM score_entries')&&sql.includes('GROUP BY score_type')){
-   return sql.includes('DATE(created_at)')?[{score_type:'merit',amount:3},{score_type:'conduct',amount:2}]:
+  if(sql.includes('FROM score_entries')&&/GROUP BY (?:se\.)?score_type/.test(sql)){
+   return sql.includes('BETWEEN ? AND ?')?[{score_type:'merit',amount:3},{score_type:'conduct',amount:2}]:
     [{score_type:'merit',amount:100},{score_type:'conduct',amount:90},{score_type:'adjustment',amount:20}];
   }
   return [];
@@ -131,7 +131,7 @@ test('all-time scores use a separate, authorized, unbounded aggregate and never 
   assert.equal(r.behavior_remaining,2);
   assert.deepEqual(r.all_time_scores,{behavior_deducted:90,behavior_adjusted:20,
    behavior_remaining:70,good_total:100});
-  const all=queries.find(q=>q.sql.includes('GROUP BY score_type')&&!q.sql.includes('DATE(created_at)'));
+  const all=queries.find(q=>q.sql.includes('GROUP BY score_type')&&!q.sql.includes('BETWEEN ? AND ?'));
   assert.ok(all);
   assert.deepEqual(all.args,['17']);
   assert.match(all.sql,/is_void=0/);
@@ -140,4 +140,38 @@ test('all-time scores use a separate, authorized, unbounded aggregate and never 
   await assert.rejects(()=>P.records({},stu,17,'2026-11-04','2026-11-04'),{code:'student_link_required'});
   assert.equal(queries.length,count);
  }finally{S.studentAllowed=oldAllowed;D.rows=oldRows}
+});
+
+test('custom-range scores use school event dates for backdated conduct, merit and adjustment',async()=>{
+ const orig={allowed:S.studentAllowed,rows:D.rows};const statements=[];
+ S.studentAllowed=async()=>true;
+ D.rows=async(_db,sql,args)=>{
+  statements.push({sql,args});
+  if(sql.includes('FROM score_entries se')&&sql.includes('GROUP BY se.score_type'))
+   return [{score_type:'conduct',amount:10},{score_type:'merit',amount:7}];
+  if(sql.includes('FROM score_entries se'))return [
+   {id:1,score_type:'conduct',points:10,incident_id:33,reason:'ความผิด',score_date:'2026-11-04',created_at:'2026-11-12'},
+   {id:2,score_type:'merit',points:7,reason:'ความดี',score_date:'2026-11-04',created_at:'2026-11-12'},
+   {id:3,score_type:'adjustment',points:5,reason:'ปรับพฤติกรรม',score_date:'2026-11-04',created_at:'2026-11-12'}];
+  if(sql.includes('FROM behavior_incidents bi LEFT JOIN conduct_rules'))return [
+   {id:33,school_date:'2026-11-04',points_applied:10,warning_number:3,
+    reason:'ความผิด',rule_name:'ความผิด',warnings_free:2}];
+  return [];
+ };
+ try{
+  const result=await P.records({},guardian,17,'2026-11-04','2026-11-04');
+  assert.equal(result.good[0].record_date,'2026-11-04');
+  assert.equal(result.behavior.length,2);
+  assert.equal(result.behavior.find(x=>x.score_type==='adjustment').record_date,'2026-11-04');
+  assert.equal(result.behavior.find(x=>x.score_type==='conduct').record_date,'2026-11-04');
+  const scoreSQL=statements.filter(x=>x.sql.includes('FROM score_entries se'));
+  assert.equal(scoreSQL.length,2);
+  for(const row of scoreSQL){
+   assert.match(row.sql,/COALESCE\(bi.school_date,ma.school_date,aa.school_date,DATE\(se.created_at\)\)/);
+   assert.match(row.sql,/LEFT JOIN behavior_incidents/);
+   assert.match(row.sql,/LEFT JOIN merit_awards/);
+   assert.match(row.sql,/LEFT JOIN adjustment_awards/);
+   assert.deepEqual(row.args,['17','2026-11-04','2026-11-04']);
+  }
+ }finally{S.studentAllowed=orig.allowed;D.rows=orig.rows}
 });
