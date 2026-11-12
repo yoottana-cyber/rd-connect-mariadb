@@ -47,8 +47,8 @@ test('historical daily and period reads use enrolled room and original roll numb
  assert.match(q[0].sql,/e.start_date<=\?/);
  assert.match(q[0].sql,/e.end_date>\?/);
  assert.match(q[1].sql,/e.roll_no/);
- assert.deepEqual(q[0].args,[past,'2',past,past]);
- assert.deepEqual(q[1].args,[15,past,past,2,past,past]);
+ assert.deepEqual(q[0].args,[past,'2',past,past,past,past]);
+ assert.deepEqual(q[1].args,[15,past,past,2,past,past,past,past]);
 });
 test('backdated daily save rejects a student moved from another room and rolls back',async()=>{
  const r=rig(sql=>{
@@ -60,7 +60,7 @@ test('backdated daily save rejects a student moved from another room and rolls b
  await assert.rejects(()=>S.dailyWrite(r.pool,teacher,{classroom_id:2,school_date:past,entries:[{student_id:101,status:'present'}]}),{code:'student_not_in_room'});
  assert.equal(r.state.commits,0);assert.equal(r.state.rollbacks,1);
  const member=r.calls.find(x=>x.sql.startsWith('SELECT s.id FROM students s'));
- assert.deepEqual(member.args,['2',past,past,'101']);
+ assert.deepEqual(member.args,['2',past,past,past,past,'101']);
  assert.match(member.sql,/e.end_date>\?/);
  assert.equal(r.calls.some(x=>x.sql.startsWith('INSERT INTO daily_attendance')),false);
 });
@@ -102,7 +102,7 @@ test('backdated period write requires full dated roster before any attendance wr
  assert.equal(r.state.rollbacks,1);
  assert.equal(r.calls.some(x=>x.sql.startsWith('INSERT INTO period_attendance')),false);
  const roster=r.calls.find(x=>x.sql.startsWith('SELECT e.student_id AS id FROM student_enrollments'));
- assert.deepEqual(roster.args,[2,past,past]);
+ assert.deepEqual(roster.args,[2,past,past,past,past]);
 });
 test('backdated period save refuses a student who did not attend this room on the day',async()=>{
  const r=rig(sql=>{
