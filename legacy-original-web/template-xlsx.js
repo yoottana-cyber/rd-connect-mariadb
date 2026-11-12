@@ -60,7 +60,7 @@ function sheet(rows,widths,freeze=true){
 export function buildExampleXlsx(kind='students',scoreRules=[]){
  const isAdvisor=kind==='advisors',isPortal=kind==='portal',isRoster=kind==='roster',isPersonnel=kind==='personnel';
  const isScore=kind==='score-good'||kind==='score-behavior',isGoodScore=kind==='score-good';
- const isCriteria=kind==='criteria-good'||kind==='criteria-behavior',isGoodCriteria=kind==='criteria-good';
+ const isCriteria=['criteria-good','criteria-behavior','criteria-adjustment'].includes(kind),isGoodCriteria=kind==='criteria-good',isAdjustmentCriteria=kind==='criteria-adjustment';
  const eligibleRules=isScore&&Array.isArray(scoreRules)?
   scoreRules.filter(x=>x?.active&&Number(x.automatic)!==1&&
    (isGoodScore?x.category==='good':x.category!=='good')):[];
@@ -69,6 +69,10 @@ export function buildExampleXlsx(kind='students',scoreRules=[]){
   ['rule_id','category','name','points','active'],
   ['','good','มีจิตอาสาช่วยงานโรงเรียน',5,1],
   ['','good','เก็บสิ่งของส่งคืนเจ้าของ',3,1]
+ ]:isAdjustmentCriteria?[
+  ['rule_id','category','name','points','active'],
+  ['','adjustment','ช่วยงานส่วนรวมเพื่อปรับพฤติกรรม (ตัวอย่าง)',5,1],
+  ['','adjustment','กิจกรรมจิตอาสาเพื่อปรับพฤติกรรม (ตัวอย่าง)',10,1]
  ]:[
   ['rule_id','category','name','points','active'],
   ['','minor','ไม่ปฏิบัติตามระเบียบการแต่งกาย',-5,1],
@@ -106,18 +110,18 @@ export function buildExampleXlsx(kind='students',scoreRules=[]){
   ['ม.3/2',3,'STU9003','นักเรียนตัวอย่าง สาม','student003','Student#9012']
  ];
  const instructions=isCriteria?[
-  ['RD CONNECT — นำเข้าเกณฑ์คะแนนโรงเรียน '+(isGoodCriteria?'ความดี':'ความผิด'),'วิธีกรอก / ข้อกำหนด'],
+  ['RD CONNECT — นำเข้าเกณฑ์คะแนนโรงเรียน '+(isGoodCriteria?'ความดี':isAdjustmentCriteria?'ปรับพฤติกรรม':'ความผิด'),'วิธีกรอก / ข้อกำหนด'],
   ['Criteria','แผ่นงานแรกเท่านั้น แถวแรกต้องมี 5 คอลัมน์ตามไฟล์ตัวอย่าง ห้ามเพิ่มแถวเหนือหัวตาราง'],
   ['rule_id','เว้นว่างเพื่อเพิ่มรายการใหม่; ระบุรหัส ID จากแผ่น Existing rules เพื่ออัปเดตรายการเดิม'],
-  ['category',isGoodCriteria?'ใช้ good เท่านั้น':'ใช้ minor (เล็กน้อย), moderate (ปานกลาง), serious (ร้ายแรง), very_serious (ร้ายแรงมาก)'],
+  ['category',isGoodCriteria?'ใช้ good เท่านั้น':isAdjustmentCriteria?'ใช้ adjustment เท่านั้น':'ใช้ minor (เล็กน้อย), moderate (ปานกลาง), serious (ร้ายแรง), very_serious (ร้ายแรงมาก)'],
   ['name','ชื่อเกณฑ์ 2–120 ตัวอักษร ไม่ซ้ำกันในหมวดเดียวกัน'],
-  ['points',isGoodCriteria?'คะแนนความดีเป็นจำนวนเต็มบวก ไม่จำกัดคะแนนสูงสุด':'คะแนนความผิดเป็นจำนวนเต็มลบ ไม่จำกัดคะแนนสูงสุด'],
+  ['points',isGoodCriteria?'คะแนนความดีเป็นจำนวนเต็มบวก 1–100000':isAdjustmentCriteria?'คะแนนปรับพฤติกรรมเป็นจำนวนเต็มบวก 1–50':'คะแนนความผิดเป็นจำนวนเต็มลบ และไม่เกินขอบเขตฐานข้อมูล'],
   ['active','1 = เปิดใช้งาน; 0 = ปิดใช้งาน (บันทึกเป็นตัวเลข)'],
   ['การนำเข้า','ระบบตรวจทุกรายการก่อนบันทึก และแยกเพิ่มใหม่/อัปเดตเกณฑ์เดิม'],
   ['รายการเดิม','Existing rules แสดง ID และเกณฑ์ปัจจุบันของหมวดนี้ ณ เวลาที่ดาวน์โหลด'],
   ['ข้อยกเว้น','เกณฑ์หนีเรียน -10 แบบอัตโนมัติถูกคุ้มครอง ไม่อนุญาตแก้ผ่านไฟล์'],
   ['คะแนนนักเรียน','นำเข้าเฉพาะเกณฑ์โรงเรียน ไม่บันทึกหรือแก้ไขคะแนนนักเรียนรายบุคคล'],
-  ['การป้องกันซ้ำ','นำเข้าใหม่ที่ชื่อ+หมวดตรงเกณฑ์เดิม ระบบตีความเป็นการอัปเดต ไม่เพิ่มเกณฑ์ซ้ำ'],
+  ['การป้องกันซ้ำ','ชื่อ+หมวดตรงกับเกณฑ์เดิมจะอัปเดตตามสิทธิ์; การส่งชุดเดิมซ้ำจะไม่เพิ่มเกณฑ์ซ้ำ'],
   ['ตัวอย่าง','ข้อมูลในแผ่น Criteria เป็นตัวอย่าง กรุณาทบทวนคะแนนและชื่อก่อนกดยืนยัน']
  ]:isScore?[
   ['RD CONNECT — ตัวอย่างนำเข้า'+(isGoodScore?'คะแนนความดี':'คะแนนความผิด'),'คำอธิบาย'],
@@ -190,7 +194,7 @@ export function buildExampleXlsx(kind='students',scoreRules=[]){
  const rooms=isCriteria?[
   ['rule_id','category','name','points','active'],
   ...(Array.isArray(scoreRules)?scoreRules:[])
-   .filter(r=>Number(r?.automatic)!==1&&(isGoodCriteria?r.category==='good':r.category!=='good'))
+   .filter(r=>Number(r?.automatic)!==1&&(isGoodCriteria?r.category==='good':isAdjustmentCriteria?r.category==='adjustment':['minor','moderate','serious','very_serious'].includes(r.category)))
    .map(r=>[Number(r.id),r.category,String(r.name),Number(r.points),Number(r.active)?1:0])
  ]:isScore?[
   ['rule_id','ชื่อเกณฑ์','คะแนน','หมวด'],
@@ -298,15 +302,15 @@ export function downloadScoreImportExampleXlsx(mode,rules=[]){
 }
 
 export function buildCriteriaExampleXlsx(mode,rules=[]){
- if(!['good','behavior'].includes(mode))throw Error('Invalid criteria import mode');
- return buildExampleXlsx(mode==='good'?'criteria-good':'criteria-behavior',rules);
+ if(!['good','behavior','adjustment'].includes(mode))throw Error('Invalid criteria import mode');
+ return buildExampleXlsx(mode==='good'?'criteria-good':mode==='adjustment'?'criteria-adjustment':'criteria-behavior',rules);
 }
 export function downloadCriteriaExampleXlsx(mode,rules=[]){
  const bytes=buildCriteriaExampleXlsx(mode,rules);
  const url=URL.createObjectURL(new Blob([bytes],{type:MIME}));
  const link=document.createElement('a');
  link.href=url;
- link.download=mode==='good'?'RD_CONNECT_Good_Criteria_Template.xlsx':'RD_CONNECT_Misconduct_Criteria_Template.xlsx';
+ link.download=mode==='good'?'RD_CONNECT_Good_Criteria_Template.xlsx':mode==='adjustment'?'RD_CONNECT_Adjustment_Criteria_Template.xlsx':'RD_CONNECT_Misconduct_Criteria_Template.xlsx';
  document.body.appendChild(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),3000);
 }
