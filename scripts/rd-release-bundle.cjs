@@ -50,6 +50,25 @@ function make({root=path.resolve(__dirname,'..'),out,commit,base=null,now}={}){
   ''
  ].join('\n');
  fs.writeFileSync(path.join(out,'DEPLOY_INSTRUCTIONS.txt'),readme,{flag:'wx'});
+ const rollback=[
+  'RD CARE — ROLLBACK PLAN (manual, runtime files only)',
+  '1) BEFORE Deploy, download a dated copy of CURRENT server runtime via WinSCP:',
+  '   src/, public/, legacy-original-web/, app.js and package.json.',
+  '   Keep this backup off-server and outside the public web directory.',
+  '   DO NOT rely on a GitHub old commit as an exact server backup.',
+  '2) Record the previous /api/app-version, Admin Release Status commit,',
+  '   and list of server-only files. Keep .env and DB backups separately.',
+  '3) Upload the FULL new runtime ZIP contents using WinSCP Preview ON, Delete OFF.',
+  '   Do not delete server-only or custom Push files.',
+  '4) If live check fails: restore the saved PRE-DEPLOY runtime snapshot using',
+  '   WinSCP Local -> Remote, Preview ON, Delete OFF. Restart Node.js.',
+  '5) Check previous app version, health, Admin Release Status, and normal login.',
+  '6) This rollback does NOT revert student scores, attendance, accounts or MariaDB;',
+  '   database recovery requires a separate approved procedure.',
+  '7) Never restore or overwrite .env automatically; check credentials separately.',
+  ''
+ ].join('\\n');
+ fs.writeFileSync(path.join(out,'ROLLBACK_PLAN_TH.txt'),rollback,{flag:'wx'});
  const count=manifest.files.length;
  return {commit,base,fingerprint:manifest.fingerprint,file_count:count,
   compared_files:changed?.length??null,manifest:Release.MANIFEST,out};
