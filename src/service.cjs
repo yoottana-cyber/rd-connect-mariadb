@@ -4,6 +4,9 @@ const TeachingNotes=require('./period-teaching-notes.cjs');
 const Enrollment=require('./rd-care-enrollment-asof.cjs');
 const D=require('./database.cjs');
 const {tx,one,rows,log}=D;
+// New truancy incidents follow the same two-warning policy as minor misconduct.
+// Historical events and posted ledger entries are never recalculated here.
+const TRUANCY_FREE_WARNINGS=2,TRUANCY_DEDUCTION=10;
 const deny=(roles,user)=>{if(!roles.includes(user?.role))throw C.err(403,'forbidden')};
 const staff=u=>deny(['admin','teacher','affairs'],u);
 const admin=u=>deny(['admin'],u);
@@ -151,6 +154,7 @@ async function guardTruancyReversal(db,studentId,incidentIds){
   const ledger=await rows(db,`SELECT student_id,score_type,points FROM score_entries
    WHERE incident_id=? AND is_void=0 FOR UPDATE`,[incident.id]);
   const expected=Number(incident.points_applied);
+  if(expected===0&&ledger.length===0)continue; // Warning-only truancy has no score ledger.
   if(!Number.isSafeInteger(expected)||expected<=0||ledger.length===0||
      ledger.some(entry=>String(entry.student_id)!==String(sid)||
       entry.score_type!=='conduct'||!Number.isSafeInteger(Number(entry.points))||
@@ -277,7 +281,7 @@ async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.
  }
  let truancyNew=0,truancyReversed=0;
  for(const e of data.entries){const sid=C.id(e.student_id);if(!(legacySplit?['present','absent','leave','truancy']:C.PERIOD).includes(e.status))throw C.err(400,'invalid_status');const s=await memberOnDate(db,sid,t.classroom_id,date,true);if(!s)throw C.err(403,'student_not_in_room');
- const prior=await one(db,"SELECT id,is_void,points_applied FROM behavior_incidents WHERE student_id=? AND timetable_id=? AND school_date=? AND source='truancy' FOR UPDATE",[sid,tid,date]);
+ const prior=await one(db,"SELECT id,is_void,points_applied,warning_number FROM behavior_incidents WHERE student_id=? AND timetable_id=? AND school_date=? AND source='truancy' FOR UPDATE",[sid,tid,date]);
  if(Object.hasOwn(e,'expected_status')){
   const status=e.expected_status;
   if(status!==null&&!['present','absent','leave','truancy'].includes(status))
@@ -301,7 +305,7 @@ async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.
   await log(db,u.id,'period_truancy_reversed','behavior_incidents',prior.id);
   if(!opts.suppressNotifications){
    await notifyStudent(db,sid,'truancy','แก้ไขรายการหนีเรียน',
-    `โรงเรียนแก้ไขรายการหนีเรียนรายคาบวันที่ ${date} และยกเลิกการหักคะแนนเดิมแล้ว`);
+    `โรงเรียนแก้ไขรายการหนีเรียนรายคาบวันที่ ${date} และยกเลิกผลคะแนนที่เกี่ยวข้อง (หากมี)`);
    await notifyAdvisors(db,sid,'truancy','แก้ไขรายการหนีเรียน',
     `โรงเรียนแก้ไขรายการหนีเรียนรายคาบของนักเรียนวันที่ ${date}`,t.classroom_id);
   }
@@ -315,20 +319,46 @@ async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.
    'SELECT student_id,score_type,points,is_void FROM score_entries WHERE incident_id=? FOR UPDATE',
    [prior.id]);
   const expected=Number(prior.points_applied);
-  if(!Number.isSafeInteger(expected)||expected<=0||ledger.length===0||
+  if(!(expected===0&&ledger.length===0)&&
+    (!Number.isSafeInteger(expected)||expected<=0||ledger.length===0||
      ledger.some(row=>String(row.student_id)!==String(sid)||
       row.score_type!=='conduct'||Number(row.is_void)!==1||
       !Number.isSafeInteger(Number(row.points))||Number(row.points)<=0)||
-     ledger.reduce((sum,row)=>sum+Number(row.points),0)!==expected)
+     ledger.reduce((sum,row)=>sum+Number(row.points),0)!==expected))
    throw C.err(409,'attendance_score_conflict');
   truancyNew++;
   await db.execute('UPDATE behavior_incidents SET is_void=0 WHERE id=?',[prior.id]);
   await db.execute('UPDATE score_entries SET is_void=0 WHERE incident_id=?',[prior.id]);
  }
- else if(!prior){truancyNew++;const [ins]=await db.execute("INSERT INTO behavior_incidents(student_id,rule_id,recorded_by,reason,school_date,warning_number,points_applied,source,timetable_id) VALUES(?,NULL,?,'หนีเรียนรายคาบ',?,0,10,'truancy',?)",[sid,u.id,date,tid]);incidentId=ins.insertId;await db.execute("INSERT INTO score_entries(student_id,actor_id,score_type,points,reason,incident_id) VALUES(?,?,'conduct',10,'หนีเรียนรายคาบ',?)",[sid,u.id,incidentId])}
- // Notify once for a newly recorded OR restored truancy. Repeated unchanged
- // check-ins never enqueue a second notification or create a score entry.
- if(freshOrRestored&&!opts.suppressNotifications){await notifyStudent(db,sid,'truancy','แจ้งหนีเรียน',`หนีเรียนรายคาบ วันที่ ${date}`);await notifyAdvisors(db,sid,'truancy','แจ้งหนีเรียนรายคาบ',`นักเรียนในห้องที่ปรึกษามีรายการหนีเรียนวันที่ ${date}`,t.classroom_id)}
+ else if(!prior){
+  // Lock the student before this count (memberOnDate above). Only active
+  // truancy events count. Older charged events are not rewritten on rollout.
+  const history=await one(db,
+   "SELECT COUNT(*) AS n FROM behavior_incidents WHERE student_id=? AND source='truancy' AND is_void=0",
+   [sid]);
+  const count=Number(history?.n);
+  if(!Number.isSafeInteger(count)||count<0||count>=2147483647)
+   throw C.err(409,'truancy_warning_count_invalid');
+  const warningNo=count+1,points=warningNo>TRUANCY_FREE_WARNINGS?TRUANCY_DEDUCTION:0;
+  truancyNew++;
+  const [ins]=await db.execute(
+   "INSERT INTO behavior_incidents(student_id,rule_id,recorded_by,reason,school_date,warning_number,points_applied,source,timetable_id) VALUES(?,NULL,?,'หนีเรียนรายคาบ',?,?,?,'truancy',?)",
+   [sid,u.id,date,warningNo,points,tid]);
+  incidentId=ins.insertId;
+  if(points>0)await db.execute(
+   "INSERT INTO score_entries(student_id,actor_id,score_type,points,reason,incident_id) VALUES(?,?,'conduct',?,'หนีเรียนรายคาบ',?)",
+   [sid,u.id,points,incidentId]);
+ }
+ // A correction/replay of an existing lesson cannot create another alert.
+ if(freshOrRestored&&!opts.suppressNotifications){
+  const warningNumber=Number(prior?.warning_number||0);
+  const warning=prior?(Number(prior.points_applied)>0?'หักคะแนน 10':warningNumber>0?'ตักเตือนครั้งที่ '+warningNumber+' จาก 2':'แจ้งหนีเรียน'):
+    points>0?'หักคะแนน '+points:'ตักเตือนครั้งที่ '+warningNo+' จาก 2';
+  await notifyStudent(db,sid,'truancy','แจ้งหนีเรียนรายคาบ',
+   `หนีเรียนวันที่ ${date} • ${warning}`);
+  await notifyAdvisors(db,sid,'truancy','แจ้งหนีเรียนรายคาบ',
+   `นักเรียนในห้องที่ปรึกษาหนีเรียนวันที่ ${date} • ${warning}`,t.classroom_id);
+ }
 }
  }
  let teachingNoteSaved=false;
