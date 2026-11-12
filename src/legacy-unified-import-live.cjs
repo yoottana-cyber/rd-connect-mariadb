@@ -52,21 +52,30 @@ async function preview(db,u,b){
   try{prepared.push({source_row,data:convert(x,b.account_mode)});}
   catch(e){items.push({source_row,status:'error',message:e.code||'ข้อมูลไม่ถูกต้อง'});}
  }
- // A commit rejects duplicate student numbers before saving; Preview must
- // detect them too, rather than misleading staff with two "ready" rows.
- const seen=new Set(),duplicate=new Set();
+ // Both the browser and direct API callers must see the same identity
+ // conflicts BEFORE Commit; do not promise a valid username twice.
+ const seen=new Set(),duplicate=new Set(),logins=new Set(),duplicateLogins=new Set();
  for(const entry of prepared){
-  const number=entry.data.student_no;
+  const number=entry.data.student_no.toLowerCase();
   if(seen.has(number))duplicate.add(number);
   seen.add(number);
+  const username=entry.data.student_username;
+  if(username){
+   if(logins.has(username))duplicateLogins.add(username);
+   logins.add(username);
+  }
  }
- const unique=prepared.filter(x=>!duplicate.has(x.data.student_no));
+ const unique=prepared.filter(x=>
+  !duplicate.has(x.data.student_no.toLowerCase())&&
+  !duplicateLogins.has(x.data.student_username));
  const existing=await lookup(db,unique.map(x=>x.data));
  for(const x of prepared){
   const number=x.data.student_no;
-  if(duplicate.has(number)){
+  if(duplicate.has(number.toLowerCase())||duplicateLogins.has(x.data.student_username)){
    items.push({source_row:x.source_row,status:'error',
-    message:'เลขประจำตัวนักเรียนซ้ำภายในชุดข้อมูลนี้ กรุณาเหลือเพียงแถวเดียว'});
+    message:duplicate.has(number.toLowerCase())?
+     'เลขประจำตัวนักเรียนซ้ำภายในชุดข้อมูลนี้ กรุณาเหลือเพียงแถวเดียว':
+     'Username ซ้ำภายในชุดข้อมูลนี้ กรุณาให้แต่ละบัญชีมีชื่อผู้ใช้ไม่ซ้ำกัน'});
    continue;
   }
   items.push({source_row:x.source_row,
