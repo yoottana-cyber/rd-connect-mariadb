@@ -2,6 +2,7 @@
 // Non-destructive parity extensions. Uses existing MariaDB 21-table schema.
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs');
 const {one,rows,tx,log}=D;
+const Enrollment=require('./rd-care-enrollment-asof.cjs');
 const yesNo=v=>{if(typeof v!=='boolean')throw C.err(400,'boolean_required');return v?1:0};
 const filterText=(v,max=80)=>{const s=String(v||'').trim();if(s.length>max)throw C.err(400,'filter_too_long');return s};
 const positive=(v,def,max)=>{const n=v==null||v===''?def:Number(v);if(!Number.isSafeInteger(n)||n<1||n>max)throw C.err(400,'invalid_pagination');return n};
@@ -42,13 +43,13 @@ async function attendanceOverview(db,u,date){
   where+=' AND EXISTS (SELECT 1 FROM classroom_advisors ca WHERE ca.classroom_id=c.id AND ca.teacher_id=?)';
   staffScope.push(C.id(u.id));
  }
- // Use the actual enrollment on the selected past date; a transfer must
- // never move earlier attendance numbers into the student's new classroom.
- // DISTINCT protects counts from overlapping legacy enrollment rows.
- const historicalFrom=`FROM classrooms c LEFT JOIN (
-  SELECT DISTINCT student_id,classroom_id FROM student_enrollments
-  WHERE start_date<=? AND (end_date IS NULL OR end_date>?)
- ) e ON e.classroom_id=c.id
+ // One latest effective enrollment per student/day prevents an overlap
+ // across two legacy classroom assignments from counting a pupil twice.
+ // The rule must match the dated roster and membership guards used for writes.
+ const historicalFrom=`FROM classrooms c LEFT JOIN student_enrollments e
+  ON e.classroom_id=c.id AND e.start_date<=?
+  AND (e.end_date IS NULL OR e.end_date>?)
+  ${Enrollment.effectiveEnrollmentCondition('e')}
  LEFT JOIN daily_attendance d ON d.student_id=e.student_id AND d.school_date=?`;
  const currentFrom=`FROM classrooms c LEFT JOIN students s ON s.classroom_id=c.id AND s.active=1
  LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=?`;
@@ -62,7 +63,7 @@ async function attendanceOverview(db,u,date){
   ${historical?historicalFrom:currentFrom}
   WHERE ${where}
   GROUP BY c.id,c.label,c.grade,c.room ORDER BY c.grade,c.room`,
- historical?[day,day,day,...staffScope]:[day,...staffScope]);
+ historical?[day,day,...Enrollment.effectiveEnrollmentArgs(day),day,...staffScope]:[day,...staffScope]);
  return {day,items:list.map(x=>({id:x.id,label:x.label,total:Number(x.total),checked:Number(x.checked),present:Number(x.present),absent:Number(x.absent),leave:Number(x.leave_count),late:Number(x.late)}))};
 }
 async function accountStatus(p,u,accountId,active){
