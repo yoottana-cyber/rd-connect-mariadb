@@ -12,8 +12,16 @@ test('legacy original files are immutable source of truth when imported',{skip:!
  const a=fs.readFileSync(path.join(root,'app.js'));
  assert.equal(sourceMatches(a,'89e3ec965adae78213ee2bc1e791aab7f253474fb6250073ff557ab21f46236e'),true,'Original app.js differs beyond Git line-ending normalization');
  const files=[];const collect=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){if(e.isDirectory())collect(path.join(d,e.name));else if(e.isFile())files.push(path.join(d,e.name))}};collect(root);const extra=new Set(['affairs-report.js','affairs-report-xlsx.js']);
-  assert.equal(files.length,110,'108 immutable RAR sources plus 2 additive report modules');
-  assert.equal(files.filter(f=>extra.has(path.basename(f))).length,2);
+ const newFontAssets=new Set([
+  'rd-care-thsarabun.css','fonts/OFL-LICENSE.txt',
+  'fonts/THSarabunPSK-regular.ttf','fonts/THSarabunPSK-bold.ttf',
+  'fonts/THSarabunPSK-italic.ttf','fonts/THSarabunPSK-bold-italic.ttf'
+ ]);
+ const relative=files.map(f=>path.relative(root,f).split(path.sep).join('/'));
+ assert.equal(files.length,116,'108 immutable RAR sources + 2 reports + 6 additive font assets');
+ assert.deepEqual(relative.filter(f=>newFontAssets.has(f)).sort(),[...newFontAssets].sort());
+ assert.equal(relative.filter(f=>!newFontAssets.has(f)).length,110,'archived source and report file counts stay unchanged');
+ assert.equal(files.filter(f=>extra.has(path.basename(f))).length,2);
  for(const f of files)assert.equal(/\.(sqlite|db|env)$/i.test(f),false,'forbidden source '+f);
 });
 
