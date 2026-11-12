@@ -85,7 +85,9 @@ test('release checker detects edited, missing, extra and not-restarted files, an
   fs.writeFileSync(path.join(w.root,'src/untracked.cjs'),'local server customization');
   r=Release.diagnose(w.root,build.fingerprint);
   assert.ok(r.extra.includes('src/untracked.cjs'));
-  assert.notEqual(r.status,'VERIFIED');
+  assert.equal(r.status,'EXTRA_FILES');
+  assert.equal(r.tracked_files_match,true,
+   'the committed files match but locally managed server-only modules remain');
   const modified={...build,files:[...build.files]};
   modified.files[0]={...modified.files[0],path:'../.env'};
   fs.writeFileSync(path.join(w.root,Release.MANIFEST),JSON.stringify(modified));
