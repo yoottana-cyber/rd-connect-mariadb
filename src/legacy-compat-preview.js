@@ -426,7 +426,7 @@
     const truancy=body.entries.filter(x=>x.status==='truancy').length;
     if(typeof window.confirm==='function'&&!window.confirm(
       'ยืนยันบันทึกเช็กชื่อรายคาบวันที่ '+date+' จำนวน '+body.entries.length+' คน'+
-      (truancy?' รวมหนีเรียน '+truancy+' คน (หักคะแนน -10 เฉพาะรายการใหม่)':'')+
+      (truancy?' รวมหนีเรียน '+truancy+' คน (เตือน 2 ครั้งแรกโดยไม่หักคะแนน และเริ่มหัก 10 คะแนนตั้งแต่ครั้งที่ 3)':'')+
       '\\nการแก้ไขย้อนหลังอาจเปลี่ยนคะแนนและสร้างการแจ้งเตือนแก้ไขตามการตั้งค่าระบบ ยืนยันหรือไม่?'
     ))return problem('lab_period_save_cancelled',409);
     const r=await upstream('legacy-preview/attendance/period','POST',{

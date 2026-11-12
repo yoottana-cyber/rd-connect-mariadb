@@ -221,7 +221,7 @@ async function dailyWrite(pool,u,data){staff(u);const roomId=C.id(data.classroom
    }
    if(voided.length){
     await notifyStudent(db,sid,'truancy','แก้ไขรายการหนีเรียน',
-     `โรงเรียนบันทึกขาดเรียนรายวันวันที่ ${date} และยกเลิกคะแนนหนีเรียนรายคาบ ${voided.length} รายการแล้ว`);
+     `โรงเรียนบันทึกขาดเรียนรายวันวันที่ ${date} และยกเลิกรายการหนีเรียนรายคาบ ${voided.length} รายการ พร้อมคะแนนที่เกี่ยวข้อง (ถ้ามี)`);
     await notifyAdvisors(db,sid,'truancy','แก้ไขรายการหนีเรียน',
      `โรงเรียนแก้ไขสถานะรายวันวันที่ ${date} กรุณาตรวจสอบรายการหนีเรียนรายคาบที่ถูกยกเลิก`,roomId);
    }
