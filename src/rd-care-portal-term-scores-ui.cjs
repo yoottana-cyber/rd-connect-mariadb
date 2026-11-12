@@ -8,6 +8,8 @@ function patch(source){
  function one(a,b){if(s.split(a).length!==2)throw Error('score_term_layout_variant: '+a.slice(0,55));s=s.replace(a,b)}
  try{
   one(" const pushParams=new URLSearchParams(location.search);"," state.scoreScope='term';state.termScoreInfo=null;\n const pushParams=new URLSearchParams(location.search);");
+  one("state.role=role;state.view='home';state.from=today();",
+   "state.role=role;state.scoreScope='term';state.termScoreInfo=null;state.view='home';state.from=today();");
   one("const [records,notices,inbox,accountNotices,accountPrefs]=await Promise.all([","const [records,notices,inbox,accountNotices,accountPrefs,termScores]=await Promise.all([");
   one("call('/api/notification-preferences').catch(()=>({items:[],unavailable:true}))","call('/api/notification-preferences').catch(()=>({items:[],unavailable:true})),\n    state.scoreScope==='term'?call('/api/portal/term-scores?student_id='+encodeURIComponent(studentId)).catch(()=>({available:false,reason:'semester_load_failed'})):Promise.resolve(null)");
   one("   state.records=records;","   state.termScoreInfo=termScores;\n   if(state.scoreScope==='term'&&termScores?.available&&termScores.score){\n    Object.assign(records,termScores.score);\n    records.partial_history=termScores.partial_history;\n   }\n   state.records=records;");

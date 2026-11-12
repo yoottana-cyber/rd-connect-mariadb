@@ -7,6 +7,7 @@ test('student and guardian score tabs default to full configured semester while 
  const ui=Live.cleanLiveUi('portal-ui.js',input);
  assert.match(ui,/RD_CARE_CURRENT_SEMESTER_SCORES_V1/);
  assert.match(ui,/state.scoreScope='term'/);
+ assert.match(ui,/state.role=role;state.scoreScope='term';state.termScoreInfo=null/);
  assert.match(ui,/api\/portal\/term-scores\?student_id=/);
  assert.match(ui,/state.scoreScope==='term'\?call/);
  assert.match(ui,/data-portal-score-scope="term"/);

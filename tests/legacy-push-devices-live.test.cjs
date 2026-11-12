@@ -6,6 +6,9 @@ const staff={id:1,role:'teacher'},student={id:11,role:'student'},guardian={id:12
 const endpoint='https://fcm.googleapis.com/fcm/send/example-registration';
 const pair=crypto.createECDH('prime256v1');
 pair.generateKeys();
+// Node ECDH.getPrivateKey() can omit a leading zero (~1/256 of generated
+// keys). VAPID configuration requires exactly 32 bytes: avoid flaky CI.
+while(pair.getPrivateKey().length!==32)pair.generateKeys();
 const env={RD_VAPID_PUBLIC:pair.getPublicKey().toString('base64url'),
  RD_VAPID_PRIVATE:pair.getPrivateKey().toString('base64url'),
  RD_VAPID_SUBJECT:'mailto:rd-connect@school.example'};
@@ -35,6 +38,7 @@ test('VAPID public/private pair and subject validated offline; no secrets return
  assert.equal(P.vapid({...env,RD_VAPID_SUBJECT:'invalid'}).code,'invalid_subject');
  assert.equal(P.vapid({...env,RD_VAPID_PRIVATE:'oops'}).code,'invalid_keypair');
  const different=crypto.createECDH('prime256v1');different.generateKeys();
+ while(different.getPrivateKey().length!==32)different.generateKeys();
  assert.equal(P.vapid({...env,RD_VAPID_PRIVATE:different.getPrivateKey().toString('base64url')}).code,
   'keypair_mismatch');
  const cfg=P.config(student,env);
