@@ -20,6 +20,7 @@ function fixture(){
  CREATE TABLE student_enrollments(id INTEGER PRIMARY KEY,student_id INTEGER,classroom_id INTEGER,start_date TEXT,end_date TEXT,roll_no INTEGER);
  CREATE TABLE daily_attendance(id INTEGER PRIMARY KEY,student_id INTEGER,school_date TEXT,status TEXT);
  CREATE TABLE period_attendance(id INTEGER PRIMARY KEY,student_id INTEGER,timetable_id INTEGER,school_date TEXT,status TEXT);
+ CREATE TABLE behavior_incidents(id INTEGER PRIMARY KEY,student_id INTEGER,timetable_id INTEGER,school_date TEXT,source TEXT,is_void INTEGER);
  CREATE TABLE timetables(id INTEGER PRIMARY KEY,teacher_id INTEGER,classroom_id INTEGER,active INTEGER,day_of_week INTEGER);
  `);
  sql.prepare('INSERT INTO classrooms VALUES(?,?,?,?,?)').run(1,1,1,'ม.1/1',1);
@@ -75,6 +76,7 @@ test('historical overview, daily/period reads, and original dated roster agree o
   assert.deepEqual(room2.map(x=>x.student_id),[10,12]);
   const period=await S.periodRead(f.db,admin,5,f.day);
   assert.deepEqual(period.map(x=>x.student_id),[11]);
+  assert.deepEqual(period.map(x=>Number(x.truancy_active)),[0]);
   const older=await History.historicalRoster(f.db,admin,1,f.day);
   const newer=await History.historicalRoster(f.db,admin,2,f.day);
   assert.deepEqual(older.items.map(x=>x.id),[11]);
