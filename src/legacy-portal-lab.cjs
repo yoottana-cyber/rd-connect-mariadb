@@ -48,10 +48,25 @@ async function records(db,u,studentId,from,to){
    'AND e.start_date<=bi.school_date AND (e.end_date IS NULL OR e.end_date>bi.school_date) '+
    'JOIN classrooms c ON c.id=e.classroom_id '+
    "WHERE bi.student_id=? AND bi.school_date BETWEEN ? AND ? AND bi.source='truancy' AND bi.is_void=0 ORDER BY bi.school_date DESC,t.period_start",args),
-  D.rows(db,'SELECT id,incident_id,score_type,points,reason,created_at FROM score_entries '+
-   'WHERE student_id=? AND is_void=0 AND DATE(created_at) BETWEEN ? AND ? ORDER BY created_at DESC,id DESC LIMIT 500',args),
-  D.rows(db,'SELECT score_type,SUM(points) AS amount FROM score_entries '+
-   'WHERE student_id=? AND is_void=0 AND DATE(created_at) BETWEEN ? AND ? GROUP BY score_type',args),
+  // A backdated incident, merit or adjustment belongs to its actual school
+  // date, not the staff member's later entry timestamp. This matches the
+  // authorized full-semester report and avoids misleading custom-date totals.
+  D.rows(db,'SELECT se.id,se.incident_id,se.score_type,se.points,se.reason,se.created_at,'+
+   "COALESCE(bi.school_date,ma.school_date,aa.school_date,DATE(se.created_at)) AS score_date "+
+   "FROM score_entries se "+
+   "LEFT JOIN behavior_incidents bi ON bi.id=se.incident_id "+
+   "LEFT JOIN merit_awards ma ON ma.score_entry_id=se.id "+
+   "LEFT JOIN adjustment_awards aa ON aa.score_entry_id=se.id "+
+   "WHERE se.student_id=? AND se.is_void=0 AND "+
+   "COALESCE(bi.school_date,ma.school_date,aa.school_date,DATE(se.created_at)) BETWEEN ? AND ? "+
+   "ORDER BY score_date DESC,se.id DESC LIMIT 500",args),
+  D.rows(db,"SELECT se.score_type,SUM(se.points) AS amount FROM score_entries se "+
+   "LEFT JOIN behavior_incidents bi ON bi.id=se.incident_id "+
+   "LEFT JOIN merit_awards ma ON ma.score_entry_id=se.id "+
+   "LEFT JOIN adjustment_awards aa ON aa.score_entry_id=se.id "+
+   "WHERE se.student_id=? AND se.is_void=0 AND "+
+   "COALESCE(bi.school_date,ma.school_date,aa.school_date,DATE(se.created_at)) BETWEEN ? AND ? "+
+   "GROUP BY se.score_type",args),
   // All-time aggregates are independent of the selected period. No LIMIT or date filter.
   // This query executes only AFTER studentAllowed() has verified this account.
   D.rows(db,'SELECT score_type,SUM(points) AS amount FROM score_entries '+
@@ -67,7 +82,7 @@ async function records(db,u,studentId,from,to){
   " WHERE bi.student_id=? AND bi.is_void=0 AND bi.school_date BETWEEN ? AND ?"+
   " ORDER BY bi.school_date DESC,bi.id DESC LIMIT 500",args);
  const good=entries.filter(x=>x.score_type==='merit').map(x=>({
-  record_date:date(x.created_at),points:Number(x.points),reason:x.reason}));
+  record_date:date(x.score_date||x.created_at),points:Number(x.points),reason:x.reason}));
  const incidentIds=new Set(incidents.map(x=>String(x.id)));
  const history=incidents.map(x=>{
   const points=Number(x.points_applied)||0,warning=Number(x.warning_number)||0;
@@ -82,7 +97,7 @@ async function records(db,u,studentId,from,to){
  // an incident already shown above. Adjustments remain separate credits.
  const ledger=entries.filter(x=>x.score_type==='adjustment'||
   (x.score_type==='conduct'&&(!x.incident_id||!incidentIds.has(String(x.incident_id)))))
-  .map(x=>({record_date:date(x.created_at),score_type:x.score_type,
+  .map(x=>({record_date:date(x.score_date||x.created_at),score_type:x.score_type,
    points:Number(x.points),reason:x.reason,warning_no:0,is_warning:false}));
  const behavior=[...history,...ledger].sort((a,b)=>
   b.record_date.localeCompare(a.record_date)||Number(b.event_id||0)-Number(a.event_id||0));
