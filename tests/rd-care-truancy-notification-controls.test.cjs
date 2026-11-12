@@ -56,7 +56,7 @@ test('bulk school notification toggle requires Admin, is atomic, and never reque
   assert.equal(on.delivery_confirmed,false);
   assert.equal(calls.filter(c=>c.sql?.startsWith('INSERT INTO app_settings')).length,7);
   assert.equal(calls.some(c=>c.sql?.includes('UPDATE notification_outbox')),false);
-  assert.equal(calls.some(c=>c.sql?.includes('state=\\'queued\\'')),false);
+  assert.equal(calls.some(c=>c.sql?.includes("state='queued'")),false);
   const off=await Policy.saveAll({}, {id:1,role:'admin'},{enabled:false});
   assert.equal(off.enabled,false);
   assert.equal(calls.filter(c=>c.sql?.includes("UPDATE notification_outbox SET state='failed'")).length,1);
