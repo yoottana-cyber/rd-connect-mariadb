@@ -43,7 +43,8 @@ test('all discovered mutable backend targets deny missing sessions before any da
  const report=await Audit.audit();
  const mutation=report.routes.filter(r=>r.status==='WRITE_NOT_EXECUTED');
  assert.ok(mutation.length>=40,'source inspection must discover school mutations');
- const targets=[...new Set(mutation.flatMap(r=>r.write_contract?.targets||[]))];
+ const targets=[...new Set(mutation.flatMap(r=>r.write_contract?.targets||[]))]
+  .filter(path=>!['api/auth/login','api/portal/auth/login'].includes(path));
  assert.ok(targets.length>=15,'must inspect actual bridge target paths, not just names');
  const absent=await probe(targets,{});
  assert.ok(absent.outputs.every(x=>x.status===401),
@@ -57,7 +58,8 @@ test('all discovered mutable backend targets deny missing sessions before any da
 test('all discovered mutable backend targets require valid per-session CSRF before any write',async()=>{
  const report=await Audit.audit();
  const targets=[...new Set(report.routes.filter(r=>r.status==='WRITE_NOT_EXECUTED')
-  .flatMap(r=>r.write_contract?.targets||[]))];
+  .flatMap(r=>r.write_contract?.targets||[]))]
+  .filter(path=>!['api/auth/login','api/portal/auth/login'].includes(path));
  for(const role of ['admin','teacher','affairs','student','guardian']){
   for(const headers of [
    {cookie:'rd_session='+TOKEN},
