@@ -22,8 +22,10 @@ t('advisor overview renders several advisors from 48 school rooms without duplic
 t('attendance overview teacher is restricted to advisor rooms and aggregates numbers',async()=>{
  const seen=[];const db=mock((sql,args)=>{seen.push([sql,args]);return [{id:1,label:'ม.1/1',total:30,checked:29,present:27,absent:1,leave_count:1,late:0}]});
  const x=await O.attendanceOverview(db,teacher,'2026-11-03');assert.equal(x.items[0].checked,29);
- assert.match(seen[0][0],/EXISTS \(SELECT 1 FROM classroom_advisors/);assert.deepEqual(seen[0][1],['2026-11-03','2026-11-03','2026-11-03','2']);
- assert.match(seen[0][0],/SELECT DISTINCT student_id,classroom_id FROM student_enrollments/);
+ assert.match(seen[0][0],/EXISTS \(SELECT 1 FROM classroom_advisors/);assert.deepEqual(seen[0][1],['2026-11-03','2026-11-03','2026-11-03','2026-11-03','2026-11-03','2']);
+ assert.match(seen[0][0],/LEFT JOIN student_enrollments e/);
+ assert.match(seen[0][0],/e.id=\(\s*SELECT x.id FROM student_enrollments x/);
+ assert.match(seen[0][0],/ORDER BY x.start_date DESC,x.id DESC LIMIT 1/);
  assert.doesNotMatch(seen[0][0],/s.active=1/);
  await O.attendanceOverview(db,affairs,'2026-11-03');assert.doesNotMatch(seen[1][0],/EXISTS/);
  await assert.rejects(()=>O.attendanceOverview(db,guardian,'2026-11-03'),/forbidden/);
