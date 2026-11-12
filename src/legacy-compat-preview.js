@@ -813,9 +813,9 @@
    if(!csrf)return problem('csrf_required',403);
    const isMerit=Number(body.rule_id)<0;
    if(typeof window.confirm==='function'&&!window.confirm(
-    'LAB: ยืนยันบันทึก'+(isMerit?'คะแนนความดี':'คะแนนพฤติกรรม')+
+    'ยืนยันบันทึก'+(isMerit?'คะแนนความดี':'คะแนนพฤติกรรม')+
     ' นักเรียน '+(Array.isArray(body.student_ids)?body.student_ids.length:0)+' คนหรือไม่?'+
-    '\nไม่มีการส่ง Push ในระบบทดสอบ และการบันทึกซ้ำด้วยรหัสคำขอเดิมจะไม่เพิ่มคะแนนซ้ำ'
+    '\nการแจ้งเตือนจะทำงานตามสิทธิ์ผู้รับและสถานะ Push ของโรงเรียน การบันทึกซ้ำด้วยรหัสคำขอเดิมจะไม่เพิ่มคะแนนหรือแจ้งเตือนซ้ำ'
    ))return problem('score_bulk_cancelled',409);
    const response=await upstream('legacy-preview/score/bulk','POST',{
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
