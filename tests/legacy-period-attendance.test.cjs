@@ -55,7 +55,7 @@ function rig(notesInstalled=false){
    if(sql.startsWith('SELECT id,points_applied FROM behavior_incidents')){
     const selected=new Set(args.slice(1).map(String));
     const found=[...state.incidents.values()].filter(x=>selected.has(String(x.id))&&!x.is_void);
-    return [found.map(x=>({id:x.id,points_applied:10}))];
+    return [found.map(x=>({id:x.id,points_applied:x.points_applied}))];
    }
    if(sql.startsWith('SELECT student_id,score_type,points FROM score_entries')){
     return [[...state.scores].filter(([,x])=>String(x.incident_id)===String(args[0])&&!x.is_void)
