@@ -2,6 +2,7 @@
 // Admin-only, on-demand report card in the served RD Care dashboard.
 // The server independently checks the current role and never writes SQL.
 const MARK='RD_CARE_ADMIN_READINESS_PANEL_V1';
+const SHARE_FORMATTER=require('./rd-care-readiness-share.cjs').format.toString();
 function patch(source){
  const original=String(source);
  if(original.includes(MARK))return original;
@@ -21,6 +22,7 @@ function patch(source){
  "  button.disabled=true;target.textContent='กำลังตรวจสุขภาพระบบ...';",
  "  try{",
  "   const report=await api('/api/admin/rd-care/readiness');",
+ "   const formatReadinessShare=("+SHARE_FORMATTER+");",
  "   if(!target.isConnected||state.tab!=='dashboard')return;",
  "   const titles={REQUIRED_TABLES:'ตารางหลัก',SCHEMA_CHECKSUM:'รหัสโครงสร้างฐานข้อมูล',",
  "    ACTIVE_ADMIN:'บัญชีผู้ดูแล',ACTIVE_ROSTER:'ทะเบียนนักเรียนและห้องเรียน',",
@@ -182,6 +184,24 @@ function patch(source){
  "   const note=document.createElement('p');",
  "   note.textContent='ผลนี้ไม่ใช่การรับรองว่าเมนูทุกบทบาทหรือมือถือได้รับ Push จริง';",
  "   target.append(note);",
+ "   const share=document.createElement('button');",
+ "   share.type='button';share.className='button secondary';",
+ "   share.textContent='คัดลอกสรุปผลตรวจ (ไม่รวมข้อมูลนักเรียน)';",
+ "   share.addEventListener?.('click',()=>safeRun(async()=>{",
+ "    const text=formatReadinessShare(report);",
+ "    try{",
+ "     if(typeof navigator==='undefined'||!navigator.clipboard?.writeText)throw Error('copy_unavailable');",
+ "     await navigator.clipboard.writeText(text);",
+ "     share.textContent='คัดลอกสรุปผลตรวจแล้ว';",
+ "    }catch{",
+ "     const field=document.createElement('textarea');",
+ "     field.value=text;field.readOnly=true;field.rows=8;",
+ "     field.style.width='100%';",
+ "     target.append(field);field.select?.();",
+ "     share.textContent='เลือกข้อความสรุปแล้ว กรุณากดคัดลอก';",
+ "    }",
+ "   }));",
+ "   target.append(share);",
  "  }catch(error){",
  "   if(!target.isConnected)return;",
  "   const status=Number(error?.httpStatus||0);",
