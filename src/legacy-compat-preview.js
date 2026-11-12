@@ -126,7 +126,7 @@
   score_incident_state_changed:'รายการพฤติกรรมมีการเปลี่ยนแปลง กรุณาโหลดประวัติใหม่',
   cancel_adjustment_first:'ไม่สามารถยกเลิกคะแนนความผิดนี้ได้ เพราะมีการปรับพฤติกรรมไปแล้ว กรุณาตรวจรายการปรับพฤติกรรมก่อน',
   adjustment_schema_not_installed:'ยังไม่มีตารางระบบคะแนน/ปรับพฤติกรรมที่จำเป็นใน MariaDB กรุณาตรวจตาราง 003 และ 004 ก่อนบันทึก',
-  lab_adjust_write_disabled:'การบันทึกปรับพฤติกรรมยังถูกปิดในโหมดทดสอบ กรุณาตรวจการตั้งค่า RD_LEGACY_ADJUST_WRITE_LAB',
+  lab_adjust_write_disabled:'การบันทึกปรับพฤติกรรมยังถูกปิดในโหมดทดสอบ กรุณาตั้งค่า RD_LEGACY_ADJUST_WRITE_LAB=1 แล้ว Restart Node.js',
   lab_policy_write_disabled:'การจัดการเกณฑ์คะแนนส่วนนี้ยังปิดอยู่ กรุณาเปิดสวิตช์ LAB ที่เกี่ยวข้องหลังสำรองข้อมูล',
   invalid_adjustment_request:'ข้อมูลการปรับพฤติกรรมไม่ถูกต้อง กรุณาเลือกเกณฑ์ใหม่',
   invalid_adjustment_students:'การเลือกนักเรียนต้องมี 1–200 คนต่อครั้ง',
