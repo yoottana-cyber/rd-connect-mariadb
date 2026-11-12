@@ -557,13 +557,18 @@ async function api(req,uri,p,res,cfg){
  // Never delete attendance or behavior history as a side-effect of account work.
  const portalAction=uri.pathname.match(/^\/api\/legacy-preview\/admin\/portal\/accounts\/([1-9]\d*)\/(reset|status|delete)$/);
  const portalRevoke=uri.pathname.match(/^\/api\/legacy-preview\/admin\/portal\/links\/([1-9]\d*)\/([1-9]\d*)\/revoke$/);
+ const portalBulkStatus=uri.pathname.match(/^\/api\/legacy-preview\/admin\/portal\/accounts\/bulk-status\/(preview|commit)$/);
  if(req.method==='POST'&&(
     uri.pathname==='/api/legacy-preview/admin/portal/accounts'||
     uri.pathname==='/api/legacy-preview/admin/portal/links'||
-    uri.pathname==='/api/legacy-preview/admin/portal/import'||portalAction||portalRevoke)){
+    uri.pathname==='/api/legacy-preview/admin/portal/import'||portalAction||portalRevoke||portalBulkStatus)){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
      !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
   S.admin(u);const data=await reqBody(req);
+  if(portalBulkStatus){
+   const Bulk=require('./rd-care-portal-bulk-status-live.cjs');
+   return portalBulkStatus[1]==='preview'?Bulk.preview(p,u,data):Bulk.commit(p,u,data);
+  }
   if(portalAction){
    if(portalAction[2]==='reset'){
     if(Object.keys(data).length)throw C.err(400,'invalid_portal_request');
