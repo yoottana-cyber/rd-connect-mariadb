@@ -48,7 +48,7 @@ async function records(db,u,studentId,from,to){
    'AND e.start_date<=bi.school_date AND (e.end_date IS NULL OR e.end_date>bi.school_date) '+
    'JOIN classrooms c ON c.id=e.classroom_id '+
    "WHERE bi.student_id=? AND bi.school_date BETWEEN ? AND ? AND bi.source='truancy' AND bi.is_void=0 ORDER BY bi.school_date DESC,t.period_start",args),
-  D.rows(db,'SELECT score_type,points,reason,created_at FROM score_entries '+
+  D.rows(db,'SELECT id,incident_id,score_type,points,reason,created_at FROM score_entries '+
    'WHERE student_id=? AND is_void=0 AND DATE(created_at) BETWEEN ? AND ? ORDER BY created_at DESC,id DESC LIMIT 500',args),
   D.rows(db,'SELECT score_type,SUM(points) AS amount FROM score_entries '+
    'WHERE student_id=? AND is_void=0 AND DATE(created_at) BETWEEN ? AND ? GROUP BY score_type',args),
@@ -58,9 +58,34 @@ async function records(db,u,studentId,from,to){
    'WHERE student_id=? AND is_void=0 GROUP BY score_type',[sid])
  ];
  const [daily,period,late,truancy,entries,totals,allTotals]=await Promise.all(queries);
- const good=entries.filter(x=>x.score_type==='merit').map(x=>({record_date:date(x.created_at),points:Number(x.points),reason:x.reason}));
- const behavior=entries.filter(x=>x.score_type!=='merit').map(x=>({record_date:date(x.created_at),
-  score_type:x.score_type,points:Number(x.points),reason:x.reason,warning_no:0}));
+ // Every active warning exists in behavior_incidents, including 0-point
+ // warnings which have NO score_entries. Read only the authorized pupil.
+ const incidents=await D.rows(db,
+  "SELECT bi.id,bi.school_date,bi.created_at,bi.source,bi.warning_number,bi.points_applied,bi.reason,"+
+  " cr.title AS rule_name,cr.warnings_free"+
+  " FROM behavior_incidents bi LEFT JOIN conduct_rules cr ON cr.id=bi.rule_id"+
+  " WHERE bi.student_id=? AND bi.is_void=0 AND bi.school_date BETWEEN ? AND ?"+
+  " ORDER BY bi.school_date DESC,bi.id DESC LIMIT 500",args);
+ const good=entries.filter(x=>x.score_type==='merit').map(x=>({
+  record_date:date(x.created_at),points:Number(x.points),reason:x.reason}));
+ const incidentIds=new Set(incidents.map(x=>String(x.id)));
+ const history=incidents.map(x=>{
+  const points=Number(x.points_applied)||0,warning=Number(x.warning_number)||0;
+  const category=x.source==='truancy'?'หนีเรียนรายคาบ':String(x.rule_name||'ความผิดพฤติกรรม');
+  const reason=String(x.reason||'');
+  return {record_date:date(x.school_date),score_type:'conduct',points,
+   reason:category+(reason&&reason!==category?' • '+reason:''),warning_no:warning,
+   warning_limit:x.source==='truancy'?2:Number(x.warnings_free)||0,source:x.source,
+   is_warning:points===0,event_id:Number(x.id)};
+ });
+ // Keep stand-alone historical ledger deductions, if any, without duplicating
+ // an incident already shown above. Adjustments remain separate credits.
+ const ledger=entries.filter(x=>x.score_type==='adjustment'||
+  (x.score_type==='conduct'&&(!x.incident_id||!incidentIds.has(String(x.incident_id)))))
+  .map(x=>({record_date:date(x.created_at),score_type:x.score_type,
+   points:Number(x.points),reason:x.reason,warning_no:0,is_warning:false}));
+ const behavior=[...history,...ledger].sort((a,b)=>
+  b.record_date.localeCompare(a.record_date)||Number(b.event_id||0)-Number(a.event_id||0));
  const sums={conduct:0,adjustment:0,merit:0};
  const allSums={conduct:0,adjustment:0,merit:0};
  for(const e of totals)if(Object.hasOwn(sums,e.score_type))sums[e.score_type]=Number(e.amount)||0;
@@ -74,7 +99,7 @@ async function records(db,u,studentId,from,to){
   // Distinguish all recorded, non-void items from period-limited totals.
   all_time_scores:{behavior_deducted:allSums.conduct,behavior_adjusted:allSums.adjustment,
    behavior_remaining:Math.max(0,allSums.conduct-allSums.adjustment),good_total:allSums.merit},
-  partial_history:entries.length===500,read_only:true};
+  partial_history:entries.length===500||incidents.length===500,read_only:true};
 }
 async function guardianTruancy(db,u,from,to){
  portal(u);
