@@ -359,7 +359,7 @@ test('read-only readiness detects truancy conflicts against daily and period att
   assert.match(query.q,/b.source='truancy' AND b.is_void=0/);
   assert.match(query.q,/p.status<>'absent'/);
   assert.match(query.q,/d.status='absent'/);
-  assert.ok(mock.sql.every(x=>/^\\s*SELECT/i.test(x.q)));
+  assert.ok(mock.sql.every(x=>/^\s*SELECT/i.test(x.q)));
  }finally{mock.restore()}
 });
 test('missing daily or period table leaves cross-check UNKNOWN and does not fabricate PASS',async()=>{
@@ -382,6 +382,6 @@ test('read-only ledger probe also includes warning-only incidents so phantom ded
   assert.ok(sql);
   assert.match(sql.q,/WHERE b.is_void=0/);
   assert.doesNotMatch(sql.q,/WHERE b.is_void=0 AND b.points_applied>0/);
-  assert.match(sql.q,/COALESCE\\(SUM\\(CASE WHEN e.score_type='conduct'/);
+  assert.match(sql.q,/COALESCE\(SUM\(CASE WHEN e.score_type='conduct'/);
  }finally{mock.restore()}
 });
