@@ -332,6 +332,14 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   let output=html.replace('</head>',overlay+'\n'+professionalCss+'\n<meta name="mobile-web-app-capable" content="yes">'+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
    .replace(entry,shim+'\n'+entry+(live?'\n<script defer src="./account-password-addon.js?rd_pwd=20261106_iso1"></script>\n<script defer src="./portal-profile-addon.js?rd_portal_profile=20261109_v1"></script>\n<script defer src="./account-push-recovery.js?rd_push=20261107_iso2"></script>\n<script defer src="./advisor-coverage-addon.js?rd_advisors=20261107_v63"></script>\n<script defer src="./personnel-import-addon.js?rd_personnel=20261107_v67"></script>\n<script defer src="./personnel-profile-addon.js?rd_profile=20261112_v2"></script>':''));
+  // Show only a short opaque code fingerprint; no source paths, secrets or PII.
+  // Keep original index.html bytes untouched; this is server-side LIVE output.
+  if(live&&output.includes('</body>')){
+   const build=require('./rd-release-management.cjs').readBuild();
+   const suffix=build?' · Commit '+build.commit.slice(0,12):' · ยังไม่ยืนยันชุด Deploy';
+   output=output.replace('</body>','<small class="rd-care-version-label" aria-label="เวอร์ชัน RD Care">'+
+    'RD Care · '+WebRelease.version.slice(0,12)+suffix+'</small></body>');
+  }
   // No development banner or synthetic readiness label in the live app.
   if(!live)output=output.replace('<body>','<body><aside class="rd-compat-banner" role="status">'+label+'</aside>');
   data=Buffer.from(output);
