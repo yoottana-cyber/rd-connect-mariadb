@@ -310,7 +310,7 @@ async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.
     `โรงเรียนแก้ไขรายการหนีเรียนรายคาบของนักเรียนวันที่ ${date}`,t.classroom_id);
   }
  }
- else if(shouldTruant){let incidentId=prior?.id;
+ else if(shouldTruant){let incidentId=prior?.id,warningNo=0,points=0;
  const freshOrRestored=!prior||!!prior.is_void;
  if(prior&&prior.is_void){
   // A cancelled incident may only be restored with its original, intact ledger.
@@ -339,7 +339,7 @@ async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.
   const count=Number(history?.n);
   if(!Number.isSafeInteger(count)||count<0||count>=2147483647)
    throw C.err(409,'truancy_warning_count_invalid');
-  const warningNo=count+1,points=warningNo>TRUANCY_FREE_WARNINGS?TRUANCY_DEDUCTION:0;
+  warningNo=count+1;points=warningNo>TRUANCY_FREE_WARNINGS?TRUANCY_DEDUCTION:0;
   truancyNew++;
   const [ins]=await db.execute(
    "INSERT INTO behavior_incidents(student_id,rule_id,recorded_by,reason,school_date,warning_number,points_applied,source,timetable_id) VALUES(?,NULL,?,'หนีเรียนรายคาบ',?,?,?,'truancy',?)",
