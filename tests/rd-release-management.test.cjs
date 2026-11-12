@@ -1,0 +1,151 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const Release=require('../src/rd-release-management.cjs');
+const Bundle=require('../scripts/rd-release-bundle.cjs');
+const Status=require('../src/rd-release-status-live.cjs');
+const D=require('../src/database.cjs');
+const sha='a'.repeat(40),base='b'.repeat(40);
+function workspace(){
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'rd-release-check-'));
+ const root=path.join(tmp,'app');fs.mkdirSync(root);
+ const contents={
+  'app.js':'require("./src/server.cjs")',
+  'package.json':'{"name":"rd-care"}',
+  'src/server.cjs':'module.exports={ok:true}',
+  'src/rd-care-later-feature.cjs':'module.exports=true',
+  'public/sw.js':'// service worker',
+  'legacy-original-web/index.html':'<h1>RD Care</h1>'
+ };
+ for(const [file,data] of Object.entries(contents)){
+  const dest=path.join(root,file);fs.mkdirSync(path.dirname(dest),{recursive:true});
+  fs.writeFileSync(dest,data);
+ }
+ fs.writeFileSync(path.join(root,'.env'),'DATABASE_PASSWORD=secret');
+ fs.mkdirSync(path.join(root,'tests'));fs.writeFileSync(path.join(root,'tests/private.txt'),'student information');
+ return {tmp,root,cleanup(){fs.rmSync(tmp,{recursive:true,force:true})}};
+}
+test('release fingerprint covers new runtime modules and excludes .env/tests and its own build metadata',()=>{
+ const w=workspace();
+ try{
+  const files=Release.runtimeFiles(w.root);
+  assert.ok(files.includes('src/rd-care-later-feature.cjs'));
+  assert.ok(files.includes('legacy-original-web/index.html'));
+  assert.ok(!files.some(x=>x.startsWith('tests/')||x.includes('.env')));
+  const before=Release.fingerprint(w.root);
+  fs.writeFileSync(path.join(w.root,'src/rd-care-later-feature.cjs'),'module.exports=false');
+  assert.notEqual(Release.fingerprint(w.root),before);
+  const build=Release.build(w.root,{commit:sha});
+  assert.equal(build.fingerprint,Release.fingerprint(w.root));
+  fs.writeFileSync(path.join(w.root,Release.MANIFEST),JSON.stringify(build));
+  assert.equal(Release.fingerprint(w.root),build.fingerprint);
+  assert.equal(Release.diagnose(w.root,build.fingerprint).status,'VERIFIED');
+ }finally{w.cleanup()}
+});
+test('a release bundle stages all runtime files and includes commit+file checksums without credentials',()=>{
+ const w=workspace();
+ try{
+  const dest=path.join(w.tmp,'bundle');
+  const result=Bundle.make({root:w.root,out:dest,commit:sha,
+   now:'2026-11-12T09:00:00.000Z'});
+  assert.equal(result.commit,sha);assert.equal(result.base,null);
+  const build=JSON.parse(fs.readFileSync(path.join(dest,Release.MANIFEST),'utf8'));
+  assert.equal(build.commit,sha);
+  assert.equal(build.fingerprint,result.fingerprint);
+  assert.equal(build.files.length,result.file_count);
+  assert.match(fs.readFileSync(path.join(dest,'DEPLOY_INSTRUCTIONS.txt'),'utf8'),
+   /WinSCP Local -> Remote/);
+  assert.match(fs.readFileSync(path.join(dest,'CHANGED_RUNTIME_FILES.txt'),'utf8'),
+   /Base Commit/);
+  assert.ok(!fs.existsSync(path.join(dest,'.env')));
+  assert.ok(!fs.existsSync(path.join(dest,'tests/private.txt')));
+  assert.ok(!fs.existsSync(path.join(dest,'db')));
+  assert.equal(Release.diagnose(dest,result.fingerprint).status,'VERIFIED');
+  assert.throws(()=>Bundle.make({root:w.root,out:dest,commit:sha}),/EEXIST/);
+  assert.throws(()=>Bundle.make({root:w.root,out:path.join(w.root,'package'),commit:sha}),
+   /release_stage_must_be_outside_repository/);
+ }finally{w.cleanup()}
+});
+test('release checker detects edited, missing, extra and not-restarted files, and rejects tampered manifests',()=>{
+ const w=workspace();
+ try{
+  const build=Release.build(w.root,{commit:sha,base});
+  fs.writeFileSync(path.join(w.root,Release.MANIFEST),JSON.stringify(build));
+  assert.equal(Release.diagnose(w.root,build.fingerprint).status,'VERIFIED');
+  fs.writeFileSync(path.join(w.root,'src/server.cjs'),'CHANGED');
+  let r=Release.diagnose(w.root,build.fingerprint);
+  assert.equal(r.status,'MISMATCH');
+  assert.deepEqual(r.changed,['src/server.cjs']);
+  assert.equal(r.restart_required,true);
+  fs.writeFileSync(path.join(w.root,'src/server.cjs'),'module.exports={ok:true}');
+  fs.rmSync(path.join(w.root,'public/sw.js'));
+  r=Release.diagnose(w.root,build.fingerprint);
+  assert.deepEqual(r.missing,['public/sw.js']);
+  fs.writeFileSync(path.join(w.root,'public/sw.js'),'// service worker');
+  fs.writeFileSync(path.join(w.root,'src/untracked.cjs'),'local server customization');
+  r=Release.diagnose(w.root,build.fingerprint);
+  assert.ok(r.extra.includes('src/untracked.cjs'));
+  assert.notEqual(r.status,'VERIFIED');
+  const modified={...build,files:[...build.files]};
+  modified.files[0]={...modified.files[0],path:'../.env'};
+  fs.writeFileSync(path.join(w.root,Release.MANIFEST),JSON.stringify(modified));
+  assert.equal(Release.diagnose(w.root,build.fingerprint).status,'UNVERIFIED');
+  assert.match(Release.diagnose(w.root,build.fingerprint).reason,/manifest/);
+ }finally{w.cleanup()}
+});
+test('manifest cannot reference symlinks, duplicate paths, directory traversal or invalid Git refs',()=>{
+ const w=workspace();
+ try{
+  assert.throws(()=>Release.build(w.root,{commit:'HEAD'}),/invalid_release_git_commit/);
+  const m=Release.build(w.root,{commit:sha});
+  assert.equal(Release.safeManifest(m),true);
+  assert.equal(Release.safeManifest({...m,files:[...m.files,m.files[0]]}),false);
+  assert.equal(Release.safeManifest({...m,commit:'main'}),false);
+  assert.equal(Release.safeManifest({...m,fingerprint:'0'.repeat(20)}),false);
+  fs.symlinkSync('server.cjs',path.join(w.root,'src/linked.cjs'));
+  assert.throws(()=>Release.runtimeFiles(w.root),/release_symlink_not_allowed/);
+ }finally{w.cleanup()}
+});
+test('admin-only read-only report checks SELECT 1 and never sends student or credential data',async()=>{
+ const w=workspace(),original=D.one;
+ try{
+  const build=Release.build(w.root,{commit:sha});
+  fs.writeFileSync(path.join(w.root,Release.MANIFEST),JSON.stringify(build));
+  const queried=[];
+  D.one=async(db,sql)=>{queried.push(sql);return {ok:1}};
+  const result=await Status.scan({}, {id:1,role:'admin'},{root:w.root});
+  assert.equal(result.read_only,true);
+  assert.equal(result.db_readonly,'PASS');
+  assert.equal(result.release.commit,sha);
+  assert.equal(queried[0],'SELECT 1 AS ok');
+  assert.ok(queried.every(sql=>/^SELECT/.test(sql)));
+  const publicText=JSON.stringify(result);
+  assert.doesNotMatch(publicText,/DATABASE_PASSWORD|student information|secret/);
+  await assert.rejects(()=>Status.scan({}, {id:2,role:'teacher'},{root:w.root}),
+   {status:403});
+  assert.equal(queried.length,1);
+ }finally{D.one=original;w.cleanup()}
+});
+test('existing public app-version remains 20-digit fingerprint, admin release status is authenticated',()=>{
+ const code=fs.readFileSync(path.join(__dirname,'../src/server.cjs'),'utf8');
+ const web=require('../src/web-release.cjs');
+ assert.match(web.version,/^[0-9a-f]{20}$/);
+ assert.match(code,/if\(uri.pathname==='\/api\/app-version'&&req.method==='GET'\)return \{version:WebRelease.version\}/);
+ const authentication=code.indexOf('const u=await activeAccount(db,req)');
+ const endpoint=code.indexOf("uri.pathname==='/api/admin/rd-care/release-status'");
+ assert.ok(endpoint>authentication);
+ assert.match(code,/rd-release-status-live\.cjs/);
+});
+test('live page exposes a version caption but leaves original RAR and LAB appearance unchanged',()=>{
+ const preview=fs.readFileSync(path.join(__dirname,'../src/legacy-preview.cjs'),'utf8');
+ const ui=fs.readFileSync(path.join(__dirname,'../src/rd-care-readiness-ui.cjs'),'utf8');
+ assert.match(preview,/rd-care-version-label/);
+ assert.match(preview,/if\(live&&output.includes\('<\/body>'\)\)/);
+ assert.match(ui,/rdCareReleaseCheck/);
+ assert.match(ui,/api\/admin\/rd-care\/release-status/);
+ const workflow=fs.readFileSync(path.join(__dirname,'../.github/workflows/check.yml'),'utf8');
+ assert.match(workflow,/needs: test/);
+ assert.match(workflow,/actions\/upload-artifact@v4/);
+ assert.match(workflow,/zip -q -r/);
+ assert.doesNotMatch(workflow,/rsync.*--delete|scp.*school/i);
+});
