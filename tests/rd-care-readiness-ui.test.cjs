@@ -324,7 +324,7 @@ test('Admin can expand each failed health check to safe room/date/type/reference
  assert.equal(calls.length,0);
  await run.events.click();
  assert.deepEqual(calls,['/api/admin/rd-care/readiness']);
- const buttons=target.children.filter(x=>x.tag==='button');
+ const buttons=target.children.filter(x=>x.tag==='button'&&x.textContent.startsWith('ดูรายละเอียด:'));
  assert.equal(buttons.length,5);
  for(const button of buttons){
   assert.match(button.textContent,/ดูรายละเอียด:/);
@@ -361,5 +361,6 @@ test('drilldown actions are omitted when check is healthy or still UNKNOWN',asyn
     {id:'BEHAVIOR_SCORE_LEDGER',status:'UNKNOWN',detail:{orphan_active_conduct_scores:3}}
    ]}),{tab:'dashboard'},{createElement:node});
  await btn.click();
- assert.equal(target.children.filter(x=>x.tag==='button').length,0);
+ assert.equal(target.children.filter(x=>x.tag==='button'&&x.textContent.startsWith('ดูรายละเอียด:')).length,0);
+ assert.ok(target.children.some(x=>x.textContent==='คัดลอกสรุปผลตรวจ (ไม่รวมข้อมูลนักเรียน)'));
 });
