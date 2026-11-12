@@ -4,7 +4,7 @@ const script=fs.readFileSync(path.join(__dirname,'../src/legacy-compat-preview.j
 const base='/web/rd-connect-rebuild-lab/',api=base+'api/',csrf='f'.repeat(64);
 const uuid='00000000-0000-4000-8000-000000000001';
 function browser(role='teacher',enabled=true,confirm=true){
- const calls=[];
+ const calls=[],confirmations=[];
  const raw=async(target,options={})=>{
   const route=String(target).slice(api.length);
   const method=options.method||'GET';
@@ -22,11 +22,11 @@ function browser(role='teacher',enabled=true,confirm=true){
   }
   return new Response(JSON.stringify(response),{status,headers:{'Content-Type':'application/json'}});
  };
- const window={fetch:raw,confirm:()=>confirm};
+ const window={fetch:raw,confirm:message=>{confirmations.push(String(message));return confirm}};
  vm.runInNewContext(script,{window,document:{currentScript:{src:'https://ratsada.ac.th'+base+'compat-preview.js'}},
   location:{href:'https://ratsada.ac.th'+base+'?login=staff',origin:'https://ratsada.ac.th'},
   URL,Headers,Response,console});
- return {fetch:window.fetch,calls};
+ return {fetch:window.fetch,calls,confirmations};
 }
 const payload=(rule=1)=>({
  student_ids:[11,12],rule_id:rule,request_id:uuid,
@@ -84,4 +84,16 @@ test('guardian cannot access teacher score writer, declined confirmations never 
  assert.equal(no.status,409);
  assert.equal((await no.json()).error_code,'score_bulk_cancelled');
  assert.deepEqual(declined.calls.map(x=>x.route),['me']);
+});
+
+test('score confirmation reflects the current notification workflow, not obsolete LAB wording',async()=>{
+ const r=browser('teacher',true);
+ const response=await r.fetch(api+'affairs/behavior/record/bulk',{
+  method:'POST',body:JSON.stringify(payload(1))
+ });
+ assert.equal(response.status,200);
+ assert.equal(r.confirmations.length,1);
+ assert.match(r.confirmations[0],/ยืนยันบันทึกคะแนนพฤติกรรม/);
+ assert.match(r.confirmations[0],/การแจ้งเตือนจะทำงานตามสิทธิ์ผู้รับและสถานะ Push/);
+ assert.doesNotMatch(r.confirmations[0],/LAB:|ไม่มีการส่ง Push ในระบบทดสอบ|ขณะนี้ยังไม่มีการส่ง Push/);
 });
