@@ -29,7 +29,7 @@ test('all-room Excel conversion maps classroom grade/room and credentials to Mar
 test('admin batch preview queries existing IDs without returning passwords',async()=>{
  const d=db(['19460']);
  const res=await Import.preview(d,admin,{account_mode:'with_accounts',students:[
-  row(),{...row(19461),source_row:13}
+  row(),{...row(19461),username:'test19461',source_row:13}
  ]});
  assert.deepEqual(res.items.map(x=>x.status),['update','ready']);
  assert.equal(res.items[0].source_row,12);
@@ -70,7 +70,7 @@ test('commits at most 20 students per transaction, maps per-row outcomes, no cre
  };
  try{
   const p={},res=await Import.commit(p,admin,{account_mode:'with_accounts',
-   students:[row(),{...row(19461),source_row:13}]});
+   students:[row(),{...row(19461),username:'test19461',source_row:13}]});
   assert.equal(res.count,2);
   assert.deepEqual(res.items.map(x=>x.status),['imported','updated']);
   assert.equal(captured.data.update,true);
