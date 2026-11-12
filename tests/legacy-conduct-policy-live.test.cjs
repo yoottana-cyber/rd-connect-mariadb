@@ -121,10 +121,11 @@ function served(name){
  assert.equal(result.code,200);
  return result.content;
 }
-test('original student affairs workbench keeps original look but shows only working rule editor',()=>{
+test('original student affairs workbench keeps protected manual editor and validated Excel import',()=>{
  const html=served('student-affairs.js');
  assert.match(html,/กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง/);
- assert.doesNotMatch(html,/\$\{criteria\.markup\(kind\)\}/);
+ assert.match(html,/\$\{criteria\.markup\(kind\)\}/);
+ assert.match(html,/criteria\.bind\(kind,isAdjustment\?state\.adjustmentRules:state\.rules/);
  assert.match(html,/isGood\|\|isAdjustment\?'hidden':''/);
  assert.match(html,/if\(isGood\|\|isAdjustment\)target\.querySelectorAll/);
  assert.match(html,/async function rules/);
