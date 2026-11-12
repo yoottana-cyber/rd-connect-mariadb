@@ -19,11 +19,12 @@ async function catalog(db,user){
  const conduct=await D.rows(db,
   'SELECT id,code,title,category,points,warnings_free,active FROM conduct_rules ORDER BY category,id');
  let merit=[];
- if(await Score.extensionReady(db)){
+ const meritAvailable=await Score.extensionReady(db);
+ if(meritAvailable){
   merit=await D.rows(db,
    'SELECT id,code,title,points,active FROM merit_rules ORDER BY id');
  }
- return {items:[...conduct.map(project),
+ return {merit_available:meritAvailable,items:[...conduct.map(project),
   ...merit.map(item=>({...item,id:-Number(item.id),name:item.title,
    category:'good',points:Number(item.points),active:Number(item.active),automatic:0}))]};
 }

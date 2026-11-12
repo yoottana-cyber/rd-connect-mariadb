@@ -38,7 +38,16 @@ async function rules(db,u){
 // Classroom adjustment pickers continue using rules(): active entries only.
 async function listAll(db,u){
  S.deny(['admin','affairs'],u);
- if(!await ready(db))return {items:[],available:false};
+ if(!await ready(db)){
+  // Read-only diagnostic for required optional score and adjustment tables.
+  const required=['merit_rules','score_bulk_requests','merit_awards',
+   'adjustment_rules','adjustment_awards'];
+  const found=await D.rows(db,
+   "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('merit_rules','score_bulk_requests','merit_awards','adjustment_rules','adjustment_awards') AND ENGINE='InnoDB'");
+  const names=new Set(found.map(x=>x.TABLE_NAME));
+  return {items:[],available:false,missing_tables:required.filter(x=>!names.has(x)),
+   reason:'adjustment_schema_not_installed'};
+ }
  const items=await D.rows(db,
   'SELECT id,code,title AS name,points,active FROM adjustment_rules ORDER BY id');
  return {items:items.map(x=>({...x,points:Number(x.points),active:Number(x.active)})),available:true};

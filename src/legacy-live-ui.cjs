@@ -391,9 +391,9 @@ const apiMessages=[
   "ยังไม่สามารถบันทึกคะแนนได้ เนื่องจากข้อมูลเกณฑ์หรือระบบคะแนนยังไม่พร้อม กรุณาติดต่อผู้ดูแลระบบ"],
  ["ยกเลิกการบันทึกคะแนนใน LAB","ยกเลิกการบันทึกคะแนน"],
  ["ระบบปรับพฤติกรรมยังไม่ติดตั้งตาราง 004_adjustment_lab.sql ใน MariaDB LAB",
-  "ยังไม่สามารถบันทึกการปรับพฤติกรรมได้ กรุณาติดต่อผู้ดูแลระบบ"],
+  "ยังไม่มีตารางคะแนนหรือปรับพฤติกรรมที่จำเป็นใน MariaDB กรุณาตรวจโครงสร้างฐานข้อมูลก่อนบันทึก"],
  ["ยังไม่ได้เปิดการบันทึกปรับพฤติกรรมใน LAB กรุณาตั้ง RD_LEGACY_ADJUST_WRITE_LAB=1 หลังสำรองข้อมูล",
-  "ยังไม่สามารถบันทึกการปรับพฤติกรรมได้ กรุณาติดต่อผู้ดูแลระบบ"],
+  "ยังไม่เปิดสิทธิ์บันทึกปรับพฤติกรรมในโหมดทดสอบ กรุณาตรวจการตั้งค่า Backend"],
  ["การจัดการเกณฑ์คะแนนส่วนนี้ยังปิดอยู่ กรุณาเปิดสวิตช์ LAB ที่เกี่ยวข้องหลังสำรองข้อมูล",
   "ยังไม่สามารถจัดการเกณฑ์คะแนนได้ กรุณาติดต่อผู้ดูแลระบบ"],
  ["ยกเลิกการบันทึกปรับพฤติกรรม LAB","ยกเลิกการบันทึกปรับพฤติกรรม"],
@@ -1074,7 +1074,7 @@ function cleanLiveUi(name,source){
    ["const settings=result.setting,days=String(settings.weekdays||'1,2,3,4,5').split(',').map(Number);",
     "const settings=result.setting||{auto_enabled:false,reminder_time:'08:15',weekdays:'1,2,3,4,5'},days=String((result.setting||{}).weekdays||'1,2,3,4,5').split(',').map(Number);"]
   ]);
-  const base=replaceAll(text,[["${criteria.markup(kind)}",""],["api('/api/affairs/behavior/rules'),","api('/api/affairs/behavior/conduct-policy'),"],["<h3>${title}</h3>","<h3>${title}</h3>${isGood||isAdjustment?'<p class=\"muted\">เพิ่มหรือแก้ไขเกณฑ์ได้ที่แบบฟอร์มด้านล่าง โดยไม่เปลี่ยนประวัติคะแนนนักเรียน</p>':'<p class=\"muted\">กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง ปานกลางเตือน 1 ครั้ง ร้ายแรงและร้ายแรงมากหักตั้งแต่ครั้งแรก</p>'}"],["await api(isAdjustment?'/api/affairs/behavior/adjustment-rules':'/api/affairs/behavior/rules',","await api(isAdjustment?'/api/affairs/behavior/adjustment-rules':isGood?'/api/affairs/behavior/merit-rules':'/api/affairs/behavior/rules',"],["await api(kind==='adjustment'?'/api/affairs/behavior/adjustment-rules/delete':","await api(kind==='adjustment'?'/api/affairs/behavior/adjustment-rules/delete':kind==='good'?'/api/affairs/behavior/merit-rules/delete':"]]);
+  const base=replaceAll(text,[["${criteria.markup(kind)}",""],["api('/api/affairs/behavior/rules'),","api('/api/affairs/behavior/conduct-policy'),"],["<h3>${title}</h3>","<h3>${title}</h3>${isAdjustment&&adjustments.available===false?'<p class=\"warn\" role=\"alert\">ยังเพิ่มเกณฑ์ปรับพฤติกรรมไม่ได้: ตารางที่จำเป็นยังไม่ครบ '+esc((adjustments.missing_tables||[]).join(', '))+' กรุณาให้ผู้ดูแลตรวจสอบฐานข้อมูลก่อนบันทึก</p>':isGood&&data.merit_available===false?'<p class=\"warn\" role=\"alert\">ยังเพิ่มเกณฑ์ความดีไม่ได้: ตารางระบบคะแนนความดีในฐานข้อมูลยังไม่ครบ กรุณาให้ผู้ดูแลตรวจสอบก่อนบันทึก</p>':isGood||isAdjustment?'<p class=\"muted\">เพิ่มหรือแก้ไขเกณฑ์ได้ที่แบบฟอร์มด้านล่าง โดยไม่เปลี่ยนประวัติคะแนนนักเรียน</p>':'<p class=\"muted\">กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง ปานกลางเตือน 1 ครั้ง ร้ายแรงและร้ายแรงมากหักตั้งแต่ครั้งแรก</p>'}"],["await api(isAdjustment?'/api/affairs/behavior/adjustment-rules':'/api/affairs/behavior/rules',","await api(isAdjustment?'/api/affairs/behavior/adjustment-rules':isGood?'/api/affairs/behavior/merit-rules':'/api/affairs/behavior/rules',"],["await api(kind==='adjustment'?'/api/affairs/behavior/adjustment-rules/delete':","await api(kind==='adjustment'?'/api/affairs/behavior/adjustment-rules/delete':kind==='good'?'/api/affairs/behavior/merit-rules/delete':"],["<button type=\"submit\" class=\"button\">${selected?'บันทึกแก้ไขเกณฑ์':'เพิ่มเกณฑ์คะแนน'}</button>","<button type=\"submit\" class=\"button\" ${isAdjustment&&adjustments.available===false||isGood&&data.merit_available===false?'disabled title=\"ระบบเกณฑ์คะแนนยังไม่พร้อม\"':''}>${selected?'บันทึกแก้ไขเกณฑ์':'เพิ่มเกณฑ์คะแนน'}</button>"]]);
   return patchAffairsReportUi(patchAffairsCaseAdvisorNotice(patchAffairsCasesUi(ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(base))))))));
  }
  if(name==='affairs-attendance-table.js'){
