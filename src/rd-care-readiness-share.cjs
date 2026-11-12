@@ -7,6 +7,21 @@ function format(report){
  const count=n=>Number.isSafeInteger(Number(n))&&Number(n)>=0?Number(n):0;
  const status=x=>['PASS','WARN','FAIL','UNKNOWN'].includes(x)?x:'UNKNOWN';
  const summary=report.check_summary||{};
+ const publicChecks=new Set([
+  'REQUIRED_TABLES','SCHEMA_CHECKSUM','ACTIVE_ADMIN','ACTIVE_ROSTER',
+  'ACCOUNT_LINK_ROLES','ACTIVE_ACCOUNT_ROLES','ADVISOR_ACCESS_LINKS',
+  'ACTIVE_ENROLLMENT_CONSISTENCY','PORTAL_LINK_COVERAGE',
+  'QR_LATE_DAILY_STATUS','BEHAVIOR_SCORE_LEDGER',
+  'TRUANCY_ATTENDANCE_CONSISTENCY','SCORE_ADJUSTMENT_BALANCE',
+  'PUSH_CONFIGURATION','PUSH_OUTBOX'
+ ]);
+ const aggregateKeys=new Set([
+  'required','students','classrooms','records','count','invalid_accounts',
+  'rooms_without_active_advisors','students_with_conflict','student_links',
+  'guardian_covered_students','students_without_student_account',
+  'students_without_linked_guardian','active_students','mismatched_links',
+  'orphan_active_conduct_scores','incidents_with_score_mismatch'
+ ]);
  const lines=[
   'RD Care โรงเรียนรัษฎา — ผลตรวจระบบ (ข้อมูลสรุป)',
   'ตรวจเมื่อ: '+(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(String(report.checked_at||''))?
@@ -20,9 +35,9 @@ function format(report){
  ];
  for(const check of report.checks.slice(0,40)){
   const id=String(check?.id||'');
-  if(!/^[A-Z0-9_]{2,55}$/.test(id))continue;
+  if(!publicChecks.has(id))continue;
   const fields=Object.entries(check?.detail||{})
-   .filter(([key,value])=>/^[a-z][a-z0-9_]{0,50}$/.test(key)&&
+   .filter(([key,value])=>aggregateKeys.has(key)&&
     typeof value==='number'&&Number.isSafeInteger(value)&&value>=0)
    .slice(0,20)
    .map(([key,value])=>key+'='+value);
