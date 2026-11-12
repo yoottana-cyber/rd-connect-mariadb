@@ -336,7 +336,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   // Keep original index.html bytes untouched; this is server-side LIVE output.
   if(live&&output.includes('</body>')){
    const build=require('./rd-release-management.cjs').readBuild();
-   const suffix=build?' · Commit '+build.commit.slice(0,12):' · ยังไม่ยืนยันชุด Deploy';
+   const suffix=build?' · Manifest '+build.commit.slice(0,12):' · ยังไม่ยืนยันชุด Deploy';
    output=output.replace('</body>','<small class="rd-care-version-label" aria-label="เวอร์ชัน RD Care">'+
     'RD Care · '+WebRelease.version.slice(0,12)+suffix+'</small></body>');
   }
