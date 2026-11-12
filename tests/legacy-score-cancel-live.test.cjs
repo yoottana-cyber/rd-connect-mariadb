@@ -14,6 +14,8 @@ function fixture(opts={}){
   calls.push({sql,args});
   if(sql.startsWith('SELECT sl.account_id AS id FROM student_account_links'))
    return [opts.people??[]];
+  if(sql.startsWith('SELECT DISTINCT a.teacher_id FROM classroom_advisors'))
+   return [opts.advisers??[]];
   return [{affectedRows:1}];
  }};
  D.tx=async(_pool,fn)=>fn(db);
