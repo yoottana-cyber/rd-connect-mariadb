@@ -1015,7 +1015,7 @@ function cleanLiveUi(name,source){
   ]);
   // Invalidate cached admin accounts JS after the one-time reset-display fix.
   text=text.replace(/from (['"])\.\/portal-admin\.js(?:\?[^'"]*)?\1;/,
-   "from './portal-admin.js?rd_portal_status=20261112_v3';");
+   "from './portal-admin.js?rd_portal_bulk=20261112_v4';");
   text=text.replace(/from (['"])\.\/portal-ui\.js(?:\?[^'"]*)?\1;/,
    "from './portal-ui.js?rd_dashboard=20261110_v60';");
   text=text.replace(/from (['"])\.\/advisor-import\.js(?:\?[^'"]*)?\1;/,
@@ -1169,8 +1169,9 @@ function cleanLiveUi(name,source){
   text=patchPortalResetCredentialDisplay(text);
   // The MariaDB account hashing policy requires 8+ characters; never claim
   // that 4-character passwords can be saved. Keep old menu layouts intact.
-  return require('./rd-care-portal-status-ui.cjs').patch(
-   require('./rd-care-portal-relationship-ui.cjs').patch(replaceAll(text,[
+  return require('./rd-care-portal-bulk-status-ui.cjs').patch(
+   require('./rd-care-portal-status-ui.cjs').patch(
+    require('./rd-care-portal-relationship-ui.cjs').patch(replaceAll(text,[
    ['minlength="4" maxlength="128"','minlength="8" maxlength="128"'],
    ['อย่างน้อย 4 ตัวอักษร','อย่างน้อย 8 ตัวอักษร'],
    ['placeholder="ตั้งรหัสผู้ปกครอง"','placeholder="อย่างน้อย 8 ตัวอักษร"'],
@@ -1179,7 +1180,7 @@ function cleanLiveUi(name,source){
     'นำบัญชีออก '+"'+account.display_name+'"+' พร้อมยกเลิกเซสชัน/สิทธิ์ที่เชื่อมโยง?'],
    ['ลบบัญชีแล้ว ข้อมูลการเช็กชื่อและคะแนนนักเรียนยังอยู่',
     'นำบัญชีออกจากระบบแล้ว ประวัติเช็กชื่อและคะแนนยังอยู่']
-  ])));
+  ]))));
  }
  if(name==='portal-roster-import.js'){
   return replaceAll(text,[
