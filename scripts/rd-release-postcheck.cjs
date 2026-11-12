@@ -38,15 +38,11 @@ async function run({url,expected,fetcher=fetch}={}){
   results.push(check('LIVE_HTML_RELEASE_META',r.status===200&&
    body.includes('<meta name="rd-connect-release" content="'+expected+'">')));
  }catch{results.push(check('LIVE_HTML_RELEASE_META',false))}
- try{
-  const r=await request('/api/admin/rd-care/release-status');
-  results.push(check('ANONYMOUS_ADMIN_DENIED',r.status===401));
- }catch{results.push(check('ANONYMOUS_ADMIN_DENIED',false))}
  const failed=results.filter(x=>x.result==='FAIL').length;
  return {read_only:true,target:base,expected,actualVersion,
   checks:results,passed:results.length-failed,failed,
   status:failed?'NOT_VERIFIED':'PASS',
-  message:'PASS confirms only public GETs. Admin dashboard must still verify local files and read-only DB.'};
+  message:'PASS confirms only the requested public health/version GETs, not the school deployment or live workflows.'};
 }
 function options(argv=process.argv.slice(2)){
  const o={};for(let i=0;i<argv.length;i+=2){

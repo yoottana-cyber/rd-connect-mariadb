@@ -335,10 +335,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   // Show only a short opaque code fingerprint; no source paths, secrets or PII.
   // Keep original index.html bytes untouched; this is server-side LIVE output.
   if(live&&output.includes('</body>')){
-   const build=require('./rd-release-management.cjs').readBuild();
-   const suffix=build?' · Manifest '+build.commit.slice(0,12):' · ยังไม่ยืนยันชุด Deploy';
    output=output.replace('</body>','<small class="rd-care-version-label" aria-label="เวอร์ชัน RD Care">'+
-    'RD Care · '+WebRelease.version.slice(0,12)+suffix+'</small></body>');
+    'RD Care · '+WebRelease.version.slice(0,12)+'</small></body>');
   }
   // No development banner or synthetic readiness label in the live app.
   if(!live)output=output.replace('<body>','<body><aside class="rd-compat-banner" role="status">'+label+'</aside>');

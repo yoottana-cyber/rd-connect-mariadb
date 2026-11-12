@@ -130,23 +130,23 @@ test('admin-only read-only report checks SELECT 1 and never sends student or cre
   assert.equal(queried.length,1);
  }finally{D.one=original;w.cleanup()}
 });
-test('existing public app-version remains 20-digit fingerprint, admin release status is authenticated',()=>{
+test('existing public app-version remains 20-digit fingerprint without a deploy-confirmation endpoint',()=>{
  const code=fs.readFileSync(path.join(__dirname,'../src/server.cjs'),'utf8');
  const web=require('../src/web-release.cjs');
  assert.match(web.version,/^[0-9a-f]{20}$/);
  assert.match(code,/if\(uri.pathname==='\/api\/app-version'&&req.method==='GET'\)return \{version:WebRelease.version\}/);
- const authentication=code.indexOf('const u=await activeAccount(db,req)');
- const endpoint=code.indexOf("uri.pathname==='/api/admin/rd-care/release-status'");
- assert.ok(endpoint>authentication);
- assert.match(code,/rd-release-status-live\.cjs/);
+ assert.doesNotMatch(code,/rd-release-status-live\.cjs/);
+ assert.doesNotMatch(code,/uri\.pathname==='\/api\/admin\/rd-care\/release-status'/);
 });
 test('live page exposes a version caption but leaves original RAR and LAB appearance unchanged',()=>{
  const preview=fs.readFileSync(path.join(__dirname,'../src/legacy-preview.cjs'),'utf8');
  const ui=fs.readFileSync(path.join(__dirname,'../src/rd-care-readiness-ui.cjs'),'utf8');
  assert.match(preview,/rd-care-version-label/);
  assert.match(preview,/if\(live&&output.includes\('<\/body>'\)\)/);
- assert.match(ui,/rdCareReleaseCheck/);
- assert.match(ui,/api\/admin\/rd-care\/release-status/);
+ assert.doesNotMatch(ui,/rdCareReleaseCheck/);
+ assert.doesNotMatch(ui,/rdCareReleaseResult/);
+ assert.doesNotMatch(ui,/api\/admin\/rd-care\/release-status/);
+ assert.doesNotMatch(preview,/ยังไม่ยืนยันชุด Deploy/);
  const workflow=fs.readFileSync(path.join(__dirname,'../.github/workflows/check.yml'),'utf8');
  assert.match(workflow,/needs: test/);
  assert.match(workflow,/actions\/upload-artifact@v4/);
@@ -174,12 +174,11 @@ test('operator postcheck uses only anonymous HTTPS GET and fails when version di
   if(route.endsWith('/original-ui/'))return {
    status:200,async text(){return '<meta name="rd-connect-release" content="'+expected+'">'}
   };
-  if(route.endsWith('/api/admin/rd-care/release-status'))return {status:401};
   throw Error('unexpected GET '+url);
  };
  const report=await Post.run({url:'https://school.example/app/',expected,fetcher});
  assert.equal(report.status,'PASS');
- assert.equal(report.passed,4);
+ assert.equal(report.passed,3);
  assert.ok(calls.every(x=>x.options.method==='GET'&&
   x.options.credentials==='omit'&&x.options.redirect==='manual'));
  const wrong=await Post.run({url:'https://school.example/app/',expected:'b'.repeat(20),fetcher});
