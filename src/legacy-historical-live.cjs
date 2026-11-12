@@ -2,6 +2,7 @@
 // Historical attendance and dated Dashboard: READ ONLY, authenticated, staff-scoped.
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs');
 const Notes=require('./period-teaching-notes.cjs');
+const Enrollment=require('./rd-care-enrollment-asof.cjs');
 const statusDaily=new Set(['present','absent','leave','late']);
 const statusPeriod=new Set(['present','absent','leave']);
 function selectedDate(input){
@@ -21,8 +22,9 @@ async function historicalRoster(db,u,classroomId,date){
   'FROM student_enrollments e JOIN students s ON s.id=e.student_id',
   'WHERE e.classroom_id=? AND e.start_date<=?',
   'AND (e.end_date IS NULL OR e.end_date>?)',
+  Enrollment.effectiveEnrollmentCondition('e'),
   'ORDER BY e.roll_no,s.student_no'
- ].join(' '),[room,day,day]);
+ ].join(' '),[room,day,day,...Enrollment.effectiveEnrollmentArgs(day)]);
  const unique=new Map();
  for(const row of rows)if(!unique.has(String(row.id)))unique.set(String(row.id),row);
  return {items:[...unique.values()],roster_info:{date:day,source:'student_enrollments'}};
