@@ -30,7 +30,7 @@ const LegacyConduct=require('./legacy-conduct-policy-live.cjs');
 const PushDelivery=require('./legacy-push-delivery-live.cjs');
 const WebRelease=require('./web-release.cjs');
 const ROOT=path.resolve(__dirname,'../public');
-const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
+const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png','.ttf':'font/ttf'};
 const operationMode=env=>env.RD_OPERATION_MODE==='live'?'live':'lab';
 function writeEnabled(cfg,feature){
  if(operationMode(cfg.env)==='live')return true;
@@ -81,7 +81,7 @@ async function staticFile(req,res,uri,cfg){
   return LegacyPreview.preview(req,res,legacyUri,cfg,baseHeaders,answer);
  }
  if(!['GET','HEAD'].includes(req.method))return answer(res,405,{ok:false,error:'method_not_allowed'});
- const names={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/style.css':'style.css','/font.css':'font.css','/parity.js':'parity.js','/advisor-center.js':'advisor-center.js','/manifest.webmanifest':'manifest.webmanifest','/sw.js':'sw.js','/brand.png':'brand.png'};
+ const names={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/style.css':'style.css','/font.css':'font.css','/rd-care-thsarabun.css':'rd-care-thsarabun.css','/fonts/THSarabunPSK-regular.ttf':'fonts/THSarabunPSK-regular.ttf','/fonts/THSarabunPSK-bold.ttf':'fonts/THSarabunPSK-bold.ttf','/fonts/THSarabunPSK-italic.ttf':'fonts/THSarabunPSK-italic.ttf','/fonts/THSarabunPSK-bold-italic.ttf':'fonts/THSarabunPSK-bold-italic.ttf','/parity.js':'parity.js','/advisor-center.js':'advisor-center.js','/manifest.webmanifest':'manifest.webmanifest','/sw.js':'sw.js','/brand.png':'brand.png'};
  const name=names[uri.pathname];if(!name)return answer(res,404,{ok:false,error:'not_found'});
  const filename=path.join(ROOT,name);const data=fs.readFileSync(filename);res.writeHead(200,{...baseHeaders(),'Content-Type':MIMES[path.extname(filename)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);
 }

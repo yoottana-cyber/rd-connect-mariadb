@@ -6,7 +6,7 @@ const LiveUI=require('./legacy-live-ui.cjs');
 const WebRelease=require('./web-release.cjs');
 const root=path.resolve(__dirname,'../legacy-original-web');
 const LEGACY_RECOVERY_VERSION='20261104-adjustment-lazy-v1';
-const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.csv':'text/csv; charset=utf-8','.txt':'text/plain; charset=utf-8','.ico':'image/x-icon','.woff2':'font/woff2','.woff':'font/woff'};
+const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.csv':'text/csv; charset=utf-8','.txt':'text/plain; charset=utf-8','.ico':'image/x-icon','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf'};
 
 function patchPortalUi(input){
  // Old RAR revisions differ slightly in whitespace and optional modules.
@@ -329,7 +329,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    'LAB • UI ต้นฉบับ • อ่านข้อมูลเท่านั้น • ฟังก์ชันยังไม่ครบ';
   const professionalCss=live&&fs.existsSync(path.resolve(__dirname,'legacy-professional-ui.css'))?
    '<link rel="stylesheet" href="./professional-ui.css?rd_visual=20261109_dashboard_v3">':'';
-  let output=html.replace('</head>',overlay+'\n'+professionalCss+'\n<meta name="mobile-web-app-capable" content="yes">'+
+  let output=html.replace('</head>',overlay+'\n'+professionalCss+'\n<link rel="stylesheet" href="./rd-care-thsarabun.css?v=psk20261113a">\n<meta name="mobile-web-app-capable" content="yes">'+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
    .replace(entry,shim+'\n'+entry+(live?'\n<script defer src="./account-password-addon.js?rd_pwd=20261106_iso1"></script>\n<script defer src="./portal-profile-addon.js?rd_portal_profile=20261109_v1"></script>\n<script defer src="./account-push-recovery.js?rd_push=20261107_iso2"></script>\n<script defer src="./advisor-coverage-addon.js?rd_advisors=20261107_v63"></script>\n<script defer src="./personnel-import-addon.js?rd_personnel=20261107_v67"></script>\n<script defer src="./personnel-profile-addon.js?rd_profile=20261112_v2"></script>':''));
   // Show only a short opaque code fingerprint; no source paths, secrets or PII.

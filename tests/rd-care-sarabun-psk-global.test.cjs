@@ -1,0 +1,115 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const Server=require('../src/server.cjs');
+const ROOT=path.resolve(__dirname,'..');
+const fontCss=fs.readFileSync(path.join(ROOT,'legacy-original-web/rd-care-thsarabun.css'),'utf8');
+const publicCss=fs.readFileSync(path.join(ROOT,'public/rd-care-thsarabun.css'),'utf8');
+const publicHtml=fs.readFileSync(path.join(ROOT,'public/index.html'),'utf8');
+const archive=fs.readFileSync(path.join(ROOT,'legacy-original-web/index.html'),'utf8');
+const expected={
+ regular:'697a8df1e87c1b27bd4269e0e477abaafa363c55',
+ bold:'671a890d7e5cd4f163d5ca8b2d2bd26091f47d80',
+ italic:'09a560df463dd1b4e7355dd91de459cbd430f419',
+ 'bold-italic':'cb08d21f7cb21c68ac1d8f63a365e89fa8b14d38'
+};
+function gitSha(b){return crypto.createHash('sha1')
+ .update('blob '+b.length+'\0').update(b).digest('hex')}
+test('actual TH Sarabun PSK fonts are bundled, unmodified and licensed, not just named in CSS',()=>{
+ for(const [style,sha] of Object.entries(expected)){
+  for(const folder of ['public','legacy-original-web']){
+   const file=path.join(ROOT,folder,'fonts','THSarabunPSK-'+style+'.ttf');
+   const bytes=fs.readFileSync(file);
+   assert.ok(bytes.length>100000,'font must contain real glyphs, not a placeholder: '+file);
+   assert.equal(bytes.readUInt32BE(0),0x00010000,'valid TrueType SFNT header: '+file);
+   assert.equal(gitSha(bytes),sha,'exact upstream font blob: '+file);
+  }
+ }
+ for(const folder of ['public','legacy-original-web']){
+  const license=fs.readFileSync(path.join(ROOT,folder,'fonts','OFL-LICENSE.txt'),'utf8');
+  assert.match(license,/SIL OPEN FONT LICENSE Version 1\.1/);
+ }
+});
+test('the same self-hosted 4-cut stylesheet applies to current and archived UI, with icon-family exceptions',()=>{
+ assert.equal(fontCss,publicCss);
+ assert.equal((fontCss.match(/@font-face\s*\{/g)||[]).length,4);
+ for(const style of Object.keys(expected))assert.ok(fontCss.includes('fonts/THSarabunPSK-'+style+'.ttf'));
+ assert.match(fontCss,/font-family:"RD Care TH Sarabun PSK"/);
+ assert.match(fontCss,/--rd-font-th:var\(--rd-care-font\)/);
+ assert.match(fontCss,/--rdp-font-readable:var\(--rd-care-font\)/);
+ assert.match(fontCss,/body :where\(\*\):not\(\.material-icons\)/);
+ assert.match(fontCss,/not\(svg \*\)/);
+ assert.match(fontCss,/font-family:var\(--rd-care-font\)!important/);
+ assert.doesNotMatch(fontCss,/(?:fonts\.googleapis|fonts\.gstatic|https?:\/\/)/);
+ assert.match(publicHtml,/rd-care-thsarabun\.css\?v=psk20261113a/);
+ assert.ok(publicHtml.indexOf('rd-care-thsarabun.css')>publicHtml.indexOf('./font.css'));
+ assert.doesNotMatch(archive,/rd-care-thsarabun\.css/,'immutable old UI is not rewritten');
+ const preview=fs.readFileSync(path.join(ROOT,'src/legacy-preview.cjs'),'utf8');
+ assert.match(preview,/rd-care-thsarabun\.css\?v=psk20261113a/);
+ assert.match(preview,/\.ttf':'font\/ttf'/);
+});
+const rootCfg={RD_PUBLIC_ORIGIN:'https://ratsada.ac.th',
+ RD_APP_MOUNT:'/web/rd-connect-rebuild-lab',
+ RD_APP_SECRET:'x'.repeat(64),RD_DB_NAME:'ratsadaa_rebuild_lab'};
+async function http(url,{legacy=true,method='GET'}={}){
+ const env={...rootCfg,RD_LEGACY_UI_PREVIEW:legacy?'1':'0',
+  RD_LEGACY_AUTH_PREVIEW:legacy?'1':'0',RD_OPERATION_MODE:'live'};
+ const req={method,url:'/web/rd-connect-rebuild-lab'+url,headers:{}};
+ const p={getConnection(){throw Error('font static access must not open MariaDB')}};
+ return new Promise((resolve,reject)=>{
+  let status,headers;
+  const res={writeHead(code,h){status=code;headers=h},
+   end(data){resolve({status,headers,body:data})}};
+  Server.handle(req,res,{cfg:Server.config(env),p}).catch(reject);
+ });
+}
+test('public non-legacy mode serves CSS and each font with correct MIME and no DB access',async()=>{
+ const html=await http('/',{legacy:false});
+ assert.equal(html.status,200);
+ assert.match(String(html.body),/rd-care-thsarabun\.css/);
+ const css=await http('/rd-care-thsarabun.css',{legacy:false});
+ assert.equal(css.status,200);
+ assert.match(css.headers['Content-Type'],/text\/css/);
+ assert.match(css.headers['Content-Security-Policy'],/font-src 'self'/);
+ for(const style of Object.keys(expected)){
+  const font=await http('/fonts/THSarabunPSK-'+style+'.ttf',{legacy:false});
+  assert.equal(font.status,200);
+  assert.equal(font.headers['Content-Type'],'font/ttf');
+  assert.equal(font.body.length,fs.statSync(path.join(ROOT,'public/fonts/THSarabunPSK-'+style+'.ttf')).size);
+ }
+});
+test('actual LIVE original-UI shell and its static font routes work with the root school mount',async()=>{
+ const html=await http('/');
+ assert.equal(html.status,200);
+ const markup=String(html.body);
+ assert.match(markup,/rd-care-thsarabun\.css\?v=psk20261113a/);
+ assert.ok(markup.indexOf('rd-care-thsarabun.css')>markup.indexOf('professional-ui.css'));
+ assert.equal(markup.match(/rd-care-thsarabun\.css/g)?.length,1);
+ const css=await http('/rd-care-thsarabun.css');
+ assert.equal(css.status,200);
+ assert.match(css.headers['Content-Type'],/text\/css/);
+ assert.match(String(css.body),/THSarabunPSK-regular\.ttf/);
+ for(const style of Object.keys(expected)){
+  const font=await http('/fonts/THSarabunPSK-'+style+'.ttf');
+  assert.equal(font.status,200);
+  assert.equal(font.headers['Content-Type'],'font/ttf');
+  assert.match(font.headers['Content-Security-Policy'],/font-src 'self'/);
+ }
+ const direct=await http('/original-ui/rd-care-thsarabun.css');
+ assert.equal(direct.status,200);
+ const head=await http('/fonts/THSarabunPSK-regular.ttf',{method:'HEAD'});
+ assert.equal(head.status,200);
+ assert.equal(head.body,undefined);
+});
+test('other unlisted font routes and mutation methods are not exposed',async()=>{
+ for(const [url,legacy] of [
+  ['/fonts/random.ttf',false],['/fonts/private.ttf',true],
+  ['/original-ui/fonts/.env',true]]){
+  const result=await http(url,{legacy});
+  assert.equal(result.status,404,url);
+ }
+ for(const legacy of [true,false]){
+  const response=await http('/fonts/THSarabunPSK-regular.ttf',{legacy,method:'POST'});
+  assert.equal(response.status,405);
+ }
+});

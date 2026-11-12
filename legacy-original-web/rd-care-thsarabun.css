@@ -1,0 +1,55 @@
+/* RD Care โรงเรียนรัษฎา — TH Sarabun PSK, self-hosted, 13 Nov 2026.
+   Loaded AFTER legacy and current styles. Visual typography only.
+   Four original TTF cuts supplied with their SIL OFL 1.1 license. */
+@font-face{
+ font-family:"RD Care TH Sarabun PSK";
+ src:url("./fonts/THSarabunPSK-regular.ttf?v=psk20261113a") format("truetype");
+ font-style:normal;font-weight:400;font-display:swap;
+}
+@font-face{
+ font-family:"RD Care TH Sarabun PSK";
+ src:url("./fonts/THSarabunPSK-bold.ttf?v=psk20261113a") format("truetype");
+ font-style:normal;font-weight:700;font-display:swap;
+}
+@font-face{
+ font-family:"RD Care TH Sarabun PSK";
+ src:url("./fonts/THSarabunPSK-italic.ttf?v=psk20261113a") format("truetype");
+ font-style:italic;font-weight:400;font-display:swap;
+}
+@font-face{
+ font-family:"RD Care TH Sarabun PSK";
+ src:url("./fonts/THSarabunPSK-bold-italic.ttf?v=psk20261113a") format("truetype");
+ font-style:italic;font-weight:700;font-display:swap;
+}
+:root{
+ --rd-care-font:"RD Care TH Sarabun PSK","TH SarabunPSK","TH Sarabun PSK",
+  "TH Sarabun New","Sarabun",Tahoma,sans-serif;
+ --rd-font-th:var(--rd-care-font);
+ --rdp-font-readable:var(--rd-care-font);
+ font-family:var(--rd-care-font);
+}
+html,body{font-family:var(--rd-care-font)!important;letter-spacing:normal}
+body :where(*):not(.material-icons):not(.material-icons-outlined):
+ not(.material-symbols-outlined):not(.material-symbols-rounded):
+ not(.fa):not(.fas):not(.far):not(.fab):
+ not([class*="icon-font"]):not(svg):not(svg *){
+ font-family:var(--rd-care-font)!important;
+}
+body svg text,body svg tspan{font-family:var(--rd-care-font)!important}
+body{font-size:18px;line-height:1.58}
+body :where(button,input,textarea,select,option,[role="button"]){
+ font-size:17px;line-height:1.42;
+}
+body :where(th,td){font-size:16px;line-height:1.5}
+body :where(.nav button,.rd-nav button,.rd-sidebar button,.rd-portal-mobile .rd-portal-bottom button,
+ .rd-mobile-sheet-grid button){font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+body :where(.field label,.hint,.muted,.rd-portal-help,.table small){line-height:1.6}
+@media(max-width:780px){
+ body :where(.rd-portal-mobile .rd-portal-bottom button,.rd-mobile-sheet-grid button,
+ .mobile-bar button,.mobile-bar .mobile-label){font-size:15px;line-height:1.35}
+}
+@media print{
+ html,body,button,input,select,textarea,table,th,td{
+  font-family:var(--rd-care-font)!important;
+ }
+}
