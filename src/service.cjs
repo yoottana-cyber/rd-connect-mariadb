@@ -236,14 +236,26 @@ async function periodRead(db,u,id,date){
  const day=C.ymd(date),t=await one(db,'SELECT * FROM timetables WHERE id=? AND active=1',[C.id(id)]);
  if(!t)throw C.err(404,'not_found');
  if(u.role!=='admin'&&String(t.teacher_id)!==String(u.id))throw C.err(403,'not_owner');
- if(day!==C.bkkNow().day)return rows(db,`SELECT s.id AS student_id,s.student_no,s.full_name,e.roll_no,p.status,d.status AS daily_status
+ if(day!==C.bkkNow().day)return rows(db,`SELECT s.id AS student_id,s.student_no,s.full_name,e.roll_no,p.status,d.status AS daily_status,
+  CASE WHEN p.status='absent' AND EXISTS (
+   SELECT 1 FROM behavior_incidents b
+    WHERE b.student_id=p.student_id AND b.timetable_id=p.timetable_id
+     AND b.school_date=p.school_date
+     AND b.source='truancy' AND b.is_void=0
+  ) THEN 1 ELSE 0 END AS truancy_active
   FROM student_enrollments e JOIN students s ON s.id=e.student_id
   LEFT JOIN period_attendance p ON p.student_id=s.id AND p.timetable_id=? AND p.school_date=?
   LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=?
   WHERE e.classroom_id=? AND e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)
   ${Enrollment.effectiveEnrollmentCondition('e')}
   AND s.active=1 ORDER BY e.roll_no,s.student_no`,[t.id,day,day,t.classroom_id,day,day,...Enrollment.effectiveEnrollmentArgs(day)]);
- return rows(db,`SELECT s.id AS student_id,s.student_no,s.full_name,s.roll_no,p.status,d.status AS daily_status
+ return rows(db,`SELECT s.id AS student_id,s.student_no,s.full_name,s.roll_no,p.status,d.status AS daily_status,
+  CASE WHEN p.status='absent' AND EXISTS (
+   SELECT 1 FROM behavior_incidents b
+    WHERE b.student_id=p.student_id AND b.timetable_id=p.timetable_id
+     AND b.school_date=p.school_date
+     AND b.source='truancy' AND b.is_void=0
+  ) THEN 1 ELSE 0 END AS truancy_active
   FROM students s LEFT JOIN period_attendance p ON p.student_id=s.id AND p.timetable_id=? AND p.school_date=?
   LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=?
   WHERE s.classroom_id=? AND s.active=1 ORDER BY s.roll_no`,[t.id,day,day,t.classroom_id]);
@@ -445,7 +457,14 @@ async function lateQueue(db,u,date){
   return rows(db,select+" WHERE l.school_date=? AND l.state='approved' ORDER BY l.arrived_at DESC",[day]);
  return rows(db,select+" JOIN classroom_advisors a ON a.classroom_id=c.id AND a.teacher_id=? WHERE l.school_date=? AND l.state='approved' ORDER BY l.arrived_at DESC",[u.id,day]);
 }
-async function records(db,u,sid){const studentId=C.id(sid);if(!await studentAllowed(db,u,studentId))throw C.err(403,'forbidden');const student=await one(db,'SELECT id,student_no,full_name,classroom_id FROM students WHERE id=? AND active=1',[studentId]);if(!student)throw C.err(404,'student_not_found');const [daily,period,late,score]=await Promise.all([rows(db,'SELECT school_date,status FROM daily_attendance WHERE student_id=? ORDER BY school_date DESC LIMIT 120',[studentId]),rows(db,`SELECT p.school_date,p.status,t.subject,t.period_start FROM period_attendance p JOIN timetables t ON t.id=p.timetable_id WHERE p.student_id=? ORDER BY p.school_date DESC LIMIT 120`,[studentId]),rows(db,'SELECT school_date,arrived_at,state FROM late_records WHERE student_id=? ORDER BY school_date DESC LIMIT 60',[studentId]),scores(db,u,studentId)]);return {student,daily,period,late,score};}
+async function records(db,u,sid){const studentId=C.id(sid);if(!await studentAllowed(db,u,studentId))throw C.err(403,'forbidden');const student=await one(db,'SELECT id,student_no,full_name,classroom_id FROM students WHERE id=? AND active=1',[studentId]);if(!student)throw C.err(404,'student_not_found');const [daily,period,late,score]=await Promise.all([rows(db,'SELECT school_date,status FROM daily_attendance WHERE student_id=? ORDER BY school_date DESC LIMIT 120',[studentId]),rows(db,`SELECT p.school_date,
+  CASE WHEN p.status='absent' AND EXISTS (
+   SELECT 1 FROM behavior_incidents b
+    WHERE b.student_id=p.student_id AND b.timetable_id=p.timetable_id
+     AND b.school_date=p.school_date
+     AND b.source='truancy' AND b.is_void=0
+  ) THEN 'truancy' ELSE p.status END AS status,
+  t.subject,t.period_start FROM period_attendance p JOIN timetables t ON t.id=p.timetable_id WHERE p.student_id=? ORDER BY p.school_date DESC LIMIT 120`,[studentId]),rows(db,'SELECT school_date,arrived_at,state FROM late_records WHERE student_id=? ORDER BY school_date DESC LIMIT 60',[studentId]),scores(db,u,studentId)]);return {student,daily,period,late,score};}
 async function dashboard(db,u){
  if(['student','guardian'].includes(u.role))return {students:await visibleStudents(db,u)};
  staff(u);const day=C.bkkNow().day;
