@@ -1,6 +1,7 @@
 'use strict';
 const C=require('./core.cjs');
 const TeachingNotes=require('./period-teaching-notes.cjs');
+const Enrollment=require('./rd-care-enrollment-asof.cjs');
 const D=require('./database.cjs');
 const {tx,one,rows,log}=D;
 const deny=(roles,user)=>{if(!roles.includes(user?.role))throw C.err(403,'forbidden')};
@@ -130,7 +131,8 @@ async function memberOnDate(db,studentId,roomId,date,lock=false){
  return one(db,`SELECT s.id FROM students s
   JOIN student_enrollments e ON e.student_id=s.id AND e.classroom_id=?
    AND e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)
-  WHERE s.id=? AND s.active=1`+forUpdate,[room,date,date,sid]);
+   ${Enrollment.effectiveEnrollmentCondition('e')}
+  WHERE s.id=? AND s.active=1`+forUpdate,[room,date,date,...Enrollment.effectiveEnrollmentArgs(date),sid]);
 }
 // Call only after the student's attendance row has been locked. Prevent
 // reversing automatic truancy deductions already used by adjustments.
@@ -183,7 +185,8 @@ async function dailyRead(db,u,roomId,date){
   FROM student_enrollments e JOIN students s ON s.id=e.student_id
   LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=?
   WHERE e.classroom_id=? AND e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)
-  AND s.active=1 ORDER BY e.roll_no,s.student_no`,[day,room,day,day]);
+  ${Enrollment.effectiveEnrollmentCondition('e')}
+  AND s.active=1 ORDER BY e.roll_no,s.student_no`,[day,room,day,day,...Enrollment.effectiveEnrollmentArgs(day)]);
  return rows(db,`SELECT s.id AS student_id,s.full_name,s.student_no,s.roll_no,d.status
   FROM students s LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=?
   WHERE s.classroom_id=? AND s.active=1 ORDER BY s.roll_no`,[day,room]);
@@ -238,7 +241,8 @@ async function periodRead(db,u,id,date){
   LEFT JOIN period_attendance p ON p.student_id=s.id AND p.timetable_id=? AND p.school_date=?
   LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=?
   WHERE e.classroom_id=? AND e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)
-  AND s.active=1 ORDER BY e.roll_no,s.student_no`,[t.id,day,day,t.classroom_id,day,day]);
+  ${Enrollment.effectiveEnrollmentCondition('e')}
+  AND s.active=1 ORDER BY e.roll_no,s.student_no`,[t.id,day,day,t.classroom_id,day,day,...Enrollment.effectiveEnrollmentArgs(day)]);
  return rows(db,`SELECT s.id AS student_id,s.student_no,s.full_name,s.roll_no,p.status,d.status AS daily_status
   FROM students s LEFT JOIN period_attendance p ON p.student_id=s.id AND p.timetable_id=? AND p.school_date=?
   LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.school_date=?
@@ -253,7 +257,8 @@ async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.
     await rows(db,`SELECT e.student_id AS id FROM student_enrollments e
      JOIN students s ON s.id=e.student_id
      WHERE e.classroom_id=? AND e.start_date<=? AND (e.end_date IS NULL OR e.end_date>?)
-     AND s.active=1 FOR UPDATE`,[t.classroom_id,date,date]);
+     ${Enrollment.effectiveEnrollmentCondition('e')}
+     AND s.active=1 FOR UPDATE`,[t.classroom_id,date,date,...Enrollment.effectiveEnrollmentArgs(date)]);
   const expected=new Set(active.map(x=>String(x.id)));
   if(expected.size!==data.entries.length||data.entries.some(x=>!expected.has(String(x.student_id))))
    throw C.err(409,'stale_lab_period_roster');
