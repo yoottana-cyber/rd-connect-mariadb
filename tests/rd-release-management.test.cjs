@@ -83,7 +83,9 @@ test('release checker detects edited, missing, extra and not-restarted files, an
   assert.deepEqual(r.missing,['public/sw.js']);
   fs.writeFileSync(path.join(w.root,'public/sw.js'),'// service worker');
   fs.writeFileSync(path.join(w.root,'src/untracked.cjs'),'local server customization');
-  r=Release.diagnose(w.root,build.fingerprint);
+  // After a Node restart the fingerprint includes the locally managed file;
+  // tracked release files still match, but deployment remains a warning.
+  r=Release.diagnose(w.root,Release.fingerprint(w.root));
   assert.ok(r.extra.includes('src/untracked.cjs'));
   assert.equal(r.status,'EXTRA_FILES');
   assert.equal(r.tracked_files_match,true,
