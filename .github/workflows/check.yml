@@ -45,6 +45,9 @@ jobs:
           RD_RELEASE_BASE: ${{ inputs.base_sha }}
         run: |
           node scripts/rd-release-bundle.cjs --commit "$GITHUB_SHA" --out "$RUNNER_TEMP/rd-care-stage"
+      - name: Verify staged runtime hashes against generated manifest
+        run: |
+          node -e "const R=require('./src/rd-release-management.cjs');const root=process.env.RUNNER_TEMP+'/rd-care-stage';const s=R.diagnose(root,R.fingerprint(root));if(s.status!=='VERIFIED')throw Error('release_stage_integrity_failed');console.log('RD_RELEASE_STAGING_VERIFIED='+s.commit);"
       - name: ZIP full tracked runtime (no secrets, no database)
         run: |
           cd "$RUNNER_TEMP/rd-care-stage"
