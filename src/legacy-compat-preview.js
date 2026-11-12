@@ -1130,8 +1130,9 @@
    return upstream('legacy-preview/'+route+url.search);
   const portalAccountAction=route.match(/^admin\/portal\/accounts\/([1-9]\d*)\/(reset|status|delete)$/);
   const portalLinkRevoke=route.match(/^admin\/portal\/links\/([1-9]\d*)\/([1-9]\d*)\/revoke$/);
+  const portalBulkStatus=/^admin\/portal\/accounts\/bulk-status\/(preview|commit)$/.test(route);
   if(method==='POST'&&(['admin/portal/accounts','admin/portal/links',
-     'admin/portal/import'].includes(route)||portalAccountAction||portalLinkRevoke)){
+     'admin/portal/import'].includes(route)||portalAccountAction||portalLinkRevoke||portalBulkStatus)){
    if(!csrf||!staffRole){
     const check=await upstream('me');if(!check.ok)return check;
     const info=await check.json(),current=asStaff(info.account);
