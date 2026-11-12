@@ -1205,6 +1205,7 @@ function cleanLiveUi(name,source){
    ["const labels=new Set(rooms.map(r=>r.label)),ids=new Set(),names=new Set(),rolls=new Set();",
     "const labels=new Set(rooms.map(r=>r.label)),ids=new Set(),names=new Set();"],
    ["   const rollkey=values.classroom+':'+values.roll_no;",""],
+   ["values.student_no.length>40","values.student_no.length>32"],
    ["values.password.length<4||values.password.length>128",
     "values.password.length<8||values.password.length>128"],
    ["Password ต้องยาว 4–128 ตัว","Password ต้องยาว 8–128 ตัว"],
