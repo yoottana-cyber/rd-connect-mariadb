@@ -52,10 +52,27 @@ async function preview(db,u,b){
   try{prepared.push({source_row,data:convert(x,b.account_mode)});}
   catch(e){items.push({source_row,status:'error',message:e.code||'ข้อมูลไม่ถูกต้อง'});}
  }
- const existing=await lookup(db,prepared.map(x=>x.data));
- for(const x of prepared)items.push({source_row:x.source_row,
-  status:existing.has(x.data.student_no)?'update':'ready',
-  message:existing.has(x.data.student_no)?'พบข้อมูลเดิม จะอัปเดตตามเลขประจำตัวนักเรียน':'พร้อมนำเข้า MariaDB'});
+ // A commit rejects duplicate student numbers before saving; Preview must
+ // detect them too, rather than misleading staff with two "ready" rows.
+ const seen=new Set(),duplicate=new Set();
+ for(const entry of prepared){
+  const number=entry.data.student_no;
+  if(seen.has(number))duplicate.add(number);
+  seen.add(number);
+ }
+ const unique=prepared.filter(x=>!duplicate.has(x.data.student_no));
+ const existing=await lookup(db,unique.map(x=>x.data));
+ for(const x of prepared){
+  const number=x.data.student_no;
+  if(duplicate.has(number)){
+   items.push({source_row:x.source_row,status:'error',
+    message:'เลขประจำตัวนักเรียนซ้ำภายในชุดข้อมูลนี้ กรุณาเหลือเพียงแถวเดียว'});
+   continue;
+  }
+  items.push({source_row:x.source_row,
+   status:existing.has(number)?'update':'ready',
+   message:existing.has(number)?'พบข้อมูลเดิม จะอัปเดตตามเลขประจำตัวนักเรียน':'พร้อมนำเข้า MariaDB'});
+ }
  return {items};
 }
 function savedRows(result){
