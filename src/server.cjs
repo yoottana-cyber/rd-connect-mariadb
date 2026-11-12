@@ -780,6 +780,8 @@ async function api(req,uri,p,res,cfg){
   return require('./rd-care-readiness-live.cjs').scan(db,u,cfg.env);
  if(uri.pathname==='/api/admin/rd-care/advisor-gaps'&&req.method==='GET')
   return require('./rd-care-readiness-live.cjs').advisorGaps(db,u);
+ if(uri.pathname==='/api/admin/rd-care/integrity-details'&&req.method==='GET')
+  return require('./rd-care-integrity-details-live.cjs').details(db,u,uri.searchParams.get('kind'));
  // Admin on-demand source-level contract audit. Mocked calls never reach network/DB.
  if(uri.pathname==='/api/admin/rd-care/menu-api-audit'&&req.method==='GET')
   return require('./rd-care-menu-api-live.cjs').adminAudit(u);
