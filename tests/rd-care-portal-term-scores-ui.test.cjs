@@ -1,0 +1,31 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');
+const Live=require('../src/legacy-live-ui.cjs');
+const input=fs.readFileSync(path.join(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
+test('student and guardian score tabs default to full configured semester while attendance stays on its original window',()=>{
+ const ui=Live.cleanLiveUi('portal-ui.js',input);
+ assert.match(ui,/RD_CARE_CURRENT_SEMESTER_SCORES_V1/);
+ assert.match(ui,/state.scoreScope='term'/);
+ assert.match(ui,/api\/portal\/term-scores\?student_id=/);
+ assert.match(ui,/state.scoreScope==='term'\?call/);
+ assert.match(ui,/data-portal-score-scope="term"/);
+ assert.match(ui,/data-portal-score-scope="selected"/);
+ assert.match(ui,/scoreDateFilterMarkup\(\)/);
+ assert.match(ui,/dateFilterMarkup\('behaviorHistory'\)/);
+ assert.match(ui,/termScores\?\.available/);
+ assert.match(ui,/Object\.assign\(records,termScores\.score\)/);
+ assert.match(ui,/semester_dates_not_configured/);
+ assert.match(ui,/semester_not_current/);
+ assert.match(ui,/เลือกช่วงวันที่ได้สูงสุด 90 วัน/);
+ assert.match(ui,/startRole==='guardian'\?minusDays\(today\(\),29\):today\(\)/);
+ assert.equal(Live.cleanLiveUi('portal-ui.js',ui),ui);
+ const verified=spawnSync(process.execPath,['--input-type=module','--check'],{input:ui,encoding:'utf8',timeout:10000});
+ assert.equal(verified.status,0,verified.stderr?.slice(0,1800));
+});
+test('served report preserves independent all-time lifetime summary and archived UI source',()=>{
+ assert.doesNotMatch(input,/RD_CARE_CURRENT_SEMESTER_SCORES_V1/);
+ const ui=Live.cleanLiveUi('portal-ui.js',input);
+ assert.match(ui,/metric\(allScores\?\.behavior_remaining\)/);
+ assert.match(ui,/termScores\.score/);
+});

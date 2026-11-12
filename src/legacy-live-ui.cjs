@@ -1128,7 +1128,7 @@ function cleanLiveUi(name,source){
   }
   text=require('./rd-care-portal-dashboard-ui.cjs').patchPortalDashboard(text);
   text=text.replace("from './guardian-push.js';","from './guardian-push.js?rd_push=20261106_v49';");
-  return require('./rd-care-portal-alerts-ui.cjs').patch(replaceAll(text,[
+  return require('./rd-care-portal-term-scores-ui.cjs').patch(require('./rd-care-portal-alerts-ui.cjs').patch(replaceAll(text,[
    ['ใช้บัญชีที่โรงเรียนออกให้และต้องเปลี่ยนรหัสผ่านชั่วคราวในการเข้าใช้ครั้งแรก',
     'ใช้บัญชีที่โรงเรียนออกให้ สามารถเปลี่ยนรหัสผ่านภายหลังได้ในเมนูบัญชี'],
    ["<div class=\"field\"><label for=\"lateQrReason\">สาเหตุที่มาสาย (ไม่บังคับ)</label>",
@@ -1140,7 +1140,7 @@ function cleanLiveUi(name,source){
     "การตั้งค่าการแจ้งเตือนสามารถจัดการได้ในแท็บบัญชี"],
    ["การทดสอบไม่สร้างประวัติการเข้าเรียน",""],
    ["Push ทดสอบไม่สร้างรายการนักเรียน",""]
-  ]));
+  ])));
  }
  if(name==='admin-notification-policy.js'){
   return require('./rd-care-push-bulk-ui.cjs').patch(replaceAll(text,[
