@@ -359,7 +359,7 @@
    }
    return res;
   }
-  if(method==='GET'&&['portal/children','portal/records','portal/truancy'].includes(route))
+  if(method==='GET'&&['portal/children','portal/records','portal/truancy','portal/term-scores'].includes(route))
    return upstream(route+url.search);
   if(method==='POST'&&route==='auth/login'){
    // Only staff is supported in this LAB milestone; no portal impersonation.
