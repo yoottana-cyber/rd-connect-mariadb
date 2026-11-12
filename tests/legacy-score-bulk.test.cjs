@@ -33,7 +33,7 @@ function mock(){
    if(sql.startsWith('SELECT id,title,points FROM merit_rules'))return [[{id:7,title:'ช่วยงานโรงเรียน',points:8}]];
    if(sql.startsWith('SELECT id,title,category,points,warnings_free FROM conduct_rules'))
     return [[rules.get(String(args[0]))].filter(Boolean)];
-   if(sql.startsWith('SELECT id,classroom_id FROM students WHERE id='))
+   if(sql.startsWith('SELECT id,classroom_id,full_name FROM students WHERE id='))
     return [state.allowed.has(String(args[0]))?[{id:args[0],classroom_id:3,full_name:'นักเรียนตัวอย่าง'}]:[]];
    if(sql.startsWith('SELECT id FROM students WHERE id=? AND active=1'))
     return [state.allowed.has(String(args[0]))?[{id:args[0]}]:[]];
