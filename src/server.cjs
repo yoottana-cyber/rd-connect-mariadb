@@ -751,6 +751,9 @@ async function api(req,uri,p,res,cfg){
  // Admin-only read-only readiness report; never mutate DB or send Push.
  if(uri.pathname==='/api/admin/rd-care/readiness'&&req.method==='GET')
   return require('./rd-care-readiness-live.cjs').scan(db,u,cfg.env);
+ // Release health: authenticated Admin, file digests + SELECT 1 only.
+ if(uri.pathname==='/api/admin/rd-care/release-status'&&req.method==='GET')
+  return require('./rd-release-status-live.cjs').scan(db,u);
  if(uri.pathname==='/api/admin/rd-care/advisor-gaps'&&req.method==='GET')
   return require('./rd-care-readiness-live.cjs').advisorGaps(db,u);
  // Admin on-demand source-level contract audit. Mocked calls never reach network/DB.
