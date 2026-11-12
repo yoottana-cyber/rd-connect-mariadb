@@ -53,4 +53,27 @@ async function save(pool,u,body){
   return {ok:true,enabled:body.enabled,unchanged:false};
  });
 }
-module.exports={EVENTS,keyName,isEnabled,list,save};
+// Explicit Admin action; never automatically changes school settings on Deploy.
+// Transactional and auditable; enabling applies to FUTURE events only.
+async function saveAll(pool,u,body){
+ S.admin(u);
+ if(!body||typeof body!=='object'||Array.isArray(body)||
+   Object.keys(body).length!==1||typeof body.enabled!=='boolean')
+  throw C.err(400,'invalid_push_policy_request');
+ const value=body.enabled?'1':'0';
+ return D.tx(pool,async db=>{
+  const keys=EVENTS.map(e=>keyName(e.key));
+  for(const key of keys)await db.execute(
+   'INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',
+   [key,value]);
+  if(!body.enabled)await db.execute(
+   "UPDATE notification_outbox SET state='failed' WHERE state='queued' AND event_key IN ("+
+   EVENTS.map(()=>'?').join(',')+')',
+   EVENTS.map(e=>e.key));
+  await D.log(db,u.id,body.enabled?'school_push_all_enabled':'school_push_all_disabled',
+   'app_settings','school_push_bulk');
+  return {ok:true,enabled:body.enabled,updated:keys.length,
+   delivery_confirmed:false,replayed:false};
+ });
+}
+module.exports={EVENTS,keyName,isEnabled,list,save,saveAll};

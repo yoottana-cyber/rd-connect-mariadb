@@ -546,6 +546,11 @@ async function api(req,uri,p,res,cfg){
   return PushReview.action(p,u,reviewAction[1],reviewAction[2],await reqBody(req));
  }
  // Original school-wide notification switches (not proof that Push is running).
+ if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/admin/notification-preferences/all'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
+  return LegacyNotificationPolicy.saveAll(p,u,await reqBody(req));
+ }
  if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/admin/notification-preferences'){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
      !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
@@ -841,7 +846,7 @@ async function api(req,uri,p,res,cfg){
   return {key:setup.enabled?setup.publicKey:null};
  }
  if(uri.pathname==='/api/notification-preferences'&&req.method==='GET')return {items:await D.rows(db,'SELECT event_key,enabled FROM notification_preferences WHERE account_id=?',[u.id])};
- if(uri.pathname==='/api/notification-preferences'&&req.method==='POST'){const b=await reqBody(req);if(!['attendance_daily','truancy','late','behavior','score','message'].includes(b.event_key)||typeof b.enabled!=='boolean')throw C.err(400,'invalid_notification_preference');await db.execute('INSERT INTO notification_preferences(account_id,event_key,enabled) VALUES(?,?,?) ON DUPLICATE KEY UPDATE enabled=VALUES(enabled)',[u.id,b.event_key,b.enabled?1:0]);return {ok:true}}
+ if(uri.pathname==='/api/notification-preferences'&&req.method==='POST'){const b=await reqBody(req);if(!['attendance_daily','attendance_reminder','truancy','late','behavior','score','message'].includes(b.event_key)||typeof b.enabled!=='boolean')throw C.err(400,'invalid_notification_preference');await db.execute('INSERT INTO notification_preferences(account_id,event_key,enabled) VALUES(?,?,?) ON DUPLICATE KEY UPDATE enabled=VALUES(enabled)',[u.id,b.event_key,b.enabled?1:0]);return {ok:true}}
  if(uri.pathname==='/api/notifications'&&req.method==='GET')return {items:await D.rows(db,'SELECT id,event_key,title,body,created_at,state FROM notification_outbox WHERE recipient_id=? ORDER BY id DESC LIMIT 50',[u.id])};
  throw C.err(404,'unknown_api');
  }finally{db.release()}}

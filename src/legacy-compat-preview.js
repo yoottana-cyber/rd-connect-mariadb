@@ -1113,10 +1113,35 @@
    return upstream('legacy-preview/admin/term-snapshots','POST',{
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   }
+  // Per-account mobile Push event switches. Server binds the account from
+  // the HttpOnly session; portal users cannot edit another account.
+  if(method==='GET'&&route==='notification-preferences')
+   return upstream('notification-preferences');
+  if(method==='POST'&&route==='notification-preferences'){
+   const check=await upstream('portal/auth/me');if(!check.ok)return check;
+   const data=await check.json(),account=asPortal(data.account);
+   if(!account||!['student','guardian'].includes(account.role))
+    return problem('portal_required',403);
+   csrf=data.csrf||null;
+   if(!csrf)return problem('csrf_required',403);
+   let body;
+   try{
+    body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||Object.keys(body).sort().join(',')!=='enabled,event_key'||
+       !['attendance_daily','attendance_reminder','truancy','late','behavior','score','message'].includes(body.event_key)||
+       typeof body.enabled!=='boolean')throw Error();
+   }catch{return problem('invalid_notification_preference',400)}
+   return upstream('notification-preferences','POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
+  }
   // Original admin Push switches: authenticated MariaDB policy only.
   if(method==='GET'&&route==='admin/notification-preferences')
    return upstream('legacy-preview/admin/notification-preferences');
-  if(method==='POST'&&route==='admin/notification-preferences'){
+  if(method==='POST'&&[
+   'admin/notification-preferences',
+   'admin/notification-preferences/all'
+  ].includes(route)){
    if(!csrf||!staffRole){
     const check=await upstream('me');if(!check.ok)return check;
     const data=await check.json(),user=asStaff(data.account);
@@ -1125,11 +1150,14 @@
    }
    if(staffRole!=='admin')return problem('admin_required',403);
    if(!csrf)return problem('csrf_required',403);
-   let body;try{body=JSON.parse(init.body||'{}');
-    if(!body||Array.isArray(body)||typeof body.key!=='string'||
-       typeof body.enabled!=='boolean'||Object.keys(body).length!==2)throw Error()}
-   catch{return problem('invalid_push_policy_request',400)}
-   return upstream('legacy-preview/admin/notification-preferences','POST',{
+   let body;try{
+    body=JSON.parse(init.body||'{}');
+    const bulk=route.endsWith('/all');
+    if(!body||Array.isArray(body)||typeof body.enabled!=='boolean'||
+       (bulk?(Object.keys(body).length!==1):
+        (typeof body.key!=='string'||Object.keys(body).length!==2)))throw Error();
+   }catch{return problem('invalid_push_policy_request',400)}
+   return upstream('legacy-preview/'+route,'POST',{
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   }
   // Schoolwide configuration in original admin UI; storage remains app_settings.
