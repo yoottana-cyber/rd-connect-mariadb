@@ -29,6 +29,8 @@ function fixture(opts={}){
     return [config.sums];
    if(sql.startsWith('SELECT sl.account_id AS id FROM student_account_links'))
     return [config.people??[]];
+   if(sql.startsWith('SELECT DISTINCT a.teacher_id FROM classroom_advisors'))
+    return [config.advisers??[]];
    if(sql.startsWith('UPDATE ')||sql.startsWith('INSERT INTO audit_logs')||
       sql.startsWith('INSERT INTO notification_outbox'))
     return [{affectedRows:1}];
@@ -104,25 +106,29 @@ test('score cancellation is independent of daily homeroom assignments for a teac
  const f=fixture();
  const result=await S.voidIncident(f.pool,teacher,33);
  assert.equal(result.ok,true);
- assert.ok(!f.calls.some(x=>x.sql?.includes('FROM classroom_advisors')));
+ assert.ok(f.calls.some(x=>x.sql?.includes('FROM classroom_advisors')),
+  'advisor notices consult linked teacher accounts; no roster update');
  assert.ok(!f.calls.some(x=>x.sql?.includes('UPDATE students')));
 });
 
 
-test('voiding a manual warning or conduct incident notifies active linked families only after audit',async()=>{
+test('voiding a manual warning or deduction notifies family and advisers with matching event switch',async()=>{
  for(const opts of [
-  {entries:[{id:44,score_type:'conduct',points:10}],people:[{id:120},{id:130}]},
+  {entries:[{id:44,score_type:'conduct',points:10}],people:[{id:120},{id:130}],
+   advisers:[{teacher_id:51},{teacher_id:52}],expectedKey:'score'},
   {incident:{id:33,student_id:60,recorded_by:7,source:'manual',points_applied:0,is_void:0},
-   entries:[],people:[{id:120}]}
+   entries:[],people:[{id:120}],advisers:[{teacher_id:51}],expectedKey:'behavior'}
  ]){
   const f=fixture(opts);
   const result=await S.voidIncident(f.pool,teacher,33);
   assert.equal(result.ok,true);
   const out=f.calls.filter(x=>x.sql?.startsWith('INSERT INTO notification_outbox'));
-  assert.equal(out.length,opts.people.length);
-  assert.ok(out.every(x=>x.args[1]==='behavior'&&x.args[5]==='school_push_behavior'));
+  const recipientIds=[...opts.people.map(x=>x.id),...opts.advisers.map(x=>x.teacher_id)];
+  assert.deepEqual(out.map(x=>x.args[0]),recipientIds);
+  assert.ok(out.every(x=>x.args[1]===opts.expectedKey&&
+   x.args[5]==='school_push_'+opts.expectedKey));
   assert.ok(f.calls.findIndex(x=>x.sql?.startsWith('INSERT INTO audit_logs'))<
-    f.calls.findIndex(x=>x.sql?.startsWith('INSERT INTO notification_outbox')));
+   f.calls.findIndex(x=>x.sql?.startsWith('INSERT INTO notification_outbox')));
  }
 });
 test('denied or repeated manual incident cancellation never emits correction Push',async()=>{

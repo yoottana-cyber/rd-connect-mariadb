@@ -34,6 +34,8 @@ function fixture(opts={}){
    return opts.sums||[{score_type:'conduct',points:20},{score_type:'adjustment',points:5}];
   if(sql.includes('FROM student_account_links sl JOIN accounts a'))
    return opts.people??[];
+  if(sql.startsWith('SELECT DISTINCT a.teacher_id FROM classroom_advisors'))
+   return opts.advisers??[];
   throw Error('unexpected rows query '+sql);
  };
  D.log=async(_db,actor,action,entity,id)=>calls.push({audit:{actor,action,entity,id}});
@@ -215,7 +217,7 @@ test('successful score cancellations notify active linked families exactly once 
  const variants=[
   {item:{score_type:'merit',points:5},key:'score'},
   {item:{score_type:'adjustment',points:5},key:'score'},
-  {item:{score_type:'conduct',points:10,incident_id:45},key:'behavior'}
+  {item:{score_type:'conduct',points:10,incident_id:45},key:'score'}
  ];
  for(const variant of variants){
   const m=fixture({...variant,people:[{id:20},{id:30}]});
@@ -232,6 +234,18 @@ test('successful score cancellations notify active linked families exactly once 
     m.calls.findIndex(x=>x.sql?.startsWith('INSERT INTO notification_outbox')));
   }finally{m.restore()}
  }
+});
+test('cancelling a manual conduct deduction also notifies each assigned adviser exactly once',async()=>{
+ const m=fixture({item:{score_type:'conduct',points:10,incident_id:45},
+  people:[{id:20},{id:30}],advisers:[{teacher_id:50},{teacher_id:51}]});
+ try{
+  const out=await Void.cancel({},teacher,12,{});
+  assert.equal(out.state,'cancelled');
+  const queued=m.calls.filter(x=>x.sql?.startsWith('INSERT INTO notification_outbox'));
+  assert.deepEqual(queued.map(x=>x.args[0]),[20,30,50,51]);
+  assert.ok(queued.every(x=>x.args[1]==='score'));
+  assert.equal(m.calls.filter(x=>x.sql?.includes('FROM classroom_advisors')).length,1);
+ }finally{m.restore()}
 });
 test('denied score cancellation never queues recipient notifications',async()=>{
  for(const opts of [{item:{is_void:1}},{item:{actor_id:999}},

@@ -455,8 +455,12 @@ async function voidIncident(pool,u,incidentId){
   await log(db,u.id,'incident_voided','behavior_incidents',id);
   // Queue exactly one correction per linked active account, within the
   // transaction. Repeating a void is rejected before reaching this point.
-  await notifyStudent(db,sid,'behavior','แก้ไขประวัติพฤติกรรม',
-   'โรงเรียนยกเลิกรายการพฤติกรรมที่เคยบันทึก กรุณาตรวจสอบประวัติล่าสุด');
+  const notificationType=deduction>0?'score':'behavior';
+  const correction='โรงเรียนยกเลิกรายการ'+
+   (deduction>0?'หักคะแนนพฤติกรรม':'ตักเตือนพฤติกรรม')+
+   'ที่เคยบันทึก กรุณาตรวจสอบประวัติล่าสุด';
+  await notifyStudent(db,sid,notificationType,'แก้ไขประวัติพฤติกรรม',correction);
+  await notifyAdvisors(db,sid,notificationType,'แก้ไขรายการนักเรียนในความดูแล',correction);
   return {ok:true,history_retained:true};
  });
 }

@@ -72,9 +72,13 @@ async function cancel(pool,user,entryId,body){
   // An authorized cancellation changes the family's visible score history.
   // Replayed/voided records are refused above, preventing duplicate notices.
   // Keep this inside the same transaction as the soft-void and audit.
-  const category=entry.score_type==='conduct'?'behavior':'score';
-  await S.notifyStudent(db,sid,category,'แก้ไขประวัติคะแนน',
+  // A cancelled deduction must use the same "score" preference as the
+  // original deduction, not the unrelated warning-only "behavior" switch.
+  await S.notifyStudent(db,sid,'score','แก้ไขประวัติคะแนน',
    'โรงเรียนยกเลิกรายการคะแนนที่เคยบันทึก กรุณาตรวจสอบประวัติล่าสุด');
+  if(entry.score_type==='conduct')
+   await S.notifyAdvisors(db,sid,'score','แก้ไขรายการหักคะแนนนักเรียนในความดูแล',
+    'โรงเรียนยกเลิกรายการหักคะแนนพฤติกรรมของนักเรียนในความดูแล กรุณาตรวจสอบประวัติล่าสุด');
   return {ok:true,id:Number(id),state:'cancelled'};
  });
 }
