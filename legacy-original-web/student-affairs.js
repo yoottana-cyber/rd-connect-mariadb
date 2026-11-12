@@ -308,7 +308,7 @@ export function createStudentAffairs({api,mount,safeRun,toast,rooms}){
      <div class="row"><button type="submit" class="button">${selected?'บันทึกแก้ไขเกณฑ์':'เพิ่มเกณฑ์คะแนน'}</button>
       ${selected?'<button type="button" class="button secondary" id="affairsRuleCancel">ยกเลิกการแก้ไข</button>':''}</div>
     </form>
-    ${isAdjustment?'':`<div id="affairsCriteriaExcelArea" data-criteria-mode="${kind}">${criteria.markup(kind)}</div>`}
+    <div id="affairsCriteriaExcelArea" data-criteria-mode="${kind}">${criteria.markup(kind)}</div>
    </section>
    <section class="card stack rd-criteria-panel">
     <div class="row between"><div>
@@ -331,7 +331,7 @@ export function createStudentAffairs({api,mount,safeRun,toast,rooms}){
     </div>
     <div id="affairsRuleTableArea"></div>
    </section>`);
-  if(!isAdjustment)criteria.bind(kind,state.rules,()=>rules());
+  criteria.bind(kind,isAdjustment?state.adjustmentRules:state.rules,()=>rules());
   const redrawRuleTable=()=>{
    const target=document.querySelector('#affairsRuleTableArea');
    if(target)target.innerHTML=criteriaTableMarkup(items,{
