@@ -121,7 +121,7 @@ test('suspended guardian may be activated only with a fresh guardian preview',as
  try{
   const same=await Bulk.preview({},admin,{role:'student',action:'activate',ids:[12]});
   assert.equal(same.confirmation,'เปิดใช้ 1');
-  const result=await Bulk.commit({},admin,{...same,
+  const result=await Bulk.commit({},admin,{
    preview_token:same.preview_token,confirmation:same.confirmation,
    role:'student',action:'activate',items:same.items,expires_at:same.expires_at});
   assert.equal(result.changed,1);
