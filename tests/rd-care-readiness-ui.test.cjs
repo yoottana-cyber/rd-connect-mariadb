@@ -290,3 +290,76 @@ test('Admin menu/API panel lists all simulated writes in an expandable safe-text
  assert.ok(rows.every(x=>!Object.hasOwn(x,'innerHTML')));
  assert.equal(button.disabled,false);
 });
+
+
+test('Admin can expand each failed health check to safe room/date/type/reference rows on demand',async()=>{
+ const begin=served.indexOf(" $('#rdCareReadinessRun')?.addEventListener('click',");
+ const finish=served.indexOf(" $('#refreshDashboard')?.addEventListener",begin);
+ const node=tag=>({
+  tag,textContent:'',isConnected:true,disabled:false,style:{},children:[],events:{},
+  setAttribute(name,value){this[name]=value},
+  addEventListener(name,fn){this.events[name]=fn},
+  append(...items){this.children.push(...items)}
+ });
+ const target=node('div'),run=node('button'),calls=[];
+ const report={readiness:'REQUIRES_INVESTIGATION',check_summary:{FAIL:3,WARN:1},
+  checks:[
+   {id:'TRUANCY_ATTENDANCE_CONSISTENCY',status:'FAIL',detail:{records:2}},
+   {id:'BEHAVIOR_SCORE_LEDGER',status:'FAIL',
+    detail:{orphan_active_conduct_scores:1,incidents_with_score_mismatch:1}},
+   {id:'QR_LATE_DAILY_STATUS',status:'WARN',detail:{records:1}},
+   {id:'SCORE_ADJUSTMENT_BALANCE',status:'FAIL',detail:{students_with_conflict:1}}
+  ]};
+ const api=async endpoint=>{
+  calls.push(endpoint);
+  if(endpoint==='/api/admin/rd-care/readiness')return report;
+  assert.match(endpoint,/^\/api\/admin\/rd-care\/integrity-details\?kind=/);
+  return {ok:true,read_only:true,more:true,items:[{
+   reference_id:'17',date:'2026-11-12',classroom:'<img src=x onerror=alert(1)>',issue:'period_missing'
+  }]};
+ };
+ const runtime=new Function('$','safeRun','api','state','document',served.slice(begin,finish));
+ runtime(id=>id==='#rdCareReadinessRun'?run:id==='#rdCareReadinessResult'?target:null,
+  fn=>fn(),api,{tab:'dashboard'},{createElement:node});
+ assert.equal(calls.length,0);
+ await run.events.click();
+ assert.deepEqual(calls,['/api/admin/rd-care/readiness']);
+ const buttons=target.children.filter(x=>x.tag==='button');
+ assert.equal(buttons.length,5);
+ for(const button of buttons){
+  assert.match(button.textContent,/ดูรายละเอียด:/);
+  await button.events.click();
+  assert.equal(button.disabled,false);
+  const output=target.children[target.children.indexOf(button)+1];
+  assert.match(output.textContent,/1 รายการ/);
+  const wrapper=output.children.find(x=>x.tag==='div');
+  const table=wrapper.children.find(x=>x.tag==='table');
+  const head=table.children.find(x=>x.tag==='thead').children[0];
+  assert.deepEqual(head.children.map(x=>x.textContent),['วันที่','ห้องเรียน','ประเภทปัญหา','รหัสอ้างอิง']);
+  const cells=table.children.find(x=>x.tag==='tbody').children[0].children;
+  assert.deepEqual(cells.map(x=>x.textContent),[
+   '2026-11-12','<img src=x onerror=alert(1)>','ไม่มีเช็กชื่อรายคาบ','17'
+  ]);
+  assert.ok(output.children.some(x=>/50 รายการแรก/.test(x.textContent)));
+  assert.equal(cells.some(x=>Object.hasOwn(x,'innerHTML')),false);
+ }
+ assert.deepEqual(calls.slice(1).sort(),[
+  'adjustment','late','ledger_mismatch','ledger_orphans','truancy'
+ ].map(kind=>'/api/admin/rd-care/integrity-details?kind='+kind).sort());
+});
+test('drilldown actions are omitted when check is healthy or still UNKNOWN',async()=>{
+ const begin=served.indexOf(" $('#rdCareReadinessRun')?.addEventListener('click',");
+ const finish=served.indexOf(" $('#refreshDashboard')?.addEventListener",begin);
+ const node=tag=>({tag,textContent:'',isConnected:true,disabled:false,style:{},children:[],
+  setAttribute(){},append(x){this.children.push(x)},addEventListener(name,fn){this[name]=fn}});
+ const target=node('div'),btn=node('button');
+ const runtime=new Function('$','safeRun','api','state','document',served.slice(begin,finish));
+ runtime(id=>id==='#rdCareReadinessRun'?btn:id==='#rdCareReadinessResult'?target:null,
+  fn=>fn(),async()=>({readiness:'REQUIRES_INVESTIGATION',check_summary:{PASS:1,UNKNOWN:1},
+   checks:[
+    {id:'TRUANCY_ATTENDANCE_CONSISTENCY',status:'PASS',detail:{records:0}},
+    {id:'BEHAVIOR_SCORE_LEDGER',status:'UNKNOWN',detail:{orphan_active_conduct_scores:3}}
+   ]}),{tab:'dashboard'},{createElement:node});
+ await btn.click();
+ assert.equal(target.children.filter(x=>x.tag==='button').length,0);
+});
