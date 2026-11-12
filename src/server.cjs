@@ -432,6 +432,12 @@ async function api(req,uri,p,res,cfg){
   if(!writeEnabled(cfg,'admin'))throw C.err(403,'criteria_import_write_disabled');
   return Import.commit(p,u,body);
  }
+ // Schoolwide merit rule form (create / edit). Student scores stay untouched.
+ if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/score/merit-policy'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'score'))throw C.err(403,'merit_policy_write_disabled');
+  return require('./legacy-merit-policy-live.cjs').save(p,u,await reqBody(req));
+ }
  // Original affairs criteria form: distinct contract from rule-code creation.
  if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/adjust/rules/original-form'){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||

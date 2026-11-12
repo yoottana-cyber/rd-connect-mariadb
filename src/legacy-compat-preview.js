@@ -747,6 +747,37 @@
   // The classroom adjustment picker still requests active rules only.
   if(method==='GET'&&route==='affairs/behavior/adjustment-rules')
    return upstream('legacy-preview/adjust/rules/all');
+  // Manual school merit criteria editor; the old UI uses negative merit IDs.
+  // Both changes and soft-suspension verify the current user and CSRF.
+  if(method==='POST'&&['affairs/behavior/merit-rules',
+    'affairs/behavior/merit-rules/delete'].includes(route)){
+   const del=route.endsWith('/delete');
+   let body;
+   try{
+    body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||typeof body!=='object')throw Error();
+    const keys=Object.keys(body);
+    if(del){
+     if(keys.length!==1||!Number.isSafeInteger(body.id)||body.id>=0)
+      throw Error();
+    }else if(keys.some(k=>!['id','name','category','points','active'].includes(k))||
+      typeof body.name!=='string'||body.name.trim().length<2||
+      body.name.length>120||/[<>\x00-\x1f]/.test(body.name)||
+      body.category!=='good'||!Number.isSafeInteger(body.points)||
+      body.points<1||body.points>100000||typeof body.active!=='boolean'||
+      (Object.hasOwn(body,'id')&&(!Number.isSafeInteger(body.id)||body.id>=0)))
+     throw Error();
+   }catch{return problem('invalid_merit_rule_form',400)}
+   const check=await upstream('me');if(!check.ok)return check;
+   const data=await check.json(),user=asStaff(data.account);
+   if(!user||!['admin','staff'].includes(user.role))return problem('affairs_only',403);
+   csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
+   if(!csrf)return problem('csrf_required',403);
+   const target=del?'legacy-preview/score/policy/merit/'+(-body.id)+'/state':
+    'legacy-preview/score/merit-policy';
+   return upstream(target,'POST',{headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(del?{active:false}:body)});
+  }
   if(method==='POST'&&['affairs/behavior/rules','affairs/behavior/rules/delete'].includes(route)){
    if(!csrf||!staffRole){
     const check=await upstream('me');if(!check.ok)return check;
