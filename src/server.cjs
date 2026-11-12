@@ -419,6 +419,19 @@ async function api(req,uri,p,res,cfg){
     !writeEnabled(cfg,'adjust')))throw C.err(403,'lab_policy_write_disabled');
   return LegacyPolicy.setActive(p,u,policyState[1],policyState[2],await reqBody(req));
  }
+ // XLSX school criteria import. Preview reads only; commit never edits pupil scores.
+ if(req.method==='POST'&&[
+  '/api/legacy-preview/affairs/behavior/rules/import/preview',
+  '/api/legacy-preview/affairs/behavior/rules/import/commit'
+ ].includes(uri.pathname)){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1')
+   throw C.err(404,'legacy_preview_disabled');
+  const Import=require('./legacy-criteria-import-live.cjs');
+  const body=await reqBody(req);
+  if(uri.pathname.endsWith('/preview'))return Import.preview(db,u,body);
+  if(!writeEnabled(cfg,'admin'))throw C.err(403,'criteria_import_write_disabled');
+  return Import.commit(p,u,body);
+ }
  // Original affairs criteria form: distinct contract from rule-code creation.
  if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/adjust/rules/original-form'){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
