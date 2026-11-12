@@ -147,8 +147,7 @@ test('route bridge maintains Admin role + CSRF for both preview and commit',asyn
    {method:'POST',body:JSON.stringify({role:'student',action:'suspend'})});
   assert.equal(res.status,200);
   const forwarded=calls.at(-1);
-  assert.match(forwarded.url,new RegExp('legacy-preview/admin/portal/accounts/bulk-status/'+verb+'
-));
+  assert.ok(forwarded.url.endsWith('legacy-preview/admin/portal/accounts/bulk-status/'+verb));
   assert.equal(forwarded.init.headers.get('X-RD-CSRF'),csrf);
   assert.equal(forwarded.init.credentials,'same-origin');
  }
