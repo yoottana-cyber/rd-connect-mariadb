@@ -45,7 +45,9 @@ test('affairs and admin see real daily check counts and assigned teachers, other
   present:27,absent:1,leave:0,late:0,
   advisor_user_id:7,advisor2_user_id:8,advisor_name:'ครู ก',advisor2_name:'ครู ข'});
  assert.deepEqual(result.reminders,[]);
- assert.match(d.calls[0].sql,/SELECT DISTINCT student_id,classroom_id FROM student_enrollments/);
+ assert.match(d.calls[0].sql,/LEFT JOIN student_enrollments e/);
+ assert.match(d.calls[0].sql,/e.id=\(\s*SELECT x.id FROM student_enrollments x/);
+ assert.match(d.calls[0].sql,/ORDER BY x.start_date DESC,x.id DESC LIMIT 1/);
  assert.match(d.calls[0].sql,/LEFT JOIN daily_attendance/);
  for(const u of [teacher,{id:3,role:'student'},{id:4,role:'guardian'}])
   await assert.rejects(()=>A.attendance(d.db,u,'2026-11-04'),{code:'forbidden'});
