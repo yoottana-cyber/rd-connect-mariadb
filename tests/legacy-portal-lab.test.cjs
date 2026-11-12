@@ -56,7 +56,7 @@ test('record adapter separates daily, period, late, true truancy and scores with
     points_applied:0,reason:'เตือนระเบียบ',rule_name:'ความผิด',warnings_free:2}
   ];
   if(sql.includes('FROM behavior_incidents'))return [{school_date:'2026-11-04',period:2,subject:'Science'}];
-  if(sql.includes('GROUP BY se.score_type'))return [
+  if(sql.includes('GROUP BY se.score_type')||sql.includes('GROUP BY score_type'))return [
    {score_type:'merit',amount:20},{score_type:'conduct',amount:10},{score_type:'adjustment',amount:5}];
   if(sql.includes('FROM score_entries se'))return [
    {score_type:'merit',points:20,reason:'ดี',created_at:'2026-11-04'},
