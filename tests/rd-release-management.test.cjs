@@ -149,3 +149,37 @@ test('live page exposes a version caption but leaves original RAR and LAB appear
  assert.match(workflow,/zip -q -r/);
  assert.doesNotMatch(workflow,/rsync.*--delete|scp.*school/i);
 });
+
+test('operator postcheck uses only anonymous HTTPS GET and fails when version differs',async()=>{
+ const Post=require('../scripts/rd-release-postcheck.cjs');
+ assert.equal(Post.baseUrl('https://school.example/rd-care/'),'https://school.example/rd-care');
+ for(const wrong of ['http://school.example/app','https://admin:secret@school.example/app',
+  'https://school.example/app?secret=x']){
+  assert.throws(()=>Post.baseUrl(wrong));
+ }
+ const expected='a'.repeat(20),calls=[];
+ const fetcher=async(url,options)=>{
+  calls.push({url,options});
+  const route=new URL(url).pathname;
+  if(route.endsWith('/api/app-version'))return {
+   status:200,async json(){return {version:expected}}
+  };
+  if(route.endsWith('/api/health'))return {
+   status:200,async json(){return {ok:true,production_ready:false}}
+  };
+  if(route.endsWith('/original-ui/'))return {
+   status:200,async text(){return '<meta name="rd-connect-release" content="'+expected+'">'}
+  };
+  if(route.endsWith('/api/admin/rd-care/release-status'))return {status:401};
+  throw Error('unexpected GET '+url);
+ };
+ const report=await Post.run({url:'https://school.example/app/',expected,fetcher});
+ assert.equal(report.status,'PASS');
+ assert.equal(report.passed,4);
+ assert.ok(calls.every(x=>x.options.method==='GET'&&
+  x.options.credentials==='omit'&&x.options.redirect==='manual'));
+ const wrong=await Post.run({url:'https://school.example/app/',expected:'b'.repeat(20),fetcher});
+ assert.equal(wrong.status,'NOT_VERIFIED');
+ assert.equal(wrong.failed,2,'version and matching HTML release meta must both fail');
+ assert.throws(()=>Post.options(['--url','http://school.example']));
+});
