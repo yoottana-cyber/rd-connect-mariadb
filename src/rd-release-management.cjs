@@ -81,16 +81,22 @@ function diagnose(root=path.resolve(__dirname,'..'),startupFingerprint){
   else if(observed.get(name)!==digest)changed.push(name);
  }
  for(const name of observed.keys())if(!expected.has(name))extra.push(name);
- const verified=!missing.length&&!changed.length&&!extra.length&&
-  fingerprintNow===build.fingerprint&&started===fingerprintNow;
- return {status:verified?'VERIFIED':'MISMATCH',
+ // Files that exist only on the server (e.g. locally managed Push modules)
+ // must never be deleted automatically or silently counted as a verified build.
+ // Distinguish their warning from missing/changed tracked runtime files.
+ const trackedMatch=!missing.length&&!changed.length;
+ const restartRequired=started!==fingerprintNow;
+ const status=!trackedMatch||restartRequired?'MISMATCH':
+  extra.length?'EXTRA_FILES':'VERIFIED';
+ return {status,
   commit:build.commit,base:build.base,created_at:build.created_at,
   expected_fingerprint:build.fingerprint,startup_fingerprint:started,
   current_fingerprint:fingerprintNow,file_count:current.length,
   expected_files:build.files.length,
   missing:missing.slice(0,30),changed:changed.slice(0,30),extra:extra.slice(0,30),
   mismatch_count:missing.length+changed.length+extra.length,
-  restart_required:started!==fingerprintNow};
+  tracked_files_match:trackedMatch,
+  restart_required:restartRequired};
 }
 module.exports={FOLDERS,TOP_FILES,MANIFEST,hash,runtimeFiles,inventory,
  fingerprint,fingerprintFrom,build,safeManifest,readBuild,diagnose};
