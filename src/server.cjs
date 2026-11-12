@@ -301,7 +301,7 @@ async function api(req,uri,p,res,cfg){
   if(uri.pathname==='/api/legacy-preview/affairs/report/attendance/roster')
    return LegacyAffairsReport.attendanceRoster(db,u,Object.fromEntries(uri.searchParams));
   if(uri.pathname==='/api/legacy-preview/score/conduct-policy')
-   return LegacyConduct.catalog(db,u);
+   return {...await LegacyConduct.catalog(db,u),merit_write_enabled:writeEnabled(cfg,'score')};
   if(uri.pathname==='/api/legacy-preview/score-monitor')
    return LegacyRead.monitoringSummary(db,u);
   if(uri.pathname==='/api/legacy-preview/score/rules')
@@ -309,7 +309,7 @@ async function api(req,uri,p,res,cfg){
   if(uri.pathname==='/api/legacy-preview/adjust/rules')
    return LegacyAdjust.rules(db,u);
   if(uri.pathname==='/api/legacy-preview/adjust/rules/all')
-   return LegacyAdjust.listAll(db,u);
+   return {...await LegacyAdjust.listAll(db,u),write_enabled:writeEnabled(cfg,'adjust')};
   if(uri.pathname==='/api/legacy-preview/score/policy'){
    const result=await LegacyPolicy.catalog(db,u);
    return {...result,

@@ -157,3 +157,12 @@ test('served live UI warns about missing score tables and never edits the archiv
  assert.match(bridge,/ยังไม่มีตารางระบบคะแนน\/ปรับพฤติกรรมที่จำเป็น/);
  assert.doesNotMatch(bridge,/ยังไม่สามารถบันทึกการปรับพฤติกรรมได้ กรุณาติดต่อผู้ดูแลระบบ/);
 });
+
+test('policy catalog read endpoints expose write readiness flags without enabling mutation',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../src/server.cjs'),'utf8');
+ assert.match(source,/merit_write_enabled:writeEnabled\(cfg,'score'\)/);
+ assert.match(source,/write_enabled:writeEnabled\(cfg,'adjust'\)/);
+ const ui=served('student-affairs.js');
+ assert.match(ui,/adjustments\.write_enabled===false/);
+ assert.match(ui,/data\.merit_write_enabled===false/);
+});
