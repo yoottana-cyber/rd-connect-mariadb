@@ -152,9 +152,11 @@ test('source contracts connect XLSX import buttons, templates, the API bridge an
  const root=path.resolve(__dirname,'..');
  const source=p=>fs.readFileSync(path.join(root,p),'utf8');
  const s=source('src/server.cjs'),bridge=source('src/legacy-compat-preview.js');
- const excel=source('legacy-original-web/criteria-excel-import.js');
- const template=source('legacy-original-web/template-xlsx.js');
- const affairs=source('legacy-original-web/student-affairs.js');
+ const adapter=require('../src/rd-care-criteria-import-ui.cjs');
+ const excel=adapter.patch('criteria-excel-import.js',source('legacy-original-web/criteria-excel-import.js'));
+ const template=adapter.patch('template-xlsx.js',source('legacy-original-web/template-xlsx.js'));
+ const originalAffairs=source('legacy-original-web/student-affairs.js');
+ const affairs=adapter.patch('student-affairs.js',originalAffairs.replace('${criteria.markup(kind)}',''));
  assert.match(s,/legacy-criteria-import-live\.cjs/);
  assert.match(s,/legacy-preview\/affairs\/behavior\/rules\/import\/commit/);
  assert.match(bridge,/affairs\/behavior\/rules\/import\/preview/);
