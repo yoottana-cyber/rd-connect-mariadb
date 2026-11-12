@@ -104,7 +104,7 @@ test('Admin selects only two visible accounts, checks preview identities and typ
  assert.match(f.renders.at(-1),/ผู้ปกครอง ก/);
  assert.match(f.renders.at(-1),/ผู้ปกครอง ข/);
  assert.match(f.renders.at(-1),/พิมพ์ <strong>ระงับ 2<\/strong>/);
- f.nodes.get('#portalBulkConfirmation').value='ระงับ 1';
+ f.nodes.set('#portalBulkConfirmation',{value:'ระงับ 1',isConnected:true});
  await f.events.get('#portalBulkCommit:click')();
  assert.equal(f.calls.filter(x=>x.uri.endsWith('/commit')).length,0);
  f.nodes.get('#portalBulkConfirmation').value='ระงับ 2';
