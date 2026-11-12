@@ -106,7 +106,7 @@ async function submit(pool,u,input){
   if(meritReason.length>255)throw C.err(400,'invalid_score_reason');
   let warned=0,deducted=0,meritTotal=0,noticesQueued=0;
   for(const sid of b.studentIds){
-   const pupil=await D.one(db,'SELECT id,classroom_id FROM students WHERE id=? AND active=1 FOR UPDATE',[sid]);
+   const pupil=await D.one(db,'SELECT id,classroom_id,full_name FROM students WHERE id=? AND active=1 FOR UPDATE',[sid]);
    if(!pupil)throw C.err(404,'student_not_found');
    if(!await S.scoreStudentAllowed(db,u,sid))throw C.err(403,'student_not_authorized');
    if(b.rule.type==='merit'){
@@ -137,12 +137,15 @@ async function submit(pool,u,input){
     // returns the saved result before this loop; no duplicate notification.
     const outcome=points>0?'หักคะแนน '+points+' คะแนน':
      'ตักเตือนครั้งที่ '+warningNumber+' จาก '+Number(rule.warnings_free);
-    const detail=('รายการพฤติกรรม '+name+' วันที่ '+b.date+' • '+outcome).slice(0,240);
+    // Pupil name is for the *authenticated* inbox only. The actual Web Push
+    // payload deliberately contains no names, student numbers or scores.
+    const pupilLabel=String(pupil.full_name||'นักเรียน').slice(0,70);
+    const detail=('นักเรียน '+pupilLabel+' • '+name+' วันที่ '+b.date+' • '+outcome).slice(0,240);
     noticesQueued+=await S.notifyStudent(db,sid,'behavior',
      points>0?'แจ้งหักคะแนนพฤติกรรม':'แจ้งตักเตือนพฤติกรรม',detail);
     noticesQueued+=await S.notifyAdvisors(db,sid,'behavior',
      points>0?'แจ้งนักเรียนถูกหักคะแนน':'แจ้งนักเรียนได้รับคำเตือน',
-     ('นักเรียนในห้องที่ปรึกษามี'+detail).slice(0,255),pupil.classroom_id);
+     ('ห้องที่ปรึกษา • '+detail).slice(0,255),pupil.classroom_id);
    }
   }
   const result={ok:true,count:b.studentIds.length,warned,deducted,

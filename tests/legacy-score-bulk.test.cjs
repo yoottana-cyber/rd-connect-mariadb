@@ -34,7 +34,7 @@ function mock(){
    if(sql.startsWith('SELECT id,title,category,points,warnings_free FROM conduct_rules'))
     return [[rules.get(String(args[0]))].filter(Boolean)];
    if(sql.startsWith('SELECT id,classroom_id FROM students WHERE id='))
-    return [state.allowed.has(String(args[0]))?[{id:args[0],classroom_id:3}]:[]];
+    return [state.allowed.has(String(args[0]))?[{id:args[0],classroom_id:3,full_name:'นักเรียนตัวอย่าง'}]:[]];
    if(sql.startsWith('SELECT id FROM students WHERE id=? AND active=1'))
     return [state.allowed.has(String(args[0]))?[{id:args[0]}]:[]];
    if(sql.startsWith('SELECT 1 AS ok FROM students s LEFT JOIN classroom_advisors'))
@@ -81,6 +81,8 @@ test('minor misconduct warns twice, deducts on third, and exactly replays the sa
  assert.equal(one.push.events,4,'one student, one guardian and two advisers');
  assert.equal(r.state.outbox.length,4);
  assert.ok(r.state.outbox.every(x=>x.title.includes('ตักเตือน')||x.title.includes('คำเตือน')));
+ assert.ok(r.state.outbox.every(x=>x.body.includes('นักเรียนตัวอย่าง')),
+  'each signed-in recipient can identify the pupil; lock-screen Push stays generic');
  const replay=await Score.submit(r.p,teacher,payload(1,1));
  assert.equal(replay.replayed,true);
  assert.equal(r.state.incidents.length,1,'request ID replay cannot insert another incident');
