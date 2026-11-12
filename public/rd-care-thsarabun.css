@@ -3,22 +3,22 @@
    Four original TTF cuts supplied with their SIL OFL 1.1 license. */
 @font-face{
  font-family:"RD Care TH Sarabun PSK";
- src:url("./fonts/THSarabunPSK-regular.ttf?v=psk20261113a") format("truetype");
+ src:url("./fonts/THSarabunPSK-regular.ttf?v=psk20261113b") format("truetype");
  font-style:normal;font-weight:400;font-display:swap;
 }
 @font-face{
  font-family:"RD Care TH Sarabun PSK";
- src:url("./fonts/THSarabunPSK-bold.ttf?v=psk20261113a") format("truetype");
+ src:url("./fonts/THSarabunPSK-bold.ttf?v=psk20261113b") format("truetype");
  font-style:normal;font-weight:700;font-display:swap;
 }
 @font-face{
  font-family:"RD Care TH Sarabun PSK";
- src:url("./fonts/THSarabunPSK-italic.ttf?v=psk20261113a") format("truetype");
+ src:url("./fonts/THSarabunPSK-italic.ttf?v=psk20261113b") format("truetype");
  font-style:italic;font-weight:400;font-display:swap;
 }
 @font-face{
  font-family:"RD Care TH Sarabun PSK";
- src:url("./fonts/THSarabunPSK-bold-italic.ttf?v=psk20261113a") format("truetype");
+ src:url("./fonts/THSarabunPSK-bold-italic.ttf?v=psk20261113b") format("truetype");
  font-style:italic;font-weight:700;font-display:swap;
 }
 :root{
@@ -52,4 +52,148 @@ body :where(.field label,.hint,.muted,.rd-portal-help,.table small){line-height:
  html,body,button,input,select,textarea,table,th,td{
   font-family:var(--rd-care-font)!important;
  }
+}
+
+
+/* RD Care PSK legibility pass b: original UI has many 10–14px rules tuned
+   for Prompt. TH Sarabun PSK has different visual proportions. These scoped
+   overrides preserve grids, cards, icons, route behavior and print layouts. */
+:root{
+ --rd-care-body-size:18px;
+ --rd-care-control-size:17px;
+ --rd-care-support-size:15px;
+}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{font-size:var(--rd-care-body-size);line-height:1.55}
+body :is(.rd-shell .rd-workspace,.rd-portal-mobile,.login-wrap,.rd-settings){
+ font-size:var(--rd-care-body-size);line-height:1.55;
+}
+/* Desktop sidebar: labels and groups must no longer inherit 10–14px rules. */
+body .rd-shell .rd-sidebar :is(.rd-sidebar-link,.rd-sidebar-label){
+ font-size:17px;line-height:1.35;
+}
+body .rd-shell .rd-sidebar .rd-sidebar-label{
+ white-space:normal;overflow-wrap:anywhere;
+}
+body .rd-shell .rd-sidebar :is(.rd-sidebar-group-heading,.rd-nav-caption){
+ font-size:15px;line-height:1.4;letter-spacing:normal;
+}
+body .rd-shell .rd-sidebar :is(.rd-sidebar-search input,.rd-nav-empty){
+ font-size:16px;line-height:1.4;
+}
+/* App header, search and action links. */
+body .rd-shell>.top .brand h1{font-size:23px;line-height:1.3}
+body .rd-shell>.top .brand p{font-size:15px;line-height:1.4}
+body .rd-shell .user :is(strong,span:not(.rd-user-avatar)){
+ font-size:15px;line-height:1.35;
+}
+body .rd-shell :is(.rd-global-search label,.rd-breadcrumb,.rd-content-head p){
+ font-size:16px;line-height:1.45;
+}
+body .rd-shell :is(.rd-global-search input,.rd-sidebar-search input){
+ font-size:17px;line-height:1.45;
+}
+/* Buttons, fields and dense data views. Keep horizontal scroll on wide tables. */
+body .rd-shell .rd-workspace :is(.button,button.button,.pill,.rd-settings-tabs button,.rd-affairs-tabs button),
+body .rd-shell .rd-workspace :is(.rd-care-dash-more>summary,.rd-care-dash-section-head>.button),
+body .login-wrap :is(.button,.login-role-tabs button){
+ font-size:17px;line-height:1.35;
+}
+body .rd-shell .rd-workspace :is(.field label,.rd-settings .field label),
+body .rd-portal-mobile :is(.rd-portal-label,.rd-portal-date-grid label),
+body .login-wrap .field label{
+ font-size:17px;line-height:1.4;
+}
+body .rd-shell .rd-workspace :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea),
+body .rd-portal-mobile :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea),
+body .login-wrap :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea){
+ font-size:18px;line-height:1.4;
+}
+body .rd-shell .rd-workspace .table,
+body .rd-shell .rd-workspace .table :is(th,td),
+body .rd-portal-mobile .table :is(th,td){
+ font-size:17px;line-height:1.45;
+}
+body .rd-shell .rd-workspace :is(.student-sub,.field small,.rd-settings .field small,
+ .rd-settings-person small,.rd-settings-field-hint,.rd-content-head p,.rd-breadcrumb,
+ .quick-action .quick-text small,.rd-settings-feature p,.rd-settings-panel-head p,
+ .rd-settings-section-heading p,.rd-settings-filter-count,.rd-settings-notice){
+ font-size:var(--rd-care-support-size);line-height:1.5;
+}
+body .rd-shell .rd-workspace :is(.card h3,.student-name,.rd-settings-person strong){
+ font-size:19px;line-height:1.4;
+}
+/* Dashboard seen in the school screenshot: headings, cards, captions. */
+body .rd-shell .rd-workspace .rd-care-dash-hero h2{
+ font-size:clamp(29px,3vw,36px);line-height:1.25;
+}
+body .rd-shell .rd-workspace .rd-care-dash-eyebrow{
+ font-size:14px;line-height:1.35;letter-spacing:.025em;
+}
+body .rd-shell .rd-workspace .rd-care-dash-section-head h3{
+ font-size:clamp(22px,2.2vw,27px);line-height:1.3;
+}
+body .rd-shell .rd-workspace .rd-care-dash-section-head p{
+ font-size:16px;line-height:1.45;
+}
+body .rd-shell .rd-workspace .rd-care-dash-stat-info small{
+ font-size:17px;line-height:1.35;
+}
+body .rd-shell .rd-workspace .rd-care-dash-stat-info strong{
+ font-size:clamp(29px,2.8vw,38px);line-height:1.12;
+}
+body .rd-shell .rd-workspace .rd-care-dash-stat-note{
+ font-size:15px;line-height:1.4;
+}
+body .rd-shell .rd-workspace .rd-care-dash-shortcuts .quick-text strong{
+ font-size:18px;line-height:1.3;
+}
+body .rd-shell .rd-workspace .rd-care-dash-shortcuts .quick-text small{
+ font-size:15px;line-height:1.4;
+}
+body .rd-shell .rd-workspace .rd-care-dash-note{
+ font-size:16px;line-height:1.45;
+}
+/* Student / guardian portals and school staff forms. */
+body .rd-portal-mobile :is(.rd-portal-record-head strong,.rd-portal-quick strong,
+ .rd-portal-notice h3,.rd-portal-urgent strong){
+ font-size:18px;line-height:1.35;
+}
+body .rd-portal-mobile :is(.rd-portal-profile p,.rd-portal-record-field span,
+ .rd-portal-notice p,.rd-portal-notice small,.rd-portal-metric>span:last-child,
+ .rd-portal-quick small,.rd-portal-record-field small,.rd-portal-help,
+ .rd-portal-count-note){
+ font-size:15px;line-height:1.45;
+}
+body .rd-portal-mobile :is(.rd-portal-card h2,.rd-portal-section-heading h2){
+ font-size:23px;line-height:1.3;
+}
+body .rd-portal-mobile :is(.rd-portal-button,.rd-portal-text-action,.rd-portal-outline),
+body .login-wrap :is(.login-choice-body small,.login-choice-foot p,
+ .portal-login-intro,.login-message,.login-footer,.login-brand p){
+ font-size:16px;line-height:1.45;
+}
+@media(max-width:780px){
+ body .rd-shell>.top .brand h1{font-size:20px}
+ body .rd-shell>.top .brand p{font-size:14px}
+ body .rd-shell .rd-workspace .table :is(th,td){font-size:16px}
+ body .rd-shell .rd-workspace .rd-care-dash-shortcuts .quick-text strong{font-size:17px}
+ body .rd-shell .rd-mobile-bar .rd-mobile-label,
+ body .rd-portal-mobile .rd-portal-bottom button,
+ body .rd-mobile-sheet-grid button{
+  font-size:14px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;
+ }
+}
+@media(max-width:420px){
+ /* Six student buttons need some flexibility in a narrow 320–420px bar. */
+ body .rd-portal-mobile .rd-portal-bottom-student button{font-size:13px}
+}
+@media(max-width:360px){
+ body .rd-shell .rd-mobile-bar .rd-mobile-label,
+ body .rd-portal-mobile .rd-portal-bottom button{font-size:13px}
+}
+@media print{
+ body .rd-shell .rd-workspace,
+ body .rd-portal-mobile{font-size:12pt;line-height:1.45}
+ body .rd-shell .rd-workspace .table :is(th,td){font-size:11pt}
 }
