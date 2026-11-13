@@ -29,6 +29,7 @@ const LegacyStudentMessages=require('./legacy-student-messages-live.cjs');
 const LegacyConduct=require('./legacy-conduct-policy-live.cjs');
 const PushDelivery=require('./legacy-push-delivery-live.cjs');
 const WebRelease=require('./web-release.cjs');
+const StudentPhotos=require('./rd-care-student-photos.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png','.ttf':'font/ttf'};
 const operationMode=env=>env.RD_OPERATION_MODE==='live'?'live':'lab';
@@ -114,6 +115,19 @@ async function api(req,uri,p,res,cfg){
  }
  const db=await p.getConnection();try{
  const u=await activeAccount(db,req);if(req.method==='POST')csrf(req,u);
+ // Dedicated student photo API: admins and current classroom advisors only.
+ // These routes are past the session gate; POST also passes the CSRF gate.
+ if(uri.pathname==='/api/student-photos/rooms'&&req.method==='GET')
+  return StudentPhotos.rooms(db,u);
+ if(uri.pathname==='/api/student-photos/roster'&&req.method==='GET')
+  return StudentPhotos.roster(db,u,uri.searchParams.get('classroom_id'));
+ const photoAction=uri.pathname.match(/^\/api\/student-photos\/([1-9]\d*)(?:\/(delete))?$/);
+ if(photoAction&&req.method==='POST'){
+  if(operationMode(cfg.env)!=='live')throw C.err(403,'student_photo_live_only');
+  const body=await reqBody(req);
+  return photoAction[2]?StudentPhotos.remove(p,u,photoAction[1],body):
+   StudentPhotos.write(p,u,photoAction[1],body);
+ }
  if(uri.pathname==='/api/me'&&req.method==='GET')return {ok:true,account:{id:u.id,username:u.username,display_name:u.display_name,role:u.role},csrf:crypto.createHmac('sha256',cfg.env.RD_APP_SECRET).update(cookie(req)).digest('hex')};
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'){
   // Original PWA clients renew only sessions created with "remember me".
@@ -857,6 +871,19 @@ async function handle(req,res,{p,cfg}){
  const origin=req.headers.origin;if(origin&&origin!==cfg.origin)return answer(res,403,{ok:false,error:'origin_denied'});
  try{
  if(uri.pathname==='/api/late/qr.svg'&&req.method==='GET'){const qr=require('qrcode');const svg=await qr.toString(cfg.publicUrl+'/?late_qr=gate',{type:'svg',errorCorrectionLevel:'M',margin:3,width:400});res.writeHead(200,{...baseHeaders(),'Content-Type':'image/svg+xml; charset=utf-8','Content-Security-Policy':"default-src 'none'; img-src 'self'"});return res.end(svg)}
+  const photoImage=uri.pathname.match(/^\/api\/student-photos\/([1-9]\d*)\/image$/);
+  if(photoImage){
+   if(req.method!=='GET')throw C.err(405,'method_not_allowed');
+   const db=await p.getConnection();
+   try{
+    const u=await activeAccount(db,req);
+    const photo=await StudentPhotos.read(db,u,photoImage[1]);
+    res.writeHead(200,{...baseHeaders(),'Content-Type':'image/jpeg',
+     'Cache-Control':'private, no-store','Content-Length':photo.bytes.length,
+     'Cross-Origin-Resource-Policy':'same-origin'});
+    return res.end(photo.bytes);
+   }finally{db.release()}
+  }
   if(uri.pathname.startsWith('/api/')){if(!['GET','POST'].includes(req.method))throw C.err(405,'method_not_allowed');const result=await api(req,uri,p,res,cfg);return answer(res,200,result)}
  return await staticFile(req,res,uri,cfg);
  }catch(e){const x=D.sqlError(e);if(x.status===500)console.error('RD_REBUILD_ERROR_CATEGORY',e.code&&/^[A-Z_]+$/.test(e.code)?e.code:'internal_error');return answer(res,x.status||500,{ok:false,error:x.code||'server_error'})}
