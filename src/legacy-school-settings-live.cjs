@@ -53,7 +53,9 @@ function validate(raw){
   if(data[k]!==null)data[k]=C.ymd(data[k]);
  }
  if(Boolean(data.semester_start_date)!==Boolean(data.semester_end_date)||
-    (data.semester_end_date&&data.semester_start_date>data.semester_end_date))
+    (data.semester_end_date&&data.semester_start_date>data.semester_end_date)||
+    (data.semester_end_date&&require('./rd-care-portal-term-scores.cjs').daysBetween(
+     data.semester_start_date,data.semester_end_date)>366))
   throw C.err(400,'invalid_semester_date_range');
  const [hours,minutes]=data.first_period_start_time.split(':').map(Number);
  const breaks=data.lunch_after_period>0?data.lunch_break_minutes:0;
@@ -107,6 +109,13 @@ async function save(pool,u,body){
     'INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?)',
     'ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)'
    ].join(' '),['school_'+key,String(value)]);
+  }
+  // Reject a new current semester that overlaps an archived semester.
+  // Run inside the same transaction so an invalid change rolls back atomically.
+  if(changed.some(k=>['academic_year','semester','semester_start_date','semester_end_date'].includes(k))){
+   const Semesters=require('./rd-care-semester-overview.cjs');
+   const currentCatalog=await Semesters.catalog(db);
+   Semesters.validateHistory(currentCatalog.history,currentCatalog.current);
   }
   if(changed.length)await D.log(db,u.id,'school_settings_saved','app_settings','school');
   return {ok:true,unchanged:changed.length===0,changed_fields:changed};
