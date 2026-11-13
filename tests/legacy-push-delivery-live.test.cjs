@@ -349,8 +349,8 @@ test('account-scoped diagnostics join original receipts via outbox ownership, ne
 });
 test('live app release checks are independent of Push delivery, but Push prompts still require enabled delivery',()=>{
  const source=fs.readFileSync(path.resolve(__dirname,'../src/legacy-preview.cjs'),'utf8');
- assert.match(source,/name==='pwa-updates\\.js'&&cfg\\.env\\.RD_OPERATION_MODE!=='live'/);
- assert.match(source,/name==='push-intro\\.js'&&\\s*!\\(cfg\\.env\\.RD_OPERATION_MODE==='live'&&cfg\\.env\\.RD_PUSH_DELIVERY_ENABLED==='1'\\)/);
+ assert.match(source,/name==='pwa-updates\.js'&&cfg\.env\.RD_OPERATION_MODE!=='live'/);
+ assert.match(source,/name==='push-intro\.js'&&\s*!\(cfg\.env\.RD_OPERATION_MODE==='live'&&cfg\.env\.RD_PUSH_DELIVERY_ENABLED==='1'\)/);
 });
 
 
