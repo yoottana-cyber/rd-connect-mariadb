@@ -4,6 +4,39 @@
 const fs=require('node:fs'),path=require('node:path');
 const LiveUI=require('./legacy-live-ui.cjs');
 const WebRelease=require('./web-release.cjs');
+
+/*
+ * Native RD Care student-photo navigation. The original archived web files are
+ * unchanged; only the served LIVE module is enhanced. Native navigation never
+ * silently vanishes when an optional add-on fetch/auth request fails.
+ * Photo permissions remain exclusively enforced by server.cjs.
+ */
+function patchStudentPhotoNavigation(name,input){
+ let js=String(input);
+ if(name==='navigation-ui.js'){
+  const old="pages:['dashboard']";
+  return js.includes(old)?js.replace(old,"pages:['dashboard','studentPhotos']"):js;
+ }
+ if(name!=='app.js'||js.includes('window.RDStudentPhotos?.open'))return js;
+ const nav="const navs=[['dashboard','หน้าหลัก','🏠'],";
+ const show="async function showTab(tab,{preserveDate=false}={}){";
+ const actions=" const actions=[\n  ['attendance'";
+ if(![nav,show,actions].every(x=>js.includes(x)))return js;
+ const staff="['admin','teacher','staff','affairs'].includes(state.user?.role)";
+ js=js.replace(nav,"const navs=[['dashboard','หน้าหลัก','🏠'],...("+staff+"?[['studentPhotos','รูปนักเรียน','📷']]:[]),");
+ js=js.replace(show,show+"\n"+
+  " if(tab==='studentPhotos'){\n"+
+  "  if(!"+staff+")return;\n"+
+  "  if(typeof window.RDStudentPhotos?.open==='function')window.RDStudentPhotos.open();\n"+
+  "  else toast('ระบบรูปนักเรียนยังโหลดไม่สำเร็จ กรุณาตรวจไฟล์ student-photo-addon.js',true);\n"+
+  "  return;\n"+
+  " }\n");
+ js=js.replace(actions," const actions=[\n"+
+  "  ...("+staff+"?[['studentPhotos','📷','รูปนักเรียน','เพิ่มหรือเปลี่ยนรูปนักเรียน','quick-teal']]:[]),\n"+
+  "  ['attendance'");
+ return js;
+}
+
 const root=path.resolve(__dirname,'../legacy-original-web');
 // RD Care fonts are self-hosted; a partial WinSCP upload may place them in
 // public/ without also copying legacy-original-web/. This exact allowlist
@@ -373,13 +406,13 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    'LAB • UI ต้นฉบับ • อ่านข้อมูลเท่านั้น • ฟังก์ชันยังไม่ครบ';
   const professionalCss=live&&fs.existsSync(path.resolve(__dirname,'legacy-professional-ui.css'))?
    '<link rel="stylesheet" href="./professional-ui.css?rd_visual=20261109_dashboard_v3">':'';
-  let output=html.replace('</head>',overlay+'\n'+professionalCss+'\n'+(live?'<link rel="stylesheet" href="./student-photo-addon.css?rd_photo=20261113d">':'')+'\n<meta name="mobile-web-app-capable" content="yes">'+
+  let output=html.replace('</head>',overlay+'\n'+professionalCss+'\n'+(live?'<link rel="stylesheet" href="./student-photo-addon.css?rd_photo=20261113e">':'')+'\n<meta name="mobile-web-app-capable" content="yes">'+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
    .replace(entry,shim+'\n'+entry+(live?'\n<script defer src="./account-password-addon.js?rd_pwd=20261106_iso1"></script>\n<script defer src="./portal-profile-addon.js?rd_portal_profile=20261109_v1"></script>\n<script defer src="./account-push-recovery.js?rd_push=20261107_iso2"></script>\n<script defer src="./advisor-coverage-addon.js?rd_advisors=20261107_v63"></script>\n<script defer src="./personnel-import-addon.js?rd_personnel=20261107_v67"></script>\n<script defer src="./personnel-profile-addon.js?rd_profile=20261112_v2"></script>':''));
   // Show only a short opaque code fingerprint; no source paths, secrets or PII.
   // Keep original index.html bytes untouched; this is server-side LIVE output.
   if(live&&output.includes('</body>')){
-   output=output.replace('</body>','<script defer src="./student-photo-addon.js?rd_photo=20261113d"></script></body>');
+   output=output.replace('</body>','<script defer src="./student-photo-addon.js?rd_photo=20261113e"></script></body>');
    output=output.replace('</body>','<small class="rd-care-version-label" aria-label="เวอร์ชัน RD Care">'+
     'RD Care · '+WebRelease.version.slice(0,12)+'</small></body>');
   }
@@ -540,6 +573,9 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&path.extname(file).toLowerCase()==='.js')
   data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&
+    ['app.js','navigation-ui.js'].includes(name))
+  data=Buffer.from(patchStudentPhotoNavigation(name,data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-mobile.css')
   data=Buffer.from(require('./rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(data.toString('utf8')));
  // Adapt the original Excel criteria UI in memory, without changing archived sources.
@@ -567,4 +603,4 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  res.end(req.method==='HEAD'?undefined:data);
  return true;
 }
-module.exports={preview,resolveFontAsset,patchPortalUi,patchScorePolicyApp,patchAdjustmentUi,patchAdjustmentLoaderApp,patchScoreRecordingUi,patchScoreHistoryUi,LEGACY_RECOVERY_VERSION};
+module.exports={preview,resolveFontAsset,patchStudentPhotoNavigation,patchPortalUi,patchScorePolicyApp,patchAdjustmentUi,patchAdjustmentLoaderApp,patchScoreRecordingUi,patchScoreHistoryUi,LEGACY_RECOVERY_VERSION};

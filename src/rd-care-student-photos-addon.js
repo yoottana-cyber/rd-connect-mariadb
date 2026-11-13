@@ -200,7 +200,7 @@
   // The old placement appended to the END of the long "care" section and
   // was hidden off-screen inside the scrolling sidebar.
   const nav=$('#rdSidebarNav')||$('.rd-sidebar-nav');
-  if(nav&&!nav.querySelector('.rd-photo-nav')){
+  if(nav&&!nav.querySelector('.rd-photo-nav')&&!nav.querySelector('[data-tab="studentPhotos"]')){
    const group=node('section','','rd-sidebar-group rd-photo-group');
    group.setAttribute('data-nav-group','photos');
    const b=node('button','','rd-sidebar-link rd-photo-nav');b.type='button';
@@ -226,7 +226,7 @@
   // Dashboard shortcut: easy to find even when the sidebar is collapsed.
   const quick=$('.rd-care-dash-shortcuts .quick-actions')||
    $('.rd-care-dash-shortcuts')||$('.smart-apps-card .quick-actions');
-  if(quick&&!quick.querySelector('.rd-photo-dashboard')){
+  if(quick&&!quick.querySelector('.rd-photo-dashboard')&&!quick.querySelector('[data-quick-tab="studentPhotos"]')){
    const b=node('button','','quick-action quick-teal rd-photo-dashboard');
    b.type='button';
    b.setAttribute('aria-label','รูปนักเรียน — เพิ่มหรือเปลี่ยนรูปนักเรียน');
@@ -271,6 +271,9 @@
    void authorize();
   }else install();
  }
+ // Native navigation can open the photo editor even when the add-on's
+ // optional /api/me authorization probe fails; the API still gates every read/write.
+ window.RDStudentPhotos=Object.freeze({open});
  const observer=new MutationObserver(()=>{
   if(queued)return;queued=true;queueMicrotask(inspect);
  });

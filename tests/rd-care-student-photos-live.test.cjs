@@ -104,14 +104,16 @@ test('photo path forbids outside-file and public-root storage; no SQL migration 
  assert.match(client,/overview\.insertAdjacentElement\('afterend',group\)/);
  assert.match(client,/quick\.append\(b\)/);
  assert.match(client,/const schoolSearch=\$\('\.rd-global-search'\)/);
+ assert.match(client,/window\.RDStudentPhotos=Object\.freeze\(\{open\}\)/);
  assert.match(client,/schoolSearch\.append\(b\)/);
  assert.match(client,/rd-photo-top-shortcut/);
  assert.match(client,/if\(nav&&!nav\.querySelector\('\.rd-photo-nav'\)\)/);
  assert.doesNotMatch(client,/querySelector\('\[data-nav-group="care"\]'\)/);
  assert.match(client,/800\/w/);
  assert.doesNotMatch(client,/image\/jpeg',q/);
- assert.match(preview,/student-photo-addon\.js\?rd_photo=20261113d/);
- assert.match(preview,/student-photo-addon\.css\?rd_photo=20261113d/);
+ assert.match(preview,/student-photo-addon\.js\?rd_photo=20261113e/);
+ assert.match(preview,/student-photo-addon\.css\?rd_photo=20261113e/);
+ assert.match(preview,/patchStudentPhotoNavigation\(name,data\.toString\('utf8'\)\)/);
  assert.doesNotMatch(client,/innerHTML\s*=/);
  child.execFileSync(process.execPath,['--check',path.join(Root,'src/rd-care-student-photos-addon.js')]);
 });
