@@ -22,8 +22,8 @@ const CURRENT_HELPER=[
  "  const today=values.year+'-'+values.month+'-'+values.day;",
  "  const state=!start||!end?'unset':start>today?'upcoming':end<today?'ended':'active';",
  "  const labels={unset:'ยังไม่ได้กำหนดวันเปิด–ปิดภาคเรียน',upcoming:'ภาคเรียนนี้ยังไม่เริ่ม',ended:'ภาคเรียนที่กำหนดสิ้นสุดแล้ว',active:'กำลังอยู่ในภาคเรียนปัจจุบัน'};",
- "  const notice=state==='active'?'หน้าแรกนักเรียนจะเริ่มต้นที่ภาคเรียนนี้ ตั้งแต่วันเปิดภาคเรียนถึงวันนี้':",
- "   'หน้าแรกนักเรียนจะไม่แสดงยอดภาคเรียนปัจจุบันจนกว่าจะกำหนดวันที่ให้ตรงกับปฏิทินจริง';",
+ "  const notice=state==='active'?'หน้าแรกนักเรียนและผู้ปกครองจะเริ่มต้นที่ภาคเรียนนี้ ตั้งแต่วันเปิดภาคเรียนถึงวันนี้':",
+ "   'หน้าแรกนักเรียนและผู้ปกครองจะไม่แสดงยอดภาคเรียนปัจจุบันจนกว่าจะกำหนดวันที่ให้ตรงกับปฏิทินจริง';",
  "  return `<section class=\"card stack\" aria-label=\"สถานะปีการศึกษาและภาคเรียนปัจจุบัน\">",
  "   <h3>📚 ปีการศึกษาและภาคเรียนปัจจุบัน</h3>",
  "   <strong>ภาคเรียนที่ ${escape(current.semester)} / ${escape(current.academic_year)}</strong>",
@@ -47,7 +47,7 @@ function patchCurrent(original){
  s=s.replace("     <h3>📅 ปีการศึกษาและภาคเรียน</h3>",
   "     <h3 id=\"rdCurrentSemesterSettings\">📅 ตั้งค่าปีการศึกษาและภาคเรียนปัจจุบัน</h3>");
  s=s.replace('     <p class="muted">วันที่เปิดและสิ้นสุดภาคเรียนจะเว้นว่างทั้งคู่ได้ แต่หากกำหนดต้องกรอกทั้งสองช่อง</p>',
-  '     <p class="muted">เพื่อให้แดชบอร์ดนักเรียนแสดงภาคเรียนปัจจุบัน กรุณาระบุวันเปิด–ปิดภาคเรียนตามปฏิทินจริงทั้งสองช่อง และกดบันทึกการตั้งค่าโรงเรียน</p>');
+  '     <p class="muted">เพื่อให้แดชบอร์ดนักเรียนและผู้ปกครองแสดงภาคเรียนปัจจุบัน กรุณาระบุวันเปิด–ปิดภาคเรียนตามปฏิทินจริงทั้งสองช่อง และกดบันทึกการตั้งค่าโรงเรียน</p>');
  s=s.replace("  document.getElementById('schoolSettingsReload')?.addEventListener('click',()=>safeRun(load));",
   "  document.getElementById('schoolSettingsReload')?.addEventListener('click',()=>safeRun(load));\n  document.getElementById('rdCurrentSemesterEdit')?.addEventListener('click',()=>{\n   const field=document.getElementById('schoolSetting_academic_year');\n   field?.scrollIntoView({behavior:'smooth',block:'center'});field?.focus({preventScroll:true});\n  });");
  return s+'\n/* '+CURRENT_MARK+' */\n';
@@ -65,6 +65,14 @@ function patchManage(original){
  const anchors=[stateNeedle,deleteButton,handlerNeedle,recordNeedle,toastNeedle,loadNeedle];
  if(anchors.some(needle=>s.split(needle).length!==2))return s;
  s=s.replace(stateNeedle,'let current=null,history=[],busy=false,semesters=[],semesterHistoryReady=false,semesterEditingIndex=null;');
+ s=s.replace('📚 กำหนดช่วงวันที่ของภาคเรียนย้อนหลัง','📚 จัดการปีการศึกษาและภาคเรียน');
+ s=s.replace('ใช้แสดงสถิติของนักเรียนแยกตามภาคเรียน • ช่วงวันที่ต้องตรงตามปฏิทินโรงเรียนจริง ไม่แก้ประวัติข้อมูลเดิม',
+  'เพิ่มหรือแก้ไขช่วงภาคเรียน จัดกลุ่มตามปีการศึกษา และเลือกภาคเรียนที่ใช้งานได้โดยไม่ลบเช็กชื่อหรือคะแนนเดิม');
+ const yearIntro='   <form id="rdSemesterHistoryForm" class="stack">';
+ s=s.replace(yearIntro,
+  '   <p class="muted">ปีการศึกษาที่มีข้อมูล: ${[...new Set([current.academic_year,...semesters.map(item=>item.academic_year)])].sort((a,b)=>b-a).join(\' • \')}</p>\n'+yearIntro);
+ s=s.replace('>เพิ่มภาคเรียนย้อนหลัง</button>',
+  '>เพิ่มภาคเรียนย้อนหลัง</button> <button type="button" class="button secondary" id="rdSemesterEditCancel">ยกเลิกแก้ไข</button>');
  s=s.replace(deleteButton,String.raw`<button type="button" class="button secondary" data-semester-edit="'+i+'">แก้ไข</button> <button type="button" class="button secondary" data-semester-activate="'+i+'">ตั้งเป็นภาคเรียนปัจจุบัน</button> `+deleteButton);
  s=s.replace(recordNeedle,
   'const record={academic_year:Number(x.academic_year),semester:Number(x.semester),start:x.start,end:x.end};\n'+
@@ -72,6 +80,13 @@ function patchManage(original){
  s=s.replace(toastNeedle,"toast(semesterEditingIndex===null?'เพิ่มภาคเรียนย้อนหลังแล้ว':'แก้ไขภาคเรียนย้อนหลังแล้ว');await load();");
  s=s.replace(loadNeedle,loadNeedle+'\n  semesterEditingIndex=null;');
  s=s.replace(handlerNeedle,`
+  document.getElementById('rdSemesterEditCancel')?.addEventListener('click',()=>{
+   semesterEditingIndex=null;
+   const form=document.getElementById('rdSemesterHistoryForm');
+   form?.reset();
+   const submit=form?.querySelector('button[type="submit"]');
+   if(submit)submit.textContent='เพิ่มภาคเรียนย้อนหลัง';
+  });
   document.querySelectorAll('[data-semester-edit]').forEach(button=>button.addEventListener('click',()=>{
    const i=Number(button.dataset.semesterEdit),record=semesters[i];
    if(!semesterHistoryReady||!record)return;
