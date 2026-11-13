@@ -1019,7 +1019,7 @@ function cleanLiveUi(name,source){
   text=text.replace(/from (['"])\.\/portal-admin\.js(?:\?[^'"]*)?\1;/,
    "from './portal-admin.js?rd_portal_bulk=20261112_v4';");
   text=text.replace(/from (['"])\.\/portal-ui\.js(?:\?[^'"]*)?\1;/,
-   "from './portal-ui.js?rd_late_qr=20261113_v2';");
+   "from './portal-ui.js?rd_late_qr=20261113_v3';");
   text=text.replace(/from (['"])\.\/advisor-import\.js(?:\?[^'"]*)?\1;/,
    "from './advisor-import.js?rd_multi_room=20261108_v57';");
   text=text.replace(/from (['"])\.\/my-timetable\.js(?:\?[^'"]*)?\1;/,
@@ -1102,10 +1102,17 @@ function cleanLiveUi(name,source){
   // a perpetual "opening camera" message. Keep the original decoder API.
   text=text.replace(
    "onDetected,onInvalid=()=>{},",
-   "onDetected,onInvalid=()=>{},onReady=()=>{},"
+   "onDetected,onInvalid=()=>{},onReady=()=>{},onDecodeFailure=()=>{},"
   ).replace(
    "   await scanner.start();\n   if(current!==generation&&camera===scanner)stop();",
    "   await scanner.start();\n   if(current===generation)onReady();\n   if(current!==generation&&camera===scanner)stop();"
+  );
+  text=text.replace(
+   "  const scanner=new QrScanner(video,detected=>{",
+   "  let reportedDecodeError=false;\n  const scanner=new QrScanner(video,detected=>{"
+  ).replace(
+   "   highlightCodeOutline:true\n  });",
+   "   highlightCodeOutline:true,\n   onDecodeError:error=>{\n    const detail=String(error?.message||error||'');\n    if(/no qr code found/i.test(detail))return;\n    if(!reportedDecodeError){reportedDecodeError=true;onDecodeFailure(error)}\n   }\n  });"
   );
   return text;
  }
@@ -1140,9 +1147,16 @@ function cleanLiveUi(name,source){
   // Distinct module URLs defeat cached portal/scanner code after a deploy.
   text=text.replace(
    "from './student-late-qr-scanner.js';",
-   "from './student-late-qr-scanner.js?rd_late_scan=20261113_v2';"
+   "from './student-late-qr-scanner.js?rd_late_scan=20261113_v3';"
   );
    text+='\n/* RD_CARE_LATE_SCAN_FEEDBACK_V2 */\n';
+  }
+  if(text.includes('/* RD_CARE_LATE_SCAN_FEEDBACK_V2 */')&&
+     !text.includes('onDecodeFailure:()=>{')){
+   text=text.replace(
+    "  onDetected:()=>{",
+    "  onDecodeFailure:()=>{\n   const status=select('#studentLateScanStatus');\n   const help='ตัวอ่าน QR ภายในแอปมีปัญหา กรุณาปิดกล้องแล้วเปิดใหม่ หรือเลือกภาพ QR จากเครื่อง';\n   if(status)status.textContent=help;\n   message(help,true);\n  },\n  onDetected:()=>{"
+   );
   }
   text=patchPortalSelfPasswordUi(text);
   // The original pre-QR temporary-code late report has no live API.

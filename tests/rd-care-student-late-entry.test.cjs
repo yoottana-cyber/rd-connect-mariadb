@@ -64,30 +64,40 @@ test('LIVE student scan handles a valid QR even if view changes during camera de
  assert.match(served,/studentLateQrForm button\[type/);
  assert.match(served,/rd-portal-qr-verified/);
  assert.match(served,/onReady:\(\)=>/);
+ assert.match(served,/onDecodeFailure:\(\)=>/);
+ assert.match(served,/ตัวอ่าน QR ภายในแอปมีปัญหา/);
  assert.match(served,/กล้องพร้อมแล้ว กำลังอ่าน QR ของโรงเรียน/);
- assert.match(served,/student-late-qr-scanner\.js\?rd_late_scan=20261113_v2/);
+ assert.match(served,/student-late-qr-scanner\.js\?rd_late_scan=20261113_v3/);
  const app=Live.cleanLiveUi('app.js',fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8'));
- assert.match(app,/portal-ui\.js\?rd_late_qr=20261113_v2/);
+ assert.match(app,/portal-ui\.js\?rd_late_qr=20261113_v3/);
 });
 test('scanner camera callback has an explicit ready status before student confirms',async()=>{
  const source=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/student-late-qr-scanner.js'),'utf8');
  const served=Live.cleanLiveUi('student-late-qr-scanner.js',source);
  assert.match(served,/onReady=\(\)=>\{\}/);
  assert.match(served,/if\(current===generation\)onReady\(\)/);
+ assert.match(served,/onDecodeError:error=>/);
+ assert.match(served,/no qr code found/i);
  const factory=new Function(served.replace(/^export /gm,'')+';return createStudentLateQrScanner')();
- let detected=0,ready=0,invalid=0,destroyed=0;
+ let detected=0,ready=0,invalid=0,destroyed=0,decoderFailures=0;
  class Camera{
-  constructor(_video,callback){this.callback=callback;Camera.instance=this}
+  constructor(_video,callback,options){this.callback=callback;this.options=options;Camera.instance=this}
   async start(){}
   destroy(){destroyed++}
   static async scanImage(){return {data:'https://ratsada.ac.th/web/rd-connect-rebuild-lab/?late_qr=gate'}}
  }
  const scanner=factory({
   onDetected:()=>detected++,onInvalid:()=>invalid++,onReady:()=>ready++,
+  onDecodeFailure:()=>decoderFailures++,
   loadScanner:async()=>Camera,origin:()=> 'https://ratsada.ac.th/web/rd-connect-rebuild-lab/?login=student'
  });
  await scanner.start({});
  assert.equal(ready,1);
+ Camera.instance.options.onDecodeError(new Error('No QR code found'));
+ assert.equal(decoderFailures,0);
+ Camera.instance.options.onDecodeError(new Error('SecurityError: Failed to construct Worker'));
+ Camera.instance.options.onDecodeError(new Error('SecurityError: Failed to construct Worker'));
+ assert.equal(decoderFailures,1);
  Camera.instance.callback({data:'https://evil.example/?late_qr=gate'});
  assert.equal(invalid,1);assert.equal(detected,0);
  Camera.instance.callback({data:'https://ratsada.ac.th/web/rd-connect-rebuild-lab/?late_qr=gate'});
