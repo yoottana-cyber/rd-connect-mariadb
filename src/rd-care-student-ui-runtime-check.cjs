@@ -21,8 +21,14 @@ function inspectText(assembled){
   text.includes('data-student-dashboard="v3"')&&
   text.includes('studentV3Markup()')&&
   text.includes('studentV3Load()');
+ const guardianV3=v3&&
+  text.includes('guardian?guardianV3Markup():studentV3Markup()')&&
+  text.includes('function guardianV3Markup()')&&
+  text.includes("['student','guardian'].includes(state.account?.role)");
  return {student_dashboard:v3?'v3':'legacy',
   student_dashboard_rendered:v3,
+  guardian_dashboard:guardianV3?'v3':'legacy',
+  guardian_dashboard_rendered:guardianV3,
   portal_ui_status:v3?'ready':'renderer_not_applied'};
 }
 function inspectRuntime(){
@@ -51,8 +57,9 @@ function inspectRuntime(){
   return result;
  }catch{
   // No stack traces, source paths or credentials in this public endpoint.
-  return {student_dashboard:'unavailable',
-   student_dashboard_rendered:false,portal_ui_status:'runtime_error'};
+  return {student_dashboard:'unavailable',guardian_dashboard:'unavailable',
+   student_dashboard_rendered:false,guardian_dashboard_rendered:false,
+   portal_ui_status:'runtime_error'};
  }
 }
 module.exports={inspectRuntime,inspectText,MARK};
