@@ -28,7 +28,8 @@ test('mobile entry imports use release fingerprint and service worker changes wi
  assert.match(preview,/RD_CARE_BUILD/);
  const server=read('src/server.cjs');
  assert.match(server,/api\/ui-build/);
- assert.ok(server.includes("student_dashboard:active&&exists&&fs.existsSync"));
+ assert.ok(server.includes("rd-care-student-ui-runtime-check.cjs"));
+ assert.ok(server.includes("student_dashboard_rendered"));
  assert.match(server,/Buffer\.concat\(\[fs\.readFileSync\(file\),Buffer\.from/);
  assert.match(server,/RD_CARE_BUILD/);
 });
