@@ -158,6 +158,8 @@ async function api(req,uri,p,res,cfg){
   if(uri.pathname==='/api/portal/children'&&req.method==='GET')return LegacyPortal.children(db,u);
   if(uri.pathname==='/api/portal/records'&&req.method==='GET')
    return LegacyPortal.records(db,u,uri.searchParams.get('student_id'),uri.searchParams.get('from'),uri.searchParams.get('to'));
+  if(uri.pathname==='/api/portal/semester-summary'&&req.method==='GET')
+   return require('./rd-care-semester-overview.cjs').summary(db,u,uri.searchParams.get('student_id'),uri.searchParams.get('scope')||'current');
   if(uri.pathname==='/api/portal/all-time'&&req.method==='GET')
    return require('./rd-care-portal-alltime.cjs').overview(db,u,uri.searchParams.get('student_id'));
   if(uri.pathname==='/api/portal/term-scores'&&req.method==='GET')
@@ -346,6 +348,8 @@ async function api(req,uri,p,res,cfg){
    return LegacyRead.searchStudents(db,u,uri.searchParams.get('query'));
   if(uri.pathname==='/api/legacy-preview/admin/school-settings')
    return LegacySchoolSettings.read(db,u);
+  if(uri.pathname==='/api/legacy-preview/admin/semester-history')
+   return require('./rd-care-semester-overview.cjs').adminList(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/notification-preferences')
    return LegacyNotificationPolicy.list(db,u);
   if(uri.pathname==='/api/legacy-preview/admin/term-snapshots')
@@ -584,6 +588,11 @@ async function api(req,uri,p,res,cfg){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
      !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
   return LegacyNotificationPolicy.save(p,u,await reqBody(req));
+ }
+ if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/admin/semester-history'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
+  return require('./rd-care-semester-overview.cjs').adminSave(p,u,await reqBody(req));
  }
  // Original school configuration menu; edit actual app_settings transactionally.
  if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/admin/school-settings'){
