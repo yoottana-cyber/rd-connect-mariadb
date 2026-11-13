@@ -412,6 +412,14 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   let output=html.replace('</head>',overlay+'\n'+professionalCss+'\n'+(live?'<link rel="stylesheet" href="./student-photo-addon.css?rd_photo=20261113g">':'')+'\n<meta name="mobile-web-app-capable" content="yes">'+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
    .replace(entry,shim+'\n'+entry+(live?'\n<script defer src="./account-password-addon.js?rd_pwd=20261106_iso1"></script>\n<script defer src="./portal-profile-addon.js?rd_portal_profile=20261109_v1"></script>\n<script defer src="./account-push-recovery.js?rd_push=20261107_iso2"></script>\n<script defer src="./advisor-coverage-addon.js?rd_advisors=20261107_v63"></script>\n<script defer src="./personnel-import-addon.js?rd_personnel=20261107_v67"></script>\n<script defer src="./personnel-profile-addon.js?rd_profile=20261112_v2"></script>':''));
+  // A PWA may retain a previously loaded ES module across launches. Force a
+  // fresh module graph per deployed code fingerprint, without changing PWA identity.
+  if(live){
+   const originalEntry='<script type="module" src="./app.js"></script>';
+   const freshEntry='<script type="module" src="./app.js?rd_build='+WebRelease.version+'"></script>';
+   if(!output.includes(originalEntry))throw Error('live_app_entry_changed');
+   output=output.replace(originalEntry,freshEntry);
+  }
   // Show only a short opaque code fingerprint; no source paths, secrets or PII.
   // Keep original index.html bytes untouched; this is server-side LIVE output.
   if(live&&output.includes('</body>')){
