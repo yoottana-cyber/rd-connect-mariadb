@@ -24,7 +24,7 @@
    s.dataset.rdPhotoId=id;
    s.dataset.photoState='';
   }
-  if(!s.dataset.photoState)s.textContent='👤';
+  if(!s.dataset.photoState&&!s.querySelector('img')&&s.textContent!=='👤')s.textContent='👤';
  }
  function collect(){
   const staff=$('.rd-shell');
