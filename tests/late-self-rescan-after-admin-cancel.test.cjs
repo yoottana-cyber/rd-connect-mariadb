@@ -32,8 +32,11 @@ function rig({linked=true,status=null,actor=21,lateState='cancelled',cutoff='08:
     state.daily={status:'late',recorded_by:args.at(-1)};
     return [{affectedRows:1}];
    }
-   if(sql.startsWith('INSERT INTO late_records'))
-    throw Error('must reactivate existing unique late record, not insert');
+   if(sql.startsWith('INSERT INTO late_records')){
+    if(state.lateState)throw Error('must reactivate existing unique late record, not insert');
+    state.lateState='approved';
+    return [{affectedRows:1}];
+   }
    if(sql.startsWith('SELECT sl.account_id AS id')||
       sql.startsWith('SELECT DISTINCT a.teacher_id FROM classroom_advisors'))
     return [[]];
@@ -99,4 +102,33 @@ test('cancelled QR rescanning respects active student link and school cutoff',as
    assert.equal(r.state.rollbacks,1);
   }finally{r.restore()}
  }
+});
+
+test('first QR scan cannot overwrite teacher-recorded attendance without a late record',async()=>{
+ for(const status of ['present','absent','leave','late']){
+  const r=rig({lateState:null,status,actor:7});
+  try{
+   await assert.rejects(Service.lateSelf(r.pool,pupil),
+    {status:409,code:'late_already_recorded'});
+   assert.equal(r.state.rollbacks,1);
+   assert.deepEqual(r.state.daily,{status,recorded_by:7});
+   assert.equal(r.calls.some(x=>x.sql?.startsWith('INSERT INTO late_records')),false);
+   assert.equal(r.calls.some(x=>x.sql?.startsWith('INSERT INTO daily_attendance')),false);
+  }finally{r.restore()}
+ }
+});
+test('first QR scan with no attendance remains allowed but cannot overwrite on replay',async()=>{
+ const r=rig({lateState:null});
+ try{
+  const first=await Service.lateSelf(r.pool,pupil);
+  assert.deepEqual(first,{ok:true,school_date:'2026-11-09'});
+  assert.deepEqual(r.state.daily,{status:'late',recorded_by:21});
+  const inserts=r.calls.filter(x=>x.sql?.startsWith('INSERT INTO daily_attendance'));
+  assert.equal(inserts.length,1);
+  assert.doesNotMatch(inserts[0].sql,/ON DUPLICATE KEY UPDATE/);
+  const replay=await Service.lateSelf(r.pool,pupil);
+  assert.deepEqual(replay,{ok:true,school_date:'2026-11-09',replayed:true});
+  assert.equal(r.calls.filter(x=>x.sql?.startsWith('INSERT INTO late_records')).length,1);
+  assert.equal(r.calls.filter(x=>x.sql?.startsWith('INSERT INTO daily_attendance')).length,1);
+ }finally{r.restore()}
 });
