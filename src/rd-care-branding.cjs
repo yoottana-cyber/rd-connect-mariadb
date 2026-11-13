@@ -38,7 +38,7 @@ function branding(name,source){
  if(name==='index.html'){
   // Bust only the portal stylesheet URL; preserve PWA IDs, app.js and signed originals.
   output=output.replace('href="./portal-mobile.css"',
-   'href="./portal-mobile.css?rd_dashboard=20261113_qr_v1&rd_semester=20261113_v1"');
+   'href="./portal-mobile.css?rd_dashboard=20261113_qr_v1&rd_semester=20261113_v1&rd_student_v3=20261113_v1"');
   // Keep the visible product title concise without editing original markup.
   output=output.replace(
    /<title>RD Care — ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน โรงเรียนรัษฎา<\/title>/,
