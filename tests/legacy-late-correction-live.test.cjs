@@ -138,14 +138,15 @@ test('QR queue offers correction only to admin with unchanged QR-created daily s
   assert.deepEqual(t.items.map(x=>x.can_delete),[false,false]);
  }finally{D.rows=old}
 });
-test('served original duty page requires status and reason without changing original file',()=>{
+test('served duty page has direct delete without mandatory daily correction inputs',()=>{
  const source=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/late-gate.js'),'utf8');
  const rendered=Live.cleanLiveUi('late-gate.js',source);
- assert.match(rendered,/RD_LATE_QR_EXPLICIT_CORRECTION_V1/);
- assert.match(rendered,/data-qr-correct-status/);
- assert.match(rendered,/data-qr-correct-reason/);
- assert.match(rendered,/body:\{status,reason\}/);
- assert.doesNotMatch(rendered,/body:\{\}\}\);\n\s*toast\(result\.restoredDaily/);
+ assert.match(rendered,/RD_LATE_QR_DIRECT_DELETE_V2/);
+ assert.match(rendered,/data-qr-delete/);
+ assert.doesNotMatch(rendered,/data-qr-correct-status/);
+ assert.doesNotMatch(rendered,/กรุณาเลือกสถานะเช็กชื่อที่ถูกต้องและเหตุผลก่อนแก้ไข/);
+ assert.match(rendered,/body:\{\}/);
+ assert.match(rendered,/สถานะรายวันเป็นยังไม่เช็กชื่อ/);
  assert.equal(Live.cleanLiveUi('late-gate.js',rendered),rendered);
  assert.match(source,/🗑️ ลบรายการมาสาย/);
  assert.doesNotThrow(()=>new Function(rendered.replace(/^import .*;$/gm,'').replace(/^export /gm,'')));

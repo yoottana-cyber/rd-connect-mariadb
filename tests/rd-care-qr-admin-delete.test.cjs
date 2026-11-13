@@ -84,20 +84,24 @@ test('cancel is refused when teacher edited attendance or incident ledger is act
   }finally{f.restore()}
  }
 });
-test('existing daily status correction remains a distinct admin action',async()=>{
- const source=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/late-gate.js'),'utf8');
- const served=Live.cleanLiveUi('late-gate.js',source);
- assert.match(served,/data-qr-cancel/);
+test('served QR list removes the correction form and binds its visible delete button directly',()=>{
+ const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/late-gate.js'),'utf8');
+ const served=Live.cleanLiveUi('late-gate.js',original);
+ assert.match(served,/RD_LATE_QR_DIRECT_DELETE_V2/);
  assert.match(served,/data-qr-delete/);
- assert.match(served,/แก้ไขสถานะเช็กชื่อแทน/);
- assert.match(served,/\/api\/late\/qr\/auto-'\+id\+'\/cancel/);
  assert.match(served,/\/api\/late\/qr\/auto-'\+id\+'\/delete/);
+ assert.match(served,/body:\{\}/);
+ assert.doesNotMatch(served,/data-qr-correct-status/);
+ assert.doesNotMatch(served,/data-qr-correct-reason/);
+ assert.doesNotMatch(served,/กรุณาเลือกสถานะเช็กชื่อที่ถูกต้องและเหตุผลก่อนแก้ไข/);
  assert.match(served,/“ยังไม่เช็กชื่อ”/);
  assert.equal(Live.cleanLiveUi('late-gate.js',served),served);
- assert.doesNotMatch(source,/data-qr-cancel/);
+ assert.doesNotMatch(original,/RD_LATE_QR_DIRECT_DELETE_V2/);
  assert.doesNotThrow(()=>new Function(served.replace(/^import .*;$/gm,'').replace(/^export /gm,'')));
  const app=Live.cleanLiveUi('app.js',fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8'));
- assert.match(app,/late-gate\.js\?rd_late_admin_cancel=20261113_v1/);
+ assert.match(app,/late-gate\.js\?rd_late_delete=20261113_v2/);
+ const worker=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/sw.js'),'utf8');
+ assert.match(worker,/rd-care-shell-v132/);
 });
 test('admin QR cancel bridge requires session CSRF and rejects bearer injection',async()=>{
  const source=fs.readFileSync(path.resolve(__dirname,'../src/legacy-compat-preview.js'),'utf8');
@@ -138,4 +142,63 @@ test('cancel endpoint remains guarded by live write, server auth and CSRF',()=>{
  assert.match(code,/S\.admin\(u\);\s+return LegacyLate\.cancel/);
  assert.match(code,/!writeEnabled\(cfg,'daily'\)/);
  assert.match(code,/if\(req\.method==='POST'\)csrf\(req,u\)/);
+});
+
+
+test('original button /delete with empty payload now delegates to admin /cancel with same CSRF',async()=>{
+ const script=fs.readFileSync(path.resolve(__dirname,'../src/legacy-compat-preview.js'),'utf8');
+ const base='/web/rd-connect-rebuild-lab/',csrf='9'.repeat(64),calls=[];
+ const window={fetch:async(url,options={})=>{
+  calls.push({url:String(url),options});
+  const data=String(url).endsWith('/api/me')?
+   {account:{id:1,role:'admin'},csrf}:{ok:true};
+  return new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
+ }};
+ vm.runInNewContext(script,{window,
+  document:{currentScript:{src:'https://ratsada.ac.th'+base+'compat-preview.js'}},
+  location:{origin:'https://ratsada.ac.th',href:'https://ratsada.ac.th'+base},
+  URL,Headers,Response,console});
+ const deleted=await window.fetch(base+'api/late/qr/auto-12/delete',{
+  method:'POST',body:'{}'
+ });
+ assert.equal(deleted.status,200);
+ assert.deepEqual(calls.map(x=>x.url),[
+  base+'api/me',base+'api/legacy-preview/late/qr/auto-12/cancel'
+ ]);
+ assert.equal(calls[1].options.headers.get('X-RD-CSRF'),csrf);
+ const corrected=await window.fetch(base+'api/late/qr/auto-12/delete',{
+  method:'POST',body:JSON.stringify({status:'present',reason:'wrong_scan'})
+ });
+ assert.equal(corrected.status,200);
+ assert.equal(calls.at(-1).url,base+'api/legacy-preview/late/qr/auto-12/correct');
+ const invalid=await window.fetch(base+'api/late/qr/auto-12/delete',{
+  method:'POST',body:'{"status":"late"}'
+ });
+ assert.equal(invalid.status,400);
+ assert.equal(calls.length,4);
+});
+test('actual served staff JS contains no mandatory correction form, not just standalone adapter',async()=>{
+ const Server=require('../src/server.cjs');
+ const cfg=Server.config({RD_PUBLIC_ORIGIN:'https://ratsada.ac.th',
+  RD_DB_NAME:'ratsadaa_rebuild_lab',RD_APP_MOUNT:'/web/rd-connect-rebuild-lab',
+  RD_APP_SECRET:'x'.repeat(64),RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1',
+  RD_OPERATION_MODE:'live'});
+ async function readAsset(asset){
+  return new Promise((resolve,reject)=>{
+   const req={method:'GET',url:'/web/rd-connect-rebuild-lab/'+asset,headers:{}};
+   const res={writeHead(status,headers){this.status=status;this.headers=headers},
+    end(bytes){resolve({status:this.status,body:String(bytes||''),headers:this.headers})}};
+   Server.handle(req,res,{cfg,p:{getConnection(){throw Error('read-only asset should not use database')}}}).catch(reject);
+  });
+ }
+ const duty=await readAsset('late-gate.js?rd_late_delete=20261113_v2');
+ const app=await readAsset('app.js');
+ assert.equal(duty.status,200);
+ assert.equal(app.status,200);
+ assert.match(duty.body,/RD_LATE_QR_DIRECT_DELETE_V2/);
+ assert.match(duty.body,/data-qr-delete/);
+ assert.doesNotMatch(duty.body,/data-qr-correct-status/);
+ assert.doesNotMatch(duty.body,/กรุณาเลือกสถานะเช็กชื่อที่ถูกต้องและเหตุผลก่อนแก้ไข/);
+ assert.match(app.body,/late-gate\.js\?rd_late_delete=20261113_v2/);
+ assert.match(duty.headers['Cache-Control'],/no-store/);
 });
