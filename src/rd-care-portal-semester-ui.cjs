@@ -94,8 +94,8 @@ function patch(input){
    throw Error('semester_home_panel_variant');
   // Keep the guardian's existing panel untouched. Render one clean student panel.
   s=s.slice(0,start)+'\${guardian?\`'+s.slice(start,end)+'\`:studentSemesterHome()}'+s.slice(end);
-  one("  bindDateFilters();\n  root.querySelectorAll('[data-portal-score-scope]')",
-   "  bindDateFilters();\n  root.querySelector('[data-portal-semester-scope]')?.addEventListener('change',event=>{\n   const selected=event.target.value;\n   if(selected===state.semesterScope||!state.semesterSummary?.options?.some(x=>x.value===selected))return;\n   state.semesterScope=selected;state.semesterSummary=null;loadRecords();\n  });\n  root.querySelectorAll('[data-portal-score-scope]')");
+  one("  bindDateFilters();\n  root.querySelector('[data-portal-export-scores]')",
+   "  bindDateFilters();\n  root.querySelector('[data-portal-semester-scope]')?.addEventListener('change',event=>{\n   const selected=event.target.value;\n   if(selected===state.semesterScope||!state.semesterSummary?.options?.some(x=>x.value===selected))return;\n   state.semesterScope=selected;state.semesterSummary=null;loadRecords();\n  });\n  root.querySelector('[data-portal-export-scores]')");
   return s+'\n/* '+MARK+' */\n';
  }catch(error){console.warn('RD_CARE_SEMESTER_HOME_LAYOUT_VARIANT',error.message);return original}
 }
