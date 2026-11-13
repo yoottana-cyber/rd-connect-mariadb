@@ -1,5 +1,5 @@
 /* RD Care • Thai readability v2 • 9 November 2026
-   Baseline styles; TH Sarabun PSK self-hosted overlay loads after this file.
+   Original readable Thai font stack is used without a global font override.
    The legacy-original-web app has a separate final professional CSS layer. */
 :root{
  --rd-font-th:'Noto Sans Thai','Leelawadee UI','Thonburi',Tahoma,Arial,sans-serif;

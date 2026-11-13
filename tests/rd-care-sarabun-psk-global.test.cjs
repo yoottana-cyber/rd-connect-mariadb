@@ -30,7 +30,7 @@ test('actual TH Sarabun PSK fonts are bundled, unmodified and licensed, not just
   assert.match(license,/SIL OPEN FONT LICENSE Version 1\.1/);
  }
 });
-test('the same self-hosted 4-cut stylesheet applies to current and archived UI, with icon-family exceptions',()=>{
+test('optional self-hosted 4-cut font assets remain identical but are not forced across the site',()=>{
  assert.equal(fontCss,publicCss);
  assert.equal((fontCss.match(/@font-face\s*\{/g)||[]).length,4);
  for(const style of Object.keys(expected))assert.ok(fontCss.includes('fonts/THSarabunPSK-'+style+'.ttf'));
@@ -41,11 +41,11 @@ test('the same self-hosted 4-cut stylesheet applies to current and archived UI, 
  assert.match(fontCss,/not\(svg \*\)/);
  assert.match(fontCss,/font-family:var\(--rd-care-font\)!important/);
  assert.doesNotMatch(fontCss,/(?:fonts\.googleapis|fonts\.gstatic|https?:\/\/)/);
- assert.match(publicHtml,/rd-care-thsarabun\.css\?v=psk20261113c/);
- assert.ok(publicHtml.indexOf('rd-care-thsarabun.css')>publicHtml.indexOf('./font.css'));
+ assert.doesNotMatch(publicHtml,/rd-care-thsarabun\.css/);
+ assert.match(publicHtml,/font\.css\?v=font20261109_readable_v2/);
  assert.doesNotMatch(archive,/rd-care-thsarabun\.css/,'immutable old UI is not rewritten');
  const preview=fs.readFileSync(path.join(ROOT,'src/legacy-preview.cjs'),'utf8');
- assert.match(preview,/rd-care-thsarabun\.css\?v=psk20261113c/);
+ assert.doesNotMatch(preview,/rd-care-thsarabun\.css\?v=psk20261113c/);
  assert.match(preview,/\.ttf':'font\/ttf'/);
 });
 
@@ -103,6 +103,19 @@ test('actual global font selector is syntactically continuous, including exclusi
  assert.equal(main.match(/\{/g)?.length,1);
 });
 
+test('the pre-PSK readable font stack is the active style for every user entrypoint',()=>{
+ const src=fs.readFileSync(path.join(ROOT,'src/legacy-preview.cjs'),'utf8');
+ const base=fs.readFileSync(path.join(ROOT,'public/font.css'),'utf8');
+ const professional=fs.readFileSync(path.join(ROOT,'src/legacy-professional-ui.css'),'utf8');
+ assert.doesNotMatch(publicHtml,/<link[^>]+rd-care-thsarabun\.css/);
+ assert.doesNotMatch(src,/<link[^>]+rd-care-thsarabun\.css/);
+ assert.match(publicHtml,/\.\/font\.css\?v=font20261109_readable_v2/);
+ assert.match(src,/professional-ui\.css\?rd_visual=20261109_dashboard_v3/);
+ assert.match(base,/--rd-font-th:'Noto Sans Thai','Leelawadee UI','Thonburi',Tahoma/);
+ assert.match(professional,/--rdp-font-readable:'Noto Sans Thai','Leelawadee UI','Thonburi',Tahoma/);
+ assert.doesNotMatch(publicHtml,/<script[^>]+fonts\/THSarabunPSK/);
+});
+
 const rootCfg={RD_PUBLIC_ORIGIN:'https://ratsada.ac.th',
  RD_APP_MOUNT:'/web/rd-connect-rebuild-lab',
  RD_APP_SECRET:'x'.repeat(64),RD_DB_NAME:'ratsadaa_rebuild_lab'};
@@ -118,10 +131,10 @@ async function http(url,{legacy=true,method='GET'}={}){
   Server.handle(req,res,{cfg:Server.config(env),p}).catch(reject);
  });
 }
-test('public non-legacy mode serves CSS and each font with correct MIME and no DB access',async()=>{
+test('public fallback uses original Thai type stack while optional fonts remain safely served',async()=>{
  const html=await http('/',{legacy:false});
  assert.equal(html.status,200);
- assert.match(String(html.body),/rd-care-thsarabun\.css/);
+ assert.doesNotMatch(String(html.body),/rd-care-thsarabun\.css/);
  const css=await http('/rd-care-thsarabun.css',{legacy:false});
  assert.equal(css.status,200);
  assert.match(css.headers['Content-Type'],/text\/css/);
@@ -133,13 +146,13 @@ test('public non-legacy mode serves CSS and each font with correct MIME and no D
   assert.equal(font.body.length,fs.statSync(path.join(ROOT,'public/fonts/THSarabunPSK-'+style+'.ttf')).size);
  }
 });
-test('actual LIVE original-UI shell and its static font routes work with the root school mount',async()=>{
+test('actual LIVE original UI retains professional font stack and optional font file routes',async()=>{
  const html=await http('/');
  assert.equal(html.status,200);
  const markup=String(html.body);
- assert.match(markup,/rd-care-thsarabun\.css\?v=psk20261113c/);
- assert.ok(markup.indexOf('rd-care-thsarabun.css')>markup.indexOf('professional-ui.css'));
- assert.equal(markup.match(/rd-care-thsarabun\.css/g)?.length,1);
+ assert.doesNotMatch(markup,/rd-care-thsarabun\.css/);
+ assert.match(markup,/professional-ui\.css\?rd_visual=20261109_dashboard_v3/);
+ assert.equal(markup.includes('rd-care-thsarabun.css'),false);
  const css=await http('/rd-care-thsarabun.css');
  assert.equal(css.status,200);
  assert.match(css.headers['Content-Type'],/text\/css/);
