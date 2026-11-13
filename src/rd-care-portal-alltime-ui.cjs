@@ -13,8 +13,8 @@ function patch(source){
  try{
   one(' const pushParams=new URLSearchParams(location.search);',
    " state.summaryMode='all';state.allTime=null;\n const pushParams=new URLSearchParams(location.search);");
-  one("state.role=role;state.scoreScope='term';",
-   "state.role=role;state.summaryMode='all';state.allTime=null;state.scoreScope='term';");
+  one("state.role=role;state.scoreScope='term';state.termScoreInfo=null;",
+   "state.role=role;state.scoreScope='term';state.termScoreInfo=null;state.summaryMode='all';state.allTime=null;");
   one('state.records=null;state.truancy=[];',
    'state.records=null;state.truancy=[];state.allTime=null;');
   one('const [records,notices,inbox,accountNotices,accountPrefs,termScores]=await Promise.all([',
