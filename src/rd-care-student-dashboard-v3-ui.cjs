@@ -9,8 +9,21 @@ function patch(input){
  try{
   one(' const pushParams=new URLSearchParams(location.search);',
    " state.studentDashboardV3={scope:'current',academic_year:'',semester:'',range_mode:'full',from:'',to:'',result:null,options:null,error:'',loading:false,accountId:null,studentId:null,serial:0};\n const pushParams=new URLSearchParams(location.search);");
-  one('  const version=++requestVersion;\n  state.records=null;state.truancy=[];',
-   "  const version=++requestVersion;\n  state.records=null;state.truancy=[];\n  if(state.account?.role==='student'&&state.studentId){\n   const v=state.studentDashboardV3;\n   if(v&&(v.studentId!==String(state.studentId)||v.accountId!==String(state.account.id)||(!v.result&&!v.loading)))void studentV3Load();\n  }");
+  // Production RAR revisions differ in how loadRecords clears legacy records.
+  // Keep the original exact insertion when available. Otherwise attach the
+  // student-only V3 fetch at the stable loadRecords entry instead of skipping
+  // the entire dashboard patch. Guardian rendering stays untouched.
+  const trigger="  if(state.account?.role==='student'&&state.studentId){\\n"+
+    "   const v=state.studentDashboardV3;\\n"+
+    "   if(v&&(v.studentId!==String(state.studentId)||v.accountId!==String(state.account.id)||(!v.result&&!v.loading)))void studentV3Load();\\n"+
+    "  }";
+  const reset='  const version=++requestVersion;\\n  state.records=null;state.truancy=[];';
+  if(s.split(reset).length===2){
+   s=s.replace(reset,reset+'\\n'+trigger);
+  }else{
+   const entry=' async function loadRecords(){';
+   one(entry,entry+'\\n'+trigger);
+  }
   one(' function renderDashboard(){',HELPERS+'\n function renderDashboard(){');
   const from='<section class="rd-portal-hero" data-portal-panel="home">';
   const to='<section class="rd-portal-panel" data-portal-panel="attendance">';
