@@ -2,7 +2,8 @@
 // Semester ranges are explicit school configuration; never infer past boundaries.
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs');
 const Term=require('./rd-care-portal-term-scores.cjs');
-const HISTORY_KEY='school_semester_history_json';
+const HISTORY_PREFIX='school_semester_history_';
+const settingKey=t=>HISTORY_PREFIX+t.academic_year+'_'+t.semester;
 const VALID_DATE=Term.validDate;
 const day=v=>v instanceof Date?v.toISOString().slice(0,10):String(v||'').slice(0,10);
 function normalize(item){
@@ -28,22 +29,29 @@ function validateHistory(items,active=null){
  }
  return list.sort((a,b)=>b.start.localeCompare(a.start));
 }
-function parseHistory(raw){
- if(!raw)return [];
- let list;try{list=JSON.parse(String(raw))}catch{throw C.err(409,'invalid_saved_semester_history')}
+function parseHistory(rows){
+ const entries=(rows||[]).filter(row=>/^school_semester_history_\d{4}_[12]$/.test(String(row.setting_key)));
+ const list=[];
+ for(const row of entries){
+  const match=String(row.setting_key).match(/^school_semester_history_(\d{4})_([12])$/);
+  const dates=String(row.setting_value).split('|');
+  if(dates.length!==2)throw C.err(409,'invalid_saved_semester_history');
+  try{list.push(normalize({academic_year:Number(match[1]),semester:Number(match[2]),start:dates[0],end:dates[1]}))}
+  catch{throw C.err(409,'invalid_saved_semester_history')}
+ }
  try{return validateHistory(list)}catch{throw C.err(409,'invalid_saved_semester_history')}
 }
 async function catalog(db){
- const keys=['school_academic_year','school_semester','school_semester_start_date','school_semester_end_date',HISTORY_KEY];
+ const keys=['school_academic_year','school_semester','school_semester_start_date','school_semester_end_date'];
  const rows=await D.rows(db,'SELECT setting_key,setting_value FROM app_settings WHERE setting_key IN ('+
-  keys.map(()=>'?').join(',')+')',keys);
+  keys.map(()=>'?').join(',')+') OR setting_key LIKE ?', [...keys,HISTORY_PREFIX+'%']);
  const values=Object.fromEntries(rows.map(x=>[x.setting_key,String(x.setting_value)]));
  const configured=Term.configured(rows,C.bkkNow().day);
  const start=values.school_semester_start_date,end=values.school_semester_end_date;
  const active=configured.academic_year&&configured.semester&&VALID_DATE(start)&&VALID_DATE(end)&&start<=end&&
   Term.daysBetween(start,end)<=366?
   {academic_year:configured.academic_year,semester:configured.semester,start,end}:null;
- const history=parseHistory(values[HISTORY_KEY]);
+ const history=parseHistory(rows);
  const items=history.filter(x=>!active||key(x)!==key(active));
  return {current:active,history:items,now:C.bkkNow().day,
   current_available:!!(active&&active.start<=C.bkkNow().day&&active.end>=C.bkkNow().day),
@@ -117,9 +125,18 @@ async function adminSave(pool,u,body){
   const list=validateHistory(body.history,c.current);
   const now=C.bkkNow().day;
   if(list.some(x=>x.start>now))throw C.err(400,'future_semester_history');
-  await db.execute('INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?) '+
-   'ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',[HISTORY_KEY,JSON.stringify(list)]);
-  await D.log(db,u.id,'semester_history_saved','app_settings','school_semester_history_json');
+  const wanted=new Map(list.map(x=>[key(x),x]));
+  const existing=new Map(c.history.map(x=>[key(x),x]));
+  for(const old of c.history)if(!wanted.has(key(old)))
+   await db.execute('DELETE FROM app_settings WHERE setting_key=?',[settingKey(old)]);
+  for(const record of list){
+   const previous=existing.get(key(record));
+   if(previous&&previous.start===record.start&&previous.end===record.end)continue;
+   await db.execute('INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?) '+
+    'ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',
+    [settingKey(record),record.start+'|'+record.end]);
+  }
+  await D.log(db,u.id,'semester_history_saved','app_settings','semester_history');
   return {ok:true,history:list};
  });
 }
@@ -132,8 +149,8 @@ async function archivePrevious(db,old,next){
   start:old.semester_start_date,end:old.semester_end_date});
  const c=await catalog(db);
  if(c.history.some(x=>key(x)===key(record)))return;
- const list=validateHistory([...c.history,record],null);
+ validateHistory([...c.history,record],null);
  await db.execute('INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?) '+
-  'ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',[HISTORY_KEY,JSON.stringify(list)]);
+  'ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',[settingKey(record),record.start+'|'+record.end]);
 }
-module.exports={summary,catalog,adminList,adminSave,archivePrevious,validateHistory,parseHistory,HISTORY_KEY};
+module.exports={summary,catalog,adminList,adminSave,archivePrevious,validateHistory,parseHistory,HISTORY_PREFIX,settingKey};
