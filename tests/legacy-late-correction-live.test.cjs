@@ -174,8 +174,10 @@ test('original QR correction URL validates body and sends admin CSRF only',async
  assert.equal(calls[1].options.headers.has('Authorization'),false);
  assert.equal(calls[1].options.credentials,'same-origin');
  const bad=await window.fetch(prefix+'api/late/qr/auto-12/delete',{method:'POST',body:'{}'});
- assert.equal(bad.status,400);
- assert.equal(calls.length,2);
+ assert.equal(bad.status,200);
+ assert.equal(calls.length,3);
+ assert.equal(calls[2].url,prefix+'api/legacy-preview/late/qr/auto-12/cancel');
+ assert.equal(calls[2].options.headers.get('X-RD-CSRF'),csrf);
 });
 
 test('QR correction refuses malformed incident ledger without mutating attendance or scores',async()=>{

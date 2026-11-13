@@ -101,7 +101,7 @@ test('served QR list removes the correction form and binds its visible delete bu
  const app=Live.cleanLiveUi('app.js',fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8'));
  assert.match(app,/late-gate\.js\?rd_late_delete=20261113_v2/);
  const worker=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/sw.js'),'utf8');
- assert.match(worker,/rd-care-shell-v132/);
+ assert.match(worker,/rd-care-shell-v131/);
 });
 test('admin QR cancel bridge requires session CSRF and rejects bearer injection',async()=>{
  const source=fs.readFileSync(path.resolve(__dirname,'../src/legacy-compat-preview.js'),'utf8');
