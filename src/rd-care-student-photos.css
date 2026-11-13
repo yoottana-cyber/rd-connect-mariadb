@@ -1,0 +1,44 @@
+/* RD Care portrait editor: scoped presentation styles. */
+.rd-photo-nav{width:100%;text-align:left}
+.rd-photo-fab{display:none}
+.rd-photo-backdrop{position:fixed;inset:0;background:rgba(9,32,43,.55);z-index:950;
+ display:grid;place-items:center;padding:clamp(8px,3vw,24px)}
+.rd-photo-dialog{width:min(980px,100%);max-height:92dvh;overflow:auto;background:#f6faf8;
+ color:#1d3741;border-radius:19px;padding:20px;box-shadow:0 18px 70px #0b2a3b55;
+ font-family:'Noto Sans Thai','Leelawadee UI',Tahoma,sans-serif}
+.rd-photo-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
+.rd-photo-head h2{font-size:23px;margin:0;color:#09634c}
+.rd-photo-dialog button,.rd-photo-dialog select{font:inherit}
+.rd-photo-dialog button{cursor:pointer}
+.rd-photo-close{border:1px solid #caddd5;border-radius:10px;background:#fff;padding:7px 13px}
+.rd-photo-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.rd-photo-toolbar label{font-weight:650}
+.rd-photo-toolbar select{border:1px solid #c8dad2;border-radius:10px;padding:7px 12px;
+ background:#fff;min-width:180px}
+.rd-photo-help{font-size:13px;color:#57736d;margin:0 0 13px}
+.rd-photo-status{min-height:25px;font-size:14px;color:#08684b;margin-bottom:8px}
+.rd-photo-status[role=alert]{color:#b23242}
+.rd-photo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:11px}
+.rd-photo-item{border:1px solid #d8e8e1;background:white;border-radius:14px;padding:12px;
+ display:flex;gap:10px;align-items:center;min-width:0}
+.rd-photo-avatar{width:68px;height:85px;object-fit:cover;border-radius:9px;background:#e5f4ec;flex:none}
+.rd-photo-placeholder{display:grid;place-items:center;color:#39856b;font-size:26px}
+.rd-photo-info{min-width:0;flex:1}
+.rd-photo-name{display:block;font-weight:700;overflow-wrap:anywhere;line-height:1.4}
+.rd-photo-meta{font-size:12px;color:#617d75;display:block;margin:3px 0 7px}
+.rd-photo-actions{display:flex;gap:6px;flex-wrap:wrap}
+.rd-photo-actions button{border-radius:8px;padding:5px 9px;font-size:13px;
+ background:#e4f6ec;color:#096447;border:1px solid #b4dcc8;min-height:34px}
+.rd-photo-actions .rd-photo-delete{background:#fff6f6;color:#a93d4a;border-color:#efced1}
+.rd-photo-actions button:disabled{opacity:.5;cursor:wait}
+.rd-photo-dialog :focus-visible,.rd-photo-fab:focus-visible{outline:3px solid #e4ac3c;outline-offset:2px}
+@media(max-width:780px){
+ .rd-photo-dialog{padding:15px;max-height:94dvh}
+ .rd-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .rd-photo-item{display:block;text-align:center;padding:9px}
+ .rd-photo-avatar{width:76px;height:91px;max-width:100%;margin:0 auto 7px}
+ .rd-photo-fab{display:block;position:fixed;bottom:calc(92px + env(safe-area-inset-bottom,0px));right:14px;z-index:90;
+  background:#087f59;color:#fff;border:none;border-radius:22px;padding:11px 15px;
+  box-shadow:0 6px 20px #0c4d4a44;font-size:14px;font-weight:700}
+}
+@media(max-width:390px){.rd-photo-grid{grid-template-columns:1fr}.rd-photo-item{display:flex;text-align:left}.rd-photo-avatar{margin:0}}
