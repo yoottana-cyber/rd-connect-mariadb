@@ -1464,6 +1464,34 @@
    const date=url.searchParams.get('date')||todayBkk();
    return upstream('legacy-preview/history/dashboard?date='+encodeURIComponent(date));
   }
+  // Forward only these explicit photo routes to the real MariaDB server.
+  // Without this allowlist the original UI shim answers HTTP 501 for them,
+  // even though the dedicated photo API is installed and authorized.
+  if(method==='GET'&&route==='me'){
+   const r=await upstream('me');
+   if(r.ok){
+    const data=await r.clone().json().catch(()=>null),user=asStaff(data?.account);
+    if(user){csrf=data.csrf||null;staffId=user.id;staffRole=user.role}
+   }
+   return r;
+  }
+  if(method==='GET'&&(
+   route==='student-photos/rooms'||route==='student-photos/roster'||
+   /^student-photos\/[1-9]\d*\/image$/.test(route)))
+   return upstream(route+url.search);
+  if(method==='POST'&&/^student-photos\/[1-9]\d*(?:\/delete)?$/.test(route)){
+   if(!csrf||!staffRole){
+    const check=await upstream('me');
+    if(!check.ok)return check;
+    const data=await check.json(),user=asStaff(data.account);
+    if(!user)return problem('staff_role_required',403);
+    csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
+   }
+   if(!csrf)return problem('csrf_required',403);
+   // The upstream helper strips forged auth/CSRF headers and supplies the
+   // authenticated cookie-bound CSRF, retaining the original JSON body.
+   return upstream(route,'POST',init);
+  }
   // RD Care Admin Dashboard: forward the exact READ-ONLY readiness route.
   // Use captured native fetch, not the legacy shim, to avoid HTTP 501 and
   // recursion when oldApi and newApi are identical at the application root.
