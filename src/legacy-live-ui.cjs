@@ -1122,10 +1122,11 @@ function cleanLiveUi(name,source){
    "    panel.hidden=true;\n    message(lateCameraError(error),true);",
    "    panel.hidden=false;\n    message(lateCameraError(error),true);"
   );
+  if(!text.includes('/* RD_CARE_LATE_SCAN_FEEDBACK_V2 */')){
   // A valid QR scan must never disappear silently because a tab changed
   // during camera decode. Show a prominent confirmation and focus its button.
   text=text.replace(
-   "    if(state.account?.role!=='student'||state.view!=='late')return;\n    acceptLateQr('gate');\n    renderDashboard();\n    message('สแกน QR ของโรงเรียนสำเร็จ กรุณากดยืนยันลงชื่อมาสาย');",
+   "   if(state.account?.role!=='student'||state.view!=='late')return;\n   acceptLateQr('gate');\n   renderDashboard();\n   message('สแกน QR ของโรงเรียนสำเร็จ กรุณากดยืนยันลงชื่อมาสาย');",
    "    if(state.account?.role!=='student'){\n     acceptLateQr('gate');showLogin('student');\n     message('อ่าน QR สำเร็จ กรุณาเข้าสู่ระบบด้วยบัญชีนักเรียน',false);return;\n    }\n    acceptLateQr('gate');state.view='late';renderDashboard();\n    select('#studentLateQrForm')?.scrollIntoView({block:'center'});\n    select('#studentLateQrForm button[type=\"submit\"]')?.focus({preventScroll:true});\n    message('อ่าน QR สำเร็จ กรุณากดยืนยันลงชื่อมาสาย',false);"
   );
   text=text.replace(
@@ -1141,6 +1142,8 @@ function cleanLiveUi(name,source){
    "from './student-late-qr-scanner.js';",
    "from './student-late-qr-scanner.js?rd_late_scan=20261113_v2';"
   );
+   text+='\n/* RD_CARE_LATE_SCAN_FEEDBACK_V2 */\n';
+  }
   text=patchPortalSelfPasswordUi(text);
   // The original pre-QR temporary-code late report has no live API.
   // Avoid exposing a button which returns HTTP 501 to students.

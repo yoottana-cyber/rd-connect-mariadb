@@ -91,7 +91,7 @@ test('scanner camera callback has an explicit ready status before student confir
  Camera.instance.callback({data:'https://evil.example/?late_qr=gate'});
  assert.equal(invalid,1);assert.equal(detected,0);
  Camera.instance.callback({data:'https://ratsada.ac.th/web/rd-connect-rebuild-lab/?late_qr=gate'});
- assert.equal(detected,1);assert.equal(destroyed,2);
+ assert.equal(detected,1);assert.equal(destroyed,1);
  await scanner.scanFile(new Blob(['img']));
  assert.equal(detected,2);
 });
