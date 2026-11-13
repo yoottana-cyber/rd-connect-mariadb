@@ -88,11 +88,18 @@ async function read(db,u,studentId){
  if(!row)throw C.err(404,'student_photo_not_found');
  return {bytes:row.photo,mime_type:row.mime_type,sha256:row.sha256};
 }
-async function write(pool,u,studentId,body){
+async function transaction(db,work){
+ // The request already holds this authenticated connection. Opening a second
+ // pool connection here can exhaust the school pool during parallel uploads.
+ await db.beginTransaction();
+ try{const value=await work();await db.commit();return value}
+ catch(e){try{await db.rollback()}catch{}throw e}
+}
+async function write(db,u,studentId,body){
  staff(u);
  const decoded=decodeImage(body),id=C.id(studentId);
  try{
-  return await D.tx(pool,async db=>{
+  return await transaction(db,async()=>{
    await currentStudent(db,u,id,{lock:true});
    await db.execute('INSERT INTO student_photos (student_id,mime_type,photo,byte_size,sha256,updated_by) VALUES(?,\'image/jpeg\',?,?,?,?) ON DUPLICATE KEY UPDATE mime_type=VALUES(mime_type),photo=VALUES(photo),byte_size=VALUES(byte_size),sha256=VALUES(sha256),updated_by=VALUES(updated_by),updated_at=CURRENT_TIMESTAMP',
     [id,decoded.buffer,decoded.buffer.length,decoded.sha256,C.id(u.id)]);
@@ -101,13 +108,13 @@ async function write(pool,u,studentId,body){
   });
  }catch(e){photoError(e)}
 }
-async function remove(pool,u,studentId,body){
+async function remove(db,u,studentId,body){
  staff(u);
  if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==0)
   throw C.err(400,'invalid_photo_remove_request');
  const id=C.id(studentId);
  try{
-  return await D.tx(pool,async db=>{
+  return await transaction(db,async()=>{
    await currentStudent(db,u,id,{lock:true});
    const [result]=await db.execute('DELETE FROM student_photos WHERE student_id=?',[id]);
    if(Number(result.affectedRows))await D.log(db,u.id,'student_photo_removed','students',id);

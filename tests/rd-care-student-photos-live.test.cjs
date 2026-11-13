@@ -23,6 +23,7 @@ function fakeDb({advisor=true,photos=true}={}){
    if(sql.includes('FROM students WHERE id=? AND active=1'))return [[{id:42,classroom_id:7}]];
    if(sql.includes('FROM classroom_advisors WHERE classroom_id=? AND teacher_id=?'))
     return [advisor?[{ok:1}]:[]];
+   if(sql.startsWith('DELETE FROM student_photos'))return [{affectedRows:photos?1:0}];
    if(sql.includes('FROM student_photos WHERE student_id=?'))
     return [photos?[{mime_type:'image/jpeg',photo:jpeg(),sha256:'f'.repeat(64)}]:[]];
    if(sql.includes('FROM students s LEFT JOIN student_photos p'))
@@ -31,7 +32,6 @@ function fakeDb({advisor=true,photos=true}={}){
    if(sql.includes('FROM classroom_advisors ca JOIN classrooms c'))
     return [[{id:7,label:'ม.1/1'}]];
    if(sql.includes('FROM classrooms WHERE active=1'))return [[{id:7,label:'ม.1/1'}]];
-   if(sql.startsWith('DELETE FROM student_photos'))return [{affectedRows:photos?1:0}];
    return [{affectedRows:1}];
   }
  };
@@ -57,21 +57,20 @@ test('a timetabled teacher without classroom_advisors link cannot see or edit po
  await assert.rejects(Photos.advisorRoom(db,u,7),e=>e.status===403);
  await assert.rejects(Photos.roster(db,u,7),e=>e.status===403);
  await assert.rejects(Photos.read(db,u,42),e=>e.status===403);
- const pool={getConnection:async()=>db};
- await assert.rejects(Photos.write(pool,u,42,sample()),e=>e.status===403);
+ await assert.rejects(Photos.write(db,u,42,sample()),e=>e.status===403);
  assert.equal(db.history.some(x=>x.sql.includes('INSERT INTO student_photos')),false);
 });
 test('advisor can list only assigned room, update and remove own students, with audit',async()=>{
- const db=fakeDb(),u={id:9,role:'teacher'},pool={getConnection:async()=>db};
+ const db=fakeDb(),u={id:9,role:'teacher'};
  assert.deepEqual((await Photos.rooms(db,u)).items,[{id:7,label:'ม.1/1'}]);
  const list=await Photos.roster(db,u,7);
  assert.equal(list.items[0].has_photo,true);
- const saved=await Photos.write(pool,u,42,sample());
+ const saved=await Photos.write(db,u,42,sample());
  assert.equal(saved.student_id,42);
  assert.ok(db.history.some(x=>x.sql.includes('INSERT INTO student_photos')));
  const image=await Photos.read(db,u,42);
  assert.ok(Buffer.isBuffer(image.bytes));
- const removed=await Photos.remove(pool,u,42,{});
+ const removed=await Photos.remove(db,u,42,{});
  assert.equal(removed.removed,true);
  assert.ok(db.history.some(x=>x.sql.includes('audit_logs')&&
   x.args[1]==='student_photo_saved'));
@@ -87,8 +86,18 @@ test('admin has school-wide scope; students, guardians and invalid input do not'
   await assert.rejects(Photos.rooms(fakeDb(),u),e=>e.status===403);
   await assert.rejects(Photos.read(fakeDb(),u,42),e=>e.status===403);
  }
- await assert.rejects(Photos.remove({getConnection:async()=>fakeDb()},admin,42,{confirm:true}),
+ await assert.rejects(Photos.remove(fakeDb(),admin,42,{confirm:true}),
   e=>e.status===400);
+});
+test('school photo writes use the existing authenticated DB connection, not a second pool connection',()=>{
+ const server=fs.readFileSync(path.join(Root,'src/server.cjs'),'utf8');
+ const code=fs.readFileSync(path.join(Root,'src/rd-care-student-photos.cjs'),'utf8');
+ assert.match(server,/StudentPhotos\.write\(db,u/);
+ assert.match(server,/StudentPhotos\.remove\(db,u/);
+ assert.match(code,/await db\.beginTransaction\(\)/);
+ assert.match(code,/await db\.commit\(\)/);
+ assert.match(code,/await db\.rollback\(\)/);
+ assert.doesNotMatch(code,/D\.tx\(pool|pool\.getConnection/);
 });
 test('private photo API, CSRF-gated mutations and original LIVE UI assets are wired',()=>{
  const server=fs.readFileSync(path.join(Root,'src/server.cjs'),'utf8');
@@ -99,8 +108,8 @@ test('private photo API, CSRF-gated mutations and original LIVE UI assets are wi
  assert.match(server,/const StudentPhotos=require/);
  assert.match(server,/if\(req.method==='POST'\)csrf\(req,u\)/);
  assert.match(server,/StudentPhotos\.roster\(db,u/);
- assert.match(server,/StudentPhotos\.write\(p,u/);
- assert.match(server,/StudentPhotos\.remove\(p,u/);
+ assert.match(server,/StudentPhotos\.write\(db,u/);
+ assert.match(server,/StudentPhotos\.remove\(db,u/);
  assert.match(server,/StudentPhotos\.read\(db,u/);
  assert.match(server,/Cross-Origin-Resource-Policy/);
  assert.match(preview,/student-photo-addon\.js\?rd_photo=20261113a/);

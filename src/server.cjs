@@ -125,8 +125,8 @@ async function api(req,uri,p,res,cfg){
  if(photoAction&&req.method==='POST'){
   if(operationMode(cfg.env)!=='live')throw C.err(403,'student_photo_live_only');
   const body=await reqBody(req);
-  return photoAction[2]?StudentPhotos.remove(p,u,photoAction[1],body):
-   StudentPhotos.write(p,u,photoAction[1],body);
+  return photoAction[2]?StudentPhotos.remove(db,u,photoAction[1],body):
+   StudentPhotos.write(db,u,photoAction[1],body);
  }
  if(uri.pathname==='/api/me'&&req.method==='GET')return {ok:true,account:{id:u.id,username:u.username,display_name:u.display_name,role:u.role},csrf:crypto.createHmac('sha256',cfg.env.RD_APP_SECRET).update(cookie(req)).digest('hex')};
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'){
