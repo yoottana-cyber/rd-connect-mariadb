@@ -1,12 +1,20 @@
 'use strict';
-// Read-only deployment probe. Unlike a file-existence check, this executes
-// the very same compatibility -> LIVE UI -> branding pipeline as static serving.
-const fs=require('node:fs'),path=require('node:path');
+// Read-only deployment probe, using the same compatibility -> LIVE UI -> branding pipeline
+// as static serving. Only feature flags and a truncated source digest are exposed.
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const LegacyPreview=require('./legacy-preview.cjs');
 const LiveUI=require('./legacy-live-ui.cjs');
 const Branding=require('./rd-care-branding.cjs');
 const ORIGINAL=path.resolve(__dirname,'../legacy-original-web/portal-ui.js');
 const MARK='/* RD_CARE_STUDENT_DASHBOARD_V3 */';
+const ANCHORS=Object.freeze({
+  student_state:' const pushParams=new URLSearchParams(location.search);',
+  records_reset:'  const version=++requestVersion;\n  state.records=null;state.truancy=[];',
+  dashboard_function:' function renderDashboard(){',
+  home_section:'<section class="rd-portal-hero" data-portal-panel="home">',
+  next_section:'<section class="rd-portal-panel" data-portal-panel="attendance">',
+  date_filter_binding:'  bindDateFilters();'
+});
 function inspectText(assembled){
  const text=String(assembled||'');
  const v3=text.includes(MARK)&&
@@ -23,9 +31,26 @@ function inspectRuntime(){
   const compat=LegacyPreview.patchPortalUi(raw).text;
   const live=LiveUI.cleanLiveUi('portal-ui.js',compat);
   const output=Branding.branding('portal-ui.js',live);
-  return inspectText(output);
+  const result=inspectText(output);
+  // This diagnostic does not return any student data, source text or secrets.
+  // On a partial deployment, report exactly which V3 prerequisites are absent.
+  if(!result.student_dashboard_rendered){
+   const missing=Object.entries(ANCHORS)
+    .filter(([,needle])=>live.split(needle).length!==2)
+    .map(([label])=>label);
+   result.portal_ui_diagnostic={
+    source_bytes:Buffer.byteLength(raw),
+    source_sha256_16:crypto.createHash('sha256').update(raw).digest('hex').slice(0,16),
+    compat_changed:compat!==raw,
+    live_dashboard_v2:live.includes('/* RD_CARE_PORTAL_DASHBOARD_V2 */'),
+    v3_marker_before_branding:live.includes(MARK),
+    v3_marker_after_branding:output.includes(MARK),
+    missing_v3_anchors:missing
+   };
+  }
+  return result;
  }catch{
-  // No stack traces, paths or credentials in the public diagnostic endpoint.
+  // No stack traces, source paths or credentials in this public endpoint.
   return {student_dashboard:'unavailable',
    student_dashboard_rendered:false,portal_ui_status:'runtime_error'};
  }
