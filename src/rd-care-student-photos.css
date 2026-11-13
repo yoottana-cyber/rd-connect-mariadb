@@ -1,6 +1,5 @@
 /* RD Care portrait editor: scoped presentation styles. */
 .rd-photo-nav{width:100%;text-align:left}
-.rd-photo-fab{display:none}
 .rd-photo-backdrop{position:fixed;inset:0;background:rgba(9,32,43,.55);z-index:950;
  display:grid;place-items:center;padding:clamp(8px,3vw,24px)}
 .rd-photo-dialog{width:min(980px,100%);max-height:92dvh;overflow:auto;background:#f6faf8;
@@ -31,15 +30,12 @@
  background:#e4f6ec;color:#096447;border:1px solid #b4dcc8;min-height:34px}
 .rd-photo-actions .rd-photo-delete{background:#fff6f6;color:#a93d4a;border-color:#efced1}
 .rd-photo-actions button:disabled{opacity:.5;cursor:wait}
-.rd-photo-dialog :focus-visible,.rd-photo-fab:focus-visible{outline:3px solid #e4ac3c;outline-offset:2px}
+.rd-photo-dialog :focus-visible{outline:3px solid #e4ac3c;outline-offset:2px}
 @media(max-width:780px){
  .rd-photo-dialog{padding:15px;max-height:94dvh}
  .rd-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .rd-photo-item{display:block;text-align:center;padding:9px}
  .rd-photo-avatar{width:76px;height:91px;max-width:100%;margin:0 auto 7px}
- .rd-photo-fab{display:block;position:fixed;bottom:calc(92px + env(safe-area-inset-bottom,0px));right:14px;z-index:90;
-  background:#087f59;color:#fff;border:none;border-radius:22px;padding:11px 15px;
-  box-shadow:0 6px 20px #0c4d4a44;font-size:14px;font-weight:700}
 }
 @media(max-width:390px){.rd-photo-grid{grid-template-columns:1fr}.rd-photo-item{display:flex;text-align:left}.rd-photo-avatar{margin:0}}
 

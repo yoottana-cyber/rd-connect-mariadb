@@ -98,6 +98,7 @@ test('photo path forbids outside-file and public-root storage; no SQL migration 
  const server=fs.readFileSync(path.join(Root,'src/server.cjs'),'utf8');
  const preview=fs.readFileSync(path.join(Root,'src/legacy-preview.cjs'),'utf8');
  const client=fs.readFileSync(path.join(Root,'src/rd-care-student-photos-addon.js'),'utf8');
+ const css=fs.readFileSync(path.join(Root,'src/rd-care-student-photos.css'),'utf8');
  assert.match(server,/StudentPhotos\.write\(db,u,photoAction\[1\],body,cfg\.env\)/);
  assert.match(server,/StudentPhotos\.remove\(db,u,photoAction\[1\],body,cfg\.env\)/);
  assert.match(server,/if\(req.method==='POST'\)csrf\(req,u\)/);
@@ -110,6 +111,9 @@ test('photo path forbids outside-file and public-root storage; no SQL migration 
  assert.match(client,/window\.RDStudentPhotos=Object\.freeze\(\{open\}\)/);
  assert.match(client,/schoolSearch\.append\(b\)/);
  assert.match(client,/rd-photo-top-shortcut/);
+ assert.doesNotMatch(client,/rd-photo-fab/);
+ assert.doesNotMatch(css,/rd-photo-fab/);
+ assert.match(client,/rd-photo-nav/);
  assert.match(client,/!nav\.querySelector\('\[data-tab="studentPhotos"\]'\)/);
  assert.doesNotMatch(client,/querySelector\('\[data-nav-group="care"\]'\)/);
  assert.match(client,/800\/w/);

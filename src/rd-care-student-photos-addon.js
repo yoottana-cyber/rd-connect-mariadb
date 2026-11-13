@@ -240,11 +240,6 @@
    b.addEventListener('click',open);
    quick.append(b);
   }
-  if(!$('.rd-photo-fab')){
-   const b=node('button','📷 รูปนักเรียน','rd-photo-fab');
-   b.type='button';b.addEventListener('click',open);
-   document.body.append(b);
-  }
  }
  async function authorize(){
   if(checking)return;
@@ -263,13 +258,11 @@
   const shell=$('.rd-shell');
   if(!shell){
    lastShell=null;allowed=false;csrf='';
-   $('.rd-photo-fab')?.remove();
    close();
    return;
   }
   if(lastShell!==shell){
    lastShell=shell;allowed=false;csrf='';
-   $('.rd-photo-fab')?.remove();
    void authorize();
   }else install();
  }
