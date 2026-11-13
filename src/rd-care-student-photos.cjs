@@ -1,6 +1,7 @@
 'use strict';
 // RD Care student photos: private upload/student-photos/<student_id>.webp.
-// Only current classroom advisors (plus admin) may view or edit. Images are
+// Current classroom advisors (plus admin) may edit; read permission follows
+// existing student visibility (including linked student/guardian accounts). Images are
 // processed to 800px width/WebP quality .8 on the client and verified here.
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs');
@@ -99,6 +100,56 @@ async function roster(db,u,roomId,env={}){
  }));
  return {items};
 }
+
+function parseIds(raw){
+ if(typeof raw!=='string'||raw.length>1200||!/^[1-9]\d*(?:,[1-9]\d*)*$/.test(raw))
+  throw C.err(400,'invalid_photo_ids');
+ const list=raw.split(',');
+ if(list.length>80)throw C.err(400,'photo_ids_limit');
+ const ids=[...new Set(list.map(item=>C.id(item)))];
+ return ids;
+}
+async function visible(db,u,raw,env={}){
+ if(!['admin','affairs','teacher','student','guardian'].includes(u?.role))
+  throw C.err(403,'forbidden');
+ const ids=parseIds(raw);
+ let permitted=[];
+ if(u.role==='admin'||u.role==='affairs'){
+  permitted=ids;
+ }else if(u.role==='teacher'){
+  const marks=ids.map(()=>'?').join(',');
+  const matching=await D.rows(db,
+   'SELECT s.id FROM students s WHERE s.active=1 AND s.id IN ('+marks+') '+
+   'AND (EXISTS (SELECT 1 FROM classroom_advisors ca WHERE ca.classroom_id=s.classroom_id AND ca.teacher_id=?) '+
+   'OR EXISTS (SELECT 1 FROM timetables t WHERE t.classroom_id=s.classroom_id AND t.teacher_id=? AND t.active=1))',
+   [...ids,C.id(u.id),C.id(u.id)]);
+  permitted=matching.map(x=>String(x.id));
+ }else{
+  const linked=await S.visibleStudents(db,u);
+  const allowed=new Set(linked.map(String));
+  permitted=ids.filter(id=>allowed.has(String(id)));
+ }
+ if(!permitted.length)return {items:[]};
+ const marks=permitted.map(()=>'?').join(',');
+ const students=await D.rows(db,
+  'SELECT id FROM students WHERE active=1 AND id IN ('+marks+')',permitted);
+ const found=await Promise.all(students.map(async s=>{
+  const stat=await fileStat(photoPath(s.id,env));
+  return stat?{id:Number(s.id),photo_version:String(Math.trunc(stat.mtimeMs))+'-'+stat.size}:null;
+ }));
+ return {items:found.filter(Boolean)};
+}
+async function readableStudent(db,u,studentId){
+ const id=C.id(studentId);
+ if(!['admin','affairs','teacher','student','guardian'].includes(u?.role))
+  throw C.err(403,'forbidden');
+ const row=await D.one(db,'SELECT id,classroom_id FROM students WHERE id=? AND active=1',[id]);
+ if(!row)throw C.err(404,'student_not_found');
+ if(u.role==='teacher')await S.teacherRoom(db,u,row.classroom_id,'read');
+ if(['student','guardian'].includes(u.role)&&!await S.studentAllowed(db,u,id))
+  throw C.err(403,'student_link_required');
+ return row;
+}
 async function currentStudent(db,u,studentId){
  staff(u);const id=C.id(studentId);
  const row=await D.one(db,'SELECT id,classroom_id FROM students WHERE id=? AND active=1',[id]);
@@ -107,7 +158,7 @@ async function currentStudent(db,u,studentId){
  return row;
 }
 async function read(db,u,studentId,env={}){
- await currentStudent(db,u,studentId);
+ await readableStudent(db,u,studentId);
  const file=photoPath(studentId,env);
  const stat=await fileStat(file);
  if(!stat)throw C.err(404,'student_photo_not_found');
@@ -177,4 +228,4 @@ async function remove(db,u,studentId,body,env={}){
  return {ok:true,student_id:Number(id),removed};
 }
 module.exports={MAX_BYTES,MAX_WIDTH,MAX_HEIGHT,MAX_BASE64,DEFAULT_DIR,uploadDir,photoPath,
- webpDimensions,decodeImage,advisorRoom,rooms,roster,currentStudent,read,write,remove};
+ webpDimensions,decodeImage,advisorRoom,rooms,roster,parseIds,visible,readableStudent,currentStudent,read,write,remove};

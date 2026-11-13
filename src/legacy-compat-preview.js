@@ -1476,7 +1476,7 @@
    return r;
   }
   if(method==='GET'&&(
-   route==='student-photos/rooms'||route==='student-photos/roster'||
+   route==='student-photos/rooms'||route==='student-photos/roster'||route==='student-photos/visible'||
    /^student-photos\/[1-9]\d*\/image$/.test(route)))
    return upstream(route+url.search);
   if(method==='POST'&&/^student-photos\/[1-9]\d*(?:\/delete)?$/.test(route)){

@@ -119,6 +119,8 @@ async function api(req,uri,p,res,cfg){
  // These routes are past the session gate; POST also passes the CSRF gate.
  if(uri.pathname==='/api/student-photos/rooms'&&req.method==='GET')
   return StudentPhotos.rooms(db,u);
+ if(uri.pathname==='/api/student-photos/visible'&&req.method==='GET')
+  return StudentPhotos.visible(db,u,uri.searchParams.get('ids'),cfg.env);
  if(uri.pathname==='/api/student-photos/roster'&&req.method==='GET')
   return StudentPhotos.roster(db,u,uri.searchParams.get('classroom_id'),cfg.env);
  const photoAction=uri.pathname.match(/^\/api\/student-photos\/([1-9]\d*)(?:\/(delete))?$/);
