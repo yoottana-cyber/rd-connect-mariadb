@@ -501,8 +501,14 @@ async function lateSelf(pool,u){deny(['student'],u);const now=C.bkkNow();return 
   }
   throw C.err(409,'late_already_recorded');
  }
+ // A first QR scan must not replace attendance that a teacher recorded.
+ // A plain INSERT and the transaction also protect against concurrent writes.
+ const recorded=await one(db,
+  'SELECT status,recorded_by FROM daily_attendance WHERE student_id=? AND school_date=? FOR UPDATE',
+  [sid,now.day]);
+ if(recorded)throw C.err(409,'late_already_recorded');
  await db.execute("INSERT INTO late_records(student_id,school_date,arrived_at,state) VALUES(?,?,UTC_TIMESTAMP(),'approved')",[sid,now.day]);
- await db.execute("INSERT INTO daily_attendance(student_id,school_date,status,recorded_by) VALUES(?,?,'late',?) ON DUPLICATE KEY UPDATE status='late',recorded_by=VALUES(recorded_by)",[sid,now.day,u.id]);await notifyStudent(db,sid,'late','แจ้งมาสาย',`ลงชื่อมาสายวันที่ ${now.day}`);
+ await db.execute("INSERT INTO daily_attendance(student_id,school_date,status,recorded_by) VALUES(?,?,'late',?)",[sid,now.day,u.id]);await notifyStudent(db,sid,'late','แจ้งมาสาย',`ลงชื่อมาสายวันที่ ${now.day}`);
  await notifyAdvisors(db,sid,'late','นักเรียนมาสาย',
   `มีนักเรียนลงชื่อมาสายวันที่ ${now.day}`);
  await log(db,u.id,'late_self_check','students',sid);return {ok:true,school_date:now.day};
