@@ -22,7 +22,7 @@ function served(name,mode='live'){
 test('isolated mobile Push recovery is an optional LIVE-only script, never a portal login import',()=>{
  const html=served('index.html');
  assert.equal(html.status,200);
- assert.match(html.body,/script type="module" src="\.\/app\.js"/);
+ assert.match(html.body,/script type="module" src="\.\/app\.js(?:\?[^"]*)?"/);
  assert.match(html.body,/account-password-addon\.js\?rd_pwd=20261106_iso1/);
  assert.match(html.body,/<script defer src="\.\/account-push-recovery\.js\?rd_push=20261107_iso2"><\/script>/);
  const page=served('portal-ui.js');
