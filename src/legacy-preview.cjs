@@ -551,8 +551,9 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  if(compat&&name==='pwa-role.js'){
   data=Buffer.from(data.toString('utf8').replace("'rd_connect_last_app_role'","'rd_preview_last_app_role'"));
  }
- if(compat&&name==='pwa-updates.js'&&
-    !(cfg.env.RD_OPERATION_MODE==='live'&&cfg.env.RD_PUSH_DELIVERY_ENABLED==='1')){
+ // PWA release checks must run in LIVE even when Push delivery is disabled.
+ // Only the read-only LAB preview suppresses service-worker installation.
+ if(compat&&name==='pwa-updates.js'&&cfg.env.RD_OPERATION_MODE!=='live'){
   data=Buffer.from(data.toString('utf8').replace(
    "if(!navigatorRef?.serviceWorker||!windowRef||!documentRef)return null;",
    "return null; // Disable service-worker installation inside the read-only LAB preview."));
