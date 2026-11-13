@@ -19,9 +19,9 @@ function request(name,mode='live'){
 test('password add-on is independent from login UI and only loaded in LIVE portal HTML',()=>{
  const live=request('index.html');
  assert.equal(live.status,200);
- assert.match(live.body,/script type="module" src="\.\/app\.js"/);
+ assert.match(live.body,/script type="module" src="\.\/app\.js(?:\?[^"]*)?"/);
  assert.match(live.body,/<script defer src="\.\/account-password-addon\.js\?rd_pwd=20261106_iso1"><\/script>/);
- assert.ok(live.body.indexOf('<script type="module" src="./app.js"')<
+ assert.ok(live.body.indexOf('<script type="module" src="./app.js')<
   live.body.indexOf('account-password-addon.js'));
  const lab=request('index.html','lab');
  assert.equal(lab.status,200);
