@@ -158,6 +158,8 @@ async function api(req,uri,p,res,cfg){
   if(uri.pathname==='/api/portal/children'&&req.method==='GET')return LegacyPortal.children(db,u);
   if(uri.pathname==='/api/portal/records'&&req.method==='GET')
    return LegacyPortal.records(db,u,uri.searchParams.get('student_id'),uri.searchParams.get('from'),uri.searchParams.get('to'));
+  if(uri.pathname==='/api/portal/all-time'&&req.method==='GET')
+   return require('./rd-care-portal-alltime.cjs').overview(db,u,uri.searchParams.get('student_id'));
   if(uri.pathname==='/api/portal/term-scores'&&req.method==='GET')
    return require('./rd-care-portal-term-scores.cjs').current(db,u,uri.searchParams.get('student_id'));
   if(uri.pathname==='/api/portal/truancy'&&req.method==='GET')
