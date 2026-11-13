@@ -612,6 +612,11 @@ async function api(req,uri,p,res,cfg){
      !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
   return LegacyNotificationPolicy.save(p,u,await reqBody(req));
  }
+ if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/admin/semester-history/activate'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
+  return require('./rd-care-semester-overview.cjs').adminActivate(p,u,await reqBody(req));
+ }
  if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/admin/semester-history'){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
      !writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
