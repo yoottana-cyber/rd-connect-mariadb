@@ -140,3 +140,20 @@ test('existing staff late menu opens the working permanent-QR station in live mo
   /if\(tab==='late'\)return loadLate\(\)/);
  assert.doesNotThrow(()=>new Function(served.replace(/^import .*?;\s*$/gm,'')));
 });
+
+
+test('student app scanner accepts current printed QR and rejects other origins or menus',()=>{
+ const QR=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/student-late-qr-scanner.js'),'utf8');
+ const validate=new Function(QR.replace(/^export /gm,'')+';return isSchoolLateQr')();
+ const app='https://ratsada.ac.th/web/rd-connect-rebuild-lab/?login=student';
+ for(const path of [
+  'https://ratsada.ac.th/web/rd-connect-rebuild-lab/?late_qr=gate',
+  'https://ratsada.ac.th/web/rd-connect-rebuild-lab/index.html?late_qr=gate'
+ ])assert.equal(validate(path,app),true);
+ for(const path of [
+  'https://ratsada.ac.th/?late_qr=gate',
+  'https://ratsada.ac.th/web/another-app/?late_qr=gate',
+  'https://evil.example/web/rd-connect-rebuild-lab/?late_qr=gate',
+  'http://ratsada.ac.th/web/rd-connect-rebuild-lab/?late_qr=gate'
+ ])assert.equal(validate(path,app),false);
+});
