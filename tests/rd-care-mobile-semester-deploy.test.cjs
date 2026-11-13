@@ -11,6 +11,10 @@ test('real portal compatibility pipeline serves the semester student home, not a
  assert.match(live,/data-rd-student-home-release="semester-20261113-v3"/);
  assert.match(live,/studentSemesterHome\(\)/);
  assert.match(live,/data-portal-semester-scope/);
+ assert.match(live,/data-portal-student-update/);
+ assert.match(live,/querySelector\('\[data-portal-student-update\]'\)/);
+ assert.match(live,/rd_ui_refresh/);
+ assert.match(live,/ตรวจสอบอัปเดต/);
  assert.match(live,/api\/portal\/semester-summary/);
  assert.doesNotMatch(live,/RD_CARE_STUDENT_ALLTIME_HOME_V1/);
  assert.doesNotThrow(()=>new Function(live.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')));
@@ -29,4 +33,34 @@ test('mobile entry imports use release fingerprint and service worker changes wi
  assert.match(server,/student_dashboard:active&&exists\?'semester':'inactive'/);
  assert.match(server,/Buffer\.concat\(\[fs\.readFileSync\(file\),Buffer\.from/);
  assert.match(server,/RD_CARE_BUILD/);
+});
+
+test('LIVE school checks for updates even when Push delivery is disabled',()=>{
+ const config={mount:'/web/rd-connect-rebuild-lab',env:{
+  RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1',
+  RD_OPERATION_MODE:'live',RD_PUSH_DELIVERY_ENABLED:'0'
+ }};
+ const res={status:null,body:''};
+ const handled=Preview.preview({method:'GET'},{
+  writeHead(status){res.status=status},
+  end(bytes){res.body=String(bytes||'')}
+ },{pathname:'/original-ui/pwa-updates.js'},config,
+ ()=>({'Content-Security-Policy':"script-src 'self'"}),
+ (_r,status,value)=>{res.status=status;res.body=JSON.stringify(value);return true});
+ assert.equal(handled,true);
+ assert.equal(res.status,200);
+ assert.match(res.body,/RD_PWA_RELEASE_V50/);
+ assert.match(res.body,/api\/app-version/);
+ assert.match(res.body,/serviceWorker\.register/);
+ assert.doesNotMatch(res.body,/return null; \/\/ Disable service-worker installation inside the read-only LAB preview/);
+ const lab={...config,env:{...config.env,RD_OPERATION_MODE:'lab'}};
+ const blocked={status:null,body:''};
+ Preview.preview({method:'GET'},{
+  writeHead(status){blocked.status=status},
+  end(bytes){blocked.body=String(bytes||'')}
+ },{pathname:'/original-ui/pwa-updates.js'},lab,
+ ()=>({'Content-Security-Policy':"script-src 'self'"}),
+ (_r,status,value)=>{blocked.status=status;blocked.body=JSON.stringify(value);return true});
+ assert.equal(blocked.status,200);
+ assert.match(blocked.body,/Disable service-worker installation inside the read-only LAB preview/);
 });
