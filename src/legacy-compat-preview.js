@@ -664,6 +664,22 @@
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
    });
   }
+  // Admin-only QR cancellation. Never infer a previous attendance status.
+  const lateCancel=route.match(/^late\/qr\/auto-([1-9]\d*)\/cancel$/);
+  if(method==='POST'&&lateCancel){
+   let body;try{
+    body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||Object.keys(body).length)throw Error('bad');
+   }catch{return problem('invalid_late_cancel',400)}
+   const check=await upstream('me');if(!check.ok)return check;
+   const data=await check.json(),user=asStaff(data.account);
+   if(!user||user.role!=='admin')return problem('admin_required',403);
+   csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
+   if(!csrf)return problem('csrf_required',403);
+   return upstream('legacy-preview/late/qr/auto-'+lateCancel[1]+'/cancel','POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({})
+   });
+  }
   if(method==='GET'&&route==='affairs/attendance')
    return upstream('legacy-preview/affairs/attendance'+url.search);
   if(method==='GET'&&route==='affairs/people')

@@ -421,6 +421,14 @@ async function api(req,uri,p,res,cfg){
   S.admin(u);
   return LegacyLate.correct(p,u,qrCorrection[1],await reqBody(req));
  }
+ // Admin cancellation uses a separate route from the reviewed status correction.
+ const qrCancel=uri.pathname.match(/^\/api\/legacy-preview\/late\/qr\/auto-([1-9]\d*)\/cancel$/);
+ if(req.method==='POST'&&qrCancel){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'daily'))throw C.err(403,'lab_daily_write_disabled');
+  S.admin(u);
+  return LegacyLate.cancel(p,u,qrCancel[1],await reqBody(req));
+ }
  if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/adjust/preview'){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1')
    throw C.err(403,'legacy_preview_disabled');
