@@ -42,16 +42,16 @@ test('student V3 replaces the old Home but keeps guardian and history intact',()
  const served=Live.cleanLiveUi('portal-ui.js',original);
  assert.match(served,/RD_CARE_STUDENT_DASHBOARD_V3/);
  assert.match(served,/studentDashboardV3=/);
- assert.match(served,/student-dashboard\\/summary/);
+ assert.ok(served.includes('student-dashboard/summary'));
  assert.match(served,/data-v3-form/);
  assert.match(served,/studentV3Markup/);
- assert.match(served,/guardian\\?/);
+ assert.ok(served.includes('guardian?'));
  assert.match(served,/data-portal-open="attendance"/);
  assert.match(served,/data-portal-open="behaviorHistory"/);
- assert.match(served,/state\\.scoreScope==='term'/);
+ assert.ok(served.includes("state.scoreScope==='term'"));
  assert.doesNotMatch(served,/RD_CARE_SEMESTER_STUDENT_HOME_V1/);
  assert.equal(Live.cleanLiveUi('portal-ui.js',served),served);
- assert.doesNotThrow(()=>new Function(served.replace(/^import .*?;\\s*$/gm,'').replace(/^export /gm,'')));
+ assert.doesNotThrow(()=>new Function(served.split('\n').filter(x=>!x.startsWith('import ')).join('\n').replace(/^export /gm,'')));
  assert.doesNotMatch(original,/RD_CARE_STUDENT_DASHBOARD_V3/);
  const css=read('legacy-original-web/portal-mobile.css');
  const updated=require('../src/rd-care-student-dashboard-v3-ui.cjs').patchCss(
