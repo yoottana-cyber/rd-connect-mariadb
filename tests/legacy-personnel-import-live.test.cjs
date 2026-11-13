@@ -277,7 +277,7 @@ function request(name,mode='live'){
 test('existing import center is enhanced by an optional LIVE script, without touching required Login modules',()=>{
  const html=request('index.html');
  assert.equal(html.status,200);
- assert.match(html.body,/script type="module" src="\.\/app\.js"/);
+ assert.match(html.body,/script type="module" src="\.\/app\.js(?:\?[^"]*)?"/);
  assert.match(html.body,/personnel-import-addon\.js\?rd_personnel=20261107_v67/);
  const addon=request('personnel-import-addon.js');
  assert.equal(addon.status,200);
