@@ -28,7 +28,7 @@ test('official product display name is RD Care โรงเรียนรัษ
  const homepage=served('index.html');
  assert.match(homepage,/<title>RD Care โรงเรียนรัษฎา<\/title>/);
  assert.match(homepage,/content="RD Care"/);
- assert.match(homepage,/script type="module" src="\.\/app.js"/);
+ assert.match(homepage,/script type="module" src="\.\/app.js(?:\?[^"]*)?"/);
  assert.match(original('index.html'),/RD CONNECT/,'signed original must remain untouched');
 });
 test('staff portal, student portal and mobile menu show RD Care without changing API or client keys',()=>{
