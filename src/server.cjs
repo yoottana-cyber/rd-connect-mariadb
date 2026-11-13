@@ -106,6 +106,15 @@ function csrf(req,u){const provided=req.headers['x-rd-csrf'];if(typeof provided!
 async function api(req,uri,p,res,cfg){
  if(uri.pathname==='/api/health'&&req.method==='GET')return {ok:true,service:'RD CONNECT REBUILD',operational_mode:operationMode(cfg.env),production_ready:false};
  if(uri.pathname==='/api/app-version'&&req.method==='GET')return {version:WebRelease.version};
+ if(uri.pathname==='/api/ui-build'&&req.method==='GET'){
+  // Public deployment probe: shows module state, never school records or secrets.
+  const active=cfg.env.RD_OPERATION_MODE==='live'&&
+   cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1';
+  const exists=fs.existsSync(path.join(__dirname,'rd-care-portal-semester-ui.cjs'));
+  return {ok:true,version:WebRelease.version,
+   student_dashboard:active&&exists?'semester':'inactive',
+   semester_ui:'20261113-v3'};
+ }
  if(uri.pathname==='/api/auth/login'&&req.method==='POST')return signIn(p,req,res,cfg,await reqBody(req));
  if(uri.pathname==='/api/portal/auth/login'&&req.method==='POST'){
   if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1')throw C.err(404,'unknown_api');
