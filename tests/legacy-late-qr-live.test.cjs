@@ -165,3 +165,25 @@ test('QR confirmation is not an automatic attendance write from an unauthenticat
  assert.match(backend,/S\.deny\(\['student'\],u\)/);
  assert.match(backend,/body\.token!=='gate'/);
 });
+
+
+test('duty QR queue displays shared private pupil photos beside names, not a second upload or extra API',()=>{
+ const src=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/late-gate.js'),'utf8');
+ const live=Live.cleanLiveUi('late-gate.js',src);
+ assert.match(live,/rd-late-pupil-name/);
+ assert.match(live,/data-rd-late-photo="\$\{Number\(item\.student_id\)\}"/);
+ assert.match(live,/\$\{esc\(item\.full_name\)\}/);
+ assert.equal((live.match(/data-rd-late-photo/g)||[]).length,1);
+ assert.doesNotMatch(src,/data-rd-late-photo/,'original archive remains unchanged');
+ assert.equal(Live.cleanLiveUi('late-gate.js',live),live,'server-side UI patch must be idempotent');
+ const shared=fs.readFileSync(path.resolve(__dirname,'../src/rd-care-student-photo-display.js'),'utf8');
+ assert.match(shared,/\.late-qr-entry \.rd-late-pupil-name\[data-rd-late-photo\]/);
+ assert.match(shared,/slot\(name,name\.dataset\.rdLatePhoto,'late'\)/);
+ assert.match(shared,/student-photos\/visible\?ids=/);
+ assert.match(shared,/api\/student-photos\/'\+id\+'\/image/);
+ assert.match(shared,/function openZoom\(trigger\)/);
+ const css=fs.readFileSync(path.resolve(__dirname,'../src/rd-care-student-photos.css'),'utf8');
+ assert.match(css,/\.rd-shell \.late-qr-entry \.rd-photo-shared-late/);
+ assert.match(css,/@media\(max-width:420px\)/);
+ assert.doesNotMatch(css,/\.rd-photo-fab/,'floating control stays removed');
+});

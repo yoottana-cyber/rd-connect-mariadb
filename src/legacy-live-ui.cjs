@@ -1095,7 +1095,10 @@ function cleanLiveUi(name,source){
    ["ครูเวรควรตรวจสอบรายชื่อกับผู้มาถึงจริง และลบรายการที่ผิดพลาด",
     "ครูเวรควรตรวจสอบรายชื่อกับผู้มาถึงจริง หากข้อมูลผิดพลาด ให้ผู้ดูแลระบบตรวจสอบและแก้ไขพร้อมบันทึกหลักฐาน"]
   ]);
-  return require('./legacy-late-ui-correction.cjs').patchLateGate(cleaned);
+  const decorated=require('./legacy-late-ui-correction.cjs').patchLateGate(cleaned);
+  const old='<div class="row between"><strong>${esc(item.full_name)}</strong><span class="tag">';
+  const patched='<div class="row between"><strong class="rd-late-pupil-name" data-rd-late-photo="${Number(item.student_id)}">${esc(item.full_name)}</strong><span class="tag">';
+  return decorated.includes(old)?decorated.replace(old,patched):decorated;
  }
  if(name==='student-late-qr-scanner.js'){
   // Inform the user when the camera actually starts rather than leaving

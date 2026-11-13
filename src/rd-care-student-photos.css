@@ -138,3 +138,21 @@
 .rd-photo-zoom-note{display:grid;gap:4px;justify-items:center;line-height:1.45}
 .rd-photo-zoom-student-name{font-weight:700;font-size:clamp(21px,3vw,25px);color:#184e39}
 .rd-photo-zoom-student-room{font-size:clamp(18px,2.5vw,22px);color:#53695b}
+
+
+/* Staff late QR queue: school photo beside name, never enlarge the mobile card. */
+.rd-shell .late-qr-entry .rd-late-pupil-name{
+ display:flex;align-items:center;flex:1 1 auto;min-width:0;
+ gap:8px;overflow-wrap:anywhere;line-height:1.4;
+}
+.rd-shell .late-qr-entry .rd-photo-shared-late{
+ width:56px;height:66px;min-width:56px;
+ margin:0;border-radius:10px;overflow:hidden;flex:none;
+}
+.rd-shell .late-qr-entry .row.between>.tag{flex:0 0 auto;max-width:100%}
+@media(max-width:420px){
+ .rd-shell .late-qr-entry{padding:11px 12px}
+ .rd-shell .late-qr-entry .rd-photo-shared-late{width:46px;height:54px;min-width:46px}
+ .rd-shell .late-qr-entry .row.between{align-items:flex-start;gap:9px;flex-wrap:wrap}
+ .rd-shell .late-qr-entry .row.between>.tag{margin-left:auto}
+}

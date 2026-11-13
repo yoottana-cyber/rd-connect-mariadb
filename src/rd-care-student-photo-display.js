@@ -140,6 +140,8 @@
  function collect(){
   const staff=$('.rd-shell');
   if(staff){
+   document.querySelectorAll('.late-qr-entry .rd-late-pupil-name[data-rd-late-photo]').forEach(name=>
+    slot(name,name.dataset.rdLatePhoto,'late'));
    document.querySelectorAll('.student[data-id]').forEach(row=>
     slot($('.student-name',row),row.dataset.id));
    document.querySelectorAll('[data-admin-student-row]').forEach(row=>
