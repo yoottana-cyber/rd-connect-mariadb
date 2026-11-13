@@ -213,6 +213,16 @@
    if(overview)overview.insertAdjacentElement('afterend',group);
    else nav.prepend(group);
   }
+  // Admin-only shortcut adjacent to the school-wide student search.
+  // It is visible without scrolling the dashboard or expanding the sidebar.
+  const schoolSearch=$('.rd-global-search');
+  if(schoolSearch&&!schoolSearch.querySelector('.rd-photo-top-shortcut')){
+   const b=node('button','📷 จัดการรูปนักเรียน','rd-photo-top-shortcut');
+   b.type='button';
+   b.setAttribute('aria-label','จัดการรูปนักเรียนทุกห้อง');
+   b.addEventListener('click',open);
+   schoolSearch.append(b);
+  }
   // Dashboard shortcut: easy to find even when the sidebar is collapsed.
   const quick=$('.rd-care-dash-shortcuts .quick-actions')||
    $('.rd-care-dash-shortcuts')||$('.smart-apps-card .quick-actions');

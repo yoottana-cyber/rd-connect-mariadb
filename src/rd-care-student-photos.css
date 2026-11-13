@@ -47,3 +47,13 @@
 .rd-shell .rd-sidebar-nav .rd-photo-group{margin-block:4px 9px}
 .rd-shell .rd-sidebar-nav .rd-photo-nav{border-inline-start:3px solid #12a68a}
 .rd-shell .rd-photo-dashboard{cursor:pointer}
+
+/* Admin portrait shortcut is visible directly beneath the school-wide search. */
+.rd-shell .rd-global-search .rd-photo-top-shortcut{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ margin-top:10px;padding:9px 14px;min-height:38px;
+ background:#087f59;color:#fff;border:1px solid #066e4d;border-radius:10px;
+ font:inherit;font-weight:700;cursor:pointer
+}
+.rd-shell .rd-global-search .rd-photo-top-shortcut:hover{background:#086c4d}
+.rd-shell .rd-global-search .rd-photo-top-shortcut:focus-visible{outline:3px solid #e4ac3c;outline-offset:2px}
