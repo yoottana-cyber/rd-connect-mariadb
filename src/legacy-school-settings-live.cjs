@@ -99,6 +99,8 @@ async function save(pool,u,body){
  return D.tx(pool,async db=>{
   const old=restore(await persisted(db,true));
   const changed=KEYS.filter(k=>String(old[k]??'')!==String(data[k]??''));
+  // Archive the outgoing term's confirmed dates before changing current settings.
+  await require('./rd-care-semester-overview.cjs').archivePrevious(db,old,data);
   for(const key of changed){
    const value=data[key]??'';
    await db.execute([
