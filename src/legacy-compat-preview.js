@@ -1185,7 +1185,7 @@
   // Schoolwide configuration in original admin UI; storage remains app_settings.
   if(method==='GET'&&['admin/school-settings','admin/semester-history'].includes(route))
    return upstream('legacy-preview/'+route);
-  if(method==='POST'&&['admin/school-settings','admin/semester-history'].includes(route)){
+  if(method==='POST'&&['admin/school-settings','admin/semester-history','admin/semester-history/activate'].includes(route)){
    if(!csrf||!staffRole){
     const check=await upstream('me');if(!check.ok)return check;
     const data=await check.json(),user=asStaff(data.account);
