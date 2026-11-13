@@ -55,7 +55,7 @@ async function summary(db,u,studentId,scope){
  if(!await S.studentAllowed(db,u,sid))throw C.err(403,'student_link_required');
  if(typeof scope!=='string'||scope.length>20)throw C.err(400,'invalid_semester_scope');
  const c=await catalog(db);
- const options=[...(c.current?[{...c.current,value:'current'}]:[]),
+ const options=[{...(c.current||{}),value:'current',label:'ภาคเรียนปัจจุบัน'},
   ...c.history.map(x=>({...x,value:key(x)})),
   {value:'all',label:'ทุกภาคเรียน'}];
  let period=null,available=true,reason=null;
