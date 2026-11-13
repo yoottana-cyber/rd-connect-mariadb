@@ -599,6 +599,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   const output=require('./rd-care-branding.cjs').branding(name,text);
   if(output!==text)data=Buffer.from(output);
  }
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='sw.js')
+  data=Buffer.concat([data,Buffer.from('\n/* RD_CARE_BUILD '+WebRelease.version+' */\n')]);
  const headers=baseHeaders();
  // The exact old login points to the school crest on the school's separate WWW host.
  // Restrict the exception to this read-only LAB preview; do not loosen the main app CSP.
