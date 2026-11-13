@@ -11,11 +11,11 @@ test('LIVE compatibility pipeline renders exactly one student V3 dashboard',()=>
  assert.match(live,/studentV3Markup/);
  assert.match(live,/data-v3-form/);
  assert.match(live,/data-v3-update/);
- assert.match(live,/student-dashboard\\/summary/);
- assert.match(live,/guardian\\?/);
+ assert.ok(live.includes('student-dashboard/summary'));
+ assert.ok(live.includes('guardian?'));
  assert.doesNotMatch(live,/RD_CARE_SEMESTER_STUDENT_HOME_V1/);
  assert.equal(live.split('data-student-dashboard="v3"').length,2);
- assert.doesNotThrow(()=>new Function(live.replace(/^import .*?;\\s*$/gm,'').replace(/^export /gm,'')));
+ assert.doesNotThrow(()=>new Function(live.split('\n').filter(x=>!x.startsWith('import ')).join('\n').replace(/^export /gm,'')));
 });
 test('mobile entry imports use release fingerprint and service worker changes with deployment',()=>{
  const js=Live.cleanLiveUi('app.js',read('legacy-original-web/app.js'));
@@ -28,7 +28,7 @@ test('mobile entry imports use release fingerprint and service worker changes wi
  assert.match(preview,/RD_CARE_BUILD/);
  const server=read('src/server.cjs');
  assert.match(server,/api\/ui-build/);
- assert.match(server,/student_dashboard:active&&exists&&fs\\.existsSync/);
+ assert.ok(server.includes("student_dashboard:active&&exists&&fs.existsSync"));
  assert.match(server,/Buffer\.concat\(\[fs\.readFileSync\(file\),Buffer\.from/);
  assert.match(server,/RD_CARE_BUILD/);
 });
