@@ -88,7 +88,8 @@ function patch(input){
   one(' function renderDashboard(){',HOME+'\n function renderDashboard(){');
   const from='<section class="rd-portal-panel" data-portal-panel="home">';
   const to='<section class="rd-portal-panel" data-portal-panel="attendance">';
-  const start=s.indexOf(from),end=s.indexOf(to,start+from.length);
+  const renderStart=s.indexOf(' function renderDashboard(){');
+  const start=s.indexOf(from,renderStart),end=s.indexOf(to,start+from.length);
   if(start<0||end<=start||s.indexOf(from,start+from.length)>=0)
    throw Error('semester_home_panel_variant');
   // Keep the guardian's existing panel untouched. Render one clean student panel.
