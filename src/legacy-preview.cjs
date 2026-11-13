@@ -21,7 +21,9 @@ function patchStudentPhotoNavigation(name,input){
  const nav="const navs=[['dashboard','หน้าหลัก','🏠'],";
  const show="async function showTab(tab,{preserveDate=false}={}){";
  const actions=" const actions=[\n  ['attendance'";
- if(![nav,show,actions].every(x=>js.includes(x)))return js;
+ // The LIVE UI adapter can restructure Dashboard quick actions; native menu
+ // and opening handler must not depend on that optional Dashboard anchor.
+ if(!js.includes(nav)||!js.includes(show))return js;
  const staff="['admin','teacher','staff','affairs'].includes(state.user?.role)";
  js=js.replace(nav,"const navs=[['dashboard','หน้าหลัก','🏠'],...("+staff+"?[['studentPhotos','รูปนักเรียน','📷']]:[]),");
  js=js.replace(show,show+"\n"+
@@ -31,7 +33,7 @@ function patchStudentPhotoNavigation(name,input){
   "  else toast('ระบบรูปนักเรียนยังโหลดไม่สำเร็จ กรุณาตรวจไฟล์ student-photo-addon.js',true);\n"+
   "  return;\n"+
   " }\n");
- js=js.replace(actions," const actions=[\n"+
+ if(js.includes(actions))js=js.replace(actions," const actions=[\n"+
   "  ...("+staff+"?[['studentPhotos','📷','รูปนักเรียน','เพิ่มหรือเปลี่ยนรูปนักเรียน','quick-teal']]:[]),\n"+
   "  ['attendance'");
  return js;

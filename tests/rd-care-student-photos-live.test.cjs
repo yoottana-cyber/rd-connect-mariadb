@@ -107,7 +107,7 @@ test('photo path forbids outside-file and public-root storage; no SQL migration 
  assert.match(client,/window\.RDStudentPhotos=Object\.freeze\(\{open\}\)/);
  assert.match(client,/schoolSearch\.append\(b\)/);
  assert.match(client,/rd-photo-top-shortcut/);
- assert.match(client,/if\(nav&&!nav\.querySelector\('\.rd-photo-nav'\)\)/);
+ assert.match(client,/!nav\.querySelector\('\[data-tab="studentPhotos"\]'\)/);
  assert.doesNotMatch(client,/querySelector\('\[data-nav-group="care"\]'\)/);
  assert.match(client,/800\/w/);
  assert.doesNotMatch(client,/image\/jpeg',q/);

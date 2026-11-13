@@ -47,6 +47,7 @@ test('served LIVE app.js and navigation-ui.js carry native menu, without editing
  assert.equal(app.status,200);
  assert.match(String(app.body),/studentPhotos','รูปนักเรียน','📷'/);
  assert.match(String(app.body),/window\.RDStudentPhotos\?\.open/);
+ assert.match(String(app.body),/ระบบรูปนักเรียนยังโหลดไม่สำเร็จ/);
  const nav=await get('/navigation-ui.js');
  assert.equal(nav.status,200);
  assert.match(String(nav.body),/pages:\['dashboard','studentPhotos'\]/);
