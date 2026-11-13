@@ -1,125 +1,180 @@
 'use strict';
-// Current advisor rooms only: a taught class or general score permission
-// does not grant rights to upload student portraits.
-const crypto=require('node:crypto');
+// RD Care student photos: private upload/student-photos/<student_id>.webp.
+// Only current classroom advisors (plus admin) may view or edit. Images are
+// processed to 800px width/WebP quality .8 on the client and verified here.
+const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs');
-const MAX_BYTES=260*1024,MAX_SIDE=1600,MAX_BASE64=Math.ceil(MAX_BYTES/3)*4;
+const MAX_BYTES=700*1024,MAX_WIDTH=800,MAX_HEIGHT=3200;
+const MAX_BASE64=Math.ceil(MAX_BYTES/3)*4;
+const DEFAULT_DIR=path.resolve(__dirname,'../upload/student-photos');
+const DENY_APACHE='Options -Indexes\n<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n';
 function staff(u){
  if(!['admin','teacher','affairs'].includes(u?.role))throw C.err(403,'photo_staff_required');
 }
-function photoError(e){
- if(e?.code==='ER_NO_SUCH_TABLE')throw C.err(503,'student_photos_table_missing');
- throw e;
+function uploadDir(env={}){
+ const setting=env?.RD_STUDENT_PHOTO_DIR;
+ if(setting!==undefined && (typeof setting!=='string'||!path.isAbsolute(setting)))
+  throw C.err(500,'photo_directory_invalid');
+ const result=path.resolve(setting||DEFAULT_DIR);
+ const blocked=[path.resolve(__dirname,'../public'),path.resolve(__dirname,'../legacy-original-web')];
+ if(blocked.some(dir=>result===dir||result.startsWith(dir+path.sep)))
+  throw C.err(500,'photo_directory_must_be_private');
+ return result;
 }
-function photoDimensions(buffer){
- if(buffer.length<100||buffer[0]!==0xff||buffer[1]!==0xd8||
-    buffer[buffer.length-2]!==0xff||buffer[buffer.length-1]!==0xd9)
-  throw C.err(400,'photo_must_be_jpeg');
- let i=2,w=0,h=0;
- while(i+4<buffer.length){
-  if(buffer[i]!==0xff)break;
-  while(buffer[i]===0xff)i++;
-  const marker=buffer[i++];
-  if(marker===0xda||marker===0xd9)break;
-  if(marker===0xd8||marker===0x01||(marker>=0xd0&&marker<=0xd7))continue;
-  if(i+2>buffer.length)break;
-  const size=buffer.readUInt16BE(i);
-  if(size<2||i+size>buffer.length)break;
-  if([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf].includes(marker)){
-   if(size<7)break;
-   h=buffer.readUInt16BE(i+3);w=buffer.readUInt16BE(i+5);break;
+function photoPath(studentId,env={}){
+ return path.join(uploadDir(env),C.id(studentId)+'.webp');
+}
+function webpDimensions(buffer){
+ if(!Buffer.isBuffer(buffer)||buffer.length<30||buffer.toString('ascii',0,4)!=='RIFF'||
+    buffer.toString('ascii',8,12)!=='WEBP'||buffer.readUInt32LE(4)!==buffer.length-8)
+  throw C.err(400,'photo_must_be_webp');
+ let pos=12,width=0,height=0,sawImage=false;
+ while(pos+8<=buffer.length){
+  const tag=buffer.toString('ascii',pos,pos+4),size=buffer.readUInt32LE(pos+4);
+  const data=pos+8,next=data+size+(size%2);
+  if(size<1||next>buffer.length)throw C.err(400,'photo_must_be_webp');
+  if(tag==='VP8 '&&size>=10){
+   if(buffer[data+3]!==0x9d||buffer[data+4]!==1||buffer[data+5]!==0x2a)
+    throw C.err(400,'photo_must_be_webp');
+   width=buffer.readUInt16LE(data+6)&0x3fff;
+   height=buffer.readUInt16LE(data+8)&0x3fff;sawImage=true;break;
   }
-  i+=size;
+  if(tag==='VP8L'&&size>=5){
+   if(buffer[data]!==0x2f)throw C.err(400,'photo_must_be_webp');
+   width=1+buffer[data+1]+((buffer[data+2]&0x3f)<<8);
+   height=1+(buffer[data+2]>>6)+(buffer[data+3]<<2)+((buffer[data+4]&0x0f)<<10);
+   sawImage=true;break;
+  }
+  if(tag==='VP8X'&&size>=10){
+   width=1+buffer.readUIntLE(data+4,3);
+   height=1+buffer.readUIntLE(data+7,3);sawImage=true;
+   // Extended WebP may hold an alpha/image chunk after VP8X.
+  }
+  pos=next;
  }
- if(w<32||h<32||w>MAX_SIDE||h>MAX_SIDE)throw C.err(400,'photo_invalid_dimensions');
- return {width:w,height:h};
+ if(!sawImage||width<32||height<32||width>MAX_WIDTH||height>MAX_HEIGHT)
+  throw C.err(400,'photo_invalid_dimensions');
+ return {width,height};
 }
 function decodeImage(body){
  if(!body||typeof body!=='object'||Array.isArray(body)||
-    Object.keys(body).length!==1||typeof body.image_base64!=='string')
+   Object.keys(body).length!==1||typeof body.image_base64!=='string')
   throw C.err(400,'invalid_photo_payload');
  const b64=body.image_base64;
- if(!b64||b64.length>MAX_BASE64||b64.length%4===1||!/^[A-Za-z0-9+/]+={0,2}$/.test(b64))
-  throw C.err(413,'photo_too_large_or_invalid');
+ if(!b64||b64.length>MAX_BASE64||b64.length%4===1||
+  !/^[A-Za-z0-9+/]+={0,2}$/.test(b64))throw C.err(413,'photo_too_large_or_invalid');
  const buffer=Buffer.from(b64,'base64');
  if(!buffer.length||buffer.length>MAX_BYTES||buffer.toString('base64')!==b64)
   throw C.err(413,'photo_too_large_or_invalid');
- const size=photoDimensions(buffer);
- return {buffer,sha256:crypto.createHash('sha256').update(buffer).digest('hex'),...size};
+ const dims=webpDimensions(buffer);
+ return {buffer,sha256:crypto.createHash('sha256').update(buffer).digest('hex'),...dims};
 }
 async function advisorRoom(db,u,roomId){
- staff(u);
- if(u.role==='admin')return true;
+ staff(u);if(u.role==='admin')return true;
+ // Not 'read': timetabled teachers must NOT gain portrait permissions.
  return S.teacherRoom(db,u,roomId,'daily');
 }
 async function rooms(db,u){
  staff(u);
- try{
-  const items=u.role==='admin'
-   ?await D.rows(db,'SELECT id,label FROM classrooms WHERE active=1 ORDER BY grade,room')
-   :await D.rows(db,'SELECT c.id,c.label FROM classroom_advisors ca JOIN classrooms c ON c.id=ca.classroom_id AND c.active=1 WHERE ca.teacher_id=? ORDER BY c.grade,c.room',[C.id(u.id)]);
-  return {items:items.map(x=>({id:Number(x.id),label:String(x.label)}))};
- }catch(e){photoError(e)}
+ const items=u.role==='admin'
+  ?await D.rows(db,'SELECT id,label FROM classrooms WHERE active=1 ORDER BY grade,room')
+  :await D.rows(db,'SELECT c.id,c.label FROM classroom_advisors ca JOIN classrooms c ON c.id=ca.classroom_id AND c.active=1 WHERE ca.teacher_id=? ORDER BY c.grade,c.room',[C.id(u.id)]);
+ return {items:items.map(x=>({id:Number(x.id),label:String(x.label)}))};
 }
-async function roster(db,u,roomId){
- const room=C.id(roomId);
- await advisorRoom(db,u,room);
+async function fileStat(name){
  try{
-  const found=await D.rows(db,'SELECT s.id,s.student_no,s.full_name,s.roll_no, IF(p.student_id IS NULL,0,1) AS has_photo, DATE_FORMAT(p.updated_at,\'%Y%m%d%H%i%s\') AS photo_version FROM students s LEFT JOIN student_photos p ON p.student_id=s.id WHERE s.classroom_id=? AND s.active=1 ORDER BY s.roll_no,s.student_no LIMIT 300',[room]);
-  return {items:found.map(x=>({id:Number(x.id),student_no:String(x.student_no),
-   full_name:String(x.full_name),roll_no:Number(x.roll_no),has_photo:Boolean(x.has_photo),
-   photo_version:x.photo_version||null}))};
- }catch(e){photoError(e)}
+  const stat=await fs.lstat(name);
+  return stat.isFile()&&!stat.isSymbolicLink()?stat:null;
+ }catch(e){if(e.code==='ENOENT'||e.code==='ENOTDIR')return null;throw e}
 }
-async function currentStudent(db,u,studentId,{lock=false}={}){
- staff(u);
- const id=C.id(studentId);
- const row=await D.one(db,'SELECT id,classroom_id FROM students WHERE id=? AND active=1'+
-   (lock?' FOR UPDATE':''),[id]);
+async function roster(db,u,roomId,env={}){
+ const room=C.id(roomId);await advisorRoom(db,u,room);
+ const students=await D.rows(db,
+  'SELECT id,student_no,full_name,roll_no FROM students WHERE classroom_id=? AND active=1 ORDER BY roll_no,student_no LIMIT 300',[room]);
+ const items=await Promise.all(students.map(async s=>{
+  const stat=await fileStat(photoPath(s.id,env));
+  return {id:Number(s.id),student_no:String(s.student_no),
+   full_name:String(s.full_name),roll_no:Number(s.roll_no),
+   has_photo:!!stat,photo_version:stat?String(Math.trunc(stat.mtimeMs))+'-'+String(stat.size):null};
+ }));
+ return {items};
+}
+async function currentStudent(db,u,studentId){
+ staff(u);const id=C.id(studentId);
+ const row=await D.one(db,'SELECT id,classroom_id FROM students WHERE id=? AND active=1',[id]);
  if(!row)throw C.err(404,'student_not_found');
  await advisorRoom(db,u,row.classroom_id);
  return row;
 }
-async function read(db,u,studentId){
+async function read(db,u,studentId,env={}){
  await currentStudent(db,u,studentId);
- let row;
- try{row=await D.one(db,'SELECT mime_type,photo,sha256 FROM student_photos WHERE student_id=?',
-  [C.id(studentId)])}catch(e){photoError(e)}
- if(!row)throw C.err(404,'student_photo_not_found');
- return {bytes:row.photo,mime_type:row.mime_type,sha256:row.sha256};
-}
-async function transaction(db,work){
- // The request already holds this authenticated connection. Opening a second
- // pool connection here can exhaust the school pool during parallel uploads.
- await db.beginTransaction();
- try{const value=await work();await db.commit();return value}
- catch(e){try{await db.rollback()}catch{}throw e}
-}
-async function write(db,u,studentId,body){
- staff(u);
- const decoded=decodeImage(body),id=C.id(studentId);
+ const file=photoPath(studentId,env);
+ const stat=await fileStat(file);
+ if(!stat)throw C.err(404,'student_photo_not_found');
  try{
-  return await transaction(db,async()=>{
-   await currentStudent(db,u,id,{lock:true});
-   await db.execute('INSERT INTO student_photos (student_id,mime_type,photo,byte_size,sha256,updated_by) VALUES(?,\'image/jpeg\',?,?,?,?) ON DUPLICATE KEY UPDATE mime_type=VALUES(mime_type),photo=VALUES(photo),byte_size=VALUES(byte_size),sha256=VALUES(sha256),updated_by=VALUES(updated_by),updated_at=CURRENT_TIMESTAMP',
-    [id,decoded.buffer,decoded.buffer.length,decoded.sha256,C.id(u.id)]);
-   await D.log(db,u.id,'student_photo_saved','students',id);
-   return {ok:true,student_id:Number(id),sha256:decoded.sha256};
-  });
- }catch(e){photoError(e)}
+  return {bytes:await fs.readFile(file),mime_type:'image/webp'};
+ }catch(e){if(e.code==='ENOENT')throw C.err(404,'student_photo_not_found');throw e}
 }
-async function remove(db,u,studentId,body){
- staff(u);
- if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==0)
-  throw C.err(400,'invalid_photo_remove_request');
+async function protectFolder(folder){
+ // Apache may serve project files without passing requests to Node; deny there
+ // as well. Real isolation should also keep upload/ outside public document root.
+ const parent=path.dirname(folder);
+ try{
+  const dirInfo=await fs.lstat(folder);
+  if(dirInfo.isSymbolicLink()||!dirInfo.isDirectory())throw C.err(503,'photo_upload_directory_invalid');
+  for(const dir of [parent,folder]){
+   const htaccess=path.join(dir,'.htaccess');
+   try{await fs.writeFile(htaccess,DENY_APACHE,{flag:'wx',mode:0o600})}
+   catch(e){if(e.code!=='EEXIST')throw e}
+  }
+ }catch(e){
+  if(e.status)throw e;
+  throw C.err(503,'photo_upload_directory_unwritable');
+ }
+}
+async function ensureFolder(env={}){
+ const dir=uploadDir(env);
+ try{await fs.mkdir(dir,{recursive:true,mode:0o700})}
+ catch{throw C.err(503,'photo_upload_directory_unwritable')}
+ await protectFolder(dir);
+ return dir;
+}
+async function audit(db,u,action,id){
+ try{await D.log(db,u.id,action,'students',id)}
+ catch(e){console.error('RD_STUDENT_PHOTO_AUDIT_FAILED',e?.code||'error')}
+}
+async function write(db,u,studentId,body,env={}){
+ // Authorization precedes all filesystem writes and file decoding.
  const id=C.id(studentId);
+ await currentStudent(db,u,id);
+ const {buffer,sha256,width,height}=decodeImage(body);
+ const dir=await ensureFolder(env),file=path.join(dir,id+'.webp');
+ const temp=path.join(dir,'.'+id+'-'+crypto.randomBytes(12).toString('hex')+'.tmp');
  try{
-  return await transaction(db,async()=>{
-   await currentStudent(db,u,id,{lock:true});
-   const [result]=await db.execute('DELETE FROM student_photos WHERE student_id=?',[id]);
-   if(Number(result.affectedRows))await D.log(db,u.id,'student_photo_removed','students',id);
-   return {ok:true,student_id:Number(id),removed:Number(result.affectedRows)>0};
-  });
- }catch(e){photoError(e)}
+  // Strictly private, write+fsync before atomic rename to the stable filename.
+  const fh=await fs.open(temp,'wx',0o600);
+  try{await fh.writeFile(buffer);await fh.sync()}finally{await fh.close()}
+  await fs.rename(temp,file);
+ }catch(e){
+  try{await fs.unlink(temp)}catch{}
+  if(e.status)throw e;
+  throw C.err(503,'photo_upload_write_failed');
+ }
+ await audit(db,u,'student_photo_saved',id);
+ return {ok:true,student_id:Number(id),sha256,width,height,format:'webp'};
 }
-module.exports={MAX_BYTES,MAX_SIDE,decodeImage,photoDimensions,advisorRoom,rooms,roster,currentStudent,read,write,remove};
+async function remove(db,u,studentId,body,env={}){
+ const id=C.id(studentId);
+ await currentStudent(db,u,id);
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length)
+  throw C.err(400,'invalid_photo_remove_request');
+ let removed=false;
+ try{await fs.unlink(photoPath(id,env));removed=true}
+ catch(e){
+  if(e.code!=='ENOENT'&&e.code!=='ENOTDIR')throw C.err(503,'photo_upload_write_failed');
+ }
+ if(removed)await audit(db,u,'student_photo_removed',id);
+ return {ok:true,student_id:Number(id),removed};
+}
+module.exports={MAX_BYTES,MAX_WIDTH,MAX_HEIGHT,MAX_BASE64,DEFAULT_DIR,uploadDir,photoPath,
+ webpDimensions,decodeImage,advisorRoom,rooms,roster,currentStudent,read,write,remove};
