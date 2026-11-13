@@ -109,12 +109,14 @@ async function api(req,uri,p,res,cfg){
  if(uri.pathname==='/api/health'&&req.method==='GET')return {ok:true,service:'RD CONNECT REBUILD',operational_mode:operationMode(cfg.env),production_ready:false};
  if(uri.pathname==='/api/app-version'&&req.method==='GET')return {version:WebRelease.version};
  if(uri.pathname==='/api/ui-build'&&req.method==='GET'){
-  // Public deployment probe: shows module state, never school records or secrets.
+  // Report the actual LIVE portal composition, not merely file presence.
+  // A partial WinSCP upload must never claim active V3 without its renderer.
   const active=cfg.env.RD_OPERATION_MODE==='live'&&
    cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1';
-  const exists=fs.existsSync(path.join(__dirname,'rd-care-portal-semester-ui.cjs'));
-  return {ok:true,version:WebRelease.version,
-   student_dashboard:active&&exists&&fs.existsSync(path.join(__dirname,'rd-care-student-dashboard-v3-ui.cjs'))?'v3':active&&exists?'semester':'inactive',
+  const ui=active?require('./rd-care-student-ui-runtime-check.cjs').inspectRuntime():
+   {student_dashboard:'inactive',student_dashboard_rendered:false,
+    portal_ui_status:'live_portal_not_enabled'};
+  return {ok:true,version:WebRelease.version,...ui,
    semester_ui:'20261113-v3',student_dashboard_ui:'Student Dashboard V3'};
  }
  if(uri.pathname==='/api/auth/login'&&req.method==='POST')return signIn(p,req,res,cfg,await reqBody(req));
