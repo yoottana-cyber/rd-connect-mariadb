@@ -25,7 +25,7 @@ test('live original login page has no LAB bottom status; existing authentication
  assert.doesNotMatch(output.content,/rd-compat-banner/);
  assert.doesNotMatch(output.content,/ฐานทดสอบ|LAB •/);
  assert.match(output.content,/compat-preview\.js/);
- assert.match(output.content,/type="module" src="\.\/app\.js"/);
+ assert.match(output.content,/type="module" src="\.\/app\.js(?:\?[^"]*)?"/);
  assert.match(serve('index.html','lab').content,/rd-compat-banner/);
 });
 test('live staff app eliminates pilot-only school import and keeps real functions',()=>{
