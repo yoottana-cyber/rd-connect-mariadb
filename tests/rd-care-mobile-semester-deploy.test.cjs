@@ -3,21 +3,19 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const Live=require('../src/legacy-live-ui.cjs'),Preview=require('../src/legacy-preview.cjs');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
-test('real portal compatibility pipeline serves new V3 student home and preserves guardian archive',()=>{
+test('LIVE compatibility pipeline renders exactly one student V3 dashboard',()=>{
  const original=read('legacy-original-web/portal-ui.js');
- const compatibility=Preview.patchPortalUi(original).text;
- const live=Live.cleanLiveUi('portal-ui.js',compatibility);
+ const live=Live.cleanLiveUi('portal-ui.js',Preview.patchPortalUi(original).text);
  assert.match(live,/RD_CARE_STUDENT_DASHBOARD_V3/);
  assert.match(live,/data-student-dashboard="v3"/);
- assert.match(live,/studentSemesterHome\(\)/);
+ assert.match(live,/studentV3Markup/);
  assert.match(live,/data-v3-form/);
  assert.match(live,/data-v3-update/);
- assert.match(live,/querySelector\('\[data-portal-student-update\]'\)/);
- assert.match(live,/rd_ui_refresh/);
- assert.match(live,/ตรวจสอบอัปเดต/);
- assert.match(live,/api\/portal\/semester-summary/);
- assert.doesNotMatch(live,/RD_CARE_STUDENT_ALLTIME_HOME_V1/);
- assert.doesNotThrow(()=>new Function(live.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')));
+ assert.match(live,/student-dashboard\\/summary/);
+ assert.match(live,/guardian\\?/);
+ assert.doesNotMatch(live,/RD_CARE_SEMESTER_STUDENT_HOME_V1/);
+ assert.equal(live.split('data-student-dashboard="v3"').length,2);
+ assert.doesNotThrow(()=>new Function(live.replace(/^import .*?;\\s*$/gm,'').replace(/^export /gm,'')));
 });
 test('mobile entry imports use release fingerprint and service worker changes with deployment',()=>{
  const js=Live.cleanLiveUi('app.js',read('legacy-original-web/app.js'));
@@ -30,7 +28,7 @@ test('mobile entry imports use release fingerprint and service worker changes wi
  assert.match(preview,/RD_CARE_BUILD/);
  const server=read('src/server.cjs');
  assert.match(server,/api\/ui-build/);
- assert.match(server,/student_dashboard:active&&exists\?'semester':'inactive'/);
+ assert.match(server,/student_dashboard:active&&exists&&fs\\.existsSync/);
  assert.match(server,/Buffer\.concat\(\[fs\.readFileSync\(file\),Buffer\.from/);
  assert.match(server,/RD_CARE_BUILD/);
 });
