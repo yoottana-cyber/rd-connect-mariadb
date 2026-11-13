@@ -38,7 +38,7 @@ function patch(source){
    "if(mode==='today'){\n      if(state.account?.role==='student')state.summaryMode='selected';\n      const next=checkedPortalPeriod");
   one("      const next=checkedPortalPeriod(state.filterMode,values,today());",
    "      const next=checkedPortalPeriod(state.filterMode,values,today());\n      if(state.account?.role==='student')state.summaryMode='selected';");
-  one('   setMode(state.filterMode);',
+  one('  setMode(state.filterMode);',
    "   setMode(state.view==='home'&&state.account?.role==='student'&&state.summaryMode==='all'?'all':state.filterMode);");
   one('<h2>${state.from===state.to?\'สรุปวันที่เลือก\':\'สรุปช่วงวันที่เลือก\'}</h2>',
    "<h2>${allTimeHome?'สรุปการมาเรียนสะสมทุกวัน':state.from===state.to?'สรุปวันที่เลือก':'สรุปช่วงวันที่เลือก'}</h2>");
