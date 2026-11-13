@@ -482,6 +482,23 @@ async function lateSelf(pool,u){deny(['student'],u);const now=C.bkkNow();return 
   if(existing.state==='approved'&&daily?.status==='late'&&
      String(daily.recorded_by)===String(u.id))
    return {ok:true,school_date:now.day,replayed:true};
+  // An admin-cancelled QR is kept to preserve history and the unique student/date key.
+  // The pupil can scan again only while no daily attendance exists.
+  if(existing.state==='cancelled'&&!daily){
+   const [changed]=await db.execute(
+    "UPDATE late_records SET state='approved',arrived_at=UTC_TIMESTAMP() WHERE id=? AND student_id=? AND school_date=? AND state='cancelled'",
+    [C.id(existing.id),sid,now.day]);
+   if(Number(changed?.affectedRows)!==1)throw C.err(409,'late_already_recorded');
+   // Insert without ON DUPLICATE UPDATE: do not overwrite a teacher entry.
+   await db.execute(
+    "INSERT INTO daily_attendance(student_id,school_date,status,recorded_by) VALUES(?,?,'late',?)",
+    [sid,now.day,u.id]);
+   await notifyStudent(db,sid,'late','แจ้งมาสาย',`ลงชื่อมาสายวันที่ ${now.day}`);
+   await notifyAdvisors(db,sid,'late','นักเรียนมาสาย',
+    `มีนักเรียนลงชื่อมาสายวันที่ ${now.day}`);
+   await log(db,u.id,'late_self_rescan_after_cancel','late_records',existing.id);
+   return {ok:true,school_date:now.day,rescanned:true};
+  }
   throw C.err(409,'late_already_recorded');
  }
  await db.execute("INSERT INTO late_records(student_id,school_date,arrived_at,state) VALUES(?,?,UTC_TIMESTAMP(),'approved')",[sid,now.day]);
