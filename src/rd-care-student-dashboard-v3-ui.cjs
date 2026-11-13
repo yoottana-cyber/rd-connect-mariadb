@@ -13,16 +13,16 @@ function patch(input){
   // Keep the original exact insertion when available. Otherwise attach the
   // student-only V3 fetch at the stable loadRecords entry instead of skipping
   // the entire dashboard patch. Guardian rendering stays untouched.
-  const trigger="  if(state.account?.role==='student'&&state.studentId){\\n"+
-    "   const v=state.studentDashboardV3;\\n"+
-    "   if(v&&(v.studentId!==String(state.studentId)||v.accountId!==String(state.account.id)||(!v.result&&!v.loading)))void studentV3Load();\\n"+
+  const trigger="  if(state.account?.role==='student'&&state.studentId){\n"+
+    "   const v=state.studentDashboardV3;\n"+
+    "   if(v&&(v.studentId!==String(state.studentId)||v.accountId!==String(state.account.id)||(!v.result&&!v.loading)))void studentV3Load();\n"+
     "  }";
-  const reset='  const version=++requestVersion;\\n  state.records=null;state.truancy=[];';
+  const reset='  const version=++requestVersion;\n  state.records=null;state.truancy=[];';
   if(s.split(reset).length===2){
-   s=s.replace(reset,reset+'\\n'+trigger);
+   s=s.replace(reset,reset+'\n'+trigger);
   }else{
    const entry=' async function loadRecords(){';
-   one(entry,entry+'\\n'+trigger);
+   one(entry,entry+'\n'+trigger);
   }
   one(' function renderDashboard(){',HELPERS+'\n function renderDashboard(){');
   const from='<section class="rd-portal-hero" data-portal-panel="home">';
