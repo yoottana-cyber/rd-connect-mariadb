@@ -11,4 +11,50 @@ function patch(original){
  }
  return s+'\n/* '+MARK+' */\n';
 }
-module.exports={patch,MARK};
+const CURRENT_MARK='RD_CARE_CURRENT_SEMESTER_ADMIN_V2';
+// Keep using the original admin school-settings POST and existing app_settings:
+// no duplicated table, separate API, or silent change to other school settings.
+const CURRENT_HELPER=[
+ " function currentSemesterPanel(){",
+ "  if(!current)return '';",
+ "  const start=current.semester_start_date,end=current.semester_end_date;",
+ "  const values=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));",
+ "  const today=values.year+'-'+values.month+'-'+values.day;",
+ "  const state=!start||!end?'unset':start>today?'upcoming':end<today?'ended':'active';",
+ "  const labels={unset:'ยังไม่ได้กำหนดวันเปิด–ปิดภาคเรียน',upcoming:'ภาคเรียนนี้ยังไม่เริ่ม',ended:'ภาคเรียนที่กำหนดสิ้นสุดแล้ว',active:'กำลังอยู่ในภาคเรียนปัจจุบัน'};",
+ "  const notice=state==='active'?'หน้าแรกนักเรียนจะเริ่มต้นที่ภาคเรียนนี้ ตั้งแต่วันเปิดภาคเรียนถึงวันนี้':",
+ "   'หน้าแรกนักเรียนจะไม่แสดงยอดภาคเรียนปัจจุบันจนกว่าจะกำหนดวันที่ให้ตรงกับปฏิทินจริง';",
+ "  return `<section class=\"card stack\" aria-label=\"สถานะปีการศึกษาและภาคเรียนปัจจุบัน\">",
+ "   <h3>📚 ปีการศึกษาและภาคเรียนปัจจุบัน</h3>",
+ "   <strong>ภาคเรียนที่ ${escape(current.semester)} / ${escape(current.academic_year)}</strong>",
+ "   <p role=\"status\" class=\"${state==='active'?'muted':'warn'}\">${escape(labels[state])}</p>",
+ "   <p>วันเปิดภาคเรียน: ${escape(displayDate(start))} • วันสิ้นสุด: ${escape(displayDate(end))}</p>",
+ "   <p class=\"muted\">${escape(notice)} ไม่แก้ไขรายการเช็กชื่อหรือคะแนนย้อนหลัง</p>",
+ "   <button type=\"button\" class=\"button secondary\" id=\"rdCurrentSemesterEdit\">กำหนดปีการศึกษา ภาคเรียน และวันเปิด–ปิด</button>",
+ "  </section>`;",
+ " }"
+].join('\n');
+function patchCurrent(original){
+ let s=String(original);
+ if(s.includes(CURRENT_MARK))return s;
+ if(!s.includes(' function render(){')||
+    !s.includes('   <form id="schoolSettingsForm" class="stack">')||
+    !s.includes("  document.getElementById('schoolSettingsReload')?.addEventListener('click',()=>safeRun(load));"))
+  return s;
+ s=s.replace(' function render(){',CURRENT_HELPER+'\n function render(){');
+ s=s.replace('   <form id="schoolSettingsForm" class="stack">',
+  '   ${currentSemesterPanel()}\n   <form id="schoolSettingsForm" class="stack">');
+ s=s.replace("     <h3>📅 ปีการศึกษาและภาคเรียน</h3>",
+  "     <h3 id=\"rdCurrentSemesterSettings\">📅 ตั้งค่าปีการศึกษาและภาคเรียนปัจจุบัน</h3>");
+ s=s.replace('     <p class="muted">วันที่เปิดและสิ้นสุดภาคเรียนจะเว้นว่างทั้งคู่ได้ แต่หากกำหนดต้องกรอกทั้งสองช่อง</p>',
+  '     <p class="muted">เพื่อให้แดชบอร์ดนักเรียนแสดงภาคเรียนปัจจุบัน กรุณาระบุวันเปิด–ปิดภาคเรียนตามปฏิทินจริงทั้งสองช่อง และกดบันทึกการตั้งค่าโรงเรียน</p>');
+ s=s.replace("  document.getElementById('schoolSettingsReload')?.addEventListener('click',()=>safeRun(load));",
+  "  document.getElementById('schoolSettingsReload')?.addEventListener('click',()=>safeRun(load));\n  document.getElementById('rdCurrentSemesterEdit')?.addEventListener('click',()=>{\n   const field=document.getElementById('schoolSetting_academic_year');\n   field?.scrollIntoView({behavior:'smooth',block:'center'});field?.focus({preventScroll:true});\n  });");
+ return s+'\n/* '+CURRENT_MARK+' */\n';
+}
+function patchFull(original){
+ const base=patch(original);
+ return patchCurrent(base);
+}
+module.exports={patch:patchFull,MARK,CURRENT_MARK,patchCurrent};
+
