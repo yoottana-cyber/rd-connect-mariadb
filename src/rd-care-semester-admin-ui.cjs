@@ -52,9 +52,60 @@ function patchCurrent(original){
   "  document.getElementById('schoolSettingsReload')?.addEventListener('click',()=>safeRun(load));\n  document.getElementById('rdCurrentSemesterEdit')?.addEventListener('click',()=>{\n   const field=document.getElementById('schoolSetting_academic_year');\n   field?.scrollIntoView({behavior:'smooth',block:'center'});field?.focus({preventScroll:true});\n  });");
  return s+'\n/* '+CURRENT_MARK+' */\n';
 }
+const MANAGEMENT_MARK='RD_CARE_SEMESTER_MANAGEMENT_V3';
+function patchManage(original){
+ let s=String(original);
+ if(s.includes(MANAGEMENT_MARK))return s;
+ const stateNeedle='let current=null,history=[],busy=false,semesters=[],semesterHistoryReady=false;';
+ const deleteButton=String.raw`<button type="button" class="button secondary" data-semester-remove="'+i+'">ลบช่วงภาคเรียน</button>`;
+ const handlerNeedle="  document.querySelectorAll('[data-semester-remove]').forEach(button=>button.addEventListener('click',()=>{";
+ const recordNeedle='const updated=[...semesters,{academic_year:Number(x.academic_year),semester:Number(x.semester),start:x.start,end:x.end}];';
+ const toastNeedle="toast('เพิ่มภาคเรียนย้อนหลังแล้ว');await load();";
+ const loadNeedle='  semesters=Array.isArray(termData?.history)?termData.history:[];';
+ const anchors=[stateNeedle,deleteButton,handlerNeedle,recordNeedle,toastNeedle,loadNeedle];
+ if(anchors.some(needle=>s.split(needle).length!==2))return s;
+ s=s.replace(stateNeedle,'let current=null,history=[],busy=false,semesters=[],semesterHistoryReady=false,semesterEditingIndex=null;');
+ s=s.replace(deleteButton,String.raw`<button type="button" class="button secondary" data-semester-edit="'+i+'">แก้ไข</button> <button type="button" class="button secondary" data-semester-activate="'+i+'">ตั้งเป็นภาคเรียนปัจจุบัน</button> `+deleteButton);
+ s=s.replace(recordNeedle,
+  'const record={academic_year:Number(x.academic_year),semester:Number(x.semester),start:x.start,end:x.end};\n'+
+  '    const updated=semesterEditingIndex===null?[...semesters,record]:semesters.map((row,i)=>i===semesterEditingIndex?record:row);');
+ s=s.replace(toastNeedle,"toast(semesterEditingIndex===null?'เพิ่มภาคเรียนย้อนหลังแล้ว':'แก้ไขภาคเรียนย้อนหลังแล้ว');await load();");
+ s=s.replace(loadNeedle,loadNeedle+'\n  semesterEditingIndex=null;');
+ s=s.replace(handlerNeedle,`
+  document.querySelectorAll('[data-semester-edit]').forEach(button=>button.addEventListener('click',()=>{
+   const i=Number(button.dataset.semesterEdit),record=semesters[i];
+   if(!semesterHistoryReady||!record)return;
+   semesterEditingIndex=i;
+   const form=document.getElementById('rdSemesterHistoryForm');
+   if(!form)return;
+   for(const [name,value] of Object.entries({academic_year:record.academic_year,
+    semester:record.semester,start:record.start,end:record.end})){
+    const control=form.elements.namedItem(name);
+    if(control)control.value=String(value);
+   }
+   const submit=form.querySelector('button[type="submit"]');
+   if(submit)submit.textContent='บันทึกการแก้ไขภาคเรียน';
+   form.scrollIntoView({behavior:'smooth',block:'center'});
+  }));
+  document.querySelectorAll('[data-semester-activate]').forEach(button=>button.addEventListener('click',()=>{
+   const i=Number(button.dataset.semesterActivate),record=semesters[i];
+   if(!semesterHistoryReady||!record)return;
+   const label='ภาคเรียนที่ '+record.semester+' / '+record.academic_year;
+   if(!window.confirm('ยืนยันกำหนด '+label+' เป็นภาคเรียนปัจจุบัน? ระบบจะเปลี่ยนช่วงวันที่สรุปหน้าแรกของนักเรียนและผู้ปกครองทันที หากวันนี้อยู่นอกช่วงภาคเรียนจะยังไม่มีสรุปภาคเรียนปัจจุบัน'))return;
+   safeRun(async()=>{
+    await api('/api/admin/semester-history/activate',{method:'POST',
+     body:{academic_year:record.academic_year,semester:record.semester}});
+    toast('กำหนด '+label+' เป็นภาคเรียนปัจจุบันแล้ว');
+    await load();
+   });
+  }));
+`+handlerNeedle);
+ // Keep the new actions in the existing school-settings console.
+ return s+'\n/* '+MANAGEMENT_MARK+' */\n';
+}
 function patchFull(original){
  const base=patch(original);
- return patchCurrent(base);
+ return patchManage(patchCurrent(base));
 }
-module.exports={patch:patchFull,MARK,CURRENT_MARK,patchCurrent};
+module.exports={patch:patchFull,MARK,CURRENT_MARK,MANAGEMENT_MARK,patchCurrent,patchManage};
 
