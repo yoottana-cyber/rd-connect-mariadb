@@ -11,6 +11,103 @@
  const $=(s,root=document)=>root.querySelector(s);
  const idOf=v=>/^[1-9]\d{0,9}$/.test(String(v||''))?String(v):null;
  let scheduled=false,active=false,requestNumber=0;
+
+ // The full-size image uses the same HttpOnly-cookie-guarded, private WebP API.
+ // Never open arbitrary image URLs, public file paths or unlinked pupil photos.
+ let zoom=null,zoomTrigger=null,previousOverflow='';
+ function photoUrl(source){
+  try{
+   const url=new URL(source,location.href);
+   const prefix=api('api/student-photos/');
+   if(url.origin!==location.origin||!url.pathname.startsWith(prefix))return null;
+   if(!/^[1-9]\d{0,9}\/image$/.test(url.pathname.slice(prefix.length)))return null;
+   return url.href;
+  }catch{return null}
+ }
+ function closeZoom(){
+  if(!zoom)return;
+  document.removeEventListener('keydown',zoomKeyboard,true);
+  zoom.remove();
+  zoom=null;
+  document.body.style.overflow=previousOverflow;
+  if(zoomTrigger?.isConnected&&typeof zoomTrigger.focus==='function')zoomTrigger.focus({preventScroll:true});
+  zoomTrigger=null;
+ }
+ function zoomKeyboard(e){
+  if(!zoom)return;
+  if(e.key==='Escape'){
+   e.preventDefault();e.stopImmediatePropagation();closeZoom();return;
+  }
+  if(e.key==='Tab'){
+   // The dialog has only one keyboard control; prevent focus escaping behind it.
+   e.preventDefault();e.stopImmediatePropagation();
+   zoom.querySelector('.rd-photo-zoom-close')?.focus();
+  }
+ }
+ function openZoom(trigger){
+  const thumbnail=trigger?.matches?.('img.rd-photo-avatar')?trigger:trigger?.querySelector?.('img');
+  if(!thumbnail)return;
+  const safe=photoUrl(thumbnail.currentSrc||thumbnail.src);
+  if(!safe)return;
+  if(zoom)closeZoom();
+  const modal=document.createElement('div');
+  modal.className='rd-photo-zoom-backdrop';
+  const dialog=document.createElement('section');
+  dialog.className='rd-photo-zoom-dialog';
+  dialog.setAttribute('role','dialog');
+  dialog.setAttribute('aria-modal','true');
+  dialog.setAttribute('aria-labelledby','rdPhotoZoomTitle');
+  const head=document.createElement('div');
+  head.className='rd-photo-zoom-head';
+  const title=document.createElement('h2');
+  title.id='rdPhotoZoomTitle';
+  title.textContent='รูปนักเรียน';
+  const close=document.createElement('button');
+  close.type='button';close.className='rd-photo-zoom-close';
+  close.textContent='ปิด ✕';
+  close.addEventListener('click',closeZoom);
+  head.append(title,close);
+  const image=document.createElement('img');
+  image.className='rd-photo-zoom-image';
+  image.alt=thumbnail.alt||'รูปนักเรียนขนาดใหญ่';
+  image.decoding='async';
+  const feedback=document.createElement('p');
+  feedback.className='rd-photo-zoom-note';
+  feedback.setAttribute('role','status');
+  feedback.textContent='ภาพขยายตามความละเอียดที่โรงเรียนบันทึกไว้ (ไม่เกิน 800 พิกเซล)';
+  image.addEventListener('error',()=>{
+   image.hidden=true;
+   feedback.textContent='ไม่สามารถเปิดรูปนี้ได้ กรุณาตรวจสอบการเข้าสู่ระบบหรือสิทธิ์การดูรูป';
+  },{once:true});
+  image.src=safe;
+  dialog.append(head,image,feedback);
+  modal.append(dialog);
+  modal.addEventListener('click',e=>{if(e.target===modal)closeZoom()});
+  zoomTrigger=trigger;
+  previousOverflow=document.body.style.overflow;
+  document.body.style.overflow='hidden';
+  zoom=modal;
+  document.body.append(modal);
+  document.addEventListener('keydown',zoomKeyboard,true);
+  close.focus();
+ }
+ // Capture prevents a photo tap within a score checkbox label, search result,
+ // or student row from triggering that unrelated row action.
+ document.addEventListener('click',event=>{
+  if(zoom)return;
+  const target=event.target?.closest?.('.rd-photo-shared[role="button"],img.rd-photo-avatar[role="button"]');
+  if(!target)return;
+  if(!target.matches('img.rd-photo-avatar')&&!target.querySelector('img'))return;
+  event.preventDefault();event.stopPropagation();
+  openZoom(target);
+ },true);
+ document.addEventListener('keydown',event=>{
+  const target=event.target?.closest?.('.rd-photo-shared[role="button"],img.rd-photo-avatar[role="button"]');
+  if(!target||!['Enter',' '].includes(event.key)||zoom)return;
+  event.preventDefault();event.stopPropagation();
+  openZoom(target);
+ },true);
+
  function slot(target,rawId,type='small'){
   const id=idOf(rawId);if(!target||!id)return;
   let s=$(':scope > .rd-photo-shared',target);
@@ -70,12 +167,24 @@
    if(s.dataset.photoState===state)return;
    s.dataset.photoState=state;
    s.replaceChildren();
-   if(!info.version){s.textContent='👤';return}
+   if(!info.version){
+    s.removeAttribute('role');s.removeAttribute('tabindex');
+    s.setAttribute('aria-hidden','true');
+    s.removeAttribute('aria-label');
+    s.textContent='👤';return;
+   }
+   s.setAttribute('role','button');s.tabIndex=0;
+   s.removeAttribute('aria-hidden');
+   s.setAttribute('aria-label','ดูรูปนักเรียนขนาดใหญ่');
    const img=document.createElement('img');
    img.alt='';img.loading='lazy';img.decoding='async';
    img.src=api('api/student-photos/'+id+'/image?v='+encodeURIComponent(info.version));
    img.addEventListener('error',()=>{
-    if(s.contains(img)){s.dataset.photoState='none';s.replaceChildren('👤')}
+    if(s.contains(img)){
+     s.dataset.photoState='none';s.removeAttribute('role');s.removeAttribute('tabindex');
+     s.setAttribute('aria-hidden','true');s.removeAttribute('aria-label');
+     s.replaceChildren('👤')
+    }
    },{once:true});
    s.append(img);
   });
@@ -105,7 +214,7 @@
   scheduled=false;
   const loggedIn=Boolean($('.rd-shell,.rd-portal-mobile'));
   if(!loggedIn){
-   if(active){stored.clear();pending.clear();requestNumber++}
+   if(active){closeZoom();stored.clear();pending.clear();requestNumber++}
    active=false;
    return;
   }
@@ -133,6 +242,7 @@
  window.addEventListener('rd-student-photo-updated',event=>{
   const id=idOf(event.detail?.id);
   if(!id)return;
+  if(zoom)closeZoom();
   stored.delete(id);
   document.querySelectorAll('[data-rd-photo-id]').forEach(el=>{
    if(el.dataset.rdPhotoId===id)el.dataset.photoState='';

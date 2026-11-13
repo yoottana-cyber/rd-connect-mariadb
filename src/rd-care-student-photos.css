@@ -88,3 +88,48 @@
 .rd-portal-mobile .rd-portal-profile:has(.rd-photo-shared-profile img)>.rd-portal-profile-avatar{
  display:none;
 }
+
+
+/* Shared photo viewer: full portrait without exposing direct static URLs. */
+.rd-photo-shared[role="button"],.rd-photo-avatar[role="button"]{
+ cursor:zoom-in;
+}
+.rd-photo-shared[role="button"]:focus-visible,
+.rd-photo-avatar[role="button"]:focus-visible{
+ outline:3px solid #e4ac3c;outline-offset:3px;
+}
+.rd-photo-zoom-backdrop{
+ position:fixed;inset:0;z-index:1100;
+ display:grid;place-items:center;
+ padding:clamp(12px,4vw,24px);
+ background:rgba(10,27,35,.82);
+}
+.rd-photo-zoom-dialog{
+ width:min(96vw,750px);max-height:96dvh;overflow:auto;
+ display:grid;gap:12px;justify-items:center;
+ padding:clamp(12px,3vw,22px);
+ border-radius:20px;background:#fff;color:#19392e;
+ box-shadow:0 22px 80px rgba(0,0,0,.35);
+ font-family:'TH Sarabun PSK','TH Sarabun New',Tahoma,sans-serif;
+}
+.rd-photo-zoom-head{
+ display:flex;align-items:center;justify-content:space-between;
+ gap:16px;width:100%;
+}
+.rd-photo-zoom-head h2{font:inherit;font-size:clamp(21px,3vw,27px);font-weight:700;margin:0}
+.rd-photo-zoom-close{
+ border:1px solid #c4d8cc;background:#eff9f2;color:#0d6245;
+ border-radius:10px;padding:7px 15px;min-height:42px;
+ font:inherit;font-size:20px;cursor:pointer;
+}
+.rd-photo-zoom-close:focus-visible{outline:3px solid #e4ac3c;outline-offset:2px}
+.rd-photo-zoom-image{
+ display:block;max-width:100%;max-height:min(76dvh,900px);
+ width:auto;height:auto;object-fit:contain;
+ border-radius:12px;background:#edf5ef;
+}
+.rd-photo-zoom-note{font-size:18px;color:#5b6e62;text-align:center;margin:0}
+@media(max-width:600px){
+ .rd-photo-zoom-dialog{max-height:94dvh}
+ .rd-photo-zoom-image{max-height:70dvh}
+}

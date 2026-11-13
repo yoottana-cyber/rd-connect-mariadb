@@ -118,8 +118,8 @@ test('photo path forbids outside-file and public-root storage; no SQL migration 
  assert.doesNotMatch(client,/querySelector\('\[data-nav-group="care"\]'\)/);
  assert.match(client,/800\/w/);
  assert.doesNotMatch(client,/image\/jpeg',q/);
- assert.match(preview,/student-photo-addon\.js\?rd_photo=20261113e/);
- assert.match(preview,/student-photo-addon\.css\?rd_photo=20261113e/);
+ assert.match(preview,/student-photo-addon\.js\?rd_photo=20261113f/);
+ assert.match(preview,/student-photo-addon\.css\?rd_photo=20261113f/);
  assert.match(preview,/patchStudentPhotoNavigation\(name,data\.toString\('utf8'\)\)/);
  assert.doesNotMatch(client,/innerHTML\s*=/);
  child.execFileSync(process.execPath,['--check',path.join(Root,'src/rd-care-student-photos-addon.js')]);

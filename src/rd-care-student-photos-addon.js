@@ -116,6 +116,8 @@
     if(pupil.has_photo){
      avatar.alt='รูป '+pupil.full_name;
      avatar.loading='lazy';
+     avatar.setAttribute('role','button');avatar.tabIndex=0;
+     avatar.setAttribute('aria-label','ดูรูปใหญ่ของ '+pupil.full_name);
      avatar.src=endpoint('api/student-photos/'+pupil.id+'/image?v='+encodeURIComponent(pupil.photo_version||'1'));
     }else avatar.setAttribute('aria-label','ยังไม่มีรูป');
     const info=node('div','','rd-photo-info');

@@ -67,11 +67,22 @@ test('anonymous/public cannot fetch photo status or binary and no table migratio
 test('live UI serves one shared presenter for staff and portal; fallback is resilient',async()=>{
  const src=fs.readFileSync(path.join(Root,'src/rd-care-student-photo-display.js'),'utf8');
  const preview=fs.readFileSync(path.join(Root,'src/legacy-preview.cjs'),'utf8');
+ const style=fs.readFileSync(path.join(Root,'src/rd-care-student-photos.css'),'utf8');
+ const addon=fs.readFileSync(path.join(Root,'src/rd-care-student-photos-addon.js'),'utf8');
  for(const keyword of ['.student[data-id]','[data-admin-student-row]',
   '.score-student-row','.rd-monitor-student-link','.rd-portal-hero',
   '.rd-portal-profile','data-rd-photo-id','student-photos/visible?ids='])
   assert.ok(src.includes(keyword),'missing placement: '+keyword);
- assert.match(preview,/student-photo-display\.js\?rd_photo_display=20261113a/);
+ assert.match(preview,/student-photo-display\.js\?rd_photo_display=20261113b/);
+ assert.match(src,/function openZoom\(trigger\)/);
+ assert.match(src,/function closeZoom\(\)/);
+ assert.match(src,/function photoUrl\(source\)/);
+ assert.match(src,/addEventListener\('keydown',zoomKeyboard,true\)/);
+ assert.match(src,/event\.preventDefault\(\);event\.stopPropagation\(\)/);
+ assert.match(style,/\.rd-photo-zoom-backdrop/);
+ assert.match(style,/\.rd-photo-zoom-image/);
+ assert.match(addon,/avatar\.setAttribute\('role','button'\)/);
+ assert.match(preview,/student-photo-addon\.css\?rd_photo=20261113f/);
  child.execFileSync(process.execPath,['--check',path.join(Root,'src/rd-care-student-photo-display.js')]);
  const cfg=Server.config({RD_PUBLIC_ORIGIN:'https://ratsada.ac.th',
   RD_DB_NAME:'ratsadaa_rebuild_lab',RD_APP_MOUNT:'/web/rd-connect-rebuild-lab',
