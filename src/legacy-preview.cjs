@@ -268,11 +268,12 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // Reads no credentials/DB data and never executes JavaScript. A missing file
  // or interrupted upload must not break Login, Passenger or any existing menu.
  // Additive school photo manager. Missing add-on never blocks existing login.
- if(name==='student-photo-addon.js'||name==='student-photo-addon.css'){
+ if(['student-photo-addon.js','student-photo-addon.css','student-photo-display.js'].includes(name)){
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
    return answer(res,404,{ok:false,error:'not_found'});
   const asset=path.resolve(__dirname,name==='student-photo-addon.js'?
-   'rd-care-student-photos-addon.js':'rd-care-student-photos.css');
+   'rd-care-student-photos-addon.js':name==='student-photo-display.js'?
+   'rd-care-student-photo-display.js':'rd-care-student-photos.css');
   let data;try{data=fs.readFileSync(asset)}catch{return answer(res,404,{ok:false,error:'not_found'})}
   res.writeHead(200,{...baseHeaders(),'Content-Type':types[path.extname(asset)],
    'Cache-Control':'no-store','Content-Length':data.length});
@@ -414,7 +415,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   // Show only a short opaque code fingerprint; no source paths, secrets or PII.
   // Keep original index.html bytes untouched; this is server-side LIVE output.
   if(live&&output.includes('</body>')){
-   output=output.replace('</body>','<script defer src="./student-photo-addon.js?rd_photo=20261113e"></script></body>');
+   output=output.replace('</body>','<script defer src="./student-photo-addon.js?rd_photo=20261113e"></script><script defer src="./student-photo-display.js?rd_photo_display=20261113a"></script></body>');
    output=output.replace('</body>','<small class="rd-care-version-label" aria-label="เวอร์ชัน RD Care">'+
     'RD Care · '+WebRelease.version.slice(0,12)+'</small></body>');
   }

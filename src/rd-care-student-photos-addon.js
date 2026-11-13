@@ -136,6 +136,7 @@
      try{
       const image_base64=await toWebp(file);
       await request('api/student-photos/'+pupil.id,{method:'POST',data:{image_base64}});
+      window.dispatchEvent(new CustomEvent('rd-student-photo-updated',{detail:{id:pupil.id}}));
       if(dialog)await refresh(room,pupil.id);
      }catch(error){status(error.message,true)}
      finally{upload.disabled=false}
@@ -149,6 +150,7 @@
       del.disabled=true;
       try{
        await request('api/student-photos/'+pupil.id+'/delete',{method:'POST',data:{}});
+       window.dispatchEvent(new CustomEvent('rd-student-photo-updated',{detail:{id:pupil.id}}));
        if(dialog)await refresh(room,pupil.id);
       }catch(error){status(error.message,true);del.disabled=false}
      });

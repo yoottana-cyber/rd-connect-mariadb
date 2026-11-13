@@ -57,3 +57,38 @@
 }
 .rd-shell .rd-global-search .rd-photo-top-shortcut:hover{background:#086c4d}
 .rd-shell .rd-global-search .rd-photo-top-shortcut:focus-visible{outline:3px solid #e4ac3c;outline-offset:2px}
+
+
+/* Reuse private student WebP portraits throughout staff lists and student portal. */
+.rd-photo-shared{
+ display:inline-grid;place-items:center;vertical-align:middle;flex:none;
+ width:38px;height:44px;margin-inline-end:9px;border-radius:8px;
+ background:#e7f4ed;color:#39856b;font-size:19px;overflow:hidden;
+ border:1px solid #cdded4;
+}
+.rd-photo-shared img{display:block;width:100%;height:100%;object-fit:cover}
+.rd-shell .student-name>.rd-photo-shared,
+.rd-shell .score-student-row label>span>.rd-photo-shared{margin-block:2px}
+.rd-shell [data-admin-student-row]>td:nth-child(2)>.rd-photo-shared,
+.rd-shell .rd-monitor-student-link~.rd-photo-shared{float:left}
+.rd-shell .rd-search-result-name>.rd-photo-shared{width:32px;height:38px}
+.rd-shell .score-selected-chip>.rd-photo-shared{width:27px;height:31px}
+.rd-portal-mobile .rd-photo-shared{
+ width:80px;height:96px;border:2px solid rgba(255,255,255,.8);
+ border-radius:15px;font-size:29px;margin:0;background:#eef8f2;
+}
+.rd-portal-mobile .rd-portal-hero>.rd-photo-shared-hero{
+ float:right;position:relative;z-index:1;margin:10px 0 10px 14px;
+ box-shadow:0 5px 20px #064e3033;
+}
+.rd-portal-mobile .rd-portal-student-pick>.rd-photo-shared-card{
+ float:right;width:62px;height:76px;margin:0 0 8px 10px;
+ border-color:#cfe4d6;
+}
+.rd-portal-mobile .rd-portal-profile>.rd-photo-shared-profile{
+ width:96px;height:114px;margin:0 auto 12px;display:grid;
+ border-color:#d1e8d9;
+}
+.rd-portal-mobile .rd-portal-profile:has(.rd-photo-shared-profile img)>.rd-portal-profile-avatar{
+ display:none;
+}
