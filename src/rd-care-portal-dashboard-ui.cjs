@@ -111,6 +111,19 @@ const QR_MOBILE_LAYOUT_V1=String.raw`
 }
 `;
 
+const ALLTIME_FILTER_STYLE_V1=String.raw`
+/* Keep the all-time choice usable on small student screens. */
+.rd-portal-mobile .rd-portal-date-selector[data-portal-date-selector="home"] .rd-portal-date-modes{
+ grid-template-columns:repeat(5,minmax(0,1fr));
+}
+.rd-portal-mobile .rd-portal-day-focus[hidden]{display:none!important}
+@media(max-width:520px){
+ .rd-portal-mobile .rd-portal-date-selector[data-portal-date-selector="home"] .rd-portal-date-modes{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+}
+`;
+
 function patchPortalMobileCss(input){
  const src=String(input);
  if(src.includes('RD_CARE_LATE_QR_MOBILE_LAYOUT_V1'))return src;
@@ -118,7 +131,7 @@ function patchPortalMobileCss(input){
   console.warn('RD_CARE_PORTAL_CSS_LAYOUT_VARIANT');
   return src;
  }
- return src+'\n'+STYLE_V2+'\n'+QR_MOBILE_LAYOUT_V1+'\n';
+ return src+'\n'+STYLE_V2+'\n'+QR_MOBILE_LAYOUT_V1+'\n'+ALLTIME_FILTER_STYLE_V1+'\n';
 }
 
 module.exports={patchPortalDashboard:patchPortalDashboardV2,patchPortalMobileCss};
