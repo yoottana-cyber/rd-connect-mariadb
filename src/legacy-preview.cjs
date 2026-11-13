@@ -589,7 +589,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
     ['app.js','navigation-ui.js'].includes(name))
   data=Buffer.from(patchStudentPhotoNavigation(name,data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-mobile.css')
-  data=Buffer.from(require('./rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(data.toString('utf8')));
+  data=Buffer.from(require('./rd-care-student-dashboard-v3-ui.cjs').patchCss(require('./rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(data.toString('utf8'))));
  // Adapt the original Excel criteria UI in memory, without changing archived sources.
  if(compat&&['student-affairs.js','criteria-excel-import.js','template-xlsx.js'].includes(name))
   data=Buffer.from(require('./rd-care-criteria-import-ui.cjs').patch(name,data.toString('utf8')));
