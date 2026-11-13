@@ -114,8 +114,8 @@ async function api(req,uri,p,res,cfg){
    cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1';
   const exists=fs.existsSync(path.join(__dirname,'rd-care-portal-semester-ui.cjs'));
   return {ok:true,version:WebRelease.version,
-   student_dashboard:active&&exists?'semester':'inactive',
-   semester_ui:'20261113-v3'};
+   student_dashboard:active&&exists&&fs.existsSync(path.join(__dirname,'rd-care-student-dashboard-v3-ui.cjs'))?'v3':active&&exists?'semester':'inactive',
+   semester_ui:'20261113-v3',student_dashboard_ui:'Student Dashboard V3'};
  }
  if(uri.pathname==='/api/auth/login'&&req.method==='POST')return signIn(p,req,res,cfg,await reqBody(req));
  if(uri.pathname==='/api/portal/auth/login'&&req.method==='POST'){
@@ -169,6 +169,16 @@ async function api(req,uri,p,res,cfg){
   if(uri.pathname==='/api/portal/children'&&req.method==='GET')return LegacyPortal.children(db,u);
   if(uri.pathname==='/api/portal/records'&&req.method==='GET')
    return LegacyPortal.records(db,u,uri.searchParams.get('student_id'),uri.searchParams.get('from'),uri.searchParams.get('to'));
+  if(uri.pathname==='/api/portal/student-dashboard/scopes'&&req.method==='GET')
+   return require('./rd-care-student-dashboard-v3.cjs').scopes(db,u,uri.searchParams.get('student_id'));
+  if(uri.pathname==='/api/portal/student-dashboard/summary'&&req.method==='GET')
+   return require('./rd-care-student-dashboard-v3.cjs').summary(db,u,uri.searchParams.get('student_id'),{
+    scope:uri.searchParams.get('scope')||'current',
+    academic_year:uri.searchParams.get('academic_year'),
+    semester:uri.searchParams.get('semester'),
+    range_mode:uri.searchParams.get('range_mode')||'full',
+    from:uri.searchParams.get('from'),to:uri.searchParams.get('to')
+   });
   if(uri.pathname==='/api/portal/semester-summary'&&req.method==='GET')
    return require('./rd-care-semester-overview.cjs').summary(db,u,uri.searchParams.get('student_id'),uri.searchParams.get('scope')||'current');
   if(uri.pathname==='/api/portal/all-time'&&req.method==='GET')
