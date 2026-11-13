@@ -361,7 +361,7 @@
    }
    return res;
   }
-  if(method==='GET'&&['portal/children','portal/records','portal/truancy','portal/term-scores'].includes(route))
+  if(method==='GET'&&['portal/children','portal/records','portal/truancy','portal/term-scores','portal/semester-summary'].includes(route))
    return upstream(route+url.search);
   if(method==='POST'&&route==='auth/login'){
    // Only staff is supported in this LAB milestone; no portal impersonation.
@@ -1183,9 +1183,9 @@
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   }
   // Schoolwide configuration in original admin UI; storage remains app_settings.
-  if(method==='GET'&&route==='admin/school-settings')
-   return upstream('legacy-preview/admin/school-settings');
-  if(method==='POST'&&route==='admin/school-settings'){
+  if(method==='GET'&&['admin/school-settings','admin/semester-history'].includes(route))
+   return upstream('legacy-preview/'+route);
+  if(method==='POST'&&['admin/school-settings','admin/semester-history'].includes(route)){
    if(!csrf||!staffRole){
     const check=await upstream('me');if(!check.ok)return check;
     const data=await check.json(),user=asStaff(data.account);
@@ -1197,7 +1197,7 @@
    let body;try{body=JSON.parse(init.body||'{}');
     if(!body||Array.isArray(body)||typeof body!=='object')throw Error()}
    catch{return problem('invalid_school_settings',400)}
-   return upstream('legacy-preview/admin/school-settings','POST',{
+   return upstream('legacy-preview/'+route,'POST',{
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   }
   // Portal owners see only their own account. Admin edits never change
