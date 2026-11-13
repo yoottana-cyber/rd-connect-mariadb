@@ -3,15 +3,15 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const Live=require('../src/legacy-live-ui.cjs'),Preview=require('../src/legacy-preview.cjs');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
-test('real portal compatibility pipeline serves the semester student home, not archived RAR home',()=>{
+test('real portal compatibility pipeline serves new V3 student home and preserves guardian archive',()=>{
  const original=read('legacy-original-web/portal-ui.js');
  const compatibility=Preview.patchPortalUi(original).text;
  const live=Live.cleanLiveUi('portal-ui.js',compatibility);
- assert.match(live,/RD_CARE_SEMESTER_STUDENT_HOME_V1/);
- assert.match(live,/data-rd-student-home-release="semester-20261113-v3"/);
+ assert.match(live,/RD_CARE_STUDENT_DASHBOARD_V3/);
+ assert.match(live,/data-student-dashboard="v3"/);
  assert.match(live,/studentSemesterHome\(\)/);
- assert.match(live,/data-portal-semester-scope/);
- assert.match(live,/data-portal-student-update/);
+ assert.match(live,/data-v3-form/);
+ assert.match(live,/data-v3-update/);
  assert.match(live,/querySelector\('\[data-portal-student-update\]'\)/);
  assert.match(live,/rd_ui_refresh/);
  assert.match(live,/ตรวจสอบอัปเดต/);
