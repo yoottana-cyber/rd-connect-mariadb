@@ -1098,7 +1098,8 @@ function cleanLiveUi(name,source){
   const decorated=require('./legacy-late-ui-correction.cjs').patchLateGate(cleaned);
   const old='<div class="row between"><strong>${esc(item.full_name)}</strong><span class="tag">';
   const patched='<div class="row between"><strong class="rd-late-pupil-name" data-rd-late-photo="${Number(item.student_id)}">${esc(item.full_name)}</strong><span class="tag">';
-  return decorated.includes(old)?decorated.replace(old,patched):decorated;
+  const withPhoto=decorated.includes(old)?decorated.replace(old,patched):decorated;
+  return require('./rd-care-late-admin-cancel-ui.cjs').patch(withPhoto);
  }
  if(name==='student-late-qr-scanner.js'){
   // Inform the user when the camera actually starts rather than leaving

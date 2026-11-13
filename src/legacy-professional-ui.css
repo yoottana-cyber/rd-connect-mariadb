@@ -1269,3 +1269,16 @@ body{
  .rd-shell .late-qr-controls .row{gap:8px}
  .rd-shell .late-qr-controls .button{min-width:0;max-width:100%;white-space:normal}
 }
+
+
+/* QR duty screen: administrator removal and reviewed correction are distinct. */
+.rd-shell .late-qr-entry .rd-late-correction,
+.rd-shell #pushNoticeFocus .rd-late-correction{min-width:0;max-width:100%}
+.rd-shell .rd-late-correction summary{cursor:pointer;color:var(--muted,#4a6b60);font-weight:650;padding:8px 0;overflow-wrap:anywhere}
+.rd-shell .rd-late-correction[open]{border:1px solid #d5e4dd;border-radius:12px;padding:7px 10px 12px;margin:4px 0}
+.rd-shell .rd-late-correction .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rd-shell [data-qr-cancel]{min-height:40px;white-space:normal;max-width:100%}
+@media(max-width:520px){
+ .rd-shell .rd-late-correction .grid{grid-template-columns:minmax(0,1fr)}
+ .rd-shell .late-qr-entry [data-qr-cancel]{width:100%}
+}
