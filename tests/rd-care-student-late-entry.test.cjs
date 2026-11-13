@@ -53,3 +53,45 @@ test('portal QR informs unlinked students what to fix without weakening the gate
  assert.match(bridge,/student_account_missing:'บัญชีนักเรียนนี้ยังไม่ได้เชื่อมกับทะเบียนนักเรียน/);
  assert.match(bridge,/body\.token!=='gate'/);
 });
+
+
+test('LIVE student scan handles a valid QR even if view changes during camera decode',()=>{
+ const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
+ const served=Live.cleanLiveUi('portal-ui.js',original);
+ assert.doesNotMatch(served,/state\.account\?\.role!=='student'\|\|state\.view!=='late'\)return/);
+ assert.match(served,/acceptLateQr\('gate'\);state\.view='late';renderDashboard\(\)/);
+ assert.match(served,/studentLateQrForm.*scrollIntoView/);
+ assert.match(served,/studentLateQrForm button\[type/);
+ assert.match(served,/rd-portal-qr-verified/);
+ assert.match(served,/onReady:\(\)=>/);
+ assert.match(served,/กล้องพร้อมแล้ว กำลังอ่าน QR ของโรงเรียน/);
+ assert.match(served,/student-late-qr-scanner\.js\?rd_late_scan=20261113_v2/);
+ const app=Live.cleanLiveUi('app.js',fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8'));
+ assert.match(app,/portal-ui\.js\?rd_late_qr=20261113_v2/);
+});
+test('scanner camera callback has an explicit ready status before student confirms',async()=>{
+ const source=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/student-late-qr-scanner.js'),'utf8');
+ const served=Live.cleanLiveUi('student-late-qr-scanner.js',source);
+ assert.match(served,/onReady=\(\)=>\{\}/);
+ assert.match(served,/if\(current===generation\)onReady\(\)/);
+ const factory=new Function(served.replace(/^export /gm,'')+';return createStudentLateQrScanner')();
+ let detected=0,ready=0,invalid=0,destroyed=0;
+ class Camera{
+  constructor(_video,callback){this.callback=callback;Camera.instance=this}
+  async start(){}
+  destroy(){destroyed++}
+  static async scanImage(){return {data:'https://ratsada.ac.th/web/rd-connect-rebuild-lab/?late_qr=gate'}}
+ }
+ const scanner=factory({
+  onDetected:()=>detected++,onInvalid:()=>invalid++,onReady:()=>ready++,
+  loadScanner:async()=>Camera,origin:()=> 'https://ratsada.ac.th/web/rd-connect-rebuild-lab/?login=student'
+ });
+ await scanner.start({});
+ assert.equal(ready,1);
+ Camera.instance.callback({data:'https://evil.example/?late_qr=gate'});
+ assert.equal(invalid,1);assert.equal(detected,0);
+ Camera.instance.callback({data:'https://ratsada.ac.th/web/rd-connect-rebuild-lab/?late_qr=gate'});
+ assert.equal(detected,1);assert.equal(destroyed,2);
+ await scanner.scanFile(new Blob(['img']));
+ assert.equal(detected,2);
+});

@@ -157,3 +157,11 @@ test('student app scanner accepts current printed QR and rejects other origins o
   'http://ratsada.ac.th/web/rd-connect-rebuild-lab/?late_qr=gate'
  ])assert.equal(validate(path,app),false);
 });
+
+test('QR confirmation is not an automatic attendance write from an unauthenticated scan',()=>{
+ const html=fs.readFileSync(path.resolve(__dirname,'../src/legacy-live-ui.cjs'),'utf8');
+ assert.match(html,/กรุณากดปุ่มยืนยันด้านล่างเพื่อบันทึกมาสาย/);
+ const backend=fs.readFileSync(path.resolve(__dirname,'../src/legacy-late-qr-live.cjs'),'utf8');
+ assert.match(backend,/S\.deny\(\['student'\],u\)/);
+ assert.match(backend,/body\.token!=='gate'/);
+});

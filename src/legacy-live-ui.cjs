@@ -1019,7 +1019,7 @@ function cleanLiveUi(name,source){
   text=text.replace(/from (['"])\.\/portal-admin\.js(?:\?[^'"]*)?\1;/,
    "from './portal-admin.js?rd_portal_bulk=20261112_v4';");
   text=text.replace(/from (['"])\.\/portal-ui\.js(?:\?[^'"]*)?\1;/,
-   "from './portal-ui.js?rd_dashboard=20261110_v60';");
+   "from './portal-ui.js?rd_late_qr=20261113_v2';");
   text=text.replace(/from (['"])\.\/advisor-import\.js(?:\?[^'"]*)?\1;/,
    "from './advisor-import.js?rd_multi_room=20261108_v57';");
   text=text.replace(/from (['"])\.\/my-timetable\.js(?:\?[^'"]*)?\1;/,
@@ -1097,6 +1097,18 @@ function cleanLiveUi(name,source){
   ]);
   return require('./legacy-late-ui-correction.cjs').patchLateGate(cleaned);
  }
+ if(name==='student-late-qr-scanner.js'){
+  // Inform the user when the camera actually starts rather than leaving
+  // a perpetual "opening camera" message. Keep the original decoder API.
+  text=text.replace(
+   "onDetected,onInvalid=()=>{},",
+   "onDetected,onInvalid=()=>{},onReady=()=>{},"
+  ).replace(
+   "   await scanner.start();\n   if(current!==generation&&camera===scanner)stop();",
+   "   await scanner.start();\n   if(current===generation)onReady();\n   if(current!==generation&&camera===scanner)stop();"
+  );
+  return text;
+ }
  if(name==='portal-ui.js'){
   // The original QR file-picker handler read 'input' while initializing
   // that same const, throwing ReferenceError on every selected image.
@@ -1109,6 +1121,25 @@ function cleanLiveUi(name,source){
   text=text.replace(
    "    panel.hidden=true;\n    message(lateCameraError(error),true);",
    "    panel.hidden=false;\n    message(lateCameraError(error),true);"
+  );
+  // A valid QR scan must never disappear silently because a tab changed
+  // during camera decode. Show a prominent confirmation and focus its button.
+  text=text.replace(
+   "    if(state.account?.role!=='student'||state.view!=='late')return;\n    acceptLateQr('gate');\n    renderDashboard();\n    message('สแกน QR ของโรงเรียนสำเร็จ กรุณากดยืนยันลงชื่อมาสาย');",
+   "    if(state.account?.role!=='student'){\n     acceptLateQr('gate');showLogin('student');\n     message('อ่าน QR สำเร็จ กรุณาเข้าสู่ระบบด้วยบัญชีนักเรียน',false);return;\n    }\n    acceptLateQr('gate');state.view='late';renderDashboard();\n    select('#studentLateQrForm')?.scrollIntoView({block:'center'});\n    select('#studentLateQrForm button[type=\"submit\"]')?.focus({preventScroll:true});\n    message('อ่าน QR สำเร็จ กรุณากดยืนยันลงชื่อมาสาย',false);"
+  );
+  text=text.replace(
+   " const lateScanner=createStudentLateQrScanner({\n  onDetected:",
+   " const lateScanner=createStudentLateQrScanner({\n  onReady:()=>{\n   const status=select('#studentLateScanStatus');\n   if(status)status.textContent='กล้องพร้อมแล้ว กำลังอ่าน QR ของโรงเรียน…';\n  },\n  onDetected:"
+  );
+  text=text.replace(
+   "     <form id=\"studentLateQrForm\" class=\"stack\">",
+   "     <p class=\"rd-portal-qr-verified\" role=\"status\">✓ อ่าน QR ของโรงเรียนสำเร็จแล้ว กรุณากดปุ่มยืนยันด้านล่างเพื่อบันทึกมาสาย</p>\n     <form id=\"studentLateQrForm\" class=\"stack\">"
+  );
+  // Distinct module URLs defeat cached portal/scanner code after a deploy.
+  text=text.replace(
+   "from './student-late-qr-scanner.js';",
+   "from './student-late-qr-scanner.js?rd_late_scan=20261113_v2';"
   );
   text=patchPortalSelfPasswordUi(text);
   // The original pre-QR temporary-code late report has no live API.
