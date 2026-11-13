@@ -38,6 +38,13 @@ function inspectRuntime(){
   const live=LiveUI.cleanLiveUi('portal-ui.js',compat);
   const output=Branding.branding('portal-ui.js',live);
   const result=inspectText(output);
+  // The school-settings UI is assembled from a separate served source file.
+  // Check the actual adapter result, not whether a file happens to exist.
+  try{
+   const school=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/school-settings.js'),'utf8');
+   result.admin_semester_management_rendered=
+    LiveUI.cleanLiveUi('school-settings.js',school).includes('/* RD_CARE_SEMESTER_MANAGEMENT_V3 */');
+  }catch{result.admin_semester_management_rendered=false}
   // This diagnostic does not return any student data, source text or secrets.
   // On a partial deployment, report exactly which V3 prerequisites are absent.
   if(!result.student_dashboard_rendered){
@@ -59,7 +66,7 @@ function inspectRuntime(){
   // No stack traces, source paths or credentials in this public endpoint.
   return {student_dashboard:'unavailable',guardian_dashboard:'unavailable',
    student_dashboard_rendered:false,guardian_dashboard_rendered:false,
-   portal_ui_status:'runtime_error'};
+   admin_semester_management_rendered:false,portal_ui_status:'runtime_error'};
  }
 }
 module.exports={inspectRuntime,inspectText,MARK};
