@@ -150,7 +150,7 @@ test('guardian/student account menus expose the existing secure password-change 
   'immutable original portal reference must remain untouched');
  const app=Live.cleanLiveUi('app.js',
   fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8'));
- assert.match(app,/portal-ui\.js\?rd_dashboard=20261110_v60/);
+ assert.match(app,/portal-ui\.js\?rd_late_qr=20261113_v2/);
 });
 
 test('self password changes remain bound to current session and password verification',()=>{
