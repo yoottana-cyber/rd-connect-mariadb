@@ -52,6 +52,9 @@ function queryPlan(c,request={}){
   if(!c.current){
    result.available=false;result.reason='semester_dates_not_configured';return result;
   }
+  if(c.current_available===false){
+   result.available=false;result.reason='semester_not_current';return result;
+  }
   result.academic_year=c.current.academic_year;
   result.semester=c.current.semester;
   result.intervals=[c.current];
@@ -67,7 +70,7 @@ function queryPlan(c,request={}){
  }else{
   // The all-time view covers every recorded year, even before term settings
   // were first entered. It never silently limits summaries to a 90-day list.
-  result.intervals=[{start:'0001-01-01',end:today}];
+  result.intervals=[{start:'1000-01-01',end:today}];
  }
  let bounded=result.intervals.map(x=>({start:x.start,end:trimDate(x.end,today)}))
   .filter(x=>x.start<=x.end);
