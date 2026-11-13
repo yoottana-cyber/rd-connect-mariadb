@@ -73,7 +73,9 @@ async function staticFile(req,res,uri,cfg){
   // Serve a non-caching worker script: never activate the old SQLite/Worker shell cache
   // at the new MariaDB app's root scope (even on browsers with a prior PWA install).
   if(uri.pathname==='/sw.js'){
-   const file=path.join(ROOT,'sw.js'),data=fs.readFileSync(file);
+   const file=path.join(ROOT,'sw.js');
+   // Vary worker bytes with each release so installed PWAs see an update prompt.
+   const data=Buffer.concat([fs.readFileSync(file),Buffer.from('\n/* RD_CARE_BUILD '+WebRelease.version+' */\n')]);
    res.writeHead(200,{...baseHeaders(),'Content-Type':'application/javascript; charset=utf-8',
     'Cache-Control':'no-store','Content-Length':data.length});
    res.end(req.method==='HEAD'?undefined:data);return true;
