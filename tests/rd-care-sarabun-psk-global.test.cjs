@@ -62,6 +62,36 @@ test('all role surfaces have readable TH Sarabun PSK sizes without altering icon
  assert.doesNotMatch(fontCss,/font-family:[^;\n]*Prompt/i);
 });
 
+test('self-hosted font resolver prefers uploaded public CSS and safely falls back to archived assets',()=>{
+ const os=require('node:os'),Legacy=require('../src/legacy-preview.cjs');
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'rd-care-psk-route-'));
+ const pub=path.join(tmp,'public'),old=path.join(tmp,'legacy-original-web');
+ fs.mkdirSync(pub);fs.mkdirSync(old);
+ try{
+  assert.equal(Legacy.resolveFontAsset('rd-care-thsarabun.css',pub,old),null);
+  const oldCss=path.join(old,'rd-care-thsarabun.css');
+  fs.writeFileSync(oldCss,'/* fallback */');
+  assert.deepEqual(Legacy.resolveFontAsset('rd-care-thsarabun.css',pub,old),
+   {file:fs.realpathSync(oldCss),source:'legacy-original-web'});
+  const pubCss=path.join(pub,'rd-care-thsarabun.css');
+  fs.writeFileSync(pubCss,'/* preferred */');
+  assert.deepEqual(Legacy.resolveFontAsset('rd-care-thsarabun.css',pub,old),
+   {file:fs.realpathSync(pubCss),source:'public'});
+  assert.equal(Legacy.resolveFontAsset('../../.env',pub,old),null);
+  assert.equal(Legacy.resolveFontAsset('index.html',pub,old),null);
+  fs.mkdirSync(path.join(pub,'fonts'));
+  const ttf=path.join(pub,'fonts','THSarabunPSK-regular.ttf');
+  fs.writeFileSync(ttf,Buffer.from([0,1,0,0]));
+  assert.equal(Legacy.resolveFontAsset('fonts/THSarabunPSK-regular.ttf',pub,old).file,
+   fs.realpathSync(ttf));
+ }finally{fs.rmSync(tmp,{recursive:true,force:true})}
+});
+test('font routes are exact public-to-legacy fallback and expose diagnostics',()=>{
+ const source=fs.readFileSync(path.join(ROOT,'src/legacy-preview.cjs'),'utf8');
+ assert.match(source,/if\(RD_FONT_ASSETS\.has\(name\)\)/);
+ assert.match(source,/X-RD-Font-Source/);
+ assert.match(source,/font_asset_missing/);
+});
 const rootCfg={RD_PUBLIC_ORIGIN:'https://ratsada.ac.th',
  RD_APP_MOUNT:'/web/rd-connect-rebuild-lab',
  RD_APP_SECRET:'x'.repeat(64),RD_DB_NAME:'ratsadaa_rebuild_lab'};

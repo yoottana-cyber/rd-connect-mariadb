@@ -5,6 +5,29 @@ const fs=require('node:fs'),path=require('node:path');
 const LiveUI=require('./legacy-live-ui.cjs');
 const WebRelease=require('./web-release.cjs');
 const root=path.resolve(__dirname,'../legacy-original-web');
+// RD Care fonts are self-hosted; a partial WinSCP upload may place them in
+// public/ without also copying legacy-original-web/. This exact allowlist
+// never exposes arbitrary files, source code, secrets or directory traversal.
+const RD_FONT_ASSETS=new Set([
+ 'rd-care-thsarabun.css',
+ 'fonts/THSarabunPSK-regular.ttf',
+ 'fonts/THSarabunPSK-bold.ttf',
+ 'fonts/THSarabunPSK-italic.ttf',
+ 'fonts/THSarabunPSK-bold-italic.ttf'
+]);
+function resolveFontAsset(name,publicRoot=path.resolve(__dirname,'../public'),legacyRoot=root){
+ if(!RD_FONT_ASSETS.has(name))return null;
+ for(const [folder,source] of [[publicRoot,'public'],[legacyRoot,'legacy-original-web']]){
+  try{
+   const allowed=fs.realpathSync(folder);
+   const real=fs.realpathSync(path.resolve(folder,name));
+   if(!real.startsWith(allowed+path.sep)||!fs.statSync(real).isFile())continue;
+   return {file:real,source};
+  }catch{/* Missing file in this release directory: try the other. */}
+ }
+ return null;
+}
+
 const LEGACY_RECOVERY_VERSION='20261104-adjustment-lazy-v1';
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.csv':'text/csv; charset=utf-8','.txt':'text/plain; charset=utf-8','.ico':'image/x-icon','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf'};
 
@@ -294,6 +317,16 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   res.writeHead(200,{...baseHeaders(),'Content-Type':types[ext],'Cache-Control':'no-store','Content-Length':data.length});
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
+ // Serve only exact known CSS/TTF font files from public/ first. No DB access.
+ if(RD_FONT_ASSETS.has(name)){
+  const asset=resolveFontAsset(name);
+  if(!asset)return answer(res,404,{ok:false,error:'font_asset_missing'});
+  let bytes;try{bytes=fs.readFileSync(asset.file)}
+  catch{return answer(res,404,{ok:false,error:'font_asset_missing'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types[path.extname(asset.file).toLowerCase()],
+   'Cache-Control':'no-store','X-RD-Font-Source':asset.source,'Content-Length':bytes.length});
+  res.end(req.method==='HEAD'?undefined:bytes);return true;
+ }
  const file=path.resolve(root,name);
  if(!file.startsWith(root+path.sep)||!Object.hasOwn(types,path.extname(file).toLowerCase()))return answer(res,404,{ok:false,error:'not_found'});
  let st,real;try{st=fs.statSync(file);real=fs.realpathSync(file)}catch{return answer(res,404,{ok:false,error:'legacy_source_not_imported'})}
@@ -522,4 +555,4 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  res.end(req.method==='HEAD'?undefined:data);
  return true;
 }
-module.exports={preview,patchPortalUi,patchScorePolicyApp,patchAdjustmentUi,patchAdjustmentLoaderApp,patchScoreRecordingUi,patchScoreHistoryUi,LEGACY_RECOVERY_VERSION};
+module.exports={preview,resolveFontAsset,patchPortalUi,patchScorePolicyApp,patchAdjustmentUi,patchAdjustmentLoaderApp,patchScoreRecordingUi,patchScoreHistoryUi,LEGACY_RECOVERY_VERSION};
