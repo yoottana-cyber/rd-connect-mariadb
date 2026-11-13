@@ -63,6 +63,11 @@ const HOME=`
      <button type="button" class="rd-portal-quick" data-portal-open="late"><span class="rd-portal-quick-icon">◷</span><strong>ลงชื่อมาสาย</strong><small>สแกน QR</small></button>
      <button type="button" class="rd-portal-quick" data-portal-open="messages"><span class="rd-portal-quick-icon">✉</span><strong>ข้อความจากโรงเรียน</strong><small>\${state.messageUnread>0?'ยังไม่อ่าน '+state.messageUnread+' ข้อความ':'เปิดอ่านข้อความ'}</small></button>
     </div>
+    <div class="rd-portal-card rd-portal-release-action">
+     <div><strong>การอัปเดตแอปนักเรียน</strong>
+      <p class="rd-portal-help">ตรวจสอบหน้าเว็บเวอร์ชันใหม่ โดยไม่ออกจากระบบหรือลบการตั้งค่าการแจ้งเตือน</p></div>
+     <button type="button" class="rd-portal-outline" data-portal-student-update>ตรวจสอบอัปเดต</button>
+    </div>
     <p class="rd-portal-help" data-rd-student-home-release="semester-20261113-v3">หน้าหลักรูปแบบภาคเรียน • รุ่น 2026.11.13</p>
    </section>\`;
  }
@@ -97,6 +102,10 @@ function patch(input){
   s=s.slice(0,start)+'\${guardian?\`'+s.slice(start,end)+'\`:studentSemesterHome()}'+s.slice(end);
   one("  bindDateFilters();\n  root.querySelector('[data-portal-export-scores]')",
    "  bindDateFilters();\n  root.querySelector('[data-portal-semester-scope]')?.addEventListener('change',event=>{\n   const selected=event.target.value;\n   if(selected===state.semesterScope||!state.semesterSummary?.options?.some(x=>x.value===selected))return;\n   state.semesterScope=selected;state.semesterSummary=null;loadRecords();\n  });\n  root.querySelector('[data-portal-export-scores]')");
+  // Manual recovery is always available on the student's redesigned home,
+  // even when their original installation missed the worker update event.
+  one("  bindDateFilters();",
+   "  bindDateFilters();\\n  root.querySelector('[data-portal-student-update]')?.addEventListener('click',async event=>{\\n   const button=event.currentTarget;button.disabled=true;\\n   try{\\n    const response=await fetch(new URL('api/ui-build',document.baseURI).href,{cache:'no-store',credentials:'same-origin'});\\n    if(!response.ok)throw Error('เซิร์ฟเวอร์ยังไม่มี API ตรวจสอบเวอร์ชันใหม่');\\n    const build=await response.json();\\n    if(build.student_dashboard!=='semester')throw Error('เซิร์ฟเวอร์ยังไม่ได้ติดตั้งแดชบอร์ดใหม่');\\n    const running=document.querySelector('meta[name=\\\"rd-connect-release\\\"]')?.content||'';\\n    if(build.version===running){message('แอปนักเรียนเป็นเวอร์ชันล่าสุดแล้ว');return}\\n    if(!window.confirm('พบเวอร์ชันใหม่ของแอปนักเรียน บันทึกข้อมูลที่กำลังกรอกก่อนโหลดหน้าใหม่ ยืนยันอัปเดตหรือไม่?'))return;\\n    try{const sw=await navigator.serviceWorker?.getRegistration?.();await sw?.update?.()}catch{}\\n    const target=new URL(location.href);target.searchParams.set('rd_ui_refresh',String(build.version).slice(0,20));\\n    location.replace(target.href);\\n   }catch(error){message('ตรวจอัปเดตไม่ได้: '+String(error.message||error),true)}\\n   finally{if(button.isConnected)button.disabled=false}\\n  });");
   return s+'\n/* '+MARK+' */\n';
  }catch(error){console.warn('RD_CARE_SEMESTER_HOME_LAYOUT_VARIANT',error.message);return original}
 }
