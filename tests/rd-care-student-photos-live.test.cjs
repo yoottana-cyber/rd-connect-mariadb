@@ -12,6 +12,9 @@ function fakeDb({advisor=true}={}){
  const history=[];
  return {history,async execute(sql,args=[]){
   history.push({sql,args});
+  // Unlinked portal account must fail authorization, not the fake DB parser.
+  if(sql.includes('FROM student_account_links sl JOIN students'))return [[]];
+  if(sql.includes('FROM guardian_student_links gl JOIN students'))return [[]];
   if(sql.includes('FROM students WHERE id=? AND active=1'))return [[{id:42,classroom_id:7}]];
   if(sql.includes('FROM classroom_advisors WHERE classroom_id=? AND teacher_id=?'))
    return [advisor?[{ok:1}]:[]];
@@ -78,7 +81,7 @@ test('adviser uploads WebP to a private stable filename and replacement overwrit
  assert.equal(db.history.filter(x=>x.sql.includes('INSERT INTO audit_logs')).length,3);
  assert.equal(db.history.some(x=>x.sql.includes('student_photos')),false);
 });
-test('admin can manage rooms but guardians/students cannot read portraits',async()=>{
+test('admin manages all rooms; unlinked guardians/students cannot read portraits',async()=>{
  const db=fakeDb(),admin={id:1,role:'admin'};
  assert.equal((await Photos.rooms(db,admin)).items.length,1);
  assert.equal((await Photos.roster(db,admin,7,env)).items.length,1);

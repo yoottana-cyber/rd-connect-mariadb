@@ -25,6 +25,9 @@ function fake({role='teacher',advisor=true}={}){
     return [[{id:7,label:'ม.1/1'}]];
    if(sql.includes('FROM classrooms WHERE active=1'))
     return [[{id:7,label:'ม.1/1'}]];
+   // Unlinked portal account: no student or guardian relationship.
+   if(sql.includes('FROM student_account_links sl JOIN students'))return [[]];
+   if(sql.includes('FROM guardian_student_links gl JOIN students'))return [[]];
    if(sql.includes('FROM students WHERE id=? AND active=1'))
     return [[{id:42,classroom_id:7}]];
    if(sql.includes('FROM students WHERE classroom_id=? AND active=1'))
