@@ -63,6 +63,7 @@ const HOME=`
      <button type="button" class="rd-portal-quick" data-portal-open="late"><span class="rd-portal-quick-icon">◷</span><strong>ลงชื่อมาสาย</strong><small>สแกน QR</small></button>
      <button type="button" class="rd-portal-quick" data-portal-open="messages"><span class="rd-portal-quick-icon">✉</span><strong>ข้อความจากโรงเรียน</strong><small>\${state.messageUnread>0?'ยังไม่อ่าน '+state.messageUnread+' ข้อความ':'เปิดอ่านข้อความ'}</small></button>
     </div>
+    <p class="rd-portal-help" data-rd-student-home-release="semester-20261113-v3">หน้าหลักรูปแบบภาคเรียน • รุ่น 2026.11.13</p>
    </section>\`;
  }
 `;
