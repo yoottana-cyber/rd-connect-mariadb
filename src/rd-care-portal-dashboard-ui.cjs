@@ -111,6 +111,25 @@ const QR_MOBILE_LAYOUT_V1=String.raw`
 }
 `;
 
+const SEMESTER_VIEW_STYLE_V1=String.raw`
+/* Student semester selector and one clean set of score tiles on mobile. */
+.rd-portal-mobile .rd-portal-semester-selector{min-width:0}
+.rd-portal-mobile .rd-portal-semester-selector select{
+ display:block;width:100%;max-width:100%;min-height:48px;
+ padding:10px 12px;border:1px solid var(--pm-border);
+ border-radius:12px;font-size:16px;background:var(--pm-bg);color:var(--pm-ink)
+}
+.rd-portal-mobile .rd-portal-semester-selector .rd-portal-help{overflow-wrap:anywhere}
+.rd-portal-mobile [data-portal-panel="home"] .rd-portal-score-summary{
+ grid-template-columns:repeat(2,minmax(0,1fr))
+}
+@media(max-width:360px){
+ .rd-portal-mobile [data-portal-panel="home"] .rd-portal-score-summary{
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:7px
+ }
+}
+`;
+
 const ALLTIME_FILTER_STYLE_V1=String.raw`
 /* Keep the all-time choice usable on small student screens. */
 .rd-portal-mobile .rd-portal-date-selector[data-portal-date-selector="home"] .rd-portal-date-modes{
@@ -131,7 +150,7 @@ function patchPortalMobileCss(input){
   console.warn('RD_CARE_PORTAL_CSS_LAYOUT_VARIANT');
   return src;
  }
- return src+'\n'+STYLE_V2+'\n'+QR_MOBILE_LAYOUT_V1+'\n'+ALLTIME_FILTER_STYLE_V1+'\n';
+ return src+'\n'+STYLE_V2+'\n'+QR_MOBILE_LAYOUT_V1+'\n'+ALLTIME_FILTER_STYLE_V1+'\n'+SEMESTER_VIEW_STYLE_V1+'\n';
 }
 
 module.exports={patchPortalDashboard:patchPortalDashboardV2,patchPortalMobileCss};
