@@ -37,27 +37,25 @@ test('lifetime API refuses unlinked pupils and non-portal roles before any SQL',
   assert.equal(count,0);
  }finally{S.studentAllowed=allow;D.rows=rows}
 });
-test('served portal defaults student dashboard to lifetime with detail date filters retained',()=>{
+test('student home uses a single semester-selected summary while preserving guardian and history tabs',()=>{
  const original=read('legacy-original-web/portal-ui.js');
  const served=Live.cleanLiveUi('portal-ui.js',original);
- assert.match(served,/RD_CARE_STUDENT_ALLTIME_HOME_V1/);
- assert.match(served,/state\.summaryMode='all'/);
- assert.match(served,/api\/portal\/all-time\?student_id=/);
- assert.match(served,/allTimeHome\?'สรุปการมาเรียนสะสมทุกวัน'/);
- assert.match(served,/data-portal-date-mode/);
- assert.match(served,/\['all','ทั้งหมด'\]/);
- assert.match(served,/state\.summaryMode='selected'/);
- assert.match(served,/allMetric\(lifetime\?\.incidents\?\.truancy\)/);
+ assert.match(served,/RD_CARE_SEMESTER_STUDENT_HOME_V1/);
+ assert.match(served,/state\.semesterScope='current'/);
+ assert.match(served,/api\/portal\/semester-summary\?student_id=/);
+ assert.match(served,/data-portal-semester-scope/);
+ assert.match(served,/studentSemesterHome\(\)/);
+ assert.match(served,/guardian\?\x60<section class="rd-portal-panel" data-portal-panel="home">/);
+ assert.match(served,/data-portal-open="attendance"/);
+ assert.match(served,/data-portal-open="behaviorHistory"/);
  assert.match(served,/state\.scoreScope==='term'/);
- assert.match(served,/คะแนนเฉพาะช่วงวันที่เลือก/);
+ assert.doesNotMatch(served,/RD_CARE_STUDENT_ALLTIME_HOME_V1/);
  assert.equal(Live.cleanLiveUi('portal-ui.js',served),served);
  assert.doesNotThrow(()=>new Function(served.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')));
- assert.doesNotMatch(original,/RD_CARE_STUDENT_ALLTIME_HOME_V1/);
+ assert.doesNotMatch(original,/RD_CARE_SEMESTER_STUDENT_HOME_V1/);
  const css=read('legacy-original-web/portal-mobile.css');
  const updated=require('../src/rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(css);
- assert.match(updated,/ALLTIME_FILTER|Keep the all-time choice/);
- assert.match(updated,/repeat\(5,minmax\(0,1fr\)\)/);
- assert.match(updated,/day-focus\[hidden\]/);
+ assert.match(updated,/RD_CARE_PORTAL_STYLE_V2/);
 });
 test('all-time route is GET-only and bound to the logged-in portal account',()=>{
  const server=read('src/server.cjs');
