@@ -32,12 +32,12 @@ function patch(source){
   one("${[['today','วันนี้'],['last30','30 วันล่าสุด']",
    "${[...(scope==='home'&&state.account?.role==='student'?[['all','ทั้งหมด']]:[]),['today','วันนี้'],['last30','30 วันล่าสุด']");
   one("if(apply)apply.hidden=mode==='today';","if(apply)apply.hidden=mode==='today'||mode==='all';");
-  one("const mode=button.dataset.portalDateMode;\n     if(mode==='last30'){",
+  one("const mode=button.dataset.portalDateMode;\n    if(mode==='last30'){",
    "const mode=button.dataset.portalDateMode;\n     if(mode==='all'){\n      if(state.account?.role!=='student'||wrapper.dataset.portalDateSelector!=='home')return;\n      state.summaryMode='all';if(!state.allTime)loadRecords();else renderDashboard();return;\n     }\n     if(mode==='last30'){\n      if(state.account?.role==='student')state.summaryMode='selected';");
-  one("if(mode==='today'){\n      const next=checkedPortalPeriod",
+  one("if(mode==='today'){\n     const next=checkedPortalPeriod",
    "if(mode==='today'){\n      if(state.account?.role==='student')state.summaryMode='selected';\n      const next=checkedPortalPeriod");
-  one("      const next=checkedPortalPeriod(state.filterMode,values,today());",
-   "      const next=checkedPortalPeriod(state.filterMode,values,today());\n      if(state.account?.role==='student')state.summaryMode='selected';");
+  one("     const next=checkedPortalPeriod(state.filterMode,values,today());",
+   "     const next=checkedPortalPeriod(state.filterMode,values,today());\n      if(state.account?.role==='student')state.summaryMode='selected';");
   one('  setMode(state.filterMode);',
    "   setMode(state.view==='home'&&state.account?.role==='student'&&state.summaryMode==='all'?'all':state.filterMode);");
   one('<h2>${state.from===state.to?\'สรุปวันที่เลือก\':\'สรุปช่วงวันที่เลือก\'}</h2>',
