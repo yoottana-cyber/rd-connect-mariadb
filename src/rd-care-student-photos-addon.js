@@ -1,0 +1,240 @@
+'use strict';
+/* RD Care: independent student portrait editor for the LIVE original UI.
+   Original modules and routes remain unmodified. No untrusted HTML injection. */
+(()=>{
+ const script=document.currentScript;
+ if(!script)return;
+ const url=new URL(script.src,location.href);
+ const base=url.pathname.slice(0,url.pathname.lastIndexOf('/')+1).replace(/\/original-ui\/$/,'/');
+ const endpoint=path=>base+path;
+ let allowed=false,csrf='',lastShell=null,checking=false,dialog=null,loadSeq=0,roomId='';
+ const $=s=>document.querySelector(s);
+ const node=(tag,text='',cls='')=>{
+  const x=document.createElement(tag);
+  if(cls)x.className=cls;
+  if(text)x.textContent=text;
+  return x;
+ };
+ async function request(path,opts={}){
+  const method=opts.method||'GET';
+  const res=await fetch(endpoint(path),{
+   method,credentials:'same-origin',cache:'no-store',
+   headers:{...(method==='POST'?{'Content-Type':'application/json','X-RD-CSRF':csrf}:{})},
+   ...(method==='POST'?{body:JSON.stringify(opts.data||{})}:{})
+  });
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok){
+   const errors={
+    student_photos_table_missing:'ยังไม่ได้ติดตั้งตารางรูปนักเรียน กรุณาให้ผู้ดูแลระบบรันไฟล์ db/012_student_photos_live.sql',
+    not_assigned:'ไม่มีสิทธิ์ดูแลนักเรียนห้องนี้',forbidden:'บัญชีนี้ไม่มีสิทธิ์',
+    csrf_required:'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่',
+    photo_too_large_or_invalid:'รูปมีขนาดใหญ่เกินไป กรุณาเลือกรูปอื่น',
+    photo_invalid_dimensions:'ขนาดภาพไม่ถูกต้อง',
+    photo_must_be_jpeg:'ไม่สามารถอ่านรูปภาพนี้ได้'
+   };
+   throw Error(errors[data.error]||data.error||('HTTP '+res.status));
+  }
+  return data;
+ }
+ function close(){
+  if(!dialog)return;
+  const current=dialog;
+  dialog=null;loadSeq++;
+  document.removeEventListener('keydown',onKey);
+  current.remove();
+ }
+ function onKey(event){if(event.key==='Escape')close()}
+ function status(text,error=false){
+  const target=$('.rd-photo-status');
+  if(!target)return;
+  target.textContent=text;
+  if(error)target.setAttribute('role','alert');
+  else target.setAttribute('role','status');
+ }
+ async function toJpeg(file){
+  if(!file||file.size>8*1024*1024)throw Error('รูปต้นฉบับต้องไม่เกิน 8 MB');
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type))
+   throw Error('รองรับไฟล์ JPG, PNG และ WebP เท่านั้น');
+  let picture,objectUrl='';
+  try{
+   if('createImageBitmap' in window){picture=await createImageBitmap(file)}
+   else{
+    objectUrl=URL.createObjectURL(file);
+    picture=await new Promise((ok,no)=>{
+     const img=new Image();
+     img.onload=()=>ok(img);img.onerror=()=>no(Error('เปิดรูปภาพไม่ได้'));
+     img.src=objectUrl;
+    });
+   }
+   const w=picture.width||picture.naturalWidth,h=picture.height||picture.naturalHeight;
+   if(!w||!h||w*h>48000000)throw Error('ขนาดรูปภาพไม่เหมาะสม');
+   const scale=Math.min(1,1024/Math.max(w,h));
+   const canvas=document.createElement('canvas');
+   canvas.width=Math.max(1,Math.round(w*scale));
+   canvas.height=Math.max(1,Math.round(h*scale));
+   const ctx=canvas.getContext('2d');
+   if(!ctx)throw Error('อุปกรณ์ไม่รองรับการปรับขนาดรูป');
+   ctx.fillStyle='#ffffff';
+   ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.drawImage(picture,0,0,canvas.width,canvas.height);
+   for(const q of [.82,.72,.60,.48]){
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',q));
+    if(blob&&blob.type==='image/jpeg'&&blob.size<=260*1024){
+     return await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(String(reader.result).split(',')[1]);
+      reader.onerror=()=>reject(Error('ไม่สามารถอ่านรูปภาพที่แปลงแล้ว'));
+      reader.readAsDataURL(blob);
+     });
+    }
+   }
+   throw Error('หลังบีบอัดรูปยังมีขนาดใหญ่เกิน 260 KB กรุณาเลือกรูปอื่น');
+  }finally{
+   if(picture&&typeof picture.close==='function')picture.close();
+   if(objectUrl)URL.revokeObjectURL(objectUrl);
+  }
+ }
+ async function refresh(room,selected){
+  const seq=++loadSeq;
+  status('กำลังโหลดรายชื่อนักเรียน...');
+  const grid=$('.rd-photo-grid');
+  if(grid)grid.replaceChildren();
+  try{
+   const data=await request('api/student-photos/roster?classroom_id='+encodeURIComponent(room));
+   if(seq!==loadSeq||!dialog)return;
+   const rows=data.items||[];
+   status('นักเรียน '+rows.length+' คน • มีรูป '+rows.filter(r=>r.has_photo).length+' คน');
+   if(!rows.length){grid?.append(node('p','ไม่พบนักเรียนที่ใช้งานในห้องนี้'));return}
+   for(const pupil of rows){
+    const item=node('article','', 'rd-photo-item');
+    const avatar=pupil.has_photo?node('img','','rd-photo-avatar'):node('span','👤','rd-photo-avatar rd-photo-placeholder');
+    if(pupil.has_photo){
+     avatar.alt='รูป '+pupil.full_name;
+     avatar.loading='lazy';
+     avatar.src=endpoint('api/student-photos/'+pupil.id+'/image?v='+encodeURIComponent(pupil.photo_version||'1'));
+    }else avatar.setAttribute('aria-label','ยังไม่มีรูป');
+    const info=node('div','','rd-photo-info');
+    info.append(node('strong',pupil.full_name,'rd-photo-name'));
+    info.append(node('span','เลขที่ '+pupil.roll_no+' · '+pupil.student_no,'rd-photo-meta'));
+    const controls=node('div','','rd-photo-actions');
+    const upload=node('button',pupil.has_photo?'เปลี่ยนรูป':'เพิ่มรูป');
+    upload.type='button';
+    const input=node('input','','rd-photo-file');
+    input.type='file';input.accept='image/jpeg,image/png,image/webp';
+    input.hidden=true;
+    upload.addEventListener('click',()=>input.click());
+    input.addEventListener('change',async()=>{
+     const file=input.files?.[0];input.value='';
+     if(!file)return;
+     upload.disabled=true;
+     status('กำลังปรับขนาดและบันทึกรูป '+pupil.full_name+'...');
+     try{
+      const image_base64=await toJpeg(file);
+      await request('api/student-photos/'+pupil.id,{method:'POST',data:{image_base64}});
+      if(dialog)await refresh(room,pupil.id);
+     }catch(error){status(error.message,true)}
+     finally{upload.disabled=false}
+    });
+    controls.append(upload,input);
+    if(pupil.has_photo){
+     const del=node('button','ลบรูป','rd-photo-delete');
+     del.type='button';
+     del.addEventListener('click',async()=>{
+      if(!confirm('ยืนยันลบรูปของ '+pupil.full_name+'?'))return;
+      del.disabled=true;
+      try{
+       await request('api/student-photos/'+pupil.id+'/delete',{method:'POST',data:{}});
+       if(dialog)await refresh(room,pupil.id);
+      }catch(error){status(error.message,true);del.disabled=false}
+     });
+     controls.append(del);
+    }
+    info.append(controls);
+    item.append(avatar,info);
+    grid?.append(item);
+   }
+  }catch(error){if(seq===loadSeq)status(error.message,true)}
+ }
+ async function open(){
+  if(dialog)return;
+  dialog=node('div','','rd-photo-backdrop');
+  const card=node('section','','rd-photo-dialog');
+  card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');
+  card.setAttribute('aria-label','จัดการรูปนักเรียน');
+  const head=node('div','','rd-photo-head');
+  head.append(node('h2','📷 รูปนักเรียน'));
+  const x=node('button','ปิด ✕','rd-photo-close');x.type='button';x.addEventListener('click',close);
+  head.append(x);
+  const bar=node('div','','rd-photo-toolbar');
+  const label=node('label','ห้องเรียน');
+  const select=node('select');select.setAttribute('aria-label','เลือกห้องเรียน');
+  bar.append(label,select);
+  const help=node('p','ครูที่ปรึกษาจัดการรูปได้เฉพาะห้องของตนเอง · รองรับ JPG / PNG / WebP · ระบบปรับขนาดและแปลงเป็น JPEG ให้อัตโนมัติ','rd-photo-help');
+  const state=node('div','กำลังตรวจสิทธิ์...','rd-photo-status');state.setAttribute('role','status');
+  const grid=node('div','','rd-photo-grid');
+  card.append(head,bar,help,state,grid);dialog.append(card);
+  dialog.addEventListener('click',event=>{if(event.target===dialog)close()});
+  document.body.append(dialog);
+  document.addEventListener('keydown',onKey);
+  x.focus();
+  try{
+   const data=await request('api/student-photos/rooms');
+   if(!dialog)return;
+   const rooms=data.items||[];
+   if(!rooms.length){status('ยังไม่มีห้องเรียนที่คุณรับผิดชอบ กรุณาให้ผู้ดูแลระบบกำหนดครูที่ปรึกษา');return}
+   for(const r of rooms){const option=node('option',r.label);option.value=r.id;select.append(option)}
+   if(roomId&&rooms.some(r=>String(r.id)===roomId))select.value=roomId;
+   roomId=select.value;
+   select.addEventListener('change',()=>{roomId=select.value;void refresh(roomId)});
+   await refresh(roomId);
+  }catch(error){status(error.message,true)}
+ }
+ function install(){
+  if(!allowed)return;
+  const sidebar=$('.rd-sidebar');
+  if(sidebar&&!sidebar.querySelector('.rd-photo-nav')){
+   const group=sidebar.querySelector('[data-nav-group="care"]')||sidebar;
+   const b=node('button','','rd-sidebar-link rd-photo-nav');b.type='button';
+   b.setAttribute('title','จัดการรูปนักเรียน');
+   b.append(node('span','📷','rd-sidebar-symbol'),node('span','รูปนักเรียน','rd-sidebar-label'));
+   b.addEventListener('click',open);group.append(b);
+  }
+  if(!$('.rd-photo-fab')){
+   const b=node('button','📷 รูปนักเรียน','rd-photo-fab');
+   b.type='button';b.addEventListener('click',open);
+   document.body.append(b);
+  }
+ }
+ async function authorize(){
+  if(checking)return;
+  checking=true;
+  try{
+   const me=await request('api/me');
+   allowed=['teacher','affairs','admin'].includes(me.account?.role);
+   csrf=me.csrf||'';
+   if(allowed)install();
+  }catch{allowed=false;csrf=''}
+  finally{checking=false}
+ }
+ let queued=false;
+ function inspect(){
+  queued=false;
+  const shell=$('.rd-shell');
+  if(!shell){
+   lastShell=null;allowed=false;csrf='';
+   $('.rd-photo-fab')?.remove();
+   close();
+   return;
+  }
+  if(lastShell!==shell){
+   lastShell=shell;allowed=false;csrf='';
+   $('.rd-photo-fab')?.remove();
+   void authorize();
+  }else install();
+ }
+ const observer=new MutationObserver(()=>{
+  if(queued)return;queued=true;queueMicrotask(inspect);
+ });
+ observer.observe($('#app')||document.body,{childList:true,subtree:true});
+ inspect();
+})();
