@@ -1107,8 +1107,8 @@ function cleanLiveUi(name,source){
   );
   // A camera error can be retried from its panel, and file upload stays visible.
   text=text.replace(
-   "     panel.hidden=true;\n     message(lateCameraError(error),true);",
-   "     panel.hidden=false;\n     message(lateCameraError(error),true);"
+   "    panel.hidden=true;\n    message(lateCameraError(error),true);",
+   "    panel.hidden=false;\n    message(lateCameraError(error),true);"
   );
   text=patchPortalSelfPasswordUi(text);
   // The original pre-QR temporary-code late report has no live API.

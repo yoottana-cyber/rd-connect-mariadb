@@ -71,5 +71,5 @@ test('LIVE portal CSS is responsive and served with fresh stylesheet URL, withou
   assert.equal(code,200);return body;
  }
  assert.match(served('portal-mobile.css'),/RD_CARE_PORTAL_STYLE_V2/);
- assert.match(served('index.html'),/portal-mobile\.css\?rd_dashboard=20261110_v59/);
+ assert.match(served('index.html'),/portal-mobile\.css\?rd_dashboard=20261113_qr_v1/);
 });
