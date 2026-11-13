@@ -53,17 +53,23 @@
  }
  async function toJpeg(file){
   if(!file||file.size>8*1024*1024)throw Error('รูปต้นฉบับต้องไม่เกิน 8 MB');
-  if(!['image/jpeg','image/png','image/webp'].includes(file.type))
-   throw Error('รองรับไฟล์ JPG, PNG และ WebP เท่านั้น');
-  let picture,objectUrl='';
+  if(!['image/jpeg','image/png','image/webp','image/heic','image/heif'].includes(file.type) &&
+     !(file.type==='' && /.(jpe?g|png|webp|heic|heif)$/i.test(file.name)))
+   throw Error('รองรับ JPG, PNG, WebP หรือ HEIC (เมื่ออุปกรณ์เปิดได้)');
+  let picture;
   try{
    if('createImageBitmap' in window){picture=await createImageBitmap(file)}
    else{
-    objectUrl=URL.createObjectURL(file);
+    const data=await new Promise((ok,no)=>{
+     const reader=new FileReader();
+     reader.onload=()=>ok(String(reader.result));
+     reader.onerror=()=>no(Error('อ่านรูปภาพไม่ได้'));
+     reader.readAsDataURL(file);
+    });
     picture=await new Promise((ok,no)=>{
      const img=new Image();
      img.onload=()=>ok(img);img.onerror=()=>no(Error('เปิดรูปภาพไม่ได้'));
-     img.src=objectUrl;
+     img.src=data;
     });
    }
    const w=picture.width||picture.naturalWidth,h=picture.height||picture.naturalHeight;
@@ -91,7 +97,6 @@
    throw Error('หลังบีบอัดรูปยังมีขนาดใหญ่เกิน 260 KB กรุณาเลือกรูปอื่น');
   }finally{
    if(picture&&typeof picture.close==='function')picture.close();
-   if(objectUrl)URL.revokeObjectURL(objectUrl);
   }
  }
  async function refresh(room,selected){
@@ -120,7 +125,7 @@
     const upload=node('button',pupil.has_photo?'เปลี่ยนรูป':'เพิ่มรูป');
     upload.type='button';
     const input=node('input','','rd-photo-file');
-    input.type='file';input.accept='image/jpeg,image/png,image/webp';
+    input.type='file';input.accept='image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif';
     input.hidden=true;
     upload.addEventListener('click',()=>input.click());
     input.addEventListener('change',async()=>{
@@ -169,7 +174,7 @@
   const label=node('label','ห้องเรียน');
   const select=node('select');select.setAttribute('aria-label','เลือกห้องเรียน');
   bar.append(label,select);
-  const help=node('p','ครูที่ปรึกษาจัดการรูปได้เฉพาะห้องของตนเอง · รองรับ JPG / PNG / WebP · ระบบปรับขนาดและแปลงเป็น JPEG ให้อัตโนมัติ','rd-photo-help');
+  const help=node('p','ครูที่ปรึกษาจัดการรูปได้เฉพาะห้องของตนเอง · รองรับ JPG / PNG / WebP / HEIC (ตามอุปกรณ์) · ระบบบีบอัดเป็น JPEG ก่อนบันทึก','rd-photo-help');
   const state=node('div','กำลังตรวจสิทธิ์...','rd-photo-status');state.setAttribute('role','status');
   const grid=node('div','','rd-photo-grid');
   card.append(head,bar,help,state,grid);dialog.append(card);

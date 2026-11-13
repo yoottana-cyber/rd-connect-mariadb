@@ -1,5 +1,5 @@
--- This is an exact copy of db/012_student_photos_live.sql for the FULL Runtime ZIP.
--- Run through phpMyAdmin only once. Do not import as a JS or Node script.
+-- RD Care: additive student portraits storage (MariaDB 10.4+).
+-- Run once in the existing RD Care database using phpMyAdmin. No existing rows are altered.
 CREATE TABLE IF NOT EXISTS student_photos (
  student_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
  mime_type VARCHAR(32) NOT NULL DEFAULT 'image/jpeg',
