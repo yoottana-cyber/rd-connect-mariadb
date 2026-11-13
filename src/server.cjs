@@ -115,6 +115,7 @@ async function api(req,uri,p,res,cfg){
    cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1';
   const ui=active?require('./rd-care-student-ui-runtime-check.cjs').inspectRuntime():
    {student_dashboard:'inactive',student_dashboard_rendered:false,
+    guardian_dashboard:'inactive',guardian_dashboard_rendered:false,
     portal_ui_status:'live_portal_not_enabled'};
   return {ok:true,version:WebRelease.version,...ui,
    semester_ui:'20261113-v3',student_dashboard_ui:'Student Dashboard V3'};
