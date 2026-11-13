@@ -1015,6 +1015,9 @@ function cleanLiveUi(name,source){
    ["feedback.textContent=response.items.length?'พบ ${response.items.length} รายการ (แสดงสูงสุด 20 รายการ)'",
     "feedback.textContent=response.items.length?`พบ ${response.items.length} รายการ (แสดงสูงสุด 20 รายการ)`"]
   ]);
+  // Load the updated duty QR code rather than a cached staff module.
+  text=text.replace(/from (['"])\.\/late-gate\.js(?:\?[^'"]*)?\1;/,
+   "from './late-gate.js?rd_late_admin_cancel=20261113_v1';");
   // Invalidate cached admin accounts JS after the one-time reset-display fix.
   text=text.replace(/from (['"])\.\/portal-admin\.js(?:\?[^'"]*)?\1;/,
    "from './portal-admin.js?rd_portal_bulk=20261112_v4';");
