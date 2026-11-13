@@ -41,11 +41,11 @@ test('the same self-hosted 4-cut stylesheet applies to current and archived UI, 
  assert.match(fontCss,/not\(svg \*\)/);
  assert.match(fontCss,/font-family:var\(--rd-care-font\)!important/);
  assert.doesNotMatch(fontCss,/(?:fonts\.googleapis|fonts\.gstatic|https?:\/\/)/);
- assert.match(publicHtml,/rd-care-thsarabun\.css\?v=psk20261113b/);
+ assert.match(publicHtml,/rd-care-thsarabun\.css\?v=psk20261113c/);
  assert.ok(publicHtml.indexOf('rd-care-thsarabun.css')>publicHtml.indexOf('./font.css'));
  assert.doesNotMatch(archive,/rd-care-thsarabun\.css/,'immutable old UI is not rewritten');
  const preview=fs.readFileSync(path.join(ROOT,'src/legacy-preview.cjs'),'utf8');
- assert.match(preview,/rd-care-thsarabun\.css\?v=psk20261113b/);
+ assert.match(preview,/rd-care-thsarabun\.css\?v=psk20261113c/);
  assert.match(preview,/\.ttf':'font\/ttf'/);
 });
 
@@ -92,6 +92,17 @@ test('font routes are exact public-to-legacy fallback and expose diagnostics',()
  assert.match(source,/X-RD-Font-Source/);
  assert.match(source,/font_asset_missing/);
 });
+test('actual global font selector is syntactically continuous, including exclusion pseudo-classes',()=>{
+ const main=fontCss.slice(fontCss.indexOf('body :where(*)'),fontCss.indexOf('body svg text'));
+ assert.ok(main.startsWith('body :where(*):not(.material-icons)'));
+ assert.ok(main.includes(':not(svg):not(svg *){'));
+ assert.ok(main.includes('font-family:var(--rd-care-font)!important'));
+ assert.doesNotMatch(main,/:\s+not\s*\(/i,
+  'A line break between colon and not() invalidates the entire CSS rule');
+ assert.equal(main.match(/:not\(/g)?.length,11);
+ assert.equal(main.match(/\{/g)?.length,1);
+});
+
 const rootCfg={RD_PUBLIC_ORIGIN:'https://ratsada.ac.th',
  RD_APP_MOUNT:'/web/rd-connect-rebuild-lab',
  RD_APP_SECRET:'x'.repeat(64),RD_DB_NAME:'ratsadaa_rebuild_lab'};
@@ -126,7 +137,7 @@ test('actual LIVE original-UI shell and its static font routes work with the roo
  const html=await http('/');
  assert.equal(html.status,200);
  const markup=String(html.body);
- assert.match(markup,/rd-care-thsarabun\.css\?v=psk20261113b/);
+ assert.match(markup,/rd-care-thsarabun\.css\?v=psk20261113c/);
  assert.ok(markup.indexOf('rd-care-thsarabun.css')>markup.indexOf('professional-ui.css'));
  assert.equal(markup.match(/rd-care-thsarabun\.css/g)?.length,1);
  const css=await http('/rd-care-thsarabun.css');

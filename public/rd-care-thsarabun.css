@@ -3,22 +3,22 @@
    Four original TTF cuts supplied with their SIL OFL 1.1 license. */
 @font-face{
  font-family:"RD Care TH Sarabun PSK";
- src:url("./fonts/THSarabunPSK-regular.ttf?v=psk20261113b") format("truetype");
+ src:url("./fonts/THSarabunPSK-regular.ttf?v=psk20261113c") format("truetype");
  font-style:normal;font-weight:400;font-display:swap;
 }
 @font-face{
  font-family:"RD Care TH Sarabun PSK";
- src:url("./fonts/THSarabunPSK-bold.ttf?v=psk20261113b") format("truetype");
+ src:url("./fonts/THSarabunPSK-bold.ttf?v=psk20261113c") format("truetype");
  font-style:normal;font-weight:700;font-display:swap;
 }
 @font-face{
  font-family:"RD Care TH Sarabun PSK";
- src:url("./fonts/THSarabunPSK-italic.ttf?v=psk20261113b") format("truetype");
+ src:url("./fonts/THSarabunPSK-italic.ttf?v=psk20261113c") format("truetype");
  font-style:italic;font-weight:400;font-display:swap;
 }
 @font-face{
  font-family:"RD Care TH Sarabun PSK";
- src:url("./fonts/THSarabunPSK-bold-italic.ttf?v=psk20261113b") format("truetype");
+ src:url("./fonts/THSarabunPSK-bold-italic.ttf?v=psk20261113c") format("truetype");
  font-style:italic;font-weight:700;font-display:swap;
 }
 :root{
@@ -29,10 +29,7 @@
  font-family:var(--rd-care-font);
 }
 html,body{font-family:var(--rd-care-font)!important;letter-spacing:normal}
-body :where(*):not(.material-icons):not(.material-icons-outlined):
- not(.material-symbols-outlined):not(.material-symbols-rounded):
- not(.fa):not(.fas):not(.far):not(.fab):
- not([class*="icon-font"]):not(svg):not(svg *){
+body :where(*):not(.material-icons):not(.material-icons-outlined):not(.material-symbols-outlined):not(.material-symbols-rounded):not(.fa):not(.fas):not(.far):not(.fab):not([class*="icon-font"]):not(svg):not(svg *){
  font-family:var(--rd-care-font)!important;
 }
 body svg text,body svg tspan{font-family:var(--rd-care-font)!important}
