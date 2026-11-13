@@ -63,14 +63,51 @@ function patchPortalDashboardV2(input){
 }
 
 const STYLE_V2="\n/* RD_CARE_PORTAL_STYLE_V2 — role-scoped, mobile-first, no login/staff overrides */\n.rd-portal-mobile{font-size:15px;line-height:1.65}\n.rd-portal-mobile .rd-portal-day-focus,.rd-portal-mobile .rd-portal-lifetime{display:grid;gap:10px}\n.rd-portal-mobile .rd-portal-day-focus{border-left:4px solid #159568}\n.rd-portal-mobile .rd-portal-day-focus .rd-portal-section-heading,\n.rd-portal-mobile .rd-portal-lifetime .rd-portal-section-heading{margin-bottom:0;align-items:start}\n.rd-portal-mobile .rd-portal-day-focus .rd-portal-status{font-size:12px;text-align:center;white-space:normal}\n.rd-portal-mobile .rd-portal-day-period{margin:0;color:var(--pm-ink);font-size:13px}\n.rd-portal-mobile .rd-portal-action-small{min-height:44px}\n.rd-portal-mobile .rd-portal-score-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}\n.rd-portal-mobile .rd-portal-score-summary>div{min-width:0;border:1px solid var(--pm-border);background:var(--pm-bg);border-radius:14px;padding:13px;display:grid;gap:4px}\n.rd-portal-mobile .rd-portal-score-summary span{font-size:13px;color:var(--pm-sub)}\n.rd-portal-mobile .rd-portal-score-summary strong{font-size:clamp(22px,5vw,29px);font-weight:850;color:var(--pm-ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}\n.rd-portal-mobile .rd-portal-period-title{font-size:17px;color:var(--pm-ink);margin:2px 0 -6px}\n.rd-portal-mobile .rd-portal-text-action{min-height:44px;text-align:left}\n.rd-portal-mobile .rd-portal-metrics strong{font-variant-numeric:tabular-nums}\n.rd-portal-mobile .rd-portal-date-modes{grid-template-columns:repeat(4,minmax(0,1fr))}\n.rd-portal-mobile .rd-portal-date-modes button{font-size:clamp(10px,2.6vw,13px)}\n.rd-portal-mobile .rd-portal-student-pick select{font-size:16px;min-height:48px}\n.rd-portal-mobile .rd-portal-quick{min-height:110px}\n.rd-portal-mobile .rd-portal-bottom-student{grid-template-columns:repeat(6,minmax(0,1fr))}\n.rd-portal-mobile .rd-portal-bottom-guardian{grid-template-columns:repeat(5,minmax(0,1fr))}\n.rd-portal-mobile .rd-portal-bottom button{min-width:0;min-height:68px;overflow-wrap:anywhere;line-height:1.3;font-size:12px}\n.rd-portal-mobile .rd-portal-record-field small{font-size:12px}\n.rd-portal-mobile[data-role=\"guardian\"] .rd-portal-bottom button,.rd-portal-mobile[data-role=\"student\"] .rd-portal-bottom button{font-size:12px;min-height:68px}\n.rd-portal-mobile .rd-portal-bottom .rd-portal-nav-icon{font-size:24px}\n.rd-portal-mobile [data-portal-panel][hidden]{display:none!important}\n@media(max-width:400px){\n .rd-portal-mobile .rd-portal-date-modes{grid-template-columns:repeat(2,minmax(0,1fr))}\n .rd-portal-mobile .rd-portal-date-modes button{font-size:12px;min-height:44px}\n .rd-portal-mobile .rd-portal-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}\n .rd-portal-mobile .rd-portal-quick-grid{gap:9px}\n .rd-portal-mobile .rd-portal-score-summary>div{padding:10px}\n .rd-portal-mobile .rd-portal-bottom{padding-left:3px;padding-right:3px}\n .rd-portal-mobile .rd-portal-bottom button{padding:5px 1px}\n .rd-portal-mobile .rd-portal-bottom .rd-portal-nav-icon{font-size:21px}\n}\n@media(min-width:760px){\n .rd-portal-mobile .rd-portal-quick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}\n .rd-portal-mobile .rd-portal-metrics{gap:13px}\n}\n[data-theme=\"dark\"] .rd-portal-mobile .rd-portal-day-focus{border-left-color:#59dca0}\n[data-theme=\"dark\"] .rd-portal-mobile .rd-portal-score-summary>div{background:#223d2d}\n";
+
+const QR_MOBILE_LAYOUT_V1=String.raw\`
+/* RD_CARE_LATE_QR_MOBILE_LAYOUT_V1: keep student and guardian cards in viewport */
+.rd-portal-mobile{max-width:100%;overflow-x:clip}
+.rd-portal-mobile .rd-portal-bar{min-width:0;gap:10px}
+.rd-portal-mobile .rd-portal-school{flex:1 1 auto;min-width:0}
+.rd-portal-mobile .rd-portal-school div{min-width:0}
+.rd-portal-mobile .rd-portal-school strong{white-space:normal;overflow-wrap:anywhere}
+.rd-portal-mobile .rd-portal-role{flex:0 0 auto;max-width:42%}
+.rd-portal-mobile .rd-portal-content,
+.rd-portal-mobile .rd-portal-panel,
+.rd-portal-mobile .rd-portal-card,
+.rd-portal-mobile .rd-portal-qr-card,
+.rd-portal-mobile .rd-portal-camera,
+.rd-portal-mobile .rd-portal-qr-upload{min-width:0;max-width:100%}
+.rd-portal-mobile .rd-portal-content{width:100%}
+.rd-portal-mobile .rd-portal-qr-card form,
+.rd-portal-mobile .rd-portal-qr-card .field{min-width:0}
+.rd-portal-mobile .rd-portal-camera video,
+.rd-portal-mobile .rd-portal-qr-upload input[type=file]{
+ display:block;width:100%;max-width:100%;min-width:0;
+}
+.rd-portal-mobile .rd-portal-qr-upload,
+.rd-portal-mobile .rd-portal-qr-card p,
+.rd-portal-mobile .rd-portal-late-hint p{overflow-wrap:anywhere}
+.rd-portal-mobile .rd-portal-bottom button{min-width:0;max-width:100%}
+.rd-portal-mobile .rd-portal-bottom button>span:last-child{
+ min-width:0;max-width:100%;overflow-wrap:anywhere;
+ white-space:normal;word-break:break-word;text-align:center;
+}
+@media(max-width:400px){
+ .rd-portal-mobile .rd-portal-bar{padding-inline:10px}
+ .rd-portal-mobile .rd-portal-bottom button{font-size:10px!important}
+ .rd-portal-mobile .rd-portal-bottom .rd-portal-nav-icon{font-size:21px}
+}
+\`;
+
 function patchPortalMobileCss(input){
  const src=String(input);
- if(src.includes('RD_CARE_PORTAL_STYLE_V2'))return src;
+ if(src.includes('RD_CARE_LATE_QR_MOBILE_LAYOUT_V1'))return src;
  if(!src.includes('.rd-portal-bottom-student')&&!src.includes('.rd-portal-bottom{')){
   console.warn('RD_CARE_PORTAL_CSS_LAYOUT_VARIANT');
   return src;
  }
- return src+'\n'+STYLE_V2+'\n';
+ return src+'\n'+STYLE_V2+'\n'+QR_MOBILE_LAYOUT_V1+'\n';
 }
 
 module.exports={patchPortalDashboard:patchPortalDashboardV2,patchPortalMobileCss};

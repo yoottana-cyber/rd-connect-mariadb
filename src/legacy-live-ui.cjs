@@ -1098,6 +1098,18 @@ function cleanLiveUi(name,source){
   return require('./legacy-late-ui-correction.cjs').patchLateGate(cleaned);
  }
  if(name==='portal-ui.js'){
+  // The original QR file-picker handler read 'input' while initializing
+  // that same const, throwing ReferenceError on every selected image.
+  // Repair only the served LIVE portal; keep the archived RAR intact.
+  text=text.replace(
+   "const input=event.currentTarget,file=input.files?.[0];",
+   "const input=event.currentTarget,file=event.currentTarget.files?.[0];"
+  );
+  // A camera error can be retried from its panel, and file upload stays visible.
+  text=text.replace(
+   "     panel.hidden=true;\n     message(lateCameraError(error),true);",
+   "     panel.hidden=false;\n     message(lateCameraError(error),true);"
+  );
   text=patchPortalSelfPasswordUi(text);
   // The original pre-QR temporary-code late report has no live API.
   // Avoid exposing a button which returns HTTP 501 to students.
