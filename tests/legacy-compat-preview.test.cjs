@@ -184,6 +184,45 @@ test('classroom flags use authenticated assigned advisor list, not all teaching 
  assert.equal(v.items[0].advisor2_user_id,null);
  assert.deepEqual(calls.map(c=>c.url),[base+'api/me',base+'api/classrooms',base+'api/legacy-preview/advisor-rooms']);
 });
+
+
+test('race: rooms requested before /auth/me still return real adviser flags, not an unannotated catalog',async()=>{
+ const {fetch,calls}=setup('teacher');
+ const response=await fetch(old+'classrooms'); // cold page, no /auth/me beforehand
+ assert.equal(response.status,200);
+ const data=await response.json();
+ assert.equal(data.items[0].advisor_user_id,3);
+ assert.equal(data.items[0].advisor2_user_id,null);
+ assert.deepEqual(calls.map(c=>c.url),[
+  base+'api/me',base+'api/classrooms',base+'api/legacy-preview/advisor-rooms'
+ ]);
+ assert.ok(calls.every(x=>x.credentials==='same-origin'));
+});
+test('race: parallel staff session restoration and classrooms resolve to the assigned adviser',async()=>{
+ const {fetch,calls}=setup('teacher');
+ const [user,rooms]=await Promise.all([
+  fetch(old+'auth/me').then(r=>r.json()),
+  fetch(old+'classrooms').then(r=>r.json())
+ ]);
+ assert.equal(user.user.id,3);
+ assert.equal(rooms.items[0].advisor_user_id,3);
+ assert.equal(rooms.items[0].id,1);
+ assert.ok(calls.some(c=>c.url===base+'api/legacy-preview/advisor-rooms'));
+});
+test('affairs adviser gets their own assigned-room flags, even on a cold page',async()=>{
+ const {fetch}=setup('affairs');
+ const r=await fetch(old+'classrooms');
+ assert.equal(r.status,200);
+ const d=await r.json();
+ assert.equal(d.items[0].advisor_user_id,3);
+});
+test('restoring classrooms never trusts client-side token or forwards bearer headers',async()=>{
+ const {fetch,calls}=setup('teacher');
+ const r=await fetch(old+'classrooms',{headers:{Authorization:'Bearer old-unsafe-token'}});
+ assert.equal(r.status,200);
+ assert.ok(calls.every(c=>!c.headers.has('Authorization')));
+});
+
 test('daily attendance and roster are read-only, preserve only recorded statuses',async()=>{
  const {fetch,calls}=setup('teacher');
  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());

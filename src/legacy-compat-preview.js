@@ -1391,23 +1391,36 @@
    }))});
   }
   if(method==='GET'&&route==='classrooms'){
+   // Startup calls /auth/me and /classrooms in Promise.all. On a fresh page,
+   // /classrooms may complete first; never return an unannotated catalog that
+   // makes an assigned adviser look unassigned. Resolve the actual session
+   // independently when needed, without changing any MariaDB assignments.
+   if(!staffId||!staffRole){
+    const me=await upstream('me');
+    if(!me.ok)return me;
+    const data=await me.json(),user=asStaff(data.account);
+    if(!user)return problem('staff_role_required',403);
+    csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
+   }
    const r=await upstream('classrooms');
-   if(!r.ok||!staffId)return r;
+   if(!r.ok)return r;
    const d=await r.json();
    if(staffRole==='admin'){
     const advisorResponse=await upstream('legacy-preview/admin/rooms');
     if(!advisorResponse.ok)return advisorResponse;
     const all=new Map(((await advisorResponse.json()).items||[]).map(x=>[String(x.classroom_id),x.advisors||[]]));
     return make(200,{...d,items:(d.items||[]).map(x=>({
-     ...x,advisor_user_id:all.get(String(x.id))?.[0]?.id||null,
-     advisor2_user_id:all.get(String(x.id))?.[1]?.id||null
+     ...x,id:Number(x.id),
+     advisor_user_id:all.get(String(x.id))?.[0]?.id!=null?Number(all.get(String(x.id))[0].id):null,
+     advisor2_user_id:all.get(String(x.id))?.[1]?.id!=null?Number(all.get(String(x.id))[1].id):null
     }))});
    }
    const advisors=await upstream('legacy-preview/advisor-rooms');
    if(!advisors.ok)return advisors;
    const rooms=new Set(((await advisors.json()).items||[]).map(x=>String(x.id)));
    return make(200,{...d,items:(d.items||[]).map(x=>({
-    ...x,advisor_user_id:rooms.has(String(x.id))?staffId:null,advisor2_user_id:null
+    ...x,id:Number(x.id),
+    advisor_user_id:rooms.has(String(x.id))?Number(staffId):null,advisor2_user_id:null
    }))});
   }
   if(method==='GET'&&route==='dashboard/advisor-rooms'){
