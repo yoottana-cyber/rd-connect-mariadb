@@ -1022,7 +1022,7 @@ function cleanLiveUi(name,source){
   text=text.replace(/from (['"])\.\/portal-admin\.js(?:\?[^'"]*)?\1;/,
    "from './portal-admin.js?rd_portal_bulk=20261112_v4';");
   text=text.replace(/from (['"])\.\/portal-ui\.js(?:\?[^'"]*)?\1;/,
-   "from './portal-ui.js?rd_late_qr=20261113_v3&rd_student_alltime=20261113_v1&rd_semester_home=20261113_v2';");
+   "from './portal-ui.js?rd_late_qr=20261113_v3&rd_student_alltime=20261113_v1&rd_semester_home=20261113_v2&rd_build="+require('./web-release.cjs').version+"\';");
   text=text.replace(/from (['"])\.\/advisor-import\.js(?:\?[^'"]*)?\1;/,
    "from './advisor-import.js?rd_multi_room=20261108_v57';");
   text=text.replace(/from (['"])\.\/my-timetable\.js(?:\?[^'"]*)?\1;/,
