@@ -14,7 +14,12 @@ function patch(source){
   one('state.account=null;state.children=[];state.records=null;', 'state.account=null;state.children=[];state.records=null;state.notifications=[];state.notificationPreferences=[];state.notificationHistoryAvailable=false;state.notificationPreferencesAvailable=false;');
   one("state.token='';state.account=null;state.records=null;state.children=[];", "state.token='';state.account=null;state.records=null;state.notifications=[];state.notificationPreferences=[];state.notificationHistoryAvailable=false;state.notificationPreferencesAvailable=false;state.children=[];");
   one('const [records,notices,inbox]=await Promise.all([','const [records,notices,inbox,accountNotices,accountPrefs]=await Promise.all([');
-  one("state.account?.role==='student'?call('/api/portal/messages'):Promise.resolve({items:[],unread:0})","state.account?.role==='student'?call('/api/portal/messages'):Promise.resolve({items:[],unread:0}),\n    call('/api/notifications').catch(()=>({items:[],unavailable:true})),\n    call('/api/notification-preferences').catch(()=>({items:[],unavailable:true}))");
+  // LIVE compatibility already turns inbox failures into an explicit
+  // load_error. Preserve that behavior while attaching account notifications.
+  const inboxPlain="state.account?.role==='student'?call('/api/portal/messages'):Promise.resolve({items:[],unread:0})";
+  const inboxGraceful="state.account?.role==='student'?call('/api/portal/messages').catch(error=>({items:[],unread:0,load_error:String(error?.message||'ไม่สามารถโหลดกล่องข้อความได้')})):Promise.resolve({items:[],unread:0})";
+  const inboxAnchor=s.includes(inboxGraceful)?inboxGraceful:inboxPlain;
+  one(inboxAnchor,inboxAnchor+",\n    call('/api/notifications').catch(()=>({items:[],unavailable:true})),\n    call('/api/notification-preferences').catch(()=>({items:[],unavailable:true}))");
   one('state.messages=inbox.items||[];state.messageUnread=Number(inbox.unread)||0;','state.messages=inbox.items||[];state.messageUnread=Number(inbox.unread)||0;\n   state.notifications=accountNotices.items||[];state.notificationHistoryAvailable=!accountNotices.unavailable;\n   state.notificationPreferences=accountPrefs.items||[];state.notificationPreferencesAvailable=!accountPrefs.unavailable;');
   one(' function renderDashboard(){',HELPERS+' function renderDashboard(){');
   one('    <section class="rd-portal-card rd-portal-notice-guide"><h2>การแจ้งเตือน Push</h2>','    ${notificationHistoryMarkup()}\n    <section class="rd-portal-card rd-portal-notice-guide"><h2>การแจ้งเตือน Push</h2>');
