@@ -42,3 +42,8 @@
   box-shadow:0 6px 20px #0c4d4a44;font-size:14px;font-weight:700}
 }
 @media(max-width:390px){.rd-photo-grid{grid-template-columns:1fr}.rd-photo-item{display:flex;text-align:left}.rd-photo-avatar{margin:0}}
+
+/* Keep the portrait menu discoverable and styled like native navigation. */
+.rd-shell .rd-sidebar-nav .rd-photo-group{margin-block:4px 9px}
+.rd-shell .rd-sidebar-nav .rd-photo-nav{border-inline-start:3px solid #12a68a}
+.rd-shell .rd-photo-dashboard{cursor:pointer}

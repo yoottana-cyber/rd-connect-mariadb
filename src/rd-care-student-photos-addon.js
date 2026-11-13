@@ -196,13 +196,37 @@
  }
  function install(){
   if(!allowed)return;
-  const sidebar=$('.rd-sidebar');
-  if(sidebar&&!sidebar.querySelector('.rd-photo-nav')){
-   const group=sidebar.querySelector('[data-nav-group="care"]')||sidebar;
+  // Make this a visible, permanent item directly beneath the Dashboard.
+  // The old placement appended to the END of the long "care" section and
+  // was hidden off-screen inside the scrolling sidebar.
+  const nav=$('#rdSidebarNav')||$('.rd-sidebar-nav');
+  if(nav&&!nav.querySelector('.rd-photo-nav')){
+   const group=node('section','','rd-sidebar-group rd-photo-group');
+   group.setAttribute('data-nav-group','photos');
    const b=node('button','','rd-sidebar-link rd-photo-nav');b.type='button';
    b.setAttribute('title','จัดการรูปนักเรียน');
+   b.setAttribute('aria-label','รูปนักเรียน — เลือกห้องเรียนเพื่อเพิ่มหรือเปลี่ยนรูป');
    b.append(node('span','📷','rd-sidebar-symbol'),node('span','รูปนักเรียน','rd-sidebar-label'));
-   b.addEventListener('click',open);group.append(b);
+   b.addEventListener('click',open);
+   group.append(b);
+   const overview=nav.querySelector('[data-nav-group="overview"]');
+   if(overview)overview.insertAdjacentElement('afterend',group);
+   else nav.prepend(group);
+  }
+  // Dashboard shortcut: easy to find even when the sidebar is collapsed.
+  const quick=$('.rd-care-dash-shortcuts .quick-actions')||
+   $('.rd-care-dash-shortcuts')||$('.smart-apps-card .quick-actions');
+  if(quick&&!quick.querySelector('.rd-photo-dashboard')){
+   const b=node('button','','quick-action quick-teal rd-photo-dashboard');
+   b.type='button';
+   b.setAttribute('aria-label','รูปนักเรียน — เพิ่มหรือเปลี่ยนรูปนักเรียน');
+   const symbol=node('span','📷','quick-symbol');
+   symbol.setAttribute('aria-hidden','true');
+   const content=node('span','','quick-text');
+   content.append(node('strong','รูปนักเรียน'),node('small','เพิ่มหรือเปลี่ยนรูปนักเรียน'));
+   b.append(symbol,content);
+   b.addEventListener('click',open);
+   quick.append(b);
   }
   if(!$('.rd-photo-fab')){
    const b=node('button','📷 รูปนักเรียน','rd-photo-fab');
