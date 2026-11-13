@@ -27,7 +27,7 @@ test('CSS is optional, LIVE-only, versioned, loaded AFTER original RAR design sy
   html.body.indexOf('professional-ui.css'));
  assert.ok(html.body.indexOf('professional-ui.css')<
   html.body.indexOf('</head>'));
- assert.match(html.body,/<script type="module" src="\.\/app\.js"><\/script>/);
+ assert.match(html.body,/<script type="module" src="\.\/app\.js(?:\?[^"]*)?"><\/script>/);
  const style=served('professional-ui.css');
  assert.equal(style.status,200);
  assert.equal(style.headers['Content-Type'],'text/css; charset=utf-8');
