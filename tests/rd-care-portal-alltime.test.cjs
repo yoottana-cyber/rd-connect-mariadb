@@ -37,13 +37,13 @@ test('lifetime API refuses unlinked pupils and non-portal roles before any SQL',
   assert.equal(count,0);
  }finally{S.studentAllowed=allow;D.rows=rows}
 });
-test('student home uses a single semester-selected summary while preserving guardian and history tabs',()=>{
+test('student home uses a single V3 year-term-date dashboard while preserving guardian and history',()=>{
  const original=read('legacy-original-web/portal-ui.js');
  const served=Live.cleanLiveUi('portal-ui.js',original);
- assert.match(served,/RD_CARE_SEMESTER_STUDENT_HOME_V1/);
+ assert.match(served,/RD_CARE_STUDENT_DASHBOARD_V3/);
  assert.match(served,/state\.semesterScope='current'/);
  assert.match(served,/api\/portal\/semester-summary\?student_id=/);
- assert.match(served,/data-portal-semester-scope/);
+ assert.match(served,/data-v3-form/);
  assert.match(served,/studentSemesterHome\(\)/);
  assert.match(served,/guardian\?\x60<section class="rd-portal-panel" data-portal-panel="home">/);
  assert.match(served,/data-portal-open="attendance"/);
@@ -52,7 +52,7 @@ test('student home uses a single semester-selected summary while preserving guar
  assert.doesNotMatch(served,/RD_CARE_STUDENT_ALLTIME_HOME_V1/);
  assert.equal(Live.cleanLiveUi('portal-ui.js',served),served);
  assert.doesNotThrow(()=>new Function(served.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')));
- assert.doesNotMatch(original,/RD_CARE_SEMESTER_STUDENT_HOME_V1/);
+ assert.doesNotMatch(original,/RD_CARE_STUDENT_DASHBOARD_V3/);
  const css=read('legacy-original-web/portal-mobile.css');
  const updated=require('../src/rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(css);
  assert.match(updated,/RD_CARE_PORTAL_STYLE_V2/);
