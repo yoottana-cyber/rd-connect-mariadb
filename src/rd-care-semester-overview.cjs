@@ -153,4 +153,50 @@ async function archivePrevious(db,old,next){
  await db.execute('INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?) '+
   'ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',[settingKey(record),record.start+'|'+record.end]);
 }
-module.exports={summary,catalog,adminList,adminSave,archivePrevious,validateHistory,parseHistory,HISTORY_PREFIX,settingKey};
+
+async function adminActivate(pool,u,body){
+ S.admin(u);
+ if(!body||typeof body!=='object'||Array.isArray(body)||
+    Object.keys(body).length!==2||
+    !Object.hasOwn(body,'academic_year')||!Object.hasOwn(body,'semester'))
+  throw C.err(400,'invalid_semester_activation');
+ const academic_year=Number(body.academic_year),semester=Number(body.semester);
+ if(!Number.isSafeInteger(academic_year)||academic_year<2500||academic_year>2700||
+    ![1,2].includes(semester))throw C.err(400,'invalid_semester_activation');
+ return D.tx(pool,async db=>{
+  // Coordinate switches with ordinary school-settings saves.
+  const settingKeys=['school_academic_year','school_semester',
+   'school_semester_start_date','school_semester_end_date'];
+  await D.rows(db,'SELECT setting_key FROM app_settings WHERE setting_key IN ('+
+   settingKeys.map(()=>'?').join(',')+') FOR UPDATE',settingKeys);
+  const c=await catalog(db);
+  const selected=c.history.find(item=>
+   item.academic_year===academic_year&&item.semester===semester);
+  if(!selected)throw C.err(404,'semester_not_registered');
+  const remaining=c.history.filter(item=>key(item)!==key(selected));
+  const previous=c.current;
+  if(previous&&key(previous)!==key(selected))remaining.push(previous);
+  validateHistory(remaining,selected);
+  // Four current-semester settings and their history row switch atomically.
+  // No attendance, scores, timetable, account or student data is modified.
+  await db.execute('DELETE FROM app_settings WHERE setting_key=?',[settingKey(selected)]);
+  if(previous&&key(previous)!==key(selected))
+   await db.execute('INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?) '+
+    'ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',
+    [settingKey(previous),previous.start+'|'+previous.end]);
+  for(const [name,value] of Object.entries({
+   school_academic_year:selected.academic_year,
+   school_semester:selected.semester,
+   school_semester_start_date:selected.start,
+   school_semester_end_date:selected.end
+  })){
+   await db.execute('INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?) '+
+    'ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',[name,String(value)]);
+  }
+  await D.log(db,u.id,'semester_activated','app_settings',
+   String(selected.academic_year)+'-'+String(selected.semester));
+  return {ok:true,current:selected};
+ });
+}
+
+module.exports={summary,catalog,adminList,adminSave,adminActivate,archivePrevious,validateHistory,parseHistory,HISTORY_PREFIX,settingKey};
