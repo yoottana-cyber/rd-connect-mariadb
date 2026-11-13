@@ -13,7 +13,7 @@ function rig({allow=true,values=null}={}){
    const opts=values||{
     school_academic_year:'2569',school_semester:'2',
     school_semester_start_date:'2026-11-01',school_semester_end_date:'2027-03-31',
-    school_semester_history_json:JSON.stringify([{academic_year:2569,semester:1,start:'2026-05-01',end:'2026-09-30'}])
+    school_semester_history_2569_1:'2026-05-01|2026-09-30'
    };
    return Object.entries(opts).map(([setting_key,setting_value])=>({setting_key,setting_value}));
   }
@@ -40,7 +40,7 @@ test('student dashboard defaults to current semester from opening date through t
   assert.equal(data.scores.behavior_remaining,9);
   assert.equal(data.scores.good_total,7);
   assert.deepEqual(data.options.map(x=>x.value),['current','2569-1','all']);
-  for(const item of r.sql.slice(1))assert.deepEqual(item.args,[99,'2026-11-01','2026-11-13']);
+  for(const item of r.sql.slice(1))assert.deepEqual(item.args,['99','2026-11-01','2026-11-13']);
   assert.ok(r.sql.every(x=>!/\b(INSERT|DELETE|UPDATE)\b/i.test(x.q)));
  }finally{r.restore()}
 });
