@@ -1,7 +1,7 @@
 'use strict';
 // Replace the STUDENT home panel only. Guardian and other student tabs stay intact.
 const MARK='RD_CARE_SEMESTER_STUDENT_HOME_V1';
-const HOME=String.raw\`
+const HOME=`
  function studentSemesterHome(){
   const data=state.semesterSummary;
   const fmt=value=>value===undefined||value===null||!Number.isFinite(Number(value))?'—':Number(value).toLocaleString('th-TH');
@@ -65,7 +65,7 @@ const HOME=String.raw\`
     </div>
    </section>\`;
  }
-\`;
+`;
 function patch(input){
  const original=String(input);
  if(original.includes(MARK))return original;
