@@ -361,7 +361,7 @@
    }
    return res;
   }
-  if(method==='GET'&&['portal/children','portal/records','portal/truancy','portal/term-scores','portal/semester-summary'].includes(route))
+  if(method==='GET'&&['portal/children','portal/records','portal/truancy','portal/term-scores','portal/semester-summary','portal/student-dashboard/scopes','portal/student-dashboard/summary'].includes(route))
    return upstream(route+url.search);
   if(method==='POST'&&route==='auth/login'){
    // Only staff is supported in this LAB milestone; no portal impersonation.
