@@ -25,12 +25,14 @@
   const data=await res.json().catch(()=>({}));
   if(!res.ok){
    const errors={
-    student_photos_table_missing:'ยังไม่ได้ติดตั้งตารางรูปนักเรียน กรุณาให้ผู้ดูแลระบบรันไฟล์ db/012_student_photos_live.sql',
+    photo_upload_directory_unwritable:'เซิร์ฟเวอร์ยังไม่มีสิทธิ์เขียนโฟลเดอร์ upload/student-photos',
+    photo_upload_directory_invalid:'โฟลเดอร์สำหรับรูปไม่ปลอดภัยหรือกำหนดไม่ถูกต้อง',
+    photo_upload_write_failed:'บันทึกไฟล์บนเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสิทธิ์โฟลเดอร์',
     not_assigned:'ไม่มีสิทธิ์ดูแลนักเรียนห้องนี้',forbidden:'บัญชีนี้ไม่มีสิทธิ์',
     csrf_required:'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่',
     photo_too_large_or_invalid:'รูปมีขนาดใหญ่เกินไป กรุณาเลือกรูปอื่น',
     photo_invalid_dimensions:'ขนาดภาพไม่ถูกต้อง',
-    photo_must_be_jpeg:'ไม่สามารถอ่านรูปภาพนี้ได้'
+    photo_must_be_webp:'รูปที่แปลงแล้วไม่ใช่ WebP กรุณาลองอีกครั้ง'
    };
    throw Error(errors[data.error]||data.error||('HTTP '+res.status));
   }
@@ -51,10 +53,10 @@
   if(error)target.setAttribute('role','alert');
   else target.setAttribute('role','status');
  }
- async function toJpeg(file){
+ async function toWebp(file){
   if(!file||file.size>8*1024*1024)throw Error('รูปต้นฉบับต้องไม่เกิน 8 MB');
   if(!['image/jpeg','image/png','image/webp','image/heic','image/heif'].includes(file.type) &&
-     !(file.type==='' && /.(jpe?g|png|webp|heic|heif)$/i.test(file.name)))
+     !(file.type==='' && /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)))
    throw Error('รองรับ JPG, PNG, WebP หรือ HEIC (เมื่ออุปกรณ์เปิดได้)');
   let picture;
   try{
@@ -74,27 +76,25 @@
    }
    const w=picture.width||picture.naturalWidth,h=picture.height||picture.naturalHeight;
    if(!w||!h||w*h>48000000)throw Error('ขนาดรูปภาพไม่เหมาะสม');
-   const scale=Math.min(1,1024/Math.max(w,h));
+   const scale=Math.min(1,800/w,3200/h);
    const canvas=document.createElement('canvas');
    canvas.width=Math.max(1,Math.round(w*scale));
    canvas.height=Math.max(1,Math.round(h*scale));
    const ctx=canvas.getContext('2d');
    if(!ctx)throw Error('อุปกรณ์ไม่รองรับการปรับขนาดรูป');
-   ctx.fillStyle='#ffffff';
-   ctx.fillRect(0,0,canvas.width,canvas.height);
    ctx.drawImage(picture,0,0,canvas.width,canvas.height);
-   for(const q of [.82,.72,.60,.48]){
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',q));
-    if(blob&&blob.type==='image/jpeg'&&blob.size<=260*1024){
-     return await new Promise((resolve,reject)=>{
-      const reader=new FileReader();
-      reader.onload=()=>resolve(String(reader.result).split(',')[1]);
-      reader.onerror=()=>reject(Error('ไม่สามารถอ่านรูปภาพที่แปลงแล้ว'));
-      reader.readAsDataURL(blob);
-     });
-    }
-   }
-   throw Error('หลังบีบอัดรูปยังมีขนาดใหญ่เกิน 260 KB กรุณาเลือกรูปอื่น');
+   // Preserve the user's requested fixed 80% quality: do not silently lower it.
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',0.80));
+   if(!blob||blob.type!=='image/webp')
+    throw Error('เบราว์เซอร์นี้ไม่รองรับการแปลงเป็น WebP โปรดใช้ Chrome หรือ Edge รุ่นล่าสุด');
+   if(blob.size>700*1024)
+    throw Error('ไฟล์ WebP ขนาดใหญ่เกิน 700 KB กรุณาเลือกภาพที่มีรายละเอียดน้อยลง');
+   return await new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result).split(',')[1]);
+    reader.onerror=()=>reject(Error('ไม่สามารถอ่านรูป WebP ได้'));
+    reader.readAsDataURL(blob);
+   });
   }finally{
    if(picture&&typeof picture.close==='function')picture.close();
   }
@@ -134,7 +134,7 @@
      upload.disabled=true;
      status('กำลังปรับขนาดและบันทึกรูป '+pupil.full_name+'...');
      try{
-      const image_base64=await toJpeg(file);
+      const image_base64=await toWebp(file);
       await request('api/student-photos/'+pupil.id,{method:'POST',data:{image_base64}});
       if(dialog)await refresh(room,pupil.id);
      }catch(error){status(error.message,true)}
@@ -174,7 +174,7 @@
   const label=node('label','ห้องเรียน');
   const select=node('select');select.setAttribute('aria-label','เลือกห้องเรียน');
   bar.append(label,select);
-  const help=node('p','ครูที่ปรึกษาจัดการรูปได้เฉพาะห้องของตนเอง · รองรับ JPG / PNG / WebP / HEIC (ตามอุปกรณ์) · ระบบบีบอัดเป็น JPEG ก่อนบันทึก','rd-photo-help');
+  const help=node('p','ครูที่ปรึกษาจัดการรูปได้เฉพาะห้องของตนเอง · รองรับ JPG / PNG / WebP / HEIC (ตามอุปกรณ์) · ย่อกว้างไม่เกิน 800px และแปลงเป็น WebP คุณภาพ 80% ก่อนอัปโหลด','rd-photo-help');
   const state=node('div','กำลังตรวจสิทธิ์...','rd-photo-status');state.setAttribute('role','status');
   const grid=node('div','','rd-photo-grid');
   card.append(head,bar,help,state,grid);dialog.append(card);

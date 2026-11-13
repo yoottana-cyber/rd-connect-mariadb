@@ -51,7 +51,7 @@ function config(env=process.env){
  return {origin:url.origin,mount,publicUrl:url.origin+(mount==='/'?'':mount),env};
 }
 const answer=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'"});res.end(JSON.stringify(value))};
-const reqBody=async req=>{if(!/^application\/json(?:;|$)/i.test(String(req.headers['content-type']||'')))throw C.err(415,'json_required');const n=Number(req.headers['content-length']||0);if(n>512000)throw C.err(413,'request_too_large');let size=0;const chunks=[];for await(const chunk of req){const bytes=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);size+=bytes.length;if(size>512000)throw C.err(413,'request_too_large');chunks.push(bytes)}try{const v=JSON.parse(Buffer.concat(chunks,size).toString('utf8'));if(!v||Array.isArray(v)||typeof v!=='object')throw Error();return v}catch{throw C.err(400,'invalid_json')}};
+const reqBody=async (req,maxBytes=512000)=>{if(!/^application\/json(?:;|$)/i.test(String(req.headers['content-type']||'')))throw C.err(415,'json_required');const n=Number(req.headers['content-length']||0);if(n>maxBytes)throw C.err(413,'request_too_large');let size=0;const chunks=[];for await(const chunk of req){const bytes=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);size+=bytes.length;if(size>maxBytes)throw C.err(413,'request_too_large');chunks.push(bytes)}try{const v=JSON.parse(Buffer.concat(chunks,size).toString('utf8'));if(!v||Array.isArray(v)||typeof v!=='object')throw Error();return v}catch{throw C.err(400,'invalid_json')}};
 const cookie=(req)=>String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('rd_session='))?.slice(11)||null;
 const cookiePath=cfg=>cfg.mount==='/'?'/':cfg.mount;
 const baseHeaders=()=>({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"});
@@ -120,13 +120,13 @@ async function api(req,uri,p,res,cfg){
  if(uri.pathname==='/api/student-photos/rooms'&&req.method==='GET')
   return StudentPhotos.rooms(db,u);
  if(uri.pathname==='/api/student-photos/roster'&&req.method==='GET')
-  return StudentPhotos.roster(db,u,uri.searchParams.get('classroom_id'));
+  return StudentPhotos.roster(db,u,uri.searchParams.get('classroom_id'),cfg.env);
  const photoAction=uri.pathname.match(/^\/api\/student-photos\/([1-9]\d*)(?:\/(delete))?$/);
  if(photoAction&&req.method==='POST'){
   if(operationMode(cfg.env)!=='live')throw C.err(403,'student_photo_live_only');
-  const body=await reqBody(req);
-  return photoAction[2]?StudentPhotos.remove(db,u,photoAction[1],body):
-   StudentPhotos.write(db,u,photoAction[1],body);
+  const body=await reqBody(req,photoAction[2]?512000:1100000);
+  return photoAction[2]?StudentPhotos.remove(db,u,photoAction[1],body,cfg.env):
+   StudentPhotos.write(db,u,photoAction[1],body,cfg.env);
  }
  if(uri.pathname==='/api/me'&&req.method==='GET')return {ok:true,account:{id:u.id,username:u.username,display_name:u.display_name,role:u.role},csrf:crypto.createHmac('sha256',cfg.env.RD_APP_SECRET).update(cookie(req)).digest('hex')};
  if(cfg.env.RD_LEGACY_UI_PREVIEW==='1'&&cfg.env.RD_LEGACY_AUTH_PREVIEW==='1'){
@@ -877,8 +877,8 @@ async function handle(req,res,{p,cfg}){
    const db=await p.getConnection();
    try{
     const u=await activeAccount(db,req);
-    const photo=await StudentPhotos.read(db,u,photoImage[1]);
-    res.writeHead(200,{...baseHeaders(),'Content-Type':'image/jpeg',
+    const photo=await StudentPhotos.read(db,u,photoImage[1],cfg.env);
+    res.writeHead(200,{...baseHeaders(),'Content-Type':'image/webp',
      'Cache-Control':'private, no-store','Content-Length':photo.bytes.length,
      'Cross-Origin-Resource-Policy':'same-origin'});
     return res.end(photo.bytes);
