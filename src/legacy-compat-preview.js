@@ -643,24 +643,28 @@
    return upstream('legacy-preview/late/qr/print');
   if(method==='GET'&&route==='late/qr/queue')
    return upstream('legacy-preview/late/qr/queue'+url.search);
-  // The legacy 'delete' button now requests a reviewed correction. A
-  // previous daily status is never guessed, and only admin may submit it.
+  // Backward-compatible duty delete: the original button posts "{}".
+  // Status/reason corrections remain a separate reviewed backend action.
   const lateCorrection=route.match(/^late\/qr\/auto-([1-9]\d*)\/delete$/);
   if(method==='POST'&&lateCorrection){
-   let body;
+   let body,action;
    try{
     body=JSON.parse(init.body||'{}');
-    if(!body||Array.isArray(body)||Object.keys(body).sort().join(',')!=='reason,status'||
-       !['present','absent','leave'].includes(body.status)||
-       !['wrong_scan','incorrect_status','school_review'].includes(body.reason))
-     throw Error('bad');
+    if(!body||typeof body!=='object'||Array.isArray(body))throw Error('bad');
+    const fields=Object.keys(body).sort().join(',');
+    if(fields==='')action='cancel';
+    else if(fields==='reason,status'&&
+       ['present','absent','leave'].includes(body.status)&&
+       ['wrong_scan','incorrect_status','school_review'].includes(body.reason))
+      action='correct';
+    else throw Error('bad');
    }catch{return problem('invalid_late_correction',400)}
    const check=await upstream('me');if(!check.ok)return check;
    const data=await check.json(),user=asStaff(data.account);
    if(!user||user.role!=='admin')return problem('admin_required',403);
    csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
    if(!csrf)return problem('csrf_required',403);
-   return upstream('legacy-preview/late/qr/auto-'+lateCorrection[1]+'/correct','POST',{
+   return upstream('legacy-preview/late/qr/auto-'+lateCorrection[1]+'/'+action,'POST',{
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
    });
   }

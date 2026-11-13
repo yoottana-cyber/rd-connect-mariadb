@@ -1017,7 +1017,7 @@ function cleanLiveUi(name,source){
   ]);
   // Load the updated duty QR code rather than a cached staff module.
   text=text.replace(/from (['"])\.\/late-gate\.js(?:\?[^'"]*)?\1;/,
-   "from './late-gate.js?rd_late_admin_cancel=20261113_v1';");
+   "from './late-gate.js?rd_late_delete=20261113_v2';");
   // Invalidate cached admin accounts JS after the one-time reset-display fix.
   text=text.replace(/from (['"])\.\/portal-admin\.js(?:\?[^'"]*)?\1;/,
    "from './portal-admin.js?rd_portal_bulk=20261112_v4';");
@@ -1098,11 +1098,12 @@ function cleanLiveUi(name,source){
    ["ครูเวรควรตรวจสอบรายชื่อกับผู้มาถึงจริง และลบรายการที่ผิดพลาด",
     "ครูเวรควรตรวจสอบรายชื่อกับผู้มาถึงจริง หากข้อมูลผิดพลาด ให้ผู้ดูแลระบบตรวจสอบและแก้ไขพร้อมบันทึกหลักฐาน"]
   ]);
-  const decorated=require('./legacy-late-ui-correction.cjs').patchLateGate(cleaned);
+  // One direct delete action, no mandatory correction/status form.
+  const decorated=cleaned;
   const old='<div class="row between"><strong>${esc(item.full_name)}</strong><span class="tag">';
   const patched='<div class="row between"><strong class="rd-late-pupil-name" data-rd-late-photo="${Number(item.student_id)}">${esc(item.full_name)}</strong><span class="tag">';
   const withPhoto=decorated.includes(old)?decorated.replace(old,patched):decorated;
-  return require('./rd-care-late-admin-cancel-ui.cjs').patch(withPhoto);
+  return require('./rd-care-late-delete-ui.cjs').patch(withPhoto);
  }
  if(name==='student-late-qr-scanner.js'){
   // Inform the user when the camera actually starts rather than leaving
