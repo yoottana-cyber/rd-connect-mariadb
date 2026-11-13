@@ -13,7 +13,8 @@ function fake({linked=true,timetable=true}={}){
  const history=[];
  return {history,async execute(sql,args=[]){
   history.push({sql,args});
-  if(sql.includes('SELECT id FROM students WHERE active=1 AND id IN'))return [[{id:42}]];
+  if(sql.includes('FROM students s JOIN classrooms c ON c.id=s.classroom_id'))
+   return [[{id:42,full_name:'นักเรียน ทดสอบ',classroom_label:'ม.1/1',roll_no:12}]];
   if(sql.includes('SELECT s.id FROM students s WHERE s.active=1'))return [timetable?[{id:42}]:[]];
   if(sql.includes('SELECT id,classroom_id FROM students WHERE id=? AND active=1'))
    return [String(args[0])==='42'?[{id:42,classroom_id:7}]:[]];
@@ -38,6 +39,8 @@ test('student and guardian see ONLY linked pupil photos; cannot manage uploads',
   assert.equal(found.items.length,1);
   assert.equal(found.items[0].id,42);
   assert.equal(typeof found.items[0].photo_version,'string');
+  assert.deepEqual({name:found.items[0].full_name,room:found.items[0].classroom_label,
+   roll:found.items[0].roll_no},{name:'นักเรียน ทดสอบ',room:'ม.1/1',roll:12});
   assert.equal((await Photos.read(db,u,42,env)).mime_type,'image/webp');
   await assert.rejects(Photos.read(db,u,43,env),e=>e.status===404||e.status===403);
   await assert.rejects(Photos.write(db,u,42,{image_base64:PHOTO},env),e=>e.status===403);
@@ -73,7 +76,7 @@ test('live UI serves one shared presenter for staff and portal; fallback is resi
   '.score-student-row','.rd-monitor-student-link','.rd-portal-hero',
   '.rd-portal-profile','data-rd-photo-id','student-photos/visible?ids='])
   assert.ok(src.includes(keyword),'missing placement: '+keyword);
- assert.match(preview,/student-photo-display\.js\?rd_photo_display=20261113b/);
+ assert.match(preview,/student-photo-display\.js\?rd_photo_display=20261113c/);
  assert.match(src,/function openZoom\(trigger\)/);
  assert.match(src,/function closeZoom\(\)/);
  assert.match(src,/function photoUrl\(source\)/);
@@ -82,7 +85,11 @@ test('live UI serves one shared presenter for staff and portal; fallback is resi
  assert.match(style,/\.rd-photo-zoom-backdrop/);
  assert.match(style,/\.rd-photo-zoom-image/);
  assert.match(addon,/avatar\.setAttribute\('role','button'\)/);
- assert.match(preview,/student-photo-addon\.css\?rd_photo=20261113f/);
+ assert.match(preview,/student-photo-addon\.css\?rd_photo=20261113g/);
+ assert.match(src,/classroom\.textContent='ชั้น '\+classLabel\+' · เลขที่ '/);
+ assert.match(src,/name\.textContent=String\(details\.full_name/);
+ assert.match(addon,/avatar\.dataset\.rdPhotoClassroom/);
+ assert.doesNotMatch(src,/ภาพขยายตามความละเอียดที่โรงเรียนบันทึกไว้/);
  child.execFileSync(process.execPath,['--check',path.join(Root,'src/rd-care-student-photo-display.js')]);
  const cfg=Server.config({RD_PUBLIC_ORIGIN:'https://ratsada.ac.th',
   RD_DB_NAME:'ratsadaa_rebuild_lab',RD_APP_MOUNT:'/web/rd-connect-rebuild-lab',

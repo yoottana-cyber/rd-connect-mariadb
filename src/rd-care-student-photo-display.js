@@ -74,7 +74,21 @@
   const feedback=document.createElement('p');
   feedback.className='rd-photo-zoom-note';
   feedback.setAttribute('role','status');
-  feedback.textContent='ภาพขยายตามความละเอียดที่โรงเรียนบันทึกไว้ (ไม่เกิน 800 พิกเซล)';
+  const id=trigger.dataset.rdPhotoId;
+  const details=stored.get(id)||{
+   full_name:trigger.dataset.rdPhotoName,
+   classroom_label:trigger.dataset.rdPhotoClassroom,
+   roll_no:trigger.dataset.rdPhotoRoll
+  };
+  const name=document.createElement('strong');
+  name.className='rd-photo-zoom-student-name';
+  name.textContent=String(details.full_name||'ไม่ระบุชื่อ');
+  const classroom=document.createElement('span');
+  classroom.className='rd-photo-zoom-student-room';
+  const classLabel=String(details.classroom_label||'ไม่ระบุชั้น');
+  const roll=Number(details.roll_no);
+  classroom.textContent='ชั้น '+classLabel+' · เลขที่ '+(Number.isInteger(roll)&&roll>0?roll:'ไม่ระบุ');
+  feedback.append(name,classroom);
   image.addEventListener('error',()=>{
    image.hidden=true;
    feedback.textContent='ไม่สามารถเปิดรูปนี้ได้ กรุณาตรวจสอบการเข้าสู่ระบบหรือสิทธิ์การดูรูป';
@@ -197,9 +211,12 @@
    if(!response.ok)throw Error('Photo presence unavailable');
    const json=await response.json();
    if(seq!==requestNumber)return;
-   const received=new Map((json.items||[]).map(x=>[String(x.id),String(x.photo_version||'')]));
+   const received=new Map((json.items||[]).map(x=>[String(x.id),x]));
    for(const id of ids){
-    stored.set(id,{version:received.get(id)||null});
+    const item=received.get(id);
+    stored.set(id,{version:item?.photo_version||null,
+     full_name:item?.full_name||'',classroom_label:item?.classroom_label||'',
+     roll_no:item?.roll_no??null});
     paint(id);
    }
   }catch{

@@ -133,3 +133,8 @@
  .rd-photo-zoom-dialog{max-height:94dvh}
  .rd-photo-zoom-image{max-height:70dvh}
 }
+
+/* Student details below the expanded portrait (same metadata as the school roster). */
+.rd-photo-zoom-note{display:grid;gap:4px;justify-items:center;line-height:1.45}
+.rd-photo-zoom-student-name{font-weight:700;font-size:clamp(21px,3vw,25px);color:#184e39}
+.rd-photo-zoom-student-room{font-size:clamp(18px,2.5vw,22px);color:#53695b}

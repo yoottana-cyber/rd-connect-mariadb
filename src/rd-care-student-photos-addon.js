@@ -118,6 +118,10 @@
      avatar.loading='lazy';
      avatar.setAttribute('role','button');avatar.tabIndex=0;
      avatar.setAttribute('aria-label','ดูรูปใหญ่ของ '+pupil.full_name);
+     avatar.dataset.rdPhotoId=String(pupil.id);
+     avatar.dataset.rdPhotoName=String(pupil.full_name);
+     avatar.dataset.rdPhotoClassroom=String($('.rd-photo-toolbar select')?.selectedOptions?.[0]?.textContent||'');
+     avatar.dataset.rdPhotoRoll=String(pupil.roll_no);
      avatar.src=endpoint('api/student-photos/'+pupil.id+'/image?v='+encodeURIComponent(pupil.photo_version||'1'));
     }else avatar.setAttribute('aria-label','ยังไม่มีรูป');
     const info=node('div','','rd-photo-info');

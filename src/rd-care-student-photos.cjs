@@ -132,10 +132,14 @@ async function visible(db,u,raw,env={}){
  if(!permitted.length)return {items:[]};
  const marks=permitted.map(()=>'?').join(',');
  const students=await D.rows(db,
-  'SELECT id FROM students WHERE active=1 AND id IN ('+marks+')',permitted);
+  'SELECT s.id,s.full_name,s.roll_no,c.label AS classroom_label FROM students s '+
+  'JOIN classrooms c ON c.id=s.classroom_id '+
+  'WHERE s.active=1 AND s.id IN ('+marks+')',permitted);
  const found=await Promise.all(students.map(async s=>{
   const stat=await fileStat(photoPath(s.id,env));
-  return stat?{id:Number(s.id),photo_version:String(Math.trunc(stat.mtimeMs))+'-'+stat.size}:null;
+  return stat?{id:Number(s.id),photo_version:String(Math.trunc(stat.mtimeMs))+'-'+stat.size,
+   full_name:String(s.full_name),classroom_label:String(s.classroom_label),
+   roll_no:Number(s.roll_no)}:null;
  }));
  return {items:found.filter(Boolean)};
 }
