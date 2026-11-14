@@ -79,7 +79,7 @@ test('audit history parses old and new QR and teacher corrections without losing
  const q=Audit.auditSQL({from:'2026-10-28',to:'2026-11-14',classroom_id:4,
   search:'นักเรียน',offset:50});
  assert.match(q.sql,/UNION ALL/);
- assert.match(q.sql,/FROM late_records l/);
+ assert.match(q.sql,/JOIN late_records l/);
  assert.match(q.sql,/entity_type='student_late_day'/);
  assert.match(q.sql,/ORDER BY changed_at DESC,id DESC LIMIT \? OFFSET \?/);
  assert.deepEqual(q.args.slice(-2),[51,50]);
