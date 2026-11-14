@@ -664,7 +664,7 @@
     if(!body||typeof body!=='object'||Array.isArray(body)||
        !['correct','cancel'].includes(body.action)||
        Object.keys(body).sort().join(',')!==(body.action==='correct'?
-        'action,expected_updated_at,id,reason,status':'action,expected_updated_at,id,reason'))
+        'action,expected_recorded_by,expected_updated_at,id,reason,status':'action,expected_recorded_by,expected_updated_at,id,reason'))
      throw Error();
    }catch{return problem('invalid_manual_late_change',400)}
    const check=await upstream('me');if(!check.ok)return check;
