@@ -19,6 +19,37 @@ function range(query,now,startDefault){
   throw C.err(400,'invalid_late_statistics_page');
  return {from,to,classroom_id,search,offset};
 }
+const termKey=t=>t.academic_year+'-'+t.semester;
+async function selection(db,query,now){
+ const catalog=await require('./rd-care-semester-overview.cjs').catalog(db);
+ const eligible=[...(catalog.current?[catalog.current]:[]),...catalog.history]
+  .filter(t=>t.start<=now)
+  .sort((a,b)=>b.start.localeCompare(a.start));
+ const current=catalog.current_available?catalog.current:null;
+ const opts=[
+  ...(current?[{value:'current',label:'ภาคเรียนปัจจุบัน '+current.semester+'/'+current.academic_year,
+    from:current.start,to:now<current.end?now:current.end}]:[]),
+  ...eligible.filter(t=>!current||termKey(t)!==termKey(current))
+   .map(t=>({value:termKey(t),label:'ภาคเรียนที่ '+t.semester+' / '+t.academic_year,
+    from:t.start,to:t.end>now?now:t.end})),
+  {value:'custom',label:'กำหนดช่วงวันที่เอง'}
+ ];
+ const requested=String(query.term||(!query.from&&!query.to&&current?'current':'custom'));
+ if(requested.length>30)throw C.err(400,'invalid_late_statistics_term');
+ let from=query.from,to=query.to,chosen=null;
+ if(requested!=='custom'){
+  const match=opts.find(x=>x.value===requested);
+  if(!match)throw C.err(400,'invalid_late_statistics_term');
+  chosen=match;from=match.from;to=match.to;
+ }
+ const selectedRange=range({...query,from,to},now,
+  requested==='custom'&&!from?minusDays(now,29):null);
+ const min_late=query.min_late==null||query.min_late===''?3:Number(query.min_late);
+ if(![3,5,10].includes(min_late))throw C.err(400,'invalid_late_statistics_threshold');
+ return {...selectedRange,term:chosen?.value||'custom',
+  term_label:chosen?.label||'กำหนดช่วงวันที่เอง',term_options:opts,
+  has_current_term:!!current,min_late};
+}
 const BASE=` FROM daily_attendance d
  JOIN students s ON s.id=d.student_id
  LEFT JOIN student_enrollments e ON e.student_id=d.student_id
@@ -41,23 +72,18 @@ async function overview(db,u,query={}){
  S.deny(['admin','affairs'],u);
  if(!query||typeof query!=='object'||Array.isArray(query))
   throw C.err(400,'invalid_late_statistics_query');
- const now=C.bkkNow().day;
- let defaultStart=null;
- if(!query.from&&!query.to){
-  const catalog=await require('./rd-care-semester-overview.cjs').catalog(db);
-  if(catalog.current_available&&catalog.current?.start<=now&&
-     (Date.parse(now+'T00:00:00Z')-Date.parse(catalog.current.start+'T00:00:00Z'))/ONE_DAY<=MAX_DAYS)
-   defaultStart=catalog.current.start;
- }
- const f=range(query,now,defaultStart);
+ const f=await selection(db,query,C.bkkNow().day);
  const {sql,args}=conditions(f);
- const [totals,byDay,byMonth,byRoom,frequent,rows,rooms]=await Promise.all([
+ const [totals,byDay,byMonth,byRoom,repeatCount,frequent,rows,rooms]=await Promise.all([
   D.rows(db,'SELECT COUNT(*) AS late_total,COUNT(DISTINCT d.student_id) AS students_total,COUNT(DISTINCT d.school_date) AS days_total'+sql,args),
   D.rows(db,"SELECT DATE_FORMAT(d.school_date,'%Y-%m-%d') AS date,COUNT(*) AS count"+sql+" GROUP BY d.school_date ORDER BY d.school_date DESC LIMIT 366",args),
   D.rows(db,"SELECT DATE_FORMAT(d.school_date,'%Y-%m') AS month,COUNT(*) AS count"+sql+" GROUP BY DATE_FORMAT(d.school_date,'%Y-%m') ORDER BY month DESC LIMIT 36",args),
   D.rows(db,'SELECT e.classroom_id,c.label AS classroom_label,COUNT(*) AS count,COUNT(DISTINCT d.student_id) AS students'+sql+' GROUP BY e.classroom_id,c.label ORDER BY count DESC,c.label ASC LIMIT 100',args),
+  D.rows(db,'SELECT COUNT(*) AS student_count FROM (SELECT d.student_id'+sql+
+   ' GROUP BY d.student_id HAVING COUNT(*)>=?) AS repeated',[...args,f.min_late]),
   D.rows(db,'SELECT s.id AS student_id,s.student_no,s.full_name,COUNT(*) AS count'+sql+
-   ' GROUP BY s.id,s.student_no,s.full_name ORDER BY count DESC,s.student_no ASC LIMIT 20',args),
+   ' GROUP BY s.id,s.student_no,s.full_name HAVING COUNT(*)>=? ORDER BY count DESC,s.student_no ASC LIMIT 20',
+   [...args,f.min_late]),
   D.rows(db,`SELECT d.id AS daily_id,d.student_id,s.student_no,s.full_name,e.roll_no,
    e.classroom_id,c.label AS classroom_label,
    DATE_FORMAT(d.school_date,'%Y-%m-%d') AS school_date,
@@ -71,9 +97,11 @@ async function overview(db,u,query={}){
  ]);
  const late_total=Number(totals[0]?.late_total)||0;
  return {ok:true,from:f.from,to:f.to,classroom_id:f.classroom_id||null,q:f.search,
-  offset:f.offset,limit:MAX_ROWS,
+  offset:f.offset,limit:MAX_ROWS,term:f.term,term_label:f.term_label,
+  term_options:f.term_options,has_current_term:f.has_current_term,min_late:f.min_late,
   totals:{late:late_total,students:Number(totals[0]?.students_total)||0,
-   days:Number(totals[0]?.days_total)||0},
+   days:Number(totals[0]?.days_total)||0,
+   frequent_students:Number(repeatCount[0]?.student_count)||0},
   by_day:byDay.map(x=>({date:String(x.date),count:Number(x.count)||0})),
   by_month:byMonth.map(x=>({month:String(x.month),count:Number(x.count)||0})),
   by_room:byRoom.map(x=>({classroom_id:x.classroom_id===null?null:Number(x.classroom_id),
@@ -158,4 +186,4 @@ async function amendManual(pool,u,body){
    daily_status:kind==='cancel'?'unmarked':status};
  });
 }
-module.exports={overview,amendManual,range,conditions,MAX_ROWS};
+module.exports={overview,amendManual,selection,range,conditions,MAX_ROWS};
