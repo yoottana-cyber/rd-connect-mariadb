@@ -227,7 +227,8 @@ function patchFallback(original){
  const s=String(original);
  if(s.includes(MANAGEMENT_MARK)||s.includes(FALLBACK_MARK))return s;
  const entry=/export\s+function\s+createSchoolSettings\s*\(\s*\{[^}]*\}\s*\)\s*\{/;
- if(!entry.test(s))return s;
+ const signature=s.match(entry)?.[0];
+ if(!signature||!['api','mount','safeRun','toast'].every(k=>new RegExp('\\b'+k+'\\b').test(signature)))return s;
  return s.replace(entry,m=>m+'\n mount=rdManageSemesterFallback(api,mount,safeRun,toast);')+
   '\n'+rdManageSemesterFallback.toString()+'\n/* '+FALLBACK_MARK+' */\n/* '+MANAGEMENT_MARK+' */\n';
 }
