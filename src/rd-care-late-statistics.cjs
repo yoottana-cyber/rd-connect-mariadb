@@ -94,6 +94,7 @@ async function overview(db,u,query={}){
     source:r.auto_id==null?'daily':'qr',auto_id:r.auto_id==null?null:Number(r.auto_id),
     arrived_at:r.arrived_at==null?null:String(r.arrived_at),
     updated_at:r.updated_at==null?null:String(r.updated_at),
+    recorded_by:Number(r.daily_actor),
     can_manage:eligible||r.auto_id==null,
     can_edit_time:eligible,
     can_edit_status:eligible||r.auto_id==null};
@@ -108,12 +109,12 @@ async function amendManual(pool,u,body){
  const kind=String(body.action||''),status=String(body.status||'');
  const keys=Object.keys(body).sort().join(',');
  if(!['correct','cancel'].includes(kind)||
-   keys!==(kind==='correct'?'action,expected_updated_at,id,reason,status':'action,expected_updated_at,id,reason')||
+   keys!==(kind==='correct'?'action,expected_recorded_by,expected_updated_at,id,reason,status':'action,expected_recorded_by,expected_updated_at,id,reason')||
    (kind==='correct'&&!['present','absent','leave'].includes(status))||
    !['wrong_entry','incorrect_status','school_review'].includes(body.reason)||
    !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(String(body.expected_updated_at)))
   throw C.err(400,'invalid_manual_late_change');
- const id=C.id(body.id);
+ const id=C.id(body.id),expectedActor=C.id(body.expected_recorded_by);
  return D.tx(pool,async db=>{
   const pointer=await D.one(db,'SELECT student_id FROM daily_attendance WHERE id=?',[id]);
   if(!pointer)throw C.err(404,'manual_late_not_found');
@@ -124,7 +125,8 @@ async function amendManual(pool,u,body){
    DATE_FORMAT(school_date,'%Y-%m-%d') AS school_date,status,recorded_by,
    DATE_FORMAT(updated_at,'%Y-%m-%d %H:%i:%s') AS updated_at
    FROM daily_attendance WHERE id=? FOR UPDATE`,[id]);
-  if(!row||row.status!=='late'||String(row.updated_at)!==body.expected_updated_at)
+  if(!row||row.status!=='late'||String(row.updated_at)!==body.expected_updated_at||
+     String(row.recorded_by)!==String(expectedActor))
    throw C.err(409,'manual_late_changed_reload');
   const qr=await D.one(db,
    "SELECT id FROM late_records WHERE student_id=? AND school_date=? AND state='approved'",
@@ -137,13 +139,13 @@ async function amendManual(pool,u,body){
   if(incidents.length)throw C.err(409,'late_correction_score_conflict');
   if(kind==='correct'){
    const [written]=await db.execute(
-    "UPDATE daily_attendance SET status=?,recorded_by=? WHERE id=? AND status='late' AND updated_at=?",
-    [status,C.id(u.id),id,body.expected_updated_at]);
+    "UPDATE daily_attendance SET status=?,recorded_by=? WHERE id=? AND status='late' AND recorded_by=? AND updated_at=?",
+    [status,C.id(u.id),id,expectedActor,body.expected_updated_at]);
    if(Number(written?.affectedRows)!==1)throw C.err(409,'manual_late_changed_reload');
   }else{
    const [deleted]=await db.execute(
-    "DELETE FROM daily_attendance WHERE id=? AND status='late' AND updated_at=?",
-    [id,body.expected_updated_at]);
+    "DELETE FROM daily_attendance WHERE id=? AND status='late' AND recorded_by=? AND updated_at=?",
+    [id,expectedActor,body.expected_updated_at]);
    if(Number(deleted?.affectedRows)!==1)throw C.err(409,'manual_late_changed_reload');
   }
   const action='manual_late_'+kind+'_'+body.reason+(kind==='correct'?'_to_'+status:'');
