@@ -145,6 +145,10 @@ async function list(db,u,query={}){
  const search=String(query.q||'').trim();
  if(search.length>80)throw C.err(400,'invalid_late_followup_request');
  const room=query.classroom_id?C.id(query.classroom_id):null;
+ const due=String(query.due||'all');
+ if(!['all','overdue','today','next7','unscheduled'].includes(due))
+  throw C.err(400,'invalid_late_followup_due');
+ const next7=new Date(Date.parse(now+'T00:00:00Z')+7*86400000).toISOString().slice(0,10);
  const offset=Number(query.offset||0);
  if(!Number.isSafeInteger(offset)||offset<0||offset>10000)
   throw C.err(400,'invalid_late_followup_page');
@@ -158,6 +162,14 @@ async function list(db,u,query={}){
  if(room){where+=' AND s.classroom_id=?';args.push(room)}
  if(search){where+=' AND (s.student_no LIKE ? OR s.full_name LIKE ?)';
   args.push('%'+search+'%','%'+search+'%')}
+ // Filter followup dates without changing historical lateness or case records.
+ if(due!=='all'){
+  where+=" AND f.id IS NOT NULL AND f.state<>'resolved'";
+  if(due==='overdue'){where+=' AND f.next_check_date < ?';args.push(now)}
+  if(due==='today'){where+=' AND f.next_check_date = ?';args.push(now)}
+  if(due==='next7'){where+=' AND f.next_check_date > ? AND f.next_check_date <= ?';args.push(now,next7)}
+  if(due==='unscheduled')where+=' AND f.next_check_date IS NULL';
+ }
  const records=await D.rows(db,`SELECT s.id AS student_id,s.student_no,s.full_name,
   c.label AS classroom_label,s.classroom_id,COUNT(d.id) AS late_count,
   f.id AS followup_id,f.state AS followup_state,
@@ -177,6 +189,25 @@ async function list(db,u,query={}){
   // Date-range placeholders precede the term join.
   [selected.from,selected.to,yearTermKey.academic_year,yearTermKey.semester,
    ...args.slice(4),available.min_late,offset]);
+ // Semester summary is adviser-scoped and ignores search/pagination.
+ const scopeArgs=[yearTermKey.academic_year,yearTermKey.semester];
+ let scope=" WHERE f.academic_year=? AND f.semester=? AND s.active=1";
+ if(u.role==='teacher'){
+  scope+=` AND EXISTS(SELECT 1 FROM classroom_advisors ca
+   WHERE ca.classroom_id=s.classroom_id AND ca.teacher_id=?)`;
+  scopeArgs.push(C.id(u.id));
+ }
+ if(room){scope+=' AND s.classroom_id=?';scopeArgs.push(room)}
+ const counts=await D.one(db,`SELECT
+  COALESCE(SUM(CASE WHEN f.state<>'resolved' AND f.next_check_date<? THEN 1 ELSE 0 END),0) AS overdue,
+  COALESCE(SUM(CASE WHEN f.state<>'resolved' AND f.next_check_date=? THEN 1 ELSE 0 END),0) AS today,
+  COALESCE(SUM(CASE WHEN f.state<>'resolved' AND f.next_check_date>? AND f.next_check_date<=? THEN 1 ELSE 0 END),0) AS next7,
+  COALESCE(SUM(CASE WHEN f.state<>'resolved' AND f.next_check_date IS NULL THEN 1 ELSE 0 END),0) AS unscheduled,
+  COALESCE(SUM(CASE WHEN f.state<>'resolved' THEN 1 ELSE 0 END),0) AS open_total
+  FROM late_followup_cases f JOIN students s ON s.id=f.student_id`+scope,
+  [now,now,now,next7,...scopeArgs]);
+ const dueSummary=Object.fromEntries(['overdue','today','next7','unscheduled','open_total']
+  .map(key=>[key,Number(counts?.[key]||0)]));
  const rooms=u.role==='teacher'?
   await D.rows(db,`SELECT DISTINCT c.id,c.label FROM classrooms c
    JOIN classroom_advisors ca ON ca.classroom_id=c.id AND ca.teacher_id=?
@@ -184,7 +215,7 @@ async function list(db,u,query={}){
  return {ok:true,installed:true,term:available.term,term_label:selected.label,
   from:selected.from,to:selected.to,academic_year:yearTermKey.academic_year,
   semester:yearTermKey.semester,term_options:available.term_options,
-  min_late:available.min_late,offset,has_more:records.length>100,
+  min_late:available.min_late,due,today:now,due_summary:dueSummary,offset,has_more:records.length>100,
   rooms:rooms.map(r=>({id:Number(r.id),label:String(r.label)})),
   items:records.slice(0,100).map(r=>({
    student_id:Number(r.student_id),student_no:String(r.student_no),full_name:String(r.full_name),

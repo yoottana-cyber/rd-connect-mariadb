@@ -36,6 +36,8 @@ function sandbox(){
    return [];
   },
   one:async(_db,sql,args)=>{
+    activity.push({op:'read',sql,args});
+    if(sql.includes('AS open_total'))return {overdue:2,today:1,next7:3,unscheduled:4,open_total:10};
    if(sql.includes('FROM students WHERE id=? FOR UPDATE'))return {id:7,active:1};
    if(sql.includes('FROM late_followup_cases WHERE student_id=?'))return null;
    if(sql.includes('FROM late_followup_cases WHERE id=? FOR UPDATE'))
@@ -149,4 +151,22 @@ test('staff UI mounts adviser-safe followup navigation and explicit setup',()=>{
   assert.doesNotThrow(()=>new Function(plain));
  }
  assert.match(read('src/rd-care-student-ui-runtime-check.cjs'),/late_followups_rendered/);
+});
+
+test('followup due views preserve semester, advisor and room boundaries',async()=>{
+ const h=sandbox();await h.api.install(h.db,{role:'admin',id:5});
+ const result=await h.api.list(h.db,{role:'teacher',id:11},{due:'overdue',classroom_id:3});
+ assert.equal(result.due,'overdue');assert.equal(result.today,'2026-11-14');
+ assert.deepEqual(result.due_summary,{overdue:2,today:1,next7:3,unscheduled:4,open_total:10});
+ const entry=h.activity.filter(x=>x.sql?.includes('COUNT(d.id) AS late_count')).at(-1);
+ assert.match(entry.sql,/f.state<>'resolved'.*f.next_check_date < \?/);
+ assert.ok(entry.args.includes('2026-11-14'));
+ const counter=h.activity.find(x=>x.sql?.includes('AS open_total'));
+ for(const needle of ['f.academic_year=?','f.semester=?','ca.teacher_id=?','s.classroom_id=?'])
+  assert.ok(counter.sql.includes(needle));
+ assert.ok(counter.args.includes(11));assert.ok(counter.args.includes(3));
+ for(const due of ['today','next7','unscheduled','all'])
+  assert.equal((await h.api.list(h.db,{role:'teacher',id:11},{due})).due,due);
+ await assert.rejects(()=>h.api.list(h.db,{role:'teacher',id:11},{due:'invalid'}),/invalid_late_followup_due/);
+ await assert.rejects(()=>h.api.list(h.db,{role:'student',id:7},{due:'overdue'}),/forbidden/);
 });
