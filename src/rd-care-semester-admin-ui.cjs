@@ -232,6 +232,7 @@ function patchFallback(original){
   '\n'+rdManageSemesterFallback.toString()+'\n/* '+FALLBACK_MARK+' */\n/* '+MANAGEMENT_MARK+' */\n';
 }
 function patchFull(original){
+ if(String(original).includes(MANAGEMENT_MARK)||String(original).includes(FALLBACK_MARK))return original;
  const base=patch(original);
  const candidate=patchManage(patchCurrent(base));
  return candidate.includes(MANAGEMENT_MARK)?candidate:patchFallback(original);
