@@ -19,6 +19,7 @@ test('affairs can read whole school late report; teachers cannot',async()=>{
    queries.push({sql,params});
    if(sql.includes('AS late_total'))return [{late_total:3,students_total:2,days_total:2}];
    if(sql.includes('AS date,COUNT(*)'))return [{date:'2026-11-14',count:2}];
+   if(sql.includes('AS month,COUNT(*)'))return [{month:'2026-11',count:3}];
    if(sql.includes('GROUP BY e.classroom_id'))return [{classroom_id:1,classroom_label:'ม.1/1',count:3,students:2}];
    if(sql.includes('GROUP BY s.id,s.student_no'))return [{student_id:7,student_no:'123',full_name:'นักเรียน ก.',count:2}];
    return [{daily_id:3,student_id:7,student_no:'123',full_name:'นักเรียน ก.',
@@ -33,8 +34,9 @@ test('affairs can read whole school late report; teachers cannot',async()=>{
   assert.equal(report.items[0].source,'qr');
   assert.equal(report.items[0].can_manage,true);
   assert.equal(report.by_room[0].classroom_label,'ม.1/1');
-  assert.equal(queries.length,5);
-  assert.match(queries[4].sql,/LIMIT \? OFFSET \?/);
+  assert.equal(report.by_month[0].month,'2026-11');
+  assert.equal(queries.length,6);
+  assert.match(queries[5].sql,/LIMIT \? OFFSET \?/);
   await assert.rejects(()=>Report.overview(null,{role:'teacher',id:2},
    {from:'2026-11-01',to:'2026-11-14'}),/forbidden/);
   await assert.rejects(()=>Report.overview(null,{role:'student',id:3},
