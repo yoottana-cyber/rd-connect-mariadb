@@ -154,7 +154,7 @@ async function list(db,u,query={}){
  const records=await D.rows(db,`SELECT s.id AS student_id,s.student_no,s.full_name,
   c.label AS classroom_label,s.classroom_id,COUNT(d.id) AS late_count,
   f.id AS followup_id,f.state AS followup_state,
-  f.assigned_to,f.next_check_date,f.version,
+  f.assigned_to,DATE_FORMAT(f.next_check_date,'%Y-%m-%d') AS next_check_date,f.version,
   a.display_name AS assigned_name
   FROM students s JOIN classrooms c ON c.id=s.classroom_id
   LEFT JOIN daily_attendance d ON d.student_id=s.id AND d.status='late'
@@ -170,12 +170,15 @@ async function list(db,u,query={}){
   // Date-range placeholders precede the term join.
   [selected.from,selected.to,yearTermKey.academic_year,yearTermKey.semester,
    ...args.slice(4),available.min_late,offset]);
- const rooms=await S.rooms(db,u);
+ const rooms=u.role==='teacher'?
+  await D.rows(db,`SELECT DISTINCT c.id,c.label FROM classrooms c
+   JOIN classroom_advisors ca ON ca.classroom_id=c.id AND ca.teacher_id=?
+   WHERE c.active=1 ORDER BY c.label`,[C.id(u.id)]):await S.rooms(db,u);
  return {ok:true,installed:true,term:available.term,term_label:selected.label,
   from:selected.from,to:selected.to,academic_year:yearTermKey.academic_year,
   semester:yearTermKey.semester,term_options:available.term_options,
   min_late:available.min_late,offset,has_more:records.length>100,
-  rooms:rooms.filter(r=>u.role!=='teacher'||r.id),
+  rooms:rooms.map(r=>({id:Number(r.id),label:String(r.label)})),
   items:records.slice(0,100).map(r=>({
    student_id:Number(r.student_id),student_no:String(r.student_no),full_name:String(r.full_name),
    classroom_id:Number(r.classroom_id),classroom_label:String(r.classroom_label),
@@ -189,7 +192,8 @@ async function get(db,u,id){
  staff(u);await requireReady(db);
  const fid=C.id(id);
  const row=await D.one(db,`SELECT f.id,f.student_id,f.academic_year,f.semester,f.state,
-  f.reason_category,f.summary,f.plan,f.assigned_to,f.next_check_date,f.version,
+  f.reason_category,f.summary,f.plan,f.assigned_to,
+  DATE_FORMAT(f.next_check_date,'%Y-%m-%d') AS next_check_date,f.version,
   DATE_FORMAT(DATE_ADD(f.created_at,INTERVAL 7 HOUR),'%Y-%m-%d %H:%i') AS created_at,
   s.full_name,s.student_no,c.label AS classroom_label,
   a.display_name AS assigned_name
