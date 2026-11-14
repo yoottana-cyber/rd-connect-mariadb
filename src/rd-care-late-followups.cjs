@@ -94,9 +94,16 @@ async function install(pool,u){
  if(status.reason!=='missing')throw C.err(409,'late_followup_schema_incomplete');
  // Explicit admin setup only; never create tables during a GET or on startup.
  // No existing tables are dropped or altered. MariaDB DDL auto-commits.
- await pool.query(CREATE_CASES);
- await pool.query(CREATE_EVENTS);
- await requireReady(pool);
+ try{
+  await pool.query(CREATE_CASES);
+  await pool.query(CREATE_EVENTS);
+  await requireReady(pool);
+ }catch(error){
+  if(['ER_TABLEACCESS_DENIED_ERROR','ER_DBACCESS_DENIED_ERROR',
+      'ER_SPECIFIC_ACCESS_DENIED_ERROR','ER_ACCESS_DENIED_ERROR'].includes(error.code))
+   throw C.err(503,'late_followup_setup_privilege_required');
+  throw C.err(503,'late_followup_setup_incomplete');
+ }
  await D.log(pool,u.id,'late_followup_schema_installed','late_followup_cases','setup');
  return {ok:true,installed:true};
 }
