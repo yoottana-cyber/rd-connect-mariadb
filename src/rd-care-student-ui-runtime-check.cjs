@@ -45,6 +45,17 @@ function inspectRuntime(){
    result.admin_semester_management_rendered=
     LiveUI.cleanLiveUi('school-settings.js',school).includes('/* RD_CARE_SEMESTER_MANAGEMENT_V3 */');
   }catch{result.admin_semester_management_rendered=false}
+  // Verify the affairs late report is actually wired into the served menu and page.
+  try{
+   const root=path.resolve(__dirname,'../legacy-original-web');
+   const gate=LiveUI.cleanLiveUi('late-gate.js',fs.readFileSync(path.join(root,'late-gate.js'),'utf8'));
+   const app=LiveUI.cleanLiveUi('app.js',fs.readFileSync(path.join(root,'app.js'),'utf8'));
+   const nav=LiveUI.cleanLiveUi('navigation-ui.js',fs.readFileSync(path.join(root,'navigation-ui.js'),'utf8'));
+   result.affairs_late_statistics_rendered=
+    gate.includes('/* RD_CARE_LATE_STATISTICS_UI_V1 */')&&
+    app.includes('/* RD_CARE_LATE_STATISTICS_APP_V1 */')&&
+    nav.includes('/* RD_CARE_LATE_STATISTICS_NAV_V1 */');
+  }catch{result.affairs_late_statistics_rendered=false}
   // This diagnostic does not return any student data, source text or secrets.
   // On a partial deployment, report exactly which V3 prerequisites are absent.
   if(!result.student_dashboard_rendered){
@@ -66,7 +77,8 @@ function inspectRuntime(){
   // No stack traces, source paths or credentials in this public endpoint.
   return {student_dashboard:'unavailable',guardian_dashboard:'unavailable',
    student_dashboard_rendered:false,guardian_dashboard_rendered:false,
-   admin_semester_management_rendered:false,portal_ui_status:'runtime_error'};
+   admin_semester_management_rendered:false,affairs_late_statistics_rendered:false,
+   portal_ui_status:'runtime_error'};
  }
 }
 module.exports={inspectRuntime,inspectText,MARK};
