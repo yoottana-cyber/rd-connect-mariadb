@@ -229,7 +229,7 @@ function patchFallback(original){
  const entry=/export\s+function\s+createSchoolSettings\s*\(\s*\{[^}]*\}\s*\)\s*\{/;
  if(!entry.test(s))return s;
  return s.replace(entry,m=>m+'\n mount=rdManageSemesterFallback(api,mount,safeRun,toast);')+
-  '\n'+rdManageSemesterFallback.toString()+'\n/* '+FALLBACK_MARK+' */\n';
+  '\n'+rdManageSemesterFallback.toString()+'\n/* '+FALLBACK_MARK+' */\n/* '+MANAGEMENT_MARK+' */\n';
 }
 function patchFull(original){
  const base=patch(original);
