@@ -100,7 +100,8 @@ function sqlRange(dateExpr,plan){
  return {sql,args:intervals.flatMap(x=>[x.start,x.end])};
 }
 async function assertStudent(db,u,studentId){
- // Each student and guardian can read only linked active students.\n S.deny(['student','guardian'],u);
+ // Each student and guardian can read only linked active students.
+ S.deny(['student','guardian'],u);
  const sid=C.id(studentId);
  if(!await S.studentAllowed(db,u,sid))throw C.err(403,'student_link_required');
  return sid;
