@@ -645,6 +645,25 @@
    return upstream('legacy-preview/late/qr/queue'+url.search);
   if(method==='GET'&&route==='affairs/late-statistics')
    return upstream('legacy-preview/affairs/late-statistics'+url.search);
+  // Safe QR arrival-time changes for the school-affairs role.
+  const lateTime=route.match(/^late\/qr\/auto-([1-9]\d*)\/time$/);
+  if(method==='POST'&&lateTime){
+   let body;
+   try{
+    body=JSON.parse(init.body||'{}');
+    if(!body||Array.isArray(body)||Object.keys(body).sort().join(',')!=='expected_time,reason,time'||
+       !/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(String(body.time))||
+       !/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(String(body.expected_time))||
+       !['incorrect_time','school_review'].includes(body.reason))throw Error();
+   }catch{return problem('invalid_late_time',400)}
+   const check=await upstream('me');if(!check.ok)return check;
+   const data=await check.json(),user=asStaff(data.account);
+   if(!user||!['admin','staff'].includes(user.role))return problem('affairs_only',403);
+   csrf=data.csrf||null;
+   if(!csrf)return problem('csrf_required',403);
+   return upstream('legacy-preview/late/qr/auto-'+lateTime[1]+'/time','POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  }
   // Backward-compatible duty delete: the original button posts "{}".
   // Status/reason corrections remain a separate reviewed backend action.
   const lateCorrection=route.match(/^late\/qr\/auto-([1-9]\d*)\/delete$/);
@@ -663,7 +682,7 @@
    }catch{return problem('invalid_late_correction',400)}
    const check=await upstream('me');if(!check.ok)return check;
    const data=await check.json(),user=asStaff(data.account);
-   if(!user||user.role!=='admin')return problem('admin_required',403);
+   if(!user||!['admin','staff'].includes(user.role))return problem('affairs_only',403);
    csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
    if(!csrf)return problem('csrf_required',403);
    return upstream('legacy-preview/late/qr/auto-'+lateCorrection[1]+'/'+action,'POST',{
@@ -679,7 +698,7 @@
    }catch{return problem('invalid_late_cancel',400)}
    const check=await upstream('me');if(!check.ok)return check;
    const data=await check.json(),user=asStaff(data.account);
-   if(!user||user.role!=='admin')return problem('admin_required',403);
+   if(!user||!['admin','staff'].includes(user.role))return problem('affairs_only',403);
    csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
    if(!csrf)return problem('csrf_required',403);
    return upstream('legacy-preview/late/qr/auto-'+lateCancel[1]+'/cancel','POST',{
