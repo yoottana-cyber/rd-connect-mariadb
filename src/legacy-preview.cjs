@@ -423,7 +423,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   // Show only a short opaque code fingerprint; no source paths, secrets or PII.
   // Keep original index.html bytes untouched; this is server-side LIVE output.
   if(live&&output.includes('</body>')){
-   output=output.replace('</body>','<script defer src="./student-photo-addon.js?rd_photo=20261114_quality100"></script><script defer src="./student-photo-display.js?rd_photo_display=20261113c"></script></body>');
+   output=output.replace('</body>','<script defer src="./student-photo-addon.js?rd_photo=20261114q80"></script><script defer src="./student-photo-display.js?rd_photo_display=20261113c"></script></body>');
    output=output.replace('</body>','<small class="rd-care-version-label" aria-label="เวอร์ชัน RD Care">'+
     'RD Care · '+WebRelease.version.slice(0,12)+'</small></body>');
   }

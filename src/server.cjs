@@ -140,7 +140,7 @@ async function api(req,uri,p,res,cfg){
  const photoAction=uri.pathname.match(/^\/api\/student-photos\/([1-9]\d*)(?:\/(delete))?$/);
  if(photoAction&&req.method==='POST'){
   if(operationMode(cfg.env)!=='live')throw C.err(403,'student_photo_live_only');
-  const body=await reqBody(req,photoAction[2]?512000:StudentPhotos.MAX_BASE64+4096);
+  const body=await reqBody(req,photoAction[2]?512000:1100000);
   return photoAction[2]?StudentPhotos.remove(db,u,photoAction[1],body,cfg.env):
    StudentPhotos.write(db,u,photoAction[1],body,cfg.env);
  }
