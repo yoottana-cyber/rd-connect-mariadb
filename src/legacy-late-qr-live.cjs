@@ -39,7 +39,7 @@ async function queue(db,u,schoolDate){
   arrived_at:String(row.arrived_at),state:'verified',
   // Admin can correct only a QR-created "late" that was not changed
   // later by a teacher. The old status cannot be reconstructed automatically.
-  can_delete:u.role==='admin'&&row.daily_status==='late'&&
+  can_delete:['admin','affairs'].includes(u.role)&&row.daily_status==='late'&&
    row.student_account_id!=null&&String(row.daily_actor)===String(row.student_account_id),
   can_delete_rejected:false
  }))};
@@ -63,7 +63,7 @@ async function submit(pool,readConnection,u,body){
 // Cancel the late row and set the administrator-chosen correct status atomically.
 // Audit reason uses a fixed code because audit_logs has no detail JSON column.
 async function correct(pool,u,recordId,body){
- S.admin(u);
+ S.deny(['admin','affairs'],u);
  const keys=body&&typeof body==='object'&&!Array.isArray(body)?
   Object.keys(body).sort().join(','):'';
  if(keys!=='reason,status'||!['present','absent','leave'].includes(body.status)||
@@ -131,7 +131,7 @@ async function correct(pool,u,recordId,body){
 /* Admin-only cancellation: keep the QR row for audit and unmark only the
    late attendance written by that pupil's QR, never guess its prior status. */
 async function cancel(pool,u,recordId,body){
- S.admin(u);
+ S.deny(['admin','affairs'],u);
  if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length)
   throw C.err(400,'invalid_late_cancel');
  const id=C.id(recordId);
@@ -163,11 +163,56 @@ async function cancel(pool,u,recordId,body){
   const [changed]=await db.execute(
    "UPDATE late_records SET state='cancelled' WHERE id=? AND state='approved'",[id]);
   if(Number(changed?.affectedRows)!==1)throw C.err(409,'late_record_not_found');
-  await D.log(db,u.id,'late_qr_cancelled_admin','late_records',id);
+  await D.log(db,u.id,'late_qr_cancelled_'+u.role,'late_records',id);
   await D.log(db,u.id,'daily_qr_late_unmarked','daily_attendance',daily.id);
   await S.notifyStudent(db,sid,'attendance_daily','ยกเลิกการลงชื่อมาสาย',
    'โรงเรียนยกเลิกการลงชื่อมาสายวันที่ '+date+' กรุณาติดต่อครูเพื่อตรวจสอบสถานะการเข้าเรียน');
   return {ok:true,id:Number(id),school_date:date,late_state:'cancelled',daily_status:'unmarked'};
  });
 }
-module.exports={print,queue,submit,correct,cancel};
+// Attendance stays late; only the QR arrival time is adjusted.
+// Never modify a QR record once a teacher has overwritten its daily mark.
+async function changeTime(pool,u,recordId,body){
+ S.deny(['admin','affairs'],u);
+ if(!body||typeof body!=='object'||Array.isArray(body)||
+   Object.keys(body).sort().join(',')!=='expected_time,reason,time'||
+   !/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(String(body.time))||
+   !/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(String(body.expected_time))||
+   !['incorrect_time','school_review'].includes(body.reason))
+  throw C.err(400,'invalid_late_time');
+ const id=C.id(recordId);
+ return D.tx(pool,async db=>{
+  const pointer=await D.one(db,'SELECT student_id FROM late_records WHERE id=?',[id]);
+  if(!pointer)throw C.err(404,'late_record_not_found');
+  const sid=C.id(pointer.student_id);
+  if(!await D.one(db,'SELECT id FROM students WHERE id=? FOR UPDATE',[sid]))
+   throw C.err(404,'late_record_not_found');
+  const row=await D.one(db,`SELECT id,student_id,
+   DATE_FORMAT(school_date,'%Y-%m-%d') AS school_date,state,
+   DATE_FORMAT(DATE_ADD(arrived_at,INTERVAL 7 HOUR),'%H:%i') AS arrived_at
+   FROM late_records WHERE id=? FOR UPDATE`,[id]);
+  if(!row||row.state!=='approved')throw C.err(404,'late_record_not_found');
+  if(String(row.arrived_at)!==body.expected_time)throw C.err(409,'late_time_changed_reload');
+  const cutoff=await require('./legacy-school-settings-live.cjs').lateCutoff(db);
+  if(body.time<cutoff)throw C.err(400,'late_time_before_cutoff');
+  const daily=await D.one(db,
+   'SELECT id,status,recorded_by FROM daily_attendance WHERE student_id=? AND school_date=? FOR UPDATE',
+   [sid,row.school_date]);
+  const link=await D.one(db,'SELECT account_id FROM student_account_links WHERE student_id=?',[sid]);
+  if(!daily||daily.status!=='late'||!link||
+     String(daily.recorded_by)!==String(link.account_id))
+   throw C.err(409,'late_attendance_already_changed');
+  if(body.time===body.expected_time)
+   return {ok:true,id:Number(id),school_date:row.school_date,arrived_at:body.time,unchanged:true};
+  const [updated]=await db.execute(
+   "UPDATE late_records SET arrived_at=DATE_SUB(CONCAT(?, ' ', ?, ':00'),INTERVAL 7 HOUR) WHERE id=? AND state='approved'",
+   [row.school_date,body.time,id]);
+  if(Number(updated?.affectedRows)!==1)throw C.err(409,'late_time_changed_reload');
+  await D.log(db,u.id,'late_qr_time_'+body.expected_time.replace(':','')+'_to_'+
+   body.time.replace(':','')+'_'+body.reason,'late_records',id);
+  await S.notifyStudent(db,sid,'attendance_daily','แก้ไขเวลามาสาย',
+   'โรงเรียนแก้ไขเวลามาสายวันที่ '+row.school_date+' เป็น '+body.time+' น.');
+  return {ok:true,id:Number(id),school_date:row.school_date,arrived_at:body.time};
+ });
+}
+module.exports={print,queue,submit,correct,cancel,changeTime};
