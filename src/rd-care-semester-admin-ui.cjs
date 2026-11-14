@@ -74,7 +74,7 @@ function patchManage(original){
  s=s.replace(yearIntro,
   '   <p class="muted">ปีการศึกษาที่มีข้อมูล: ${[...new Set([current.academic_year,...semesters.map(item=>item.academic_year)])].sort((a,b)=>b-a).join(\' • \')}</p>\n'+yearIntro);
  s=s.replace('>เพิ่มภาคเรียนย้อนหลัง</button>',
-  '>เพิ่มภาคเรียนย้อนหลัง</button> <button type="button" class="button secondary" id="rdSemesterEditCancel">ยกเลิกแก้ไข</button>');
+  '>เพิ่มภาคเรียน (รวมแผนล่วงหน้า)</button> <button type="button" class="button secondary" id="rdSemesterEditCancel">ยกเลิกแก้ไข</button>');
  s=s.replace(deleteButton,String.raw`<button type="button" class="button secondary" data-semester-edit="'+i+'">แก้ไข</button> <button type="button" class="button secondary" data-semester-activate="'+i+'">ตั้งเป็นภาคเรียนปัจจุบัน</button> `+deleteButton);
  s=s.replace("data-semester-activate=\"'+i+'\">",
   "data-semester-activate=\"'+i+'\" '+(x.start>todayTerm?'disabled title=\"ภาคเรียนนี้ยังไม่เริ่ม\"':'')+'>");
@@ -83,7 +83,7 @@ function patchManage(original){
  s=s.replace(recordNeedle,
   'const record={academic_year:Number(x.academic_year),semester:Number(x.semester),start:x.start,end:x.end};\n'+
   '    const updated=semesterEditingIndex===null?[...semesters,record]:semesters.map((row,i)=>i===semesterEditingIndex?record:row);');
- s=s.replace(toastNeedle,"toast(semesterEditingIndex===null?'เพิ่มภาคเรียนย้อนหลังแล้ว':'แก้ไขภาคเรียนย้อนหลังแล้ว');await load();");
+ s=s.replace(toastNeedle,"toast(semesterEditingIndex===null?'เพิ่มภาคเรียนเรียบร้อย':'แก้ไขภาคเรียนเรียบร้อย');await load();");
  s=s.replace(loadNeedle,loadNeedle+'\n  semesterEditingIndex=null;');
  s=s.replace(handlerNeedle,`
   document.getElementById('rdSemesterEditCancel')?.addEventListener('click',()=>{
@@ -91,7 +91,7 @@ function patchManage(original){
    const form=document.getElementById('rdSemesterHistoryForm');
    form?.reset();
    const submit=form?.querySelector('button[type="submit"]');
-   if(submit)submit.textContent='เพิ่มภาคเรียนย้อนหลัง';
+   if(submit)submit.textContent='เพิ่มภาคเรียน (รวมแผนล่วงหน้า)';
   });
   document.querySelectorAll('[data-semester-edit]').forEach(button=>button.addEventListener('click',()=>{
    const i=Number(button.dataset.semesterEdit),record=semesters[i];
