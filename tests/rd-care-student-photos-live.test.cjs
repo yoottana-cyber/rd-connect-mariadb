@@ -122,7 +122,7 @@ test('photo path forbids outside-file and public-root storage; no SQL migration 
  assert.equal(Photos.MAX_BASE64,Math.ceil(Photos.MAX_BYTES/3)*4);
  assert.match(server,/StudentPhotos\.MAX_BASE64\+4096/);
  assert.doesNotMatch(client,/image\/jpeg',q/);
- assert.match(preview,/student-photo-addon\.js\?rd_photo=20261113g/);
+ assert.match(preview,/student-photo-addon\.js\?rd_photo=20261114_quality100/);
  assert.match(preview,/student-photo-addon\.css\?rd_photo=20261113g/);
  assert.match(preview,/patchStudentPhotoNavigation\(name,data\.toString\('utf8'\)\)/);
  assert.doesNotMatch(client,/innerHTML\s*=/);
