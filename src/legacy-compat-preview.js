@@ -122,6 +122,22 @@
   invalid_late_statistics_range:'เลือกช่วงวันที่ย้อนหลังได้ไม่เกิน 367 วัน และต้องไม่เป็นวันที่ในอนาคต',
   invalid_late_statistics_query:'คำค้นหาสถิติการมาสายไม่ถูกต้อง',
   invalid_late_statistics_term:'ไม่พบภาคเรียนที่เลือก หรือภาคเรียนนี้ยังไม่เริ่ม กรุณาเลือกภาคเรียนใหม่',
+  late_followup_schema_missing:'ยังไม่ได้เปิดใช้ทะเบียนติดตามนักเรียนมาสาย ให้แอดมินกดเปิดใช้งานก่อน',
+  late_followup_schema_partial:'ตารางติดตามมาสายมีไม่ครบ กรุณาให้ผู้ดูแลตรวจโครงสร้างฐานข้อมูล',
+  late_followup_schema_mismatch:'โครงสร้างทะเบียนติดตามไม่ตรงรุ่น ไม่อนุญาตให้เขียนทับ',
+  late_followup_schema_incomplete:'ไม่สามารถสร้างตารางได้ เพราะพบตารางที่ติดตั้งไว้บางส่วน',
+  invalid_late_followup_request:'ข้อมูลติดตามมาสายไม่ถูกต้อง กรุณาตรวจสอบแบบฟอร์ม',
+  invalid_late_followup_term:'ไม่พบภาคเรียนที่เลือก หรือยังไม่เริ่มภาคเรียน',
+  invalid_late_followup_page:'หน้ารายการที่เลือกไม่ถูกต้อง',
+  invalid_late_followup_date:'วันนัดหมายติดตามต้องไม่เกินหนึ่งปีจากวันนี้',
+  invalid_late_followup_text:'ข้อความต้องไม่ว่างและยาวไม่เกินที่กำหนด',
+  invalid_late_followup_category:'สาเหตุการมาสายไม่ถูกต้อง',
+  invalid_late_followup_state:'สถานะติดตามไม่ถูกต้อง',
+  invalid_late_followup_event_type:'ประเภทบันทึกติดตามไม่ถูกต้อง',
+  late_followup_not_found:'ไม่พบบันทึกติดตามที่เลือก',
+  late_followup_invalid_assignee:'ผู้รับผิดชอบต้องเป็นครูที่ปรึกษาปัจจุบันของนักเรียน',
+  late_followup_already_exists:'นักเรียนคนนี้มีรายการติดตามในภาคเรียนนี้แล้ว กรุณาเปิดรายการเดิม',
+  late_followup_changed_reload:'มีการแก้ไขข้อมูลจากอีกบัญชีแล้ว กรุณาโหลดรายการใหม่',
   invalid_late_statistics_threshold:'เกณฑ์มาสายบ่อยเลือกได้ 3, 5 หรือ 10 ครั้ง',
   invalid_late_statistics_page:'รายการหน้าที่เลือกไม่ถูกต้อง กรุณาเริ่มค้นหาใหม่',
   invalid_late_time:'กรุณาเลือกเวลามาสายและเหตุผลที่ถูกต้องก่อนบันทึก',
@@ -660,6 +676,27 @@
    return upstream('legacy-preview/affairs/late-statistics'+url.search);
   if(method==='GET'&&route==='affairs/late-statistics/history')
    return upstream('legacy-preview/affairs/late-statistics/history'+url.search);
+  // Private late-support case file: adviser teachers may view their own rooms
+  // and append support notes, but only Affairs/Admin can create or change status.
+  if(method==='GET'&&(route==='late-followups'||/^late-followups\/[1-9]\d*$/.test(route)))
+   return upstream('legacy-preview/'+route+url.search);
+  if(method==='POST'&&(route==='late-followups'||route==='late-followups/install'||
+    /^late-followups\/[1-9]\d*\/(update|note)$/.test(route))){
+   let body;
+   try{
+    body=JSON.parse(init.body||'{}');
+    if(!body||typeof body!=='object'||Array.isArray(body))throw Error();
+   }catch{return problem('invalid_late_followup_request',400)}
+   const me=await upstream('me');if(!me.ok)return me;
+   const data=await me.json(),user=asStaff(data.account);
+   if(!user)return problem('staff_role_required',403);
+   if(route==='late-followups/install'&&user.role!=='admin')return problem('admin_required',403);
+   if((route==='late-followups'||route.endsWith('/update'))&&
+      !['admin','staff'].includes(user.role))return problem('affairs_only',403);
+   csrf=data.csrf||null;if(!csrf)return problem('csrf_required',403);
+   return upstream('legacy-preview/'+route,'POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  }
   // Existing staff account and CSRF guard protect changes to teacher late marks.
   if(method==='POST'&&route==='affairs/late-statistics/manual'){
    let body;
