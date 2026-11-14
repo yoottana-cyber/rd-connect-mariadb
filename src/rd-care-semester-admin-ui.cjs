@@ -65,9 +65,9 @@ function patchManage(original){
  const anchors=[stateNeedle,deleteButton,handlerNeedle,recordNeedle,toastNeedle,loadNeedle];
  if(anchors.some(needle=>s.split(needle).length!==2))return s;
  s=s.replace(stateNeedle,'let current=null,history=[],busy=false,semesters=[],semesterHistoryReady=false,semesterEditingIndex=null;');
- s=s.replace('📚 กำหนดช่วงวันที่ของภาคเรียนย้อนหลัง','📚 จัดการปีการศึกษาและภาคเรียน');
+ s=s.replace('📚 กำหนดช่วงวันที่ของภาคเรียนย้อนหลัง','📚 จัดการปีการศึกษาและภาคเรียน (รวมแผนล่วงหน้า)');
  s=s.replace('ใช้แสดงสถิติของนักเรียนแยกตามภาคเรียน • ช่วงวันที่ต้องตรงตามปฏิทินโรงเรียนจริง ไม่แก้ประวัติข้อมูลเดิม',
-  'เพิ่มหรือแก้ไขช่วงภาคเรียน จัดกลุ่มตามปีการศึกษา และเลือกภาคเรียนที่ใช้งานได้โดยไม่ลบเช็กชื่อหรือคะแนนเดิม');
+  'เพิ่มหรือแก้ไขปีการศึกษาและภาคเรียนล่วงหน้าได้ โดยระบุวันเปิด–ปิดจริง แผนล่วงหน้าจะไม่เปลี่ยนภาคเรียนปัจจุบัน');
  const yearIntro='   <form id="rdSemesterHistoryForm" class="stack">';
  s=s.replace(yearIntro,
   '   <p class="muted">ปีการศึกษาที่มีข้อมูล: ${[...new Set([current.academic_year,...semesters.map(item=>item.academic_year)])].sort((a,b)=>b-a).join(\' • \')}</p>\n'+yearIntro);
@@ -146,19 +146,19 @@ function rdManageSemesterFallback(api,mount,safeRun,toast){
     '<p class="muted">วันเปิด–ปิด: '+safe(date(active?.semester_start_date))+' – '+safe(date(active?.semester_end_date))+'</p>'+
     '<p class="muted">ข้อมูลหน้าแรกนักเรียนและผู้ปกครองจะแสดงจากวันเปิดภาคเรียนถึงวันนี้โดยอัตโนมัติ เมื่อวันปัจจุบันอยู่ในช่วงที่กำหนด</p>'+
     '<button type="button" class="button secondary" data-rd-term-current>แก้ไขปี/ภาคเรียนปัจจุบัน</button>'+
-    '<h4>ภาคเรียนย้อนหลัง</h4>'+
+    '<h4>ภาคเรียนที่บันทึกไว้ (ย้อนหลังและล่วงหน้า)</h4>'+
     '<div class="table-wrap"><table class="table"><thead><tr><th>ปีการศึกษา</th><th>ภาคเรียน</th><th>ช่วงวันที่</th><th>จัดการ</th></tr></thead><tbody>'+
     (buttons||'<tr><td colspan="4">ยังไม่มีรายการย้อนหลัง</td></tr>')+'</tbody></table></div>'+
-    '<form class="stack" data-rd-term-form><h4 data-rd-term-heading>เพิ่มภาคเรียนย้อนหลัง</h4>'+
+    '<form class="stack" data-rd-term-form><h4 data-rd-term-heading>เพิ่มภาคเรียน (รวมแผนล่วงหน้า)</h4>'+
     '<div class="rd-school-settings-grid">'+
     '<div class="field"><label>ปีการศึกษา (พ.ศ.)<input name="academic_year" type="number" min="2500" max="2700" value="'+safe(active?.academic_year||startYear())+'" required></label></div>'+
     '<div class="field"><label>ภาคเรียน<select name="semester"><option value="1">ภาคเรียนที่ 1</option><option value="2">ภาคเรียนที่ 2</option></select></label></div>'+
     '<div class="field"><label>วันเปิดภาคเรียน<input name="start" type="date" required></label></div>'+
     '<div class="field"><label>วันสิ้นสุดภาคเรียน<input name="end" type="date" required></label></div>'+
     '</div><button type="submit" class="button" data-rd-term-submit>เพิ่มภาคเรียน</button> <button type="button" class="button secondary" data-rd-term-cancel>ยกเลิกแก้ไข</button></form>'+
-    '<p class="muted">การเปลี่ยนภาคเรียนไม่ลบข้อมูลเช็กชื่อหรือคะแนนย้อนหลัง และไม่เปลี่ยนการแจ้งเตือน Push</p>';
+    '<p class="muted">บันทึกภาคเรียนล่วงหน้าได้ โดยยังไม่เปลี่ยนภาคเรียนปัจจุบัน ประวัติเช็กชื่อ คะแนน หรือการแจ้งเตือน Push</p>';
    const form=card.querySelector('[data-rd-term-form]');
-   function reset(){editing=null;form.reset();card.querySelector('[data-rd-term-heading]').textContent='เพิ่มภาคเรียนย้อนหลัง';card.querySelector('[data-rd-term-submit]').textContent='เพิ่มภาคเรียน'}
+   function reset(){editing=null;form.reset();card.querySelector('[data-rd-term-heading]').textContent='เพิ่มภาคเรียน (รวมแผนล่วงหน้า)';card.querySelector('[data-rd-term-submit]').textContent='เพิ่มภาคเรียน'}
    card.querySelector('[data-rd-term-cancel]')?.addEventListener('click',reset);
    card.querySelector('[data-rd-term-current]')?.addEventListener('click',()=>{
     const field=document.getElementById('schoolSetting_academic_year');
