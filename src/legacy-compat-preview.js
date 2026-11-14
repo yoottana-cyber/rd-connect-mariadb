@@ -643,6 +643,8 @@
    return upstream('legacy-preview/late/qr/print');
   if(method==='GET'&&route==='late/qr/queue')
    return upstream('legacy-preview/late/qr/queue'+url.search);
+  if(method==='GET'&&route==='affairs/late-statistics')
+   return upstream('legacy-preview/affairs/late-statistics'+url.search);
   // Backward-compatible duty delete: the original button posts "{}".
   // Status/reason corrections remain a separate reviewed backend action.
   const lateCorrection=route.match(/^late\/qr\/auto-([1-9]\d*)\/delete$/);
