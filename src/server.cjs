@@ -326,6 +326,11 @@ async function api(req,uri,p,res,cfg){
    return require('./rd-care-late-statistics.cjs').overview(db,u,Object.fromEntries(uri.searchParams));
   if(uri.pathname==='/api/legacy-preview/affairs/late-statistics/history')
    return require('./rd-care-late-audit.cjs').history(db,u,Object.fromEntries(uri.searchParams));
+  if(uri.pathname==='/api/legacy-preview/late-followups')
+   return require('./rd-care-late-followups.cjs').list(db,u,Object.fromEntries(uri.searchParams));
+  const followupDetail=uri.pathname.match(/^\/api\/legacy-preview\/late-followups\/([1-9]\d*)$/);
+  if(followupDetail)
+   return require('./rd-care-late-followups.cjs').get(db,u,followupDetail[1]);
   if(uri.pathname==='/api/legacy-preview/advisor/alerts')
    return LegacyAdvisorAlerts.alerts(db,u,uri.searchParams.get('classroom_id'));
   if(uri.pathname==='/api/legacy-preview/advisor/truancy')
@@ -454,6 +459,25 @@ async function api(req,uri,p,res,cfg){
      !writeEnabled(cfg,'daily'))throw C.err(403,'lab_daily_write_disabled');
   S.deny(['admin','affairs'],u);
   return LegacyLate.correct(p,u,qrCorrection[1],await reqBody(req));
+ }
+ // Explicit followup case workflow, independent from discipline and attendance.
+ const followup=require('./rd-care-late-followups.cjs');
+ const followupWrite=uri.pathname.match(/^\/api\/legacy-preview\/late-followups\/([1-9]\d*)\/(update|note)$/);
+ if(req.method==='POST'&&(uri.pathname==='/api/legacy-preview/late-followups/install'||
+  uri.pathname==='/api/legacy-preview/late-followups'||followupWrite)){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1')
+   throw C.err(403,'legacy_preview_disabled');
+  if(uri.pathname==='/api/legacy-preview/late-followups/install'){
+   if(!writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
+   const body=await reqBody(req);
+   if(!body||Object.keys(body).length)throw C.err(400,'invalid_late_followup_request');
+   return followup.install(p,u);
+  }
+  if(!writeEnabled(cfg,'daily'))throw C.err(403,'lab_daily_write_disabled');
+  const body=await reqBody(req);
+  if(uri.pathname==='/api/legacy-preview/late-followups')return followup.create(p,u,body);
+  if(followupWrite[2]==='update')return followup.update(p,u,followupWrite[1],body);
+  return followup.addNote(p,u,followupWrite[1],body);
  }
  // Student Affairs can correct teacher-recorded late attendance with a
  // row-version guard. QR records must use the dedicated guarded QR routes.
