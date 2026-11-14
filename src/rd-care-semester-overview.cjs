@@ -115,7 +115,7 @@ async function summary(db,u,studentId,scope){
   recent:recent.map(x=>({school_date:day(x.school_date),status:x.status}))};
 }
 async function adminList(db,u){S.admin(u);const c=await catalog(db);
- return {current:c.current,history:c.history,read_only:true}}
+ return {current:c.current,history:c.history,today:c.now,read_only:true}}
 async function adminSave(pool,u,body){
  S.admin(u);
  if(!body||Object.keys(body).length!==1||!Object.hasOwn(body,'history'))
@@ -123,8 +123,8 @@ async function adminSave(pool,u,body){
  return D.tx(pool,async db=>{
   const c=await catalog(db);
   const list=validateHistory(body.history,c.current);
-  const now=C.bkkNow().day;
-  if(list.some(x=>x.start>now))throw C.err(400,'future_semester_history');
+  // Future school years and terms are saved as plans in app_settings.
+  // This does not switch the configured current term or alter student records.
   const wanted=new Map(list.map(x=>[key(x),x]));
   const existing=new Map(c.history.map(x=>[key(x),x]));
   for(const old of c.history)if(!wanted.has(key(old)))
@@ -173,6 +173,8 @@ async function adminActivate(pool,u,body){
   const selected=c.history.find(item=>
    item.academic_year===academic_year&&item.semester===semester);
   if(!selected)throw C.err(404,'semester_not_registered');
+  // Saving future plans is allowed; making an unstarted term current is not.
+  if(selected.start>c.now)throw C.err(409,'semester_not_started');
   const remaining=c.history.filter(item=>key(item)!==key(selected));
   const previous=c.current;
   if(previous&&key(previous)!==key(selected))remaining.push(previous);
