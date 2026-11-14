@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const Manager=require('../src/rd-care-semester-admin-ui.cjs');
+const Dashboard=require('../src/rd-care-student-dashboard-v3.cjs');
 const semesterSource=fs.readFileSync(path.join(__dirname,'../src/rd-care-semester-overview.cjs'),'utf8');
 const schoolSource=fs.readFileSync(path.join(__dirname,'../legacy-original-web/school-settings.js'),'utf8');
 
@@ -91,4 +92,21 @@ test('regular and fallback admin editor show planned status and block premature 
   assert.doesNotThrow(()=>new Function(stripped));
  }
  assert.match(variant,/RD_CARE_SEMESTER_ADMIN_FALLBACK_V1/);
+});
+
+test('future plans are not shown as selectable years in student or guardian dashboard',()=>{
+ const calendar={now:'2026-11-14',current_available:true,
+  current:{academic_year:2569,semester:2,start:'2026-10-28',end:'2027-03-31'},
+  history:newTerms};
+ const options=Dashboard.scopeOptions(calendar);
+ assert.deepEqual(options.academic_years,[2569]);
+ assert.deepEqual(options.semesters.map(x=>[x.academic_year,x.semester]),[[2569,2]]);
+ assert.equal(options.default.scope,'current');
+ const future=Dashboard.queryPlan(calendar,{scope:'semester',academic_year:2570,semester:1});
+ assert.equal(future.available,false);
+ assert.equal(future.reason,'semester_not_started');
+});
+test('student and guardian role check is executable before dashboard SQL reads',()=>{
+ const src=fs.readFileSync(path.join(__dirname,'../src/rd-care-student-dashboard-v3.cjs'),'utf8');
+ assert.match(src,/function assertStudent\(db,u,studentId\)\{\s*\/\/[^\n]*\n\s*S\.deny\(\['student','guardian'\],u\);/);
 });
