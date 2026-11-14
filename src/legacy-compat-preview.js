@@ -126,6 +126,8 @@
   late_followup_schema_partial:'ตารางติดตามมาสายมีไม่ครบ กรุณาให้ผู้ดูแลตรวจโครงสร้างฐานข้อมูล',
   late_followup_schema_mismatch:'โครงสร้างทะเบียนติดตามไม่ตรงรุ่น ไม่อนุญาตให้เขียนทับ',
   late_followup_schema_incomplete:'ไม่สามารถสร้างตารางได้ เพราะพบตารางที่ติดตั้งไว้บางส่วน',
+  late_followup_setup_incomplete:'ติดตั้งตารางติดตามไม่สำเร็จครบทั้งสองตาราง กรุณาให้แอดมินตรวจสอบก่อนทำต่อ',
+  late_followup_setup_privilege_required:'บัญชี MariaDB ไม่มีสิทธิ์สร้างตาราง ให้แอดมินฐานข้อมูลติดตั้งไฟล์ db/008_late_followups_live.sql หลังสำรองข้อมูล',
   invalid_late_followup_request:'ข้อมูลติดตามมาสายไม่ถูกต้อง กรุณาตรวจสอบแบบฟอร์ม',
   invalid_late_followup_term:'ไม่พบภาคเรียนที่เลือก หรือยังไม่เริ่มภาคเรียน',
   invalid_late_followup_page:'หน้ารายการที่เลือกไม่ถูกต้อง',
