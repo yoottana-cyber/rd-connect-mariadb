@@ -969,6 +969,7 @@ function cleanLiveUi(name,source){
  if(name==='affairs-report-xlsx.js')return require('./legacy-executive-report-ui.cjs').patchXlsx(text);
  if(name==='student-statistics.js')return require('./rd-care-student-statistics-ui.cjs').patch(text);
  if(name==='timetable-audit.js')return require('./rd-care-timetable-audit-ui.cjs').patch(text);
+ if(name==='navigation-ui.js')return require('./rd-care-late-statistics-ui.cjs').patchNavigation(text);
  if(name==='portal-table.js')return require('./rd-care-portal-list-filter.cjs').patch(text);
  if(name==='teacher-score-monitor.js'){
   // Warn about schoolwide ledger inconsistencies without changing scores.
@@ -985,6 +986,7 @@ function cleanLiveUi(name,source){
  if(name==='score-recording.js')return require('./rd-care-score-retry-guard.cjs').patchScoreRecording(patchScoreRecorderClassrooms(text));
  if(name==='behavior-adjustment.js')return require('./rd-care-score-retry-guard.cjs').patchBehaviorAdjustment(text);
  if(name==='app.js'){
+  text=require('./rd-care-late-statistics-ui.cjs').patchApp(text);
   // The notification panel receives a current-tab guard: a slow diagnostics
   // reply may not mount over another screen selected by the user.
   text=text.replace(
@@ -1103,7 +1105,7 @@ function cleanLiveUi(name,source){
   const old='<div class="row between"><strong>${esc(item.full_name)}</strong><span class="tag">';
   const patched='<div class="row between"><strong class="rd-late-pupil-name" data-rd-late-photo="${Number(item.student_id)}">${esc(item.full_name)}</strong><span class="tag">';
   const withPhoto=decorated.includes(old)?decorated.replace(old,patched):decorated;
-  return require('./rd-care-late-delete-ui.cjs').patch(withPhoto);
+  return require('./rd-care-late-statistics-ui.cjs').patch(require('./rd-care-late-delete-ui.cjs').patch(withPhoto));
  }
  if(name==='student-late-qr-scanner.js'){
   // Inform the user when the camera actually starts rather than leaving
