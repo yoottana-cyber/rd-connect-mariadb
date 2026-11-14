@@ -58,8 +58,12 @@ function inspectRuntime(){
    result.affairs_late_statistics_v2_rendered=
     result.affairs_late_statistics_rendered&&
     gate.includes('/* RD_CARE_LATE_STATISTICS_TERM_AUDIT_V2 */');
+   result.late_followups_rendered=
+    app.includes('/* RD_CARE_LATE_FOLLOWUPS_APP_V1 */')&&
+    nav.includes('/* RD_CARE_LATE_FOLLOWUPS_NAV_V1 */');
   }catch{result.affairs_late_statistics_rendered=false;
-   result.affairs_late_statistics_v2_rendered=false}
+   result.affairs_late_statistics_v2_rendered=false;
+   result.late_followups_rendered=false}
   // This diagnostic does not return any student data, source text or secrets.
   // On a partial deployment, report exactly which V3 prerequisites are absent.
   if(!result.student_dashboard_rendered){
@@ -82,7 +86,7 @@ function inspectRuntime(){
   return {student_dashboard:'unavailable',guardian_dashboard:'unavailable',
    student_dashboard_rendered:false,guardian_dashboard_rendered:false,
    admin_semester_management_rendered:false,affairs_late_statistics_rendered:false,
-   affairs_late_statistics_v2_rendered:false,
+   affairs_late_statistics_v2_rendered:false,late_followups_rendered:false,
    portal_ui_status:'runtime_error'};
  }
 }
