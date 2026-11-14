@@ -134,7 +134,8 @@ function rdManageSemesterFallback(api,mount,safeRun,toast){
    if(stamp!==revision||!card.isConnected)return;
    active=settings.settings||null;
    old=Array.isArray(history.history)?history.history:[];
-   const t=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+   const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
+   const t=parts.year+'-'+parts.month+'-'+parts.day;
    const valid=!!active?.semester_start_date&&!!active?.semester_end_date;
    const status=!valid?'ยังไม่กำหนดวันเปิด–ปิดภาคเรียน':t<active.semester_start_date?'ยังไม่ถึงวันเปิดภาคเรียน':t>active.semester_end_date?'ภาคเรียนที่กำหนดสิ้นสุดแล้ว':'กำลังใช้งาน';
    const years=[...new Set([active?.academic_year,...old.map(x=>x.academic_year)].filter(Boolean))].sort((a,b)=>b-a);
@@ -228,7 +229,7 @@ function patchFallback(original){
  const entry=/export\s+function\s+createSchoolSettings\s*\(\s*\{[^}]*\}\s*\)\s*\{/;
  if(!entry.test(s))return s;
  return s.replace(entry,m=>m+'\n mount=rdManageSemesterFallback(api,mount,safeRun,toast);')+
-  '\n/* '+FALLBACK_MARK+' */\n';
+  '\n'+rdManageSemesterFallback.toString()+'\n/* '+FALLBACK_MARK+' */\n';
 }
 function patchFull(original){
  const base=patch(original);
