@@ -103,7 +103,7 @@ test('photo path forbids outside-file and public-root storage; no SQL migration 
  assert.match(server,/StudentPhotos\.remove\(db,u,photoAction\[1\],body,cfg\.env\)/);
  assert.match(server,/if\(req.method==='POST'\)csrf\(req,u\)/);
  assert.match(server,/Content-Type':'image\/webp/);
- assert.match(client,/canvas\.toBlob\(resolve,'image\/webp',0\.80\)/);
+ assert.match(client,/canvas\.toBlob\(resolve,'image\/webp',1\.00\)/);
  assert.match(client,/const nav=\$\('#rdSidebarNav'\)/);
  assert.match(client,/overview\.insertAdjacentElement\('afterend',group\)/);
  assert.match(client,/quick\.append\(b\)/);
@@ -117,6 +117,10 @@ test('photo path forbids outside-file and public-root storage; no SQL migration 
  assert.match(client,/!nav\.querySelector\('\[data-tab="studentPhotos"\]'\)/);
  assert.doesNotMatch(client,/querySelector\('\[data-nav-group="care"\]'\)/);
  assert.match(client,/800\/w/);
+ assert.match(client,/blob\.size>2\*1024\*1024/);
+ assert.equal(Photos.MAX_BYTES,2*1024*1024);
+ assert.equal(Photos.MAX_BASE64,Math.ceil(Photos.MAX_BYTES/3)*4);
+ assert.match(server,/StudentPhotos\.MAX_BASE64\+4096/);
  assert.doesNotMatch(client,/image\/jpeg',q/);
  assert.match(preview,/student-photo-addon\.js\?rd_photo=20261113g/);
  assert.match(preview,/student-photo-addon\.css\?rd_photo=20261113g/);

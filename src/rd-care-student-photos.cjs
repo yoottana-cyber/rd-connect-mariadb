@@ -2,10 +2,10 @@
 // RD Care student photos: private upload/student-photos/<student_id>.webp.
 // Current classroom advisors (plus admin) may edit; read permission follows
 // existing student visibility (including linked student/guardian accounts). Images are
-// processed to 800px width/WebP quality .8 on the client and verified here.
+// processed to at most 800px width/WebP quality 1.0 on the client and verified here.
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs');
-const MAX_BYTES=700*1024,MAX_WIDTH=800,MAX_HEIGHT=3200;
+const MAX_BYTES=2*1024*1024,MAX_WIDTH=800,MAX_HEIGHT=3200;
 const MAX_BASE64=Math.ceil(MAX_BYTES/3)*4;
 const DEFAULT_DIR=path.resolve(__dirname,'../upload/student-photos');
 const DENY_APACHE='Options -Indexes\n<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n';

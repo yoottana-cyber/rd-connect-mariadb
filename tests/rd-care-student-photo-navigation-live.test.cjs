@@ -42,7 +42,7 @@ test('served LIVE app.js and navigation-ui.js carry native menu, without editing
  }
  const home=await get('/');
  assert.equal(home.status,200);
- assert.match(String(home.body),/student-photo-addon\.js\?rd_photo=20261113g/);
+ assert.match(String(home.body),/student-photo-addon\.js\?rd_photo=20261114_quality100/);
  const app=await get('/app.js');
  assert.equal(app.status,200);
  assert.match(String(app.body),/studentPhotos','รูปนักเรียน','📷'/);

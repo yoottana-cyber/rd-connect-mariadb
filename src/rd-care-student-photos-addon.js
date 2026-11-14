@@ -83,12 +83,12 @@
    const ctx=canvas.getContext('2d');
    if(!ctx)throw Error('อุปกรณ์ไม่รองรับการปรับขนาดรูป');
    ctx.drawImage(picture,0,0,canvas.width,canvas.height);
-   // Preserve the user's requested fixed 80% quality: do not silently lower it.
-   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',0.80));
+   // Encode at requested WebP quality 100%; never silently reduce the quality.
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',1.00));
    if(!blob||blob.type!=='image/webp')
     throw Error('เบราว์เซอร์นี้ไม่รองรับการแปลงเป็น WebP โปรดใช้ Chrome หรือ Edge รุ่นล่าสุด');
-   if(blob.size>700*1024)
-    throw Error('ไฟล์ WebP ขนาดใหญ่เกิน 700 KB กรุณาเลือกภาพที่มีรายละเอียดน้อยลง');
+   if(blob.size>2*1024*1024)
+    throw Error('ไฟล์ WebP คุณภาพ 100% ใหญ่เกิน 2 MB กรุณาเลือกภาพที่มีขนาดหรือรายละเอียดน้อยลง');
    return await new Promise((resolve,reject)=>{
     const reader=new FileReader();
     reader.onload=()=>resolve(String(reader.result).split(',')[1]);
@@ -182,7 +182,7 @@
   const label=node('label','ห้องเรียน');
   const select=node('select');select.setAttribute('aria-label','เลือกห้องเรียน');
   bar.append(label,select);
-  const help=node('p','ครูที่ปรึกษาจัดการรูปได้เฉพาะห้องของตนเอง · รองรับ JPG / PNG / WebP / HEIC (ตามอุปกรณ์) · ย่อกว้างไม่เกิน 800px และแปลงเป็น WebP คุณภาพ 80% ก่อนอัปโหลด','rd-photo-help');
+  const help=node('p','ครูที่ปรึกษาจัดการรูปได้เฉพาะห้องของตนเอง · รองรับ JPG / PNG / WebP / HEIC (ตามอุปกรณ์) · ย่อกว้างไม่เกิน 800px และแปลงเป็น WebP คุณภาพ 100% ก่อนอัปโหลด','rd-photo-help');
   const state=node('div','กำลังตรวจสิทธิ์...','rd-photo-status');state.setAttribute('role','status');
   const grid=node('div','','rd-photo-grid');
   card.append(head,bar,help,state,grid);dialog.append(card);
