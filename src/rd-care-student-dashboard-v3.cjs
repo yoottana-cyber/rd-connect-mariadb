@@ -18,7 +18,8 @@ function periods(c){
  }).sort((a,b)=>b.start.localeCompare(a.start));
 }
 function scopeOptions(c){
- const all=periods(c);
+ // Planned future terms belong in the admin calendar, not student/guardian filters.
+ const all=periods(c).filter(term=>term.start<=c.now);
  const years=[...new Set(all.map(x=>x.academic_year))].sort((a,b)=>b-a);
  return {
   academic_years:years,
