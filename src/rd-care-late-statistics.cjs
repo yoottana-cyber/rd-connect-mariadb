@@ -178,8 +178,9 @@ async function amendManual(pool,u,body){
   }
   const action='manual_late_'+kind+'_'+body.reason+(kind==='correct'?'_to_'+status:'');
   await D.log(db,u.id,action,'daily_attendance',id);
-  await D.log(db,u.id,kind==='cancel'?'manual_late_unmarked':'manual_late_corrected',
-   'student_late_day',sid+'_'+row.school_date);
+  // Store the complete action in the durable student/day audit identity.
+  // Unlike the daily_attendance row, this identity survives cancellation.
+  await D.log(db,u.id,action,'student_late_day',sid+'_'+row.school_date);
   await S.notifyStudent(db,sid,'attendance_daily','แก้ไขเช็กชื่อรายวัน',
    'โรงเรียนปรับสถานะวันที่ '+row.school_date+' เป็น '+(kind==='cancel'?'ยังไม่เช็กชื่อ':status));
   return {ok:true,id:Number(id),student_id:String(sid),school_date:row.school_date,
