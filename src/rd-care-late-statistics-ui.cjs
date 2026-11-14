@@ -13,4 +13,29 @@ function patch(source){
  s=s.replace(returner,LOADER+'\n return {load,destroy,loadStatistics};');
  return s+'\n'+MARK+'\n';
 }
-module.exports={patch,MARK};
+const APP_MARK='/* RD_CARE_LATE_STATISTICS_APP_V1 */';
+function patchApp(source){
+ let s=String(source);if(s.includes(APP_MARK))return s;
+ const nav="['lateGate','QR มาสาย','📷'],['behavior'";
+ const next="['lateGate','QR มาสาย','📷'],...((state.user?.role==='admin'||Number(state.user?.student_affairs)===1)?[['lateStatistics','สถิติการมาสาย','📊']]:[]),['behavior'";
+ const dispatch=" if(tab==='behavior'||tab==='good')return loadBehavior();";
+ const handler=" if(tab==='lateStatistics'){\n  if(state.user?.role!=='admin'&&Number(state.user?.student_affairs)!==1){\n   state.tab='dashboard';toast('เฉพาะฝ่ายกิจการหรือผู้ดูแลระบบ',true);return loadDashboard();\n  }\n  return lateGate.loadStatistics();\n }\n";
+ if(s.split(nav).length!==2||s.split(dispatch).length!==2){
+  console.warn('RD_CARE_LATE_STATISTICS_APP_VARIANT');return s;
+ }
+ s=s.replace(nav,next).replace(dispatch,handler+dispatch);
+ return s+'\n'+APP_MARK+'\n';
+}
+const NAV_MARK='/* RD_CARE_LATE_STATISTICS_NAV_V1 */';
+function patchNavigation(source){
+ let s=String(source);if(s.includes(NAV_MARK))return s;
+ const pages="pages:['attendance','periodAttendance','myTimetable','advisorCenter','late','lateGate','alerts']";
+ const next="pages:['attendance','periodAttendance','myTimetable','advisorCenter','late','lateGate','lateStatistics','alerts']";
+ const description=" lateGate:'จัดการจุดสแกน QR ลงชื่อมาสาย',";
+ if(s.split(pages).length!==2||s.split(description).length!==2){
+  console.warn('RD_CARE_LATE_STATISTICS_NAV_VARIANT');return s;
+ }
+ s=s.replace(pages,next).replace(description,description+"\n lateStatistics:'สรุปการมาสายย้อนหลังทุกห้องเรียน พร้อมแก้ไขและยกเลิกรายการ QR ตามสิทธิ์',");
+ return s+'\n'+NAV_MARK+'\n';
+}
+module.exports={patch,patchApp,patchNavigation,MARK,APP_MARK,NAV_MARK};
