@@ -723,7 +723,9 @@
   if(method==='POST'&&lateCancel){
    let body;try{
     body=JSON.parse(init.body||'{}');
-    if(!body||Array.isArray(body)||Object.keys(body).length)throw Error('bad');
+    if(!body||Array.isArray(body)||
+      (Object.keys(body).length!==0&&
+       !(Object.keys(body).length===1&&['wrong_scan','incorrect_status','school_review'].includes(body.reason))))throw Error('bad');
    }catch{return problem('invalid_late_cancel',400)}
    const check=await upstream('me');if(!check.ok)return check;
    const data=await check.json(),user=asStaff(data.account);
@@ -731,7 +733,7 @@
    csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
    if(!csrf)return problem('csrf_required',403);
    return upstream('legacy-preview/late/qr/auto-'+lateCancel[1]+'/cancel','POST',{
-    headers:{'Content-Type':'application/json'},body:JSON.stringify({})
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
    });
   }
   if(method==='GET'&&route==='affairs/attendance')
