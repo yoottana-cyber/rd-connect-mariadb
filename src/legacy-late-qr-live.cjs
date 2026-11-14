@@ -132,7 +132,9 @@ async function correct(pool,u,recordId,body){
    late attendance written by that pupil's QR, never guess its prior status. */
 async function cancel(pool,u,recordId,body){
  S.deny(['admin','affairs'],u);
- if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length)
+ if(!body||typeof body!=='object'||Array.isArray(body)||
+    (Object.keys(body).length!==0&&
+     !(Object.keys(body).length===1&&['wrong_scan','incorrect_status','school_review'].includes(body.reason))))
   throw C.err(400,'invalid_late_cancel');
  const id=C.id(recordId);
  return D.tx(pool,async db=>{
@@ -163,7 +165,7 @@ async function cancel(pool,u,recordId,body){
   const [changed]=await db.execute(
    "UPDATE late_records SET state='cancelled' WHERE id=? AND state='approved'",[id]);
   if(Number(changed?.affectedRows)!==1)throw C.err(409,'late_record_not_found');
-  await D.log(db,u.id,'late_qr_cancelled_'+u.role,'late_records',id);
+  await D.log(db,u.id,'late_qr_cancelled_'+u.role+'_'+(body.reason||'school_review'),'late_records',id);
   await D.log(db,u.id,'daily_qr_late_unmarked','daily_attendance',daily.id);
   await S.notifyStudent(db,sid,'attendance_daily','ยกเลิกการลงชื่อมาสาย',
    'โรงเรียนยกเลิกการลงชื่อมาสายวันที่ '+date+' กรุณาติดต่อครูเพื่อตรวจสอบสถานะการเข้าเรียน');
