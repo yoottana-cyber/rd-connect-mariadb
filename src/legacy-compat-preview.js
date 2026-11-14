@@ -656,6 +656,8 @@
    return upstream('legacy-preview/late/qr/queue'+url.search);
   if(method==='GET'&&route==='affairs/late-statistics')
    return upstream('legacy-preview/affairs/late-statistics'+url.search);
+  if(method==='GET'&&route==='affairs/late-statistics/history')
+   return upstream('legacy-preview/affairs/late-statistics/history'+url.search);
   // Existing staff account and CSRF guard protect changes to teacher late marks.
   if(method==='POST'&&route==='affairs/late-statistics/manual'){
    let body;
