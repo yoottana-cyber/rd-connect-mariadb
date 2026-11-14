@@ -118,9 +118,122 @@ function patchManage(original){
  // Keep the new actions in the existing school-settings console.
  return s+'\n/* '+MANAGEMENT_MARK+' */\n';
 }
+const FALLBACK_MARK='RD_CARE_SEMESTER_ADMIN_FALLBACK_V1';
+function rdManageSemesterFallback(api,mount,safeRun,toast){
+ const upstream=mount;
+ let revision=0;
+ const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const date=v=>v?String(v).slice(0,10):'ยังไม่กำหนด';
+ const startYear=()=>Number(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Bangkok',year:'numeric'}).format(new Date()))+543;
+ let old=[],active=null,editing=null,busy=false;
+ function warn(message){if(typeof toast==='function')toast(message,true)}
+ async function view(card,stamp){
+  card.innerHTML='<h3>📚 จัดการปีการศึกษาและภาคเรียน</h3><p role="status" class="muted">กำลังโหลดรายการภาคเรียน…</p>';
+  try{
+   const [settings,history]=await Promise.all([api('/api/admin/school-settings'),api('/api/admin/semester-history')]);
+   if(stamp!==revision||!card.isConnected)return;
+   active=settings.settings||null;
+   old=Array.isArray(history.history)?history.history:[];
+   const t=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+   const valid=!!active?.semester_start_date&&!!active?.semester_end_date;
+   const status=!valid?'ยังไม่กำหนดวันเปิด–ปิดภาคเรียน':t<active.semester_start_date?'ยังไม่ถึงวันเปิดภาคเรียน':t>active.semester_end_date?'ภาคเรียนที่กำหนดสิ้นสุดแล้ว':'กำลังใช้งาน';
+   const years=[...new Set([active?.academic_year,...old.map(x=>x.academic_year)].filter(Boolean))].sort((a,b)=>b-a);
+   const buttons=old.map((r,i)=>'<tr><td>'+safe(r.academic_year)+'</td><td>'+safe(r.semester)+'</td><td>'+safe(date(r.start))+' – '+safe(date(r.end))+'</td><td><button type="button" class="button secondary" data-rd-term-edit="'+i+'">แก้ไข</button> <button type="button" class="button secondary" data-rd-term-activate="'+i+'">ตั้งเป็นปัจจุบัน</button> <button type="button" class="button secondary" data-rd-term-delete="'+i+'">นำออก</button></td></tr>').join('');
+   card.innerHTML='<h3>📚 จัดการปีการศึกษาและภาคเรียน</h3>'+
+    '<p class="muted">ปีการศึกษาที่มีข้อมูล: '+safe(years.join(' • ')||'ยังไม่มี')+'</p>'+
+    '<p role="status"><strong>ภาคเรียนปัจจุบัน: '+safe(active?'ภาคเรียนที่ '+active.semester+' / '+active.academic_year:'ยังไม่ตั้งค่า')+'</strong> — '+safe(status)+'</p>'+
+    '<p class="muted">วันเปิด–ปิด: '+safe(date(active?.semester_start_date))+' – '+safe(date(active?.semester_end_date))+'</p>'+
+    '<p class="muted">ข้อมูลหน้าแรกนักเรียนและผู้ปกครองจะแสดงจากวันเปิดภาคเรียนถึงวันนี้โดยอัตโนมัติ เมื่อวันปัจจุบันอยู่ในช่วงที่กำหนด</p>'+
+    '<button type="button" class="button secondary" data-rd-term-current>แก้ไขปี/ภาคเรียนปัจจุบัน</button>'+
+    '<h4>ภาคเรียนย้อนหลัง</h4>'+
+    '<div class="table-wrap"><table class="table"><thead><tr><th>ปีการศึกษา</th><th>ภาคเรียน</th><th>ช่วงวันที่</th><th>จัดการ</th></tr></thead><tbody>'+
+    (buttons||'<tr><td colspan="4">ยังไม่มีรายการย้อนหลัง</td></tr>')+'</tbody></table></div>'+
+    '<form class="stack" data-rd-term-form><h4 data-rd-term-heading>เพิ่มภาคเรียนย้อนหลัง</h4>'+
+    '<div class="rd-school-settings-grid">'+
+    '<div class="field"><label>ปีการศึกษา (พ.ศ.)<input name="academic_year" type="number" min="2500" max="2700" value="'+safe(active?.academic_year||startYear())+'" required></label></div>'+
+    '<div class="field"><label>ภาคเรียน<select name="semester"><option value="1">ภาคเรียนที่ 1</option><option value="2">ภาคเรียนที่ 2</option></select></label></div>'+
+    '<div class="field"><label>วันเปิดภาคเรียน<input name="start" type="date" required></label></div>'+
+    '<div class="field"><label>วันสิ้นสุดภาคเรียน<input name="end" type="date" required></label></div>'+
+    '</div><button type="submit" class="button" data-rd-term-submit>เพิ่มภาคเรียน</button> <button type="button" class="button secondary" data-rd-term-cancel>ยกเลิกแก้ไข</button></form>'+
+    '<p class="muted">การเปลี่ยนภาคเรียนไม่ลบข้อมูลเช็กชื่อหรือคะแนนย้อนหลัง และไม่เปลี่ยนการแจ้งเตือน Push</p>';
+   const form=card.querySelector('[data-rd-term-form]');
+   function reset(){editing=null;form.reset();card.querySelector('[data-rd-term-heading]').textContent='เพิ่มภาคเรียนย้อนหลัง';card.querySelector('[data-rd-term-submit]').textContent='เพิ่มภาคเรียน'}
+   card.querySelector('[data-rd-term-cancel]')?.addEventListener('click',reset);
+   card.querySelector('[data-rd-term-current]')?.addEventListener('click',()=>{
+    const field=document.getElementById('schoolSetting_academic_year');
+    if(field){field.scrollIntoView({behavior:'smooth',block:'center'});field.focus({preventScroll:true})}
+    else warn('กรุณาใช้แบบฟอร์มตั้งค่าระบบโรงเรียนเพื่อแก้ไขภาคเรียนปัจจุบัน');
+   });
+   card.querySelectorAll('[data-rd-term-edit]').forEach(button=>button.addEventListener('click',()=>{
+    const i=Number(button.dataset.rdTermEdit),record=old[i];if(!record)return;
+    editing=i;for(const [k,v] of Object.entries({academic_year:record.academic_year,semester:record.semester,start:record.start,end:record.end})){
+     const input=form.elements.namedItem(k);if(input)input.value=String(v);
+    }
+    card.querySelector('[data-rd-term-heading]').textContent='แก้ไขภาคเรียนย้อนหลัง';
+    card.querySelector('[data-rd-term-submit]').textContent='บันทึกการแก้ไข';
+    form.scrollIntoView({behavior:'smooth',block:'center'});
+   }));
+   async function saveHistory(rows){
+    await api('/api/admin/semester-history',{method:'POST',body:{history:rows}});
+    const reload=document.getElementById('schoolSettingsReload');
+    if(reload)reload.click();else await view(card,revision);
+   }
+   form.addEventListener('submit',event=>{
+    event.preventDefault();if(busy)return;
+    const r=Object.fromEntries(new FormData(form)),row={academic_year:Number(r.academic_year),semester:Number(r.semester),start:r.start,end:r.end};
+    if(row.start>row.end){warn('วันสิ้นสุดภาคเรียนต้องไม่ก่อนวันเปิดภาคเรียน');return}
+    safeRun(async()=>{
+     if(busy)return;busy=true;
+     try{await saveHistory(editing===null?[...old,row]:old.map((x,i)=>editing===i?row:x));
+      toast(editing===null?'เพิ่มภาคเรียนเรียบร้อย':'แก้ไขภาคเรียนเรียบร้อย');}
+     finally{busy=false}
+    });
+   });
+   card.querySelectorAll('[data-rd-term-activate]').forEach(button=>button.addEventListener('click',()=>{
+    const r=old[Number(button.dataset.rdTermActivate)];
+    if(!r||!window.confirm('ยืนยันตั้งภาคเรียนที่ '+r.semester+' / '+r.academic_year+' เป็นภาคเรียนปัจจุบัน?'))return;
+    safeRun(async()=>{if(busy)return;busy=true;try{
+     await api('/api/admin/semester-history/activate',{method:'POST',body:{academic_year:r.academic_year,semester:r.semester}});
+     toast('ตั้งภาคเรียนปัจจุบันสำเร็จ');
+     const reload=document.getElementById('schoolSettingsReload');
+     if(reload)reload.click();else await view(card,revision);
+    }finally{busy=false}});
+   }));
+   card.querySelectorAll('[data-rd-term-delete]').forEach(button=>button.addEventListener('click',()=>{
+    const i=Number(button.dataset.rdTermDelete);
+    if(!old[i]||!window.confirm('นำภาคเรียนนี้ออกจากตัวกรองย้อนหลัง? การเช็กชื่อและคะแนนจะไม่ถูกลบ'))return;
+    safeRun(async()=>{if(busy)return;busy=true;try{await saveHistory(old.filter((_,j)=>i!==j));toast('นำภาคเรียนออกจากตัวกรองแล้ว')}finally{busy=false}});
+   }));
+  }catch{
+   if(stamp===revision&&card.isConnected)
+    card.innerHTML='<h3>📚 จัดการปีการศึกษาและภาคเรียน</h3><p role="alert">ยังไม่สามารถโหลดการตั้งค่าภาคเรียนได้ โปรดตรวจสิทธิ์ผู้ดูแลระบบและลองเข้าเมนูอีกครั้ง</p>';
+  }
+ }
+ return function rdTermMount(html){
+  upstream(html);
+  const root=document.querySelector('.rd-school-settings')||
+   document.getElementById('schoolSettingsForm')?.parentElement;
+  if(!root)return;
+  const card=document.createElement('section');
+  card.className='card stack rd-care-semester-manager';
+  card.setAttribute('aria-label','จัดการปีการศึกษาและภาคเรียน');
+  const form=root.querySelector('#schoolSettingsForm');
+  root.insertBefore(card,form||root.firstChild);
+  void view(card,++revision);
+ };
+}
+function patchFallback(original){
+ const s=String(original);
+ if(s.includes(MANAGEMENT_MARK)||s.includes(FALLBACK_MARK))return s;
+ const entry=/export\s+function\s+createSchoolSettings\s*\(\s*\{[^}]*\}\s*\)\s*\{/;
+ if(!entry.test(s))return s;
+ return s.replace(entry,m=>m+'\n mount=rdManageSemesterFallback(api,mount,safeRun,toast);')+
+  '\n/* '+FALLBACK_MARK+' */\n';
+}
 function patchFull(original){
  const base=patch(original);
- return patchManage(patchCurrent(base));
+ const candidate=patchManage(patchCurrent(base));
+ return candidate.includes(MANAGEMENT_MARK)?candidate:patchFallback(original);
 }
-module.exports={patch:patchFull,MARK,CURRENT_MARK,MANAGEMENT_MARK,patchCurrent,patchManage};
+module.exports={patch:patchFull,MARK,CURRENT_MARK,MANAGEMENT_MARK,FALLBACK_MARK,patchCurrent,patchManage,patchFallback};
 
