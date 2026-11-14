@@ -68,10 +68,6 @@ function patchManage(original){
  s=s.replace('📚 กำหนดช่วงวันที่ของภาคเรียนย้อนหลัง','📚 จัดการปีการศึกษาและภาคเรียน (รวมแผนล่วงหน้า)');
  s=s.replace(' function semesterHistoryMarkup(){',
   " function semesterHistoryMarkup(){\n  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));\n  const todayTerm=parts.year+'-'+parts.month+'-'+parts.day;");
- s=s.replace("data-semester-activate=\"'+i+'\">",
-  "data-semester-activate=\"'+i+'\" '+(x.start>todayTerm?'disabled title=\"ภาคเรียนนี้ยังไม่เริ่ม\"':'')+'>");
- s=s.replace("<button type=\"button\" class=\"button secondary\" data-semester-edit=\"'+i+'\">",
-  "<small>'+((x.start>todayTerm)?'วางแผนไว้':(x.end<todayTerm)?'สิ้นสุดแล้ว':'อยู่ในช่วงภาคเรียน')+'</small> <button type=\"button\" class=\"button secondary\" data-semester-edit=\"'+i+'\">");
  s=s.replace('ใช้แสดงสถิติของนักเรียนแยกตามภาคเรียน • ช่วงวันที่ต้องตรงตามปฏิทินโรงเรียนจริง ไม่แก้ประวัติข้อมูลเดิม',
   'เพิ่มหรือแก้ไขปีการศึกษาและภาคเรียนล่วงหน้าได้ โดยระบุวันเปิด–ปิดจริง แผนล่วงหน้าจะไม่เปลี่ยนภาคเรียนปัจจุบัน');
  const yearIntro='   <form id="rdSemesterHistoryForm" class="stack">';
@@ -80,6 +76,10 @@ function patchManage(original){
  s=s.replace('>เพิ่มภาคเรียนย้อนหลัง</button>',
   '>เพิ่มภาคเรียนย้อนหลัง</button> <button type="button" class="button secondary" id="rdSemesterEditCancel">ยกเลิกแก้ไข</button>');
  s=s.replace(deleteButton,String.raw`<button type="button" class="button secondary" data-semester-edit="'+i+'">แก้ไข</button> <button type="button" class="button secondary" data-semester-activate="'+i+'">ตั้งเป็นภาคเรียนปัจจุบัน</button> `+deleteButton);
+ s=s.replace("data-semester-activate=\"'+i+'\">",
+  "data-semester-activate=\"'+i+'\" '+(x.start>todayTerm?'disabled title=\"ภาคเรียนนี้ยังไม่เริ่ม\"':'')+'>");
+ s=s.replace("<button type=\"button\" class=\"button secondary\" data-semester-edit=\"'+i+'\">",
+  "<small>'+((x.start>todayTerm)?'วางแผนไว้':(x.end<todayTerm)?'สิ้นสุดแล้ว':'อยู่ในช่วงภาคเรียน')+'</small> <button type=\"button\" class=\"button secondary\" data-semester-edit=\"'+i+'\">");
  s=s.replace(recordNeedle,
   'const record={academic_year:Number(x.academic_year),semester:Number(x.semester),start:x.start,end:x.end};\n'+
   '    const updated=semesterEditingIndex===null?[...semesters,record]:semesters.map((row,i)=>i===semesterEditingIndex?record:row);');
