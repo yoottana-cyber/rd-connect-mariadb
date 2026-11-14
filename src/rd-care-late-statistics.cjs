@@ -1,0 +1,95 @@
+'use strict';
+// Schoolwide late-attendance statistics from actual daily marks.
+// Only admin/student affairs can read. QR edits remain guarded by provenance.
+const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs');
+const Late=require('./legacy-late-qr-live.cjs');
+const ONE_DAY=86400000,MAX_DAYS=366,MAX_ROWS=100;
+const toDay=x=>new Date(Date.parse(x+'T00:00:00Z'));
+const minusDays=(day,n)=>new Date(Date.parse(day+'T00:00:00Z')-n*ONE_DAY).toISOString().slice(0,10);
+function range(query,now,startDefault){
+ const to=C.ymd(query.to||now);
+ const from=C.ymd(query.from||startDefault||minusDays(to,29));
+ const days=(Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/ONE_DAY;
+ if(days<0||days>MAX_DAYS||to>now)throw C.err(400,'invalid_late_statistics_range');
+ const classroom_id=query.classroom_id?C.id(query.classroom_id):null;
+ const search=String(query.q||'').trim();
+ if(search.length>80)throw C.err(400,'invalid_late_statistics_query');
+ const offset=Number(query.offset||0);
+ if(!Number.isSafeInteger(offset)||offset<0||offset>10000)
+  throw C.err(400,'invalid_late_statistics_page');
+ return {from,to,classroom_id,search,offset};
+}
+const BASE=` FROM daily_attendance d
+ JOIN students s ON s.id=d.student_id
+ LEFT JOIN student_enrollments e ON e.student_id=d.student_id
+  AND e.start_date<=d.school_date AND (e.end_date IS NULL OR e.end_date>d.school_date)
+ LEFT JOIN classrooms c ON c.id=e.classroom_id
+ LEFT JOIN late_records l ON l.student_id=d.student_id
+  AND l.school_date=d.school_date AND l.state='approved'
+ LEFT JOIN student_account_links sl ON sl.student_id=d.student_id
+ WHERE d.status='late' AND d.school_date BETWEEN ? AND ?`;
+function conditions(filters){
+ let sql=BASE,args=[filters.from,filters.to];
+ if(filters.classroom_id){sql+=' AND e.classroom_id=?';args.push(filters.classroom_id)}
+ if(filters.search){
+  sql+=' AND (s.student_no LIKE ? OR s.full_name LIKE ?)';
+  const search='%'+filters.search+'%';args.push(search,search);
+ }
+ return {sql,args};
+}
+async function overview(db,u,query={}){
+ S.deny(['admin','affairs'],u);
+ if(!query||typeof query!=='object'||Array.isArray(query))
+  throw C.err(400,'invalid_late_statistics_query');
+ const now=C.bkkNow().day;
+ let defaultStart=null;
+ if(!query.from&&!query.to){
+  const catalog=await require('./rd-care-semester-overview.cjs').catalog(db);
+  if(catalog.current_available&&catalog.current?.start<=now&&
+     (Date.parse(now+'T00:00:00Z')-Date.parse(catalog.current.start+'T00:00:00Z'))/ONE_DAY<=MAX_DAYS)
+   defaultStart=catalog.current.start;
+ }
+ const f=range(query,now,defaultStart);
+ const {sql,args}=conditions(f);
+ const [totals,byDay,byRoom,frequent,rows,rooms]=await Promise.all([
+  D.rows(db,'SELECT COUNT(*) AS late_total,COUNT(DISTINCT d.student_id) AS students_total,COUNT(DISTINCT d.school_date) AS days_total'+sql,args),
+  D.rows(db,"SELECT DATE_FORMAT(d.school_date,'%Y-%m-%d') AS date,COUNT(*) AS count"+sql+" GROUP BY d.school_date ORDER BY d.school_date DESC LIMIT 366",args),
+  D.rows(db,'SELECT e.classroom_id,c.label AS classroom_label,COUNT(*) AS count,COUNT(DISTINCT d.student_id) AS students'+sql+' GROUP BY e.classroom_id,c.label ORDER BY count DESC,c.label ASC LIMIT 100',args),
+  D.rows(db,'SELECT s.id AS student_id,s.student_no,s.full_name,COUNT(*) AS count'+sql+
+   ' GROUP BY s.id,s.student_no,s.full_name ORDER BY count DESC,s.student_no ASC LIMIT 20',args),
+  D.rows(db,`SELECT d.id AS daily_id,d.student_id,s.student_no,s.full_name,e.roll_no,
+   e.classroom_id,c.label AS classroom_label,
+   DATE_FORMAT(d.school_date,'%Y-%m-%d') AS school_date,
+   l.id AS auto_id,DATE_FORMAT(DATE_ADD(l.arrived_at,INTERVAL 7 HOUR),'%H:%i') AS arrived_at,
+   d.recorded_by AS daily_actor,sl.account_id AS student_account_id`+sql+
+   ' ORDER BY d.school_date DESC,l.arrived_at DESC,d.id DESC LIMIT ? OFFSET ?',
+   [...args,MAX_ROWS+1,f.offset]),
+  S.rooms(db,u)
+ ]);
+ const late_total=Number(totals[0]?.late_total)||0;
+ return {ok:true,from:f.from,to:f.to,classroom_id:f.classroom_id||null,q:f.search,
+  offset:f.offset,limit:MAX_ROWS,
+  totals:{late:late_total,students:Number(totals[0]?.students_total)||0,
+   days:Number(totals[0]?.days_total)||0},
+  by_day:byDay.map(x=>({date:String(x.date),count:Number(x.count)||0})),
+  by_room:byRoom.map(x=>({classroom_id:x.classroom_id===null?null:Number(x.classroom_id),
+   classroom_label:String(x.classroom_label||'ไม่พบห้องเรียน'),
+   count:Number(x.count)||0,students:Number(x.students)||0})),
+  frequent:frequent.map(x=>({student_id:String(x.student_id),student_no:String(x.student_no),
+   full_name:String(x.full_name),count:Number(x.count)||0})),
+  rooms:rooms.map(r=>({id:Number(r.id),label:String(r.label)})),
+  has_more:rows.length>MAX_ROWS,
+  items:rows.slice(0,MAX_ROWS).map(r=>{
+   const eligible=r.auto_id!=null&&r.student_account_id!=null&&
+     String(r.daily_actor)===String(r.student_account_id);
+   return {daily_id:Number(r.daily_id),student_id:String(r.student_id),
+    student_no:String(r.student_no),full_name:String(r.full_name),
+    roll_no:r.roll_no==null?null:Number(r.roll_no),
+    classroom_label:String(r.classroom_label||'ไม่พบห้องเรียน'),
+    school_date:String(r.school_date),
+    source:r.auto_id==null?'daily':'qr',auto_id:r.auto_id==null?null:Number(r.auto_id),
+    arrived_at:r.arrived_at==null?null:String(r.arrived_at),
+    can_manage:eligible};
+  })};
+}
+module.exports={overview,range,conditions,MAX_ROWS};
