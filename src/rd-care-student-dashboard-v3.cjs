@@ -19,7 +19,8 @@ function periods(c){
 }
 function scopeOptions(c){
  // Planned future terms belong in the admin calendar, not student/guardian filters.
- const all=periods(c).filter(term=>term.start<=c.now);
+ const today=typeof c.now==='string'?c.now:C.bkkNow().day;
+ const all=periods(c).filter(term=>term.start<=today);
  const years=[...new Set(all.map(x=>x.academic_year))].sort((a,b)=>b-a);
  return {
   academic_years:years,
