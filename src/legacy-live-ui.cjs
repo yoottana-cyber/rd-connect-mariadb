@@ -969,7 +969,8 @@ function cleanLiveUi(name,source){
  if(name==='affairs-report-xlsx.js')return require('./legacy-executive-report-ui.cjs').patchXlsx(text);
  if(name==='student-statistics.js')return require('./rd-care-student-statistics-ui.cjs').patch(text);
  if(name==='timetable-audit.js')return require('./rd-care-timetable-audit-ui.cjs').patch(text);
- if(name==='navigation-ui.js')return require('./rd-care-late-statistics-ui.cjs').patchNavigation(text);
+ if(name==='navigation-ui.js')return require('./rd-care-late-followups-ui.cjs').patchNavigation(
+  require('./rd-care-late-statistics-ui.cjs').patchNavigation(text));
  if(name==='portal-table.js')return require('./rd-care-portal-list-filter.cjs').patch(text);
  if(name==='teacher-score-monitor.js'){
   // Warn about schoolwide ledger inconsistencies without changing scores.
@@ -986,7 +987,8 @@ function cleanLiveUi(name,source){
  if(name==='score-recording.js')return require('./rd-care-score-retry-guard.cjs').patchScoreRecording(patchScoreRecorderClassrooms(text));
  if(name==='behavior-adjustment.js')return require('./rd-care-score-retry-guard.cjs').patchBehaviorAdjustment(text);
  if(name==='app.js'){
-  text=require('./rd-care-late-statistics-ui.cjs').patchApp(text);
+  text=require('./rd-care-late-followups-ui.cjs').patchApp(
+   require('./rd-care-late-statistics-ui.cjs').patchApp(text));
   // The notification panel receives a current-tab guard: a slow diagnostics
   // reply may not mount over another screen selected by the user.
   text=text.replace(
