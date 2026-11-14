@@ -16,12 +16,12 @@ const CREATE_CASES=`CREATE TABLE late_followup_cases (
  reason_category ENUM('travel','family','health','schedule','other','unknown') NOT NULL DEFAULT 'unknown',
  summary TEXT NOT NULL, plan TEXT NULL, assigned_to BIGINT UNSIGNED NULL,
  next_check_date DATE NULL, version INT UNSIGNED NOT NULL DEFAULT 1,
- created_by BIGINT UNSIGNED NOT NULL,
+ created_by BIGINT UNSIGNED NULL,
  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
  CONSTRAINT fk_late_followup_student FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE RESTRICT,
- CONSTRAINT fk_late_followup_assignee FOREIGN KEY(assigned_to) REFERENCES accounts(id) ON DELETE RESTRICT,
- CONSTRAINT fk_late_followup_author FOREIGN KEY(created_by) REFERENCES accounts(id) ON DELETE RESTRICT,
+ CONSTRAINT fk_late_followup_assignee FOREIGN KEY(assigned_to) REFERENCES accounts(id) ON DELETE SET NULL,
+ CONSTRAINT fk_late_followup_author FOREIGN KEY(created_by) REFERENCES accounts(id) ON DELETE SET NULL,
  UNIQUE KEY uq_late_followup_term(student_id,academic_year,semester),
  INDEX ix_late_followup_state(state,next_check_date),
  INDEX ix_late_followup_assignee(assigned_to,state)
@@ -32,10 +32,10 @@ const CREATE_EVENTS=`CREATE TABLE late_followup_events (
  event_type ENUM('created','updated','conversation','guardian_contact','support','observation','outcome') NOT NULL,
  previous_state ENUM('open','monitoring','resolved') NULL,
  new_state ENUM('open','monitoring','resolved') NULL,
- note TEXT NOT NULL, actor_id BIGINT UNSIGNED NOT NULL,
+ note TEXT NOT NULL, actor_id BIGINT UNSIGNED NULL,
  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
  CONSTRAINT fk_late_followup_event_case FOREIGN KEY(case_id) REFERENCES late_followup_cases(id) ON DELETE RESTRICT,
- CONSTRAINT fk_late_followup_event_actor FOREIGN KEY(actor_id) REFERENCES accounts(id) ON DELETE RESTRICT,
+ CONSTRAINT fk_late_followup_event_actor FOREIGN KEY(actor_id) REFERENCES accounts(id) ON DELETE SET NULL,
  INDEX ix_late_followup_events_case(case_id,id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`;
 function staff(u){S.deny(['admin','affairs','teacher'],u)}
@@ -205,8 +205,8 @@ async function get(db,u,id){
  const [events,advisors]=await Promise.all([
   D.rows(db,`SELECT e.id,e.event_type,e.previous_state,e.new_state,e.note,
    DATE_FORMAT(DATE_ADD(e.created_at,INTERVAL 7 HOUR),'%Y-%m-%d %H:%i') AS created_at,
-   a.display_name AS actor_name
-   FROM late_followup_events e JOIN accounts a ON a.id=e.actor_id
+   COALESCE(a.display_name,'บัญชีที่ไม่ใช้งานแล้ว') AS actor_name
+   FROM late_followup_events e LEFT JOIN accounts a ON a.id=e.actor_id
    WHERE e.case_id=? ORDER BY e.id DESC LIMIT 150`,[fid]),
   D.rows(db,`SELECT ca.teacher_id AS id,a.display_name AS name FROM students s
    JOIN classroom_advisors ca ON ca.classroom_id=s.classroom_id
