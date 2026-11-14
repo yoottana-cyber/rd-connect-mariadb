@@ -322,6 +322,8 @@ async function api(req,uri,p,res,cfg){
    return LegacyLate.print(u,cfg,db);
   if(uri.pathname==='/api/legacy-preview/late/qr/queue')
    return LegacyLate.queue(db,u,uri.searchParams.get('date'));
+  if(uri.pathname==='/api/legacy-preview/affairs/late-statistics')
+   return require('./rd-care-late-statistics.cjs').overview(db,u,Object.fromEntries(uri.searchParams));
   if(uri.pathname==='/api/legacy-preview/advisor/alerts')
    return LegacyAdvisorAlerts.alerts(db,u,uri.searchParams.get('classroom_id'));
   if(uri.pathname==='/api/legacy-preview/advisor/truancy')
