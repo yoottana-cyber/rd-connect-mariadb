@@ -652,6 +652,24 @@
    return upstream('legacy-preview/late/qr/queue'+url.search);
   if(method==='GET'&&route==='affairs/late-statistics')
    return upstream('legacy-preview/affairs/late-statistics'+url.search);
+  // Existing staff account and CSRF guard protect changes to teacher late marks.
+  if(method==='POST'&&route==='affairs/late-statistics/manual'){
+   let body;
+   try{
+    body=JSON.parse(init.body||'{}');
+    if(!body||typeof body!=='object'||Array.isArray(body)||
+       !['correct','cancel'].includes(body.action)||
+       Object.keys(body).sort().join(',')!==(body.action==='correct'?
+        'action,expected_updated_at,id,reason,status':'action,expected_updated_at,id,reason'))
+     throw Error();
+   }catch{return problem('invalid_manual_late_change',400)}
+   const check=await upstream('me');if(!check.ok)return check;
+   const data=await check.json(),user=asStaff(data.account);
+   if(!user||!['admin','staff'].includes(user.role))return problem('affairs_only',403);
+   csrf=data.csrf||null;if(!csrf)return problem('csrf_required',403);
+   return upstream('legacy-preview/affairs/late-statistics/manual','POST',{
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  }
   // Safe QR arrival-time changes for the school-affairs role.
   const lateTime=route.match(/^late\/qr\/auto-([1-9]\d*)\/time$/);
   if(method==='POST'&&lateTime){
