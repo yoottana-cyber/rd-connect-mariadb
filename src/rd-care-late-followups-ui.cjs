@@ -12,9 +12,9 @@ const patchApp=function patchApp(input){
  const menu="...((state.user?.role==='admin'||Number(state.user?.student_affairs)===1||state.user?.role==='teacher')?[['lateFollowups','ติดตามนักเรียนมาสาย','🤝']]:[])";
  s=s.replace(needle,needle+','+menu);
  s=s.replace(dispatch,
-  " if(tab==='lateFollowups'){\\n  if(!['admin','staff','teacher'].includes(state.user?.role)){state.tab='dashboard';return loadDashboard()}\\n  return loadLateFollowups();\\n }\\n"+dispatch);
- s=s.replace(show,LOAD_FOLLOWUPS+'\\n'+show);
- return s+'\\n/* RD_CARE_LATE_FOLLOWUPS_APP_V1 */\\n';
+  " if(tab==='lateFollowups'){\n  if(!['admin','staff','teacher'].includes(state.user?.role)){state.tab='dashboard';return loadDashboard()}\n  return loadLateFollowups();\n }\n"+dispatch);
+ s=s.replace(show,LOAD_FOLLOWUPS+'\n'+show);
+ return s+'\n/* RD_CARE_LATE_FOLLOWUPS_APP_V1 */\n';
 };
 const patchNavigation=function patchNavigation(input){
  let s=String(input);
@@ -22,9 +22,9 @@ const patchNavigation=function patchNavigation(input){
  const needle="'lateStatistics','alerts'";
  if(s.split(needle).length!==2)return s;
  s=s.replace(needle,"'lateStatistics','lateFollowups','alerts'");
- const prefix='export function groupNavigation(';
- const text="lateFollowups:'ติดตามการช่วยเหลือและผลการดูแลนักเรียนที่มาสายบ่อย',";
- if(s.split(prefix).length===2)s=s.replace(prefix,"// "+text+"\\n"+prefix);
- return s+'\\n/* RD_CARE_LATE_FOLLOWUPS_NAV_V1 */\\n';
+ const description=" lateStatistics:'สรุปการมาสายย้อนหลังทุกห้องเรียน พร้อมแก้ไขและยกเลิกรายการตามสิทธิ์',";
+ if(s.includes(description))
+  s=s.replace(description,description+"\n lateFollowups:'ติดตามการช่วยเหลือและผลการดูแลนักเรียนที่มาสายบ่อย',");
+ return s+'\n/* RD_CARE_LATE_FOLLOWUPS_NAV_V1 */\n';
 };
 module.exports={patchApp,patchNavigation};
