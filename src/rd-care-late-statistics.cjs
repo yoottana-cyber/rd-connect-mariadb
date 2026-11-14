@@ -51,9 +51,10 @@ async function overview(db,u,query={}){
  }
  const f=range(query,now,defaultStart);
  const {sql,args}=conditions(f);
- const [totals,byDay,byRoom,frequent,rows,rooms]=await Promise.all([
+ const [totals,byDay,byMonth,byRoom,frequent,rows,rooms]=await Promise.all([
   D.rows(db,'SELECT COUNT(*) AS late_total,COUNT(DISTINCT d.student_id) AS students_total,COUNT(DISTINCT d.school_date) AS days_total'+sql,args),
   D.rows(db,"SELECT DATE_FORMAT(d.school_date,'%Y-%m-%d') AS date,COUNT(*) AS count"+sql+" GROUP BY d.school_date ORDER BY d.school_date DESC LIMIT 366",args),
+  D.rows(db,"SELECT DATE_FORMAT(d.school_date,'%Y-%m') AS month,COUNT(*) AS count"+sql+" GROUP BY DATE_FORMAT(d.school_date,'%Y-%m') ORDER BY month DESC LIMIT 36",args),
   D.rows(db,'SELECT e.classroom_id,c.label AS classroom_label,COUNT(*) AS count,COUNT(DISTINCT d.student_id) AS students'+sql+' GROUP BY e.classroom_id,c.label ORDER BY count DESC,c.label ASC LIMIT 100',args),
   D.rows(db,'SELECT s.id AS student_id,s.student_no,s.full_name,COUNT(*) AS count'+sql+
    ' GROUP BY s.id,s.student_no,s.full_name ORDER BY count DESC,s.student_no ASC LIMIT 20',args),
@@ -74,6 +75,7 @@ async function overview(db,u,query={}){
   totals:{late:late_total,students:Number(totals[0]?.students_total)||0,
    days:Number(totals[0]?.days_total)||0},
   by_day:byDay.map(x=>({date:String(x.date),count:Number(x.count)||0})),
+  by_month:byMonth.map(x=>({month:String(x.month),count:Number(x.count)||0})),
   by_room:byRoom.map(x=>({classroom_id:x.classroom_id===null?null:Number(x.classroom_id),
    classroom_label:String(x.classroom_label||'ไม่พบห้องเรียน'),
    count:Number(x.count)||0,students:Number(x.students)||0})),
