@@ -61,7 +61,9 @@ async function overview(db,u,query={}){
    e.classroom_id,c.label AS classroom_label,
    DATE_FORMAT(d.school_date,'%Y-%m-%d') AS school_date,
    l.id AS auto_id,DATE_FORMAT(DATE_ADD(l.arrived_at,INTERVAL 7 HOUR),'%H:%i') AS arrived_at,
-   d.recorded_by AS daily_actor,sl.account_id AS student_account_id`+sql+
+   d.recorded_by AS daily_actor,
+   DATE_FORMAT(d.updated_at,'%Y-%m-%d %H:%i:%s') AS updated_at,
+   sl.account_id AS student_account_id`+sql+
    ' ORDER BY d.school_date DESC,l.arrived_at DESC,d.id DESC LIMIT ? OFFSET ?',
    [...args,MAX_ROWS+1,f.offset]),
   S.rooms(db,u)
@@ -89,7 +91,67 @@ async function overview(db,u,query={}){
     school_date:String(r.school_date),
     source:r.auto_id==null?'daily':'qr',auto_id:r.auto_id==null?null:Number(r.auto_id),
     arrived_at:r.arrived_at==null?null:String(r.arrived_at),
-    can_manage:eligible};
+    updated_at:r.updated_at==null?null:String(r.updated_at),
+    can_manage:eligible||r.auto_id==null,
+    can_edit_time:eligible,
+    can_edit_status:eligible||r.auto_id==null};
   })};
 }
-module.exports={overview,range,conditions,MAX_ROWS};
+// Staff-recorded late marks have no QR timestamp. Review only their daily status.
+// A row lock, optimistic timestamp and incident guard prevent overwriting newer teacher work.
+async function amendManual(pool,u,body){
+ S.deny(['admin','affairs'],u);
+ if(!body||typeof body!=='object'||Array.isArray(body))
+  throw C.err(400,'invalid_manual_late_change');
+ const kind=String(body.action||''),status=String(body.status||'');
+ const keys=Object.keys(body).sort().join(',');
+ if(!['correct','cancel'].includes(kind)||
+   keys!==(kind==='correct'?'action,expected_updated_at,id,reason,status':'action,expected_updated_at,id,reason')||
+   (kind==='correct'&&!['present','absent','leave'].includes(status))||
+   !['wrong_entry','incorrect_status','school_review'].includes(body.reason)||
+   !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(String(body.expected_updated_at)))
+  throw C.err(400,'invalid_manual_late_change');
+ const id=C.id(body.id);
+ return D.tx(pool,async db=>{
+  const pointer=await D.one(db,'SELECT student_id FROM daily_attendance WHERE id=?',[id]);
+  if(!pointer)throw C.err(404,'manual_late_not_found');
+  const sid=C.id(pointer.student_id);
+  if(!await D.one(db,'SELECT id FROM students WHERE id=? FOR UPDATE',[sid]))
+   throw C.err(404,'manual_late_not_found');
+  const row=await D.one(db,`SELECT id,student_id,
+   DATE_FORMAT(school_date,'%Y-%m-%d') AS school_date,status,recorded_by,
+   DATE_FORMAT(updated_at,'%Y-%m-%d %H:%i:%s') AS updated_at
+   FROM daily_attendance WHERE id=? FOR UPDATE`,[id]);
+  if(!row||row.status!=='late'||String(row.updated_at)!==body.expected_updated_at)
+   throw C.err(409,'manual_late_changed_reload');
+  const qr=await D.one(db,
+   "SELECT id FROM late_records WHERE student_id=? AND school_date=? AND state='approved'",
+   [sid,row.school_date]);
+  if(qr)throw C.err(409,'late_qr_requires_qr_edit');
+  const incidents=await D.rows(db,
+   "SELECT id FROM behavior_incidents WHERE student_id=? AND school_date=? AND source='truancy' AND is_void=0 FOR UPDATE",
+   [sid,row.school_date]);
+  // Never mutate attendance when the original truancy/score ledger might conflict.
+  if(incidents.length)throw C.err(409,'late_correction_score_conflict');
+  if(kind==='correct'){
+   const [written]=await db.execute(
+    "UPDATE daily_attendance SET status=?,recorded_by=? WHERE id=? AND status='late' AND updated_at=?",
+    [status,C.id(u.id),id,body.expected_updated_at]);
+   if(Number(written?.affectedRows)!==1)throw C.err(409,'manual_late_changed_reload');
+  }else{
+   const [deleted]=await db.execute(
+    "DELETE FROM daily_attendance WHERE id=? AND status='late' AND updated_at=?",
+    [id,body.expected_updated_at]);
+   if(Number(deleted?.affectedRows)!==1)throw C.err(409,'manual_late_changed_reload');
+  }
+  const action='manual_late_'+kind+'_'+body.reason+(kind==='correct'?'_to_'+status:'');
+  await D.log(db,u.id,action,'daily_attendance',id);
+  await D.log(db,u.id,kind==='cancel'?'manual_late_unmarked':'manual_late_corrected',
+   'student_late_day',sid+'_'+row.school_date);
+  await S.notifyStudent(db,sid,'attendance_daily','แก้ไขเช็กชื่อรายวัน',
+   'โรงเรียนปรับสถานะวันที่ '+row.school_date+' เป็น '+(kind==='cancel'?'ยังไม่เช็กชื่อ':status));
+  return {ok:true,id:Number(id),student_id:String(sid),school_date:row.school_date,
+   daily_status:kind==='cancel'?'unmarked':status};
+ });
+}
+module.exports={overview,amendManual,range,conditions,MAX_ROWS};
