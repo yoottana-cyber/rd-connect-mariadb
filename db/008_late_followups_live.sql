@@ -17,12 +17,12 @@ CREATE TABLE late_followup_cases (
  assigned_to BIGINT UNSIGNED NULL,
  next_check_date DATE NULL,
  version INT UNSIGNED NOT NULL DEFAULT 1,
- created_by BIGINT UNSIGNED NOT NULL,
+ created_by BIGINT UNSIGNED NULL,
  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
  CONSTRAINT fk_late_followup_student FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE RESTRICT,
- CONSTRAINT fk_late_followup_assignee FOREIGN KEY(assigned_to) REFERENCES accounts(id) ON DELETE RESTRICT,
- CONSTRAINT fk_late_followup_author FOREIGN KEY(created_by) REFERENCES accounts(id) ON DELETE RESTRICT,
+ CONSTRAINT fk_late_followup_assignee FOREIGN KEY(assigned_to) REFERENCES accounts(id) ON DELETE SET NULL,
+ CONSTRAINT fk_late_followup_author FOREIGN KEY(created_by) REFERENCES accounts(id) ON DELETE SET NULL,
  UNIQUE KEY uq_late_followup_term(student_id,academic_year,semester),
  INDEX ix_late_followup_state(state,next_check_date),
  INDEX ix_late_followup_assignee(assigned_to,state)
@@ -35,10 +35,10 @@ CREATE TABLE late_followup_events (
  previous_state ENUM('open','monitoring','resolved') NULL,
  new_state ENUM('open','monitoring','resolved') NULL,
  note TEXT NOT NULL,
- actor_id BIGINT UNSIGNED NOT NULL,
+ actor_id BIGINT UNSIGNED NULL,
  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
  CONSTRAINT fk_late_followup_event_case FOREIGN KEY(case_id) REFERENCES late_followup_cases(id) ON DELETE RESTRICT,
- CONSTRAINT fk_late_followup_event_actor FOREIGN KEY(actor_id) REFERENCES accounts(id) ON DELETE RESTRICT,
+ CONSTRAINT fk_late_followup_event_actor FOREIGN KEY(actor_id) REFERENCES accounts(id) ON DELETE SET NULL,
  INDEX ix_late_followup_events_case(case_id,id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
