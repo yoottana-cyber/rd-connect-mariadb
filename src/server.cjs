@@ -453,6 +453,14 @@ async function api(req,uri,p,res,cfg){
   S.deny(['admin','affairs'],u);
   return LegacyLate.correct(p,u,qrCorrection[1],await reqBody(req));
  }
+ // Student Affairs can correct teacher-recorded late attendance with a
+ // row-version guard. QR records must use the dedicated guarded QR routes.
+ if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/affairs/late-statistics/manual'){
+  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1'||cfg.env.RD_LEGACY_AUTH_PREVIEW!=='1'||
+     !writeEnabled(cfg,'daily'))throw C.err(403,'lab_daily_write_disabled');
+  S.deny(['admin','affairs'],u);
+  return require('./rd-care-late-statistics.cjs').amendManual(p,u,await reqBody(req));
+ }
  // Timestamp-only correction keeps the QR and the current daily late status.
  const qrTime=uri.pathname.match(/^\/api\/legacy-preview\/late\/qr\/auto-([1-9]\d*)\/time$/);
  if(req.method==='POST'&&qrTime){
