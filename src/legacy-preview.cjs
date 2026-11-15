@@ -13,30 +13,48 @@ const WebRelease=require('./web-release.cjs');
  */
 function patchStudentPhotoNavigation(name,input){
  let js=String(input);
+ const marker='/* RD_CARE_NATIVE_STUDENT_PAGES_V1 */';
+ if(js.includes(marker))return js;
  if(name==='navigation-ui.js'){
   const old="pages:['dashboard']";
-  return js.includes(old)?js.replace(old,"pages:['dashboard','studentPhotos']"):js;
+  if(!js.includes(old))throw Error('rd_student_pages_nav_groups_changed');
+  js=js.replace(old,"pages:['dashboard','studentPhotos','studentHistory']");
+  const descriptions=" dashboard:'สรุปข้อมูลภาพรวมและทางลัดการทำงานประจำวัน',";
+  if(!js.includes(descriptions))throw Error('rd_student_pages_descriptions_changed');
+  js=js.replace(descriptions,descriptions+"\n"+
+   " studentPhotos:'จัดการรูปนักเรียนตามห้องเรียนในหน้าเต็ม พร้อมสิทธิ์การดูแลตามบทบาท',\n"+
+   " studentHistory:'ค้นหาและตรวจสอบประวัติ DMC พร้อมเปรียบเทียบก่อนนำเข้าข้อมูล',");
+  return js+"\n"+marker+"\n";
  }
- if(name!=='app.js'||js.includes('window.RDStudentPhotos?.open'))return js;
+ if(name!=='app.js')return js;
  const nav="const navs=[['dashboard','หน้าหลัก','🏠'],";
- const show="async function showTab(tab,{preserveDate=false}={}){";
+ const home=" if(tab==='dashboard')return loadDashboard();";
  const actions=" const actions=[\n  ['attendance'";
- // The LIVE UI adapter can restructure Dashboard quick actions; native menu
- // and opening handler must not depend on that optional Dashboard anchor.
- if(!js.includes(nav)||!js.includes(show))return js;
+ if(!js.includes(nav)||!js.includes(home))throw Error('rd_student_pages_app_route_changed');
  const staff="['admin','teacher','staff','affairs'].includes(state.user?.role)";
- js=js.replace(nav,"const navs=[['dashboard','หน้าหลัก','🏠'],...("+staff+"?[['studentPhotos','รูปนักเรียน','📷']]:[]),");
- js=js.replace(show,show+"\n"+
-  " if(tab==='studentPhotos'){\n"+
-  "  if(!"+staff+")return;\n"+
-  "  if(typeof window.RDStudentPhotos?.open==='function')window.RDStudentPhotos.open();\n"+
-  "  else toast('ระบบรูปนักเรียนยังโหลดไม่สำเร็จ กรุณาตรวจไฟล์ student-photo-addon.js',true);\n"+
-  "  return;\n"+
-  " }\n");
+ js=js.replace(nav,
+  "const navs=[['dashboard','หน้าหลัก','🏠'],...("+staff+
+  "?[['studentPhotos','รูปนักเรียน','📷'],['studentHistory','ประวัตินักเรียน','📚']]:[]),");
+ // Route integration happens AFTER the original unsaved-attendance check,
+ // state.tab assignment and other native menu cleanup. Never bypass them.
+ const handler=[
+  " if(tab==='studentPhotos'||tab==='studentHistory'){",
+  "  if(!"+staff+"){state.tab='dashboard';toast('บัญชีนี้ไม่มีสิทธิ์เข้าเมนู',true);return loadDashboard()}",
+  "  const isPhoto=tab==='studentPhotos';",
+  "  const target=isPhoto?window.RDStudentPhotos:window.RDStudentDMC;",
+  "  mount('<section id=\"rdAddonPage\" class=\"rd-addon-page\" data-addon=\"'+",
+  "   (isPhoto?'photo':'dmc')+'\" aria-label=\"'+",
+  "   (isPhoto?'จัดการรูปนักเรียน':'ประวัตินักเรียน DMC')+'\"></section>');",
+  "  if(typeof target?.open==='function')void target.open();",
+  "  else toast('ยังโหลดหน้า '+(isPhoto?'รูปนักเรียน':'ประวัตินักเรียน')+' ไม่สำเร็จ กรุณารีเฟรช',true);",
+  "  return;",
+  " }"
+ ].join('\n');
+ js=js.replace(home,handler+'\n'+home);
  if(js.includes(actions))js=js.replace(actions," const actions=[\n"+
-  "  ...("+staff+"?[['studentPhotos','📷','รูปนักเรียน','เพิ่มหรือเปลี่ยนรูปนักเรียน','quick-teal']]:[]),\n"+
+  "  ...("+staff+"?[['studentPhotos','📷','รูปนักเรียน','เพิ่มหรือเปลี่ยนรูปนักเรียน','quick-teal'],['studentHistory','📚','ประวัตินักเรียน','ค้นหาและอัปเดต DMC','quick-teal']]:[]),\n"+
   "  ['attendance'");
- return js;
+ return js+"\n"+marker+"\n";
 }
 
 const root=path.resolve(__dirname,'../legacy-original-web');
