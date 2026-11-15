@@ -143,8 +143,35 @@ async function api(req,uri,p,res,cfg){
    return Dmc.install(db,u);
   if(req.method==='POST'&&uri.pathname==='/api/student-history/preview')
    return Dmc.preview(db,u,await reqBody(req));
+  // Legacy direct import would overwrite DMC history without snapshots.
+  // Require the new compare -> approve -> apply protocol.
   if(req.method==='POST'&&uri.pathname==='/api/student-history/import')
-   return Dmc.write(p,u,await reqBody(req),cfg.env);
+   throw C.err(409,'dmc_use_verified_import');
+  if(uri.pathname.startsWith('/api/student-history/revision-')||
+     ['/api/student-history/compare','/api/student-history/begin',
+      '/api/student-history/apply','/api/student-history/finish',
+      '/api/student-history/runs','/api/student-history/changes',
+      '/api/student-history/restore'].includes(uri.pathname)){
+   const Update=require('./rd-care-dmc-updates.cjs');
+   if(req.method==='GET'&&uri.pathname==='/api/student-history/revision-status')
+    return Update.status(db,u);
+   if(req.method==='GET'&&uri.pathname==='/api/student-history/runs')
+    return Update.runs(db,u);
+   if(req.method==='GET'&&uri.pathname==='/api/student-history/changes')
+    return Update.changes(db,u,uri.searchParams.get('student_no'));
+   if(req.method==='POST'&&uri.pathname==='/api/student-history/revision-install')
+    return Update.install(db,u);
+   if(req.method==='POST'&&uri.pathname==='/api/student-history/compare')
+    return Update.compare(db,u,await reqBody(req),cfg.env);
+   if(req.method==='POST'&&uri.pathname==='/api/student-history/begin')
+    return Update.begin(db,u,await reqBody(req));
+   if(req.method==='POST'&&uri.pathname==='/api/student-history/apply')
+    return Update.apply(p,u,await reqBody(req),cfg.env);
+   if(req.method==='POST'&&uri.pathname==='/api/student-history/finish')
+    return Update.finish(db,u,(await reqBody(req)).run_id);
+   if(req.method==='POST'&&uri.pathname==='/api/student-history/restore')
+    return Update.restore(p,u,await reqBody(req));
+  }
   throw C.err(404,'unknown_api');
  }
 

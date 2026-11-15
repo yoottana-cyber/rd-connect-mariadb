@@ -1626,10 +1626,13 @@
   // fetch shim must explicitly forward this route or it returns HTTP 501 even
   // when the API exists and the current user is the administrator.
   if(method==='GET'&&['student-history/status','student-history/search',
-    'student-history/profile'].includes(route))
+    'student-history/profile','student-history/revision-status',
+    'student-history/runs','student-history/changes'].includes(route))
    return upstream(route+url.search);
   if(method==='POST'&&['student-history/install','student-history/preview',
-    'student-history/import'].includes(route)){
+    'student-history/import','student-history/revision-install',
+    'student-history/compare','student-history/begin','student-history/apply',
+    'student-history/finish','student-history/restore'].includes(route)){
    // Never trust a role or CSRF value supplied by the caller. Resolve these
    // from the existing HttpOnly session, then let the server recheck privileges.
    const check=await upstream('me');
