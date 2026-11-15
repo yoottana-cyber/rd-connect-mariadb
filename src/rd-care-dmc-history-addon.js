@@ -91,20 +91,28 @@
   return trim(profile.prefix+profile.given_name+profile.surname)===trim(registered);
  }
  async function search(){
-  const input=dialog?.querySelector('.rd-dmc-search'),target=dialog?.querySelector('.rd-dmc-results');
-  if(!input||!target)return;
-  const q=input.value.trim();if(q.length<2){say('กรุณาพิมพ์อย่างน้อย 2 ตัวอักษร',true);return}
-  const requestSeq=++seq;target.replaceChildren();say('กำลังค้นหานักเรียน...');
+  const input=dialog?.querySelector('.rd-dmc-search');
+  const target=dialog?.querySelector('.rd-dmc-results');
+  const profile=dialog?.querySelector('.rd-dmc-profile');
+  if(!input||!target||!profile)return;
+  // A new search must never leave the previous pupil's photo or personal
+  // history on screen while another student's name/results are loading.
+  const requestSeq=++seq; ++viewSeq;
+  target.replaceChildren();
+  profile.replaceChildren();
+  const q=input.value.trim();
+  if(q.length<2){say('กรุณาพิมพ์อย่างน้อย 2 ตัวอักษร',true);return}
+  say('กำลังค้นหานักเรียน...');
   try{
    const out=await req('search?q='+encodeURIComponent(q));
-   if(requestSeq!==seq||!dialog)return;
+   if(requestSeq!==seq||!dialog||!target.isConnected)return;
    for(const s of out.items||[]){
     const title=s.full_name+' • '+s.classroom_label+' • '+s.student_no;
     target.append(button(title,()=>void view(s.student_no),'rd-dmc-result'));
    }
    if(!(out.items||[]).length)target.append(make('p','ไม่พบนักเรียนในทะเบียน'));
    say('พบ '+(out.items||[]).length+' รายการ');
-  }catch(e){say(e.message,true)}
+  }catch(e){if(requestSeq===seq&&target.isConnected)say(e.message,true)}
  }
  async function view(no){
   if(!dialog)return;
@@ -477,7 +485,8 @@
    const results=dialog?.querySelector('.rd-dmc-results');
    const profile=dialog?.querySelector('.rd-dmc-profile');
    results?.replaceChildren();profile?.replaceChildren();
-   ++viewSeq;
+   // Cancel any pending name-search response as well as in-flight profile.
+   ++seq;++viewSeq;
   };
   const chooseGrade=()=>{
    ++pickerSeq;clearSelection();
