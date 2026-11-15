@@ -632,11 +632,14 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  if(compat&&cfg.env.RD_OPERATION_MODE!=='live'&&
     ['portal-admin.js','portal-roster-import.js'].includes(name))
   data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
- if(cfg.env.RD_OPERATION_MODE==='live'&&path.extname(file).toLowerCase()==='.js')
-  data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
+ // Install native photo/DMC pages BEFORE the live navigation guard captures
+ // the role-filtered menu expression. Reversing this order rejects admins
+ // with "บัญชีนี้ไม่มีสิทธิ์หรือไม่มีเมนูที่เลือก" even though the menu is visible.
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&
     ['app.js','navigation-ui.js'].includes(name))
   data=Buffer.from(patchStudentPhotoNavigation(name,data.toString('utf8')));
+ if(cfg.env.RD_OPERATION_MODE==='live'&&path.extname(file).toLowerCase()==='.js')
+  data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-mobile.css')
   data=Buffer.from(require('./rd-care-student-dashboard-v3-ui.cjs').patchCss(require('./rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(data.toString('utf8'))));
  // Adapt the original Excel criteria UI in memory, without changing archived sources.
