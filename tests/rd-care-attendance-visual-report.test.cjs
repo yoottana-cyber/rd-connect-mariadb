@@ -116,3 +116,140 @@ test('report bridge and native menu expose only GET read endpoints and styled pr
  assert.match(css,/rd-ar-summary/);
  assert.doesNotMatch(src,/\b(db\.execute|D\.tx|INSERT INTO|UPDATE students|DELETE FROM)\b/);
 });
+
+
+// Exercise the exact print controller under a simulated popup. This verifies
+// that reports are derived from confirmed API data and never embed student data
+// as executable HTML. No network, PDF viewer, student file or live DB is used.
+function printHarness(mode,data,{crest='https://www.ratsada.ac.th/images/symbol.png'}={}){
+ const ui=fs.readFileSync(path.join(__dirname,'../src/rd-care-attendance-visual-addon.js'),'utf8');
+ const start=ui.indexOf(' function printReport(report){');
+ const end=ui.indexOf('\n function open(){',start);
+ assert.ok(start>=0&&end>start,'print controller has stable function boundaries');
+ const fragment=ui.slice(start,end);
+ const printed={html:'',calls:0,alerts:[],buttons:new Map()};
+ const pop={
+  closed:false,
+  document:{
+   fonts:{ready:Promise.resolve()},
+   readyState:'complete',
+   open(){},
+   write(html){printed.html=String(html)},
+   close(){},
+   getElementById(id){
+    return {addEventListener(type,handler){printed.buttons.set(id+':'+type,handler)}};
+   }
+  },
+  addEventListener(){},
+  close(){pop.closed=true},
+  print(){printed.calls++}
+ };
+ const document={
+  baseURI:'https://ratsada.ac.th/web/rd-care/',
+  location:{origin:'https://ratsada.ac.th'},
+  querySelector(key){if(key==='.rd-school-crest')return {getAttribute(){return crest}};
+   return null}
+ };
+ const win={open(){return pop}};
+ const reportState={mode,daily:mode==='daily'?data:null,
+  monthly:mode==='monthly'?data:null,rooms:[{grade:1,label:'ม.1/1'},{grade:2,label:'ม.2/1'}]};
+ const printReport=new Function('reportState','window','document','fmt','dateLong',
+  'root','gradeLabel','alert',fragment+'\nreturn printReport;')(
+  reportState,win,document,
+  value=>Number(value||0).toLocaleString('th-TH'),
+  ()=> 'ศุกร์ที่ 13 พฤศจิกายน 2569',
+  'https://ratsada.ac.th/web/rd-care/',
+  grade=> 'ม.'+grade,
+  value=>printed.alerts.push(value));
+ const call=()=>printReport({children:[{}]});
+ return {printed,call,pop,reportState};
+}
+const printDailyFixture=()=>({
+ ok:true,read_only:true,school_date:'2026-11-13',
+ total:{enrolled:10,checked:8,present:6,leave:1,late:1,absent:0,
+  unchecked:2,present_percent:60,coverage_percent:80,
+  completed_rooms:1,classroom_count:2},
+ grades:[
+  {grade:1,enrolled:6,checked:5,present:4,leave:1,late:0,
+   absent:0,unchecked:1,present_percent:66.67,coverage_percent:83.33,
+   completed_rooms:0,classroom_count:1},
+  {grade:2,enrolled:4,checked:3,present:2,leave:0,late:1,
+   absent:0,unchecked:1,present_percent:50,coverage_percent:75,
+   completed_rooms:1,classroom_count:1}
+ ]
+});
+const printMonthFixture=()=>({
+ ok:true,read_only:true,
+ period:{from:'2026-11-01',year:2026,month:11,days:30},
+ classroom:{id:7,label:'ม.1/1'},
+ totals:{present:2,leave:1,late:1,absent:0,unchecked:12},
+ items:[{student_no:'SAMPLE01',roll_no:1,full_name:'เด็กหญิง ทดสอบ',
+  days:['present','leave','unchecked','not_enrolled',
+    ...Array.from({length:26},()=> 'future')],
+  counts:{present:1,leave:1,late:0,absent:0},present_percent:50},
+  {student_no:'SAMPLE02',roll_no:2,full_name:'เด็กชาย <img src=x onerror=alert(1)>',
+  days:['present','late',...Array.from({length:28},()=> 'future')],
+  counts:{present:1,leave:0,late:1,absent:0},present_percent:50}
+ ]
+});
+test('A4 daily print shows real grade counts, clear legend, totals and meaningful bars, without fake gender columns',async()=>{
+ const h=printHarness('daily',printDailyFixture());
+ h.call();await new Promise(resolve=>setImmediate(resolve));
+ const html=h.printed.html;
+ assert.match(html,/class="daily"/);
+ assert.match(html,/โรงเรียนรัษฎา/);
+ assert.match(html,/รายงานสถิติการมาเรียนรายวัน/);
+ assert.match(html,/โรงเรียนรัษฎา · ข้อมูลจากระบบเช็กชื่อจริง/);
+ assert.match(html,/นักเรียนในทะเบียน/);
+ assert.match(html,/ห้องบันทึกครบ 1\/2 ห้อง/);
+ assert.match(html,/สรุปแยกตามระดับชั้น/);
+ assert.match(html,/class="chart-row"/);
+ assert.match(html,/<svg class="bar-svg"/);
+ assert.match(html,/ยังไม่เช็กชื่อ/);
+ assert.match(html,/ไม่ได้แยกลาป่วยและลากิจ/);
+ assert.doesNotMatch(html,/นักเรียนชาย|นักเรียนหญิง/);
+ assert.equal(h.printed.calls,1);
+});
+test('A3 monthly print keeps full day columns, escape user data, and labels student movement',async()=>{
+ const h=printHarness('monthly',printMonthFixture());
+ h.call();await new Promise(resolve=>setImmediate(resolve));
+ const html=h.printed.html;
+ assert.match(html,/class="monthly"/);
+ assert.match(html,/แบบบันทึกการมาเรียนรายเดือน/);
+ assert.match(html,/ตารางบันทึกการมาเรียนประจำเดือน/);
+ assert.match(html,/ม\.1\/1/);
+ assert.match(html,/<th class="day"><b>30<\/b>/);
+ assert.match(html,/class="day-status s-not_enrolled"/);
+ assert.match(html,/&lt;img src=x onerror=alert\(1\)&gt;/);
+ assert.doesNotMatch(html,/<img src=x onerror=/);
+ assert.match(html,/ครั้งที่บันทึก/);
+ assert.equal(h.printed.calls,1);
+});
+test('Print HTML uses same-origin external CSS instead of blocked inline styles/scripts',()=>{
+ const h=printHarness('daily',printDailyFixture());
+ h.call();
+ const html=h.printed.html;
+ assert.match(html,/href="https:\/\/ratsada\.ac\.th\/web\/rd-care\/attendance-print\.css"/);
+ assert.match(html,/rd-care-thsarabun\.css/);
+ assert.doesNotMatch(html,/<style\b|<script\b|style="/i);
+ assert.equal(h.printed.buttons.has('rdPrintNow:click'),true);
+ assert.equal(h.printed.buttons.has('rdPrintClose:click'),true);
+ const css=fs.readFileSync(path.join(__dirname,'../src/rd-care-attendance-print.css'),'utf8');
+ assert.match(css,/@page rd-daily \{size:A4 portrait/);
+ assert.match(css,/@page rd-monthly \{size:A3 landscape/);
+ assert.match(css,/thead\{display:table-header-group\}/);
+ assert.match(css,/\.report-table tbody tr:nth-child\(even\)/);
+ assert.match(css,/print-color-adjust:exact/);
+ const preview=fs.readFileSync(path.join(__dirname,'../src/legacy-preview.cjs'),'utf8');
+ assert.match(preview,/'attendance-print\.css':'rd-care-attendance-print\.css'/);
+});
+test('Print refuses stale/unverified source data instead of fabricating a report',()=>{
+ const invalid=printDailyFixture();invalid.read_only=false;
+ const h=printHarness('daily',invalid);
+ h.call();
+ assert.equal(h.printed.html,'');
+ assert.equal(h.printed.calls,0);
+ const missing=printHarness('monthly',null);
+ missing.call();
+ assert.equal(missing.printed.html,'');
+});
