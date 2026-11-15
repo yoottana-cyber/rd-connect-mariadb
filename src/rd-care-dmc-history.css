@@ -1,0 +1,30 @@
+/* RD Care private DMC student history. Mobile-first, isolated styles. */
+.rd-dmc-overlay{position:fixed;inset:0;z-index:29990;background:rgba(12,23,34,.72);display:flex;align-items:center;justify-content:center;padding:12px}
+.rd-dmc-panel{color:var(--text,#15283c);background:var(--card,#fff);border-radius:18px;width:min(1040px,100%);max-height:94dvh;overflow:auto;padding:clamp(14px,2vw,26px);box-shadow:0 20px 60px #0004;font:inherit}
+.rd-dmc-head{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #cbd5e1;padding-bottom:10px}
+.rd-dmc-head h2{font-size:clamp(22px,2.4vw,30px);margin:0}
+.rd-dmc-panel .rd-dmc-button{border:1px solid #a7baca;border-radius:10px;background:#ecfdf5;color:#0c4a37;padding:8px 12px;font:inherit;cursor:pointer;margin:4px 6px 4px 0;max-width:100%;white-space:normal;text-align:left}
+.rd-dmc-panel .rd-dmc-button:hover{background:#d2f6e2}
+.rd-dmc-panel .rd-dmc-button:disabled{opacity:.55;cursor:not-allowed}
+.rd-dmc-panel .rd-dmc-status{padding:9px 12px;border:1px solid #c6e6d4;border-radius:10px;background:#f4fff7;color:#184838}
+.rd-dmc-panel .rd-dmc-error{color:#992c2c;border-color:#f1c0c0;background:#fff1f1}
+.rd-dmc-section{margin:18px 0;border:1px solid #d5dee7;border-radius:12px;padding:14px;background:var(--surface,#fff);min-width:0}
+.rd-dmc-section h3{font-size:1.1em;margin:0 0 12px}
+.rd-dmc-panel .rd-dmc-field{display:block;margin:10px 0;font-weight:600;max-width:100%}
+.rd-dmc-panel input,.rd-dmc-panel select{box-sizing:border-box;display:block;width:100%;padding:9px 10px;border:1px solid #9bacbd;border-radius:9px;font:inherit;background:#fff;color:#15283c;max-width:100%;margin-top:5px}
+.rd-dmc-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:6px;margin-top:8px}
+.rd-dmc-results .rd-dmc-result{margin:0}
+.rd-dmc-muted{color:#64748b}
+.rd-dmc-part{margin:14px 0;border-top:1px solid #e2e8f0;padding-top:10px}
+.rd-dmc-part h4{margin:0 0 8px}
+.rd-dmc-details{display:grid;grid-template-columns:minmax(90px,35%) minmax(0,1fr);gap:7px 12px;margin:0;word-break:break-word}
+.rd-dmc-details dt{font-weight:600;color:#526477}
+.rd-dmc-details dd{margin:0}
+.rd-dmc-secure{border:1px solid #e2cca1;background:#fffaf0;padding:10px;border-radius:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rd-dmc-preview{border:1px dashed #9cacbd;border-radius:10px;padding:10px;margin:10px 0;word-break:break-word;white-space:normal}
+.rd-dmc-preview:empty{display:none}
+.rd-sidebar .rd-dmc-menu{margin-top:8px}
+.rd-sidebar .rd-dmc-nav{background:transparent;color:inherit;border:0;text-align:left;width:100%;font:inherit;cursor:pointer;padding:12px;border-radius:10px}
+.rd-sidebar .rd-dmc-nav:hover{background:rgba(31,144,95,.12)}
+.rd-dmc-shortcut{background:#e3f7ec;color:#11553b;border:1px solid #b4dccc;border-radius:10px;padding:8px;font:inherit;cursor:pointer}
+@media(max-width:620px){.rd-dmc-overlay{padding:0;align-items:stretch}.rd-dmc-panel{border-radius:0;max-height:100dvh;width:100%;padding:12px}.rd-dmc-details{grid-template-columns:minmax(90px,40%) 1fr}.rd-dmc-head h2{font-size:21px}}

@@ -129,6 +129,25 @@ async function api(req,uri,p,res,cfg){
  }
  const db=await p.getConnection();try{
  const u=await activeAccount(db,req);if(req.method==='POST')csrf(req,u);
+ // DMC student history: independent private module. Every endpoint is after
+ // cookie authentication; all POSTs also pass the existing CSRF verifier.
+ if(uri.pathname.startsWith('/api/student-history/')){
+  const Dmc=require('./rd-care-dmc-history.cjs');
+  if(req.method==='GET'&&uri.pathname==='/api/student-history/status')
+   return Dmc.status(db,u);
+  if(req.method==='GET'&&uri.pathname==='/api/student-history/search')
+   return Dmc.search(db,u,uri.searchParams.get('q'));
+  if(req.method==='GET'&&uri.pathname==='/api/student-history/profile')
+   return Dmc.lookup(db,u,uri.searchParams.get('student_no'),cfg.env);
+  if(req.method==='POST'&&uri.pathname==='/api/student-history/install')
+   return Dmc.install(db,u);
+  if(req.method==='POST'&&uri.pathname==='/api/student-history/preview')
+   return Dmc.preview(db,u,await reqBody(req));
+  if(req.method==='POST'&&uri.pathname==='/api/student-history/import')
+   return Dmc.write(p,u,await reqBody(req),cfg.env);
+  throw C.err(404,'unknown_api');
+ }
+
  // Dedicated student photo API: admins and current classroom advisors only.
  // These routes are past the session gate; POST also passes the CSRF gate.
  if(uri.pathname==='/api/student-photos/rooms'&&req.method==='GET')
