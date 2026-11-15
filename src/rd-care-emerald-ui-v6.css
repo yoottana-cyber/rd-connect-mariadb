@@ -11,7 +11,7 @@
  --rd6-soft:#f5fcf8; --rd6-line:#d4e9dd; --rd6-ink:#183d36;
  --rd6-sub:#56736c; --rd6-shadow:0 5px 16px rgba(5,73,47,.045),0 15px 38px rgba(5,73,47,.065);
  --rd6-focus:0 0 0 4px rgba(10,164,119,.16);
- --rd6-hero:linear-gradient(112deg,#064e3b 0%,#097a5c 46%,#19aa85 78%,#3bd0a2 100%);
+ --rd6-hero:linear-gradient(112deg,#064e3b 0%,#075c46 44%,#0b7959 75%,#0c8563 100%);
  --rd6-side:linear-gradient(173deg,#053e31 0%,#086548 48%,#08795d 100%);
  --rd6-paper:linear-gradient(148deg,#fff 38%,#f7fcf9 80%,#eef9f3 100%);
  --rdp-green:#087f61;--rdp-green-deep:#07543c;
@@ -456,4 +456,162 @@
  :root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-field :is(input,select){
   font-size:16px
  }
+}
+
+
+/* ============================================================
+   Emerald V6.2 — accessible text colors by actual surface.
+   Green gradient ends stay dark enough for white text (>= 4.5:1).
+   Never paint * or every p/span white: white action buttons, colored
+   status pills, field values and print tables have different surfaces.
+   ============================================================ */
+:root:not([data-theme="dark"]) {
+ --rd6-surface-ink:#173f31;
+ --rd6-surface-muted:#47675a;
+ --rd6-on-gradient:#fff;
+}
+
+/* Dark gradient sections: text must beat the global green h2/h3 rule. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .dashboard-hero,.rd-settings-hero,.rd-affairs-hero,
+ .rd-dmc-head,.rd-photo-head,.rd-dmc-care-banner,.rd-ar-hero
+) :is(h1,h2,h3,h4,h5,h6,p,small,.rd-dmc-muted,.rd-ar-kicker) {
+ color:var(--rd6-on-gradient)!important;
+ text-shadow:0 1px 2px rgba(0,37,24,.12);
+}
+/* Photo editor may be mounted outside .rd-workspace. */
+:root:not([data-theme="dark"]) .rd-shell .rd-photo-head :is(h1,h2,h3,p,small) {
+ color:#fff!important;
+}
+/* White/very pale action on a dark hero has dark text, not white. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-dmc-head .rd-dmc-button,
+:root:not([data-theme="dark"]) .rd-shell .rd-photo-head .rd-photo-close {
+ background:#fff!important;color:#07553d!important;
+ border-color:#d7eee0!important;text-shadow:none;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-dmc-head .rd-dmc-button:hover,
+:root:not([data-theme="dark"]) .rd-shell .rd-photo-head .rd-photo-close:hover {
+ background:#e7f9ef!important;color:#064934!important;
+}
+
+/* A subtle card must use dark ink; keep risk / alert badges separately colored. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-dmc-page,.rd-dmc-section,.rd-dmc-part,.rd-dmc-care-card,
+ .rd-dmc-student-header,.rd-dmc-class-picker,.rd-dmc-change,.rd-dmc-diff,
+ .rd-photo-item,.rd-settings-panel,.rd-ar-filters
+) {
+ color:var(--rd6-surface-ink);
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-dmc-section,.rd-dmc-part,.rd-dmc-care-card,.rd-dmc-student-header,
+ .rd-dmc-class-picker,.rd-photo-item,.rd-settings-panel
+) :is(h2,h3,h4,h5,h6,dt,dd,.rd-dmc-student-identity) {
+ color:#10563e!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-dmc-section,.rd-dmc-part,.rd-dmc-care-card,.rd-dmc-student-header,
+ .rd-dmc-class-picker,.rd-photo-item,.rd-settings-panel
+) :is(.rd-dmc-muted,.rd-photo-meta,.rd-photo-help) {
+ color:var(--rd6-surface-muted)!important;
+}
+/* Direct special-case for the screenshot: the DMC h2 inherited dark green
+   despite being placed on an emerald heading band. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-dmc-page .rd-dmc-head h2 {
+ color:#fff!important;font-weight:850;line-height:1.3;
+}
+/* DMC summary cards are pale, even though the section banner above is dark. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-dmc-care-metric>span,
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-dmc-care-metric>small {
+ color:#47675a!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-dmc-care-metric>strong {
+ color:#0a5f45!important;
+}
+
+/* App navigation and forms: white label on dark sidebar, dark ink on light field. */
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar :is(
+ .rd-sidebar-group-heading,.rd-sidebar-link:not(.active),
+ .rd-sidebar-link:not(.active) .rd-sidebar-label,
+ .rd-sidebar-link:not(.active) .rd-sidebar-symbol
+) {color:#effcf4!important}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-link.active :is(
+ .rd-sidebar-label,.rd-sidebar-symbol
+) {color:#075c43!important}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .field input,.field textarea,.field select,.rd-dmc-page input,
+ .rd-dmc-page select,.rd-ar-field input,.rd-ar-field select
+) {color:#173f31;background-color:#fff}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ input:not([type="checkbox"]):not([type="radio"]),textarea
+)::placeholder {color:#557364;opacity:1}
+
+/* Functional status remains meaningful. Adjust only unreadable KPI gradients. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats:is(.stat-blue,.stat-cyan){
+ background:linear-gradient(125deg,#075840,#0a8060)!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats.stat-green{
+ background:linear-gradient(125deg,#086245,#158669)!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats.stat-rose{
+ background:linear-gradient(125deg,#923447,#b54b62)!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats.stat-amber{
+ background:linear-gradient(125deg,#ffce55,#e9b43a)!important;
+ color:#382c03!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats.stat-amber :is(
+ strong,small,.stat-icon,span,p
+) {color:#382c03!important}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-kpi.teal{
+ background:linear-gradient(128deg,#086245,#0a8060)
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-kpi.blue{
+ background:linear-gradient(128deg,#085a89,#086e9e)
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-kpi.red{
+ background:linear-gradient(128deg,#a12c43,#b54b62)
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-kpi.slate{
+ background:linear-gradient(128deg,#3e5e50,#486b5c)
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-kpi:not(.yellow) :is(
+ .rd-ar-kpi-title,strong,small
+) {color:#fff}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-kpi.yellow :is(
+ .rd-ar-kpi-title,strong,small
+) {color:#473504!important}
+
+/* Distinguish light native table headings from dark printable-report headings. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .table thead th{
+ color:#155741!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-table thead th{
+ color:#fff!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-table tbody td{
+ color:#244c3c
+}
+
+/* Family portal: light cards use dark ink; dark gradients use white type. */
+:root:not([data-theme="dark"]) .rd-portal-mobile :is(
+ .rd-portal-card,.rd-portal-metric
+) {color:#173f31}
+:root:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-hero :is(
+ h1,h2,h3,h4,p,small,strong,.rd-portal-hero-subtitle
+) {color:#fff!important}
+:root:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-card :is(
+ h2,h3,h4
+) {color:#10563e}
+
+/* In dark mode do not inherit the pale-surface dark ink. */
+:root[data-theme="dark"] .rd-shell .rd-workspace :is(
+ .rd-dmc-head,.rd-dmc-care-banner,.rd-ar-hero,.dashboard-hero
+) :is(h1,h2,h3,h4,p,small){color:#fff!important}
+:root[data-theme="dark"] .rd-shell .rd-workspace .rd-dmc-head .rd-dmc-button{
+ background:#eefbf4;color:#07533b
+}
+@media(max-width:780px){
+ :root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-dmc-page input,.rd-dmc-page select,.rd-ar-field input,.rd-ar-field select
+ ){font-size:16px}
 }
