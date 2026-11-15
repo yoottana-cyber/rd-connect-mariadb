@@ -13,10 +13,12 @@ test('native student-photo menu and dashboard shortcut are visible by staff role
  assert.notEqual(nav,navPatched);
  assert.match(appPatched,/studentPhotos','รูปนักเรียน','📷'/);
  assert.match(appPatched,/data-quick-tab/);
- assert.match(appPatched,/window\.RDStudentPhotos\?\.open/);
- assert.match(appPatched,/ระบบรูปนักเรียนยังโหลดไม่สำเร็จ/);
+ assert.match(appPatched,/studentHistory','ประวัตินักเรียน','📚'/);
+ assert.match(appPatched,/rdAddonPage/);
+ assert.match(appPatched,/window\.RDStudentPhotos/);
+ assert.match(appPatched,/ยังโหลดหน้า/);
  assert.match(appPatched,/teacher','staff','affairs/);
- assert.match(navPatched,/pages:\['dashboard','studentPhotos'\]/);
+ assert.match(navPatched,/pages:\['dashboard','studentPhotos','studentHistory'\]/);
  assert.equal(Legacy.patchStudentPhotoNavigation('app.js',appPatched),appPatched);
  assert.equal(Legacy.patchStudentPhotoNavigation('other.js',app),app);
 });
@@ -42,13 +44,14 @@ test('served LIVE app.js and navigation-ui.js carry native menu, without editing
  }
  const home=await get('/');
  assert.equal(home.status,200);
- assert.match(String(home.body),/student-photo-addon\.js\?rd_photo=20261114q80/);
+ assert.match(String(home.body),/student-photo-addon\.js\?rd_photo=20261115_page80/);
  const app=await get('/app.js');
  assert.equal(app.status,200);
  assert.match(String(app.body),/studentPhotos','รูปนักเรียน','📷'/);
- assert.match(String(app.body),/window\.RDStudentPhotos\?\.open/);
- assert.match(String(app.body),/ระบบรูปนักเรียนยังโหลดไม่สำเร็จ/);
+ assert.match(String(app.body),/rdAddonPage/);
+ assert.match(String(app.body),/window\.RDStudentDMC/);
+ assert.match(String(app.body),/ยังโหลดหน้า/);
  const nav=await get('/navigation-ui.js');
  assert.equal(nav.status,200);
- assert.match(String(nav.body),/pages:\['dashboard','studentPhotos'\]/);
+ assert.match(String(nav.body),/pages:\['dashboard','studentPhotos','studentHistory'\]/);
 });
