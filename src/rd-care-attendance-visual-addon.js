@@ -71,11 +71,11 @@
   if(!bar.children.length)bar.append(n('span','rd-ar-bar-empty'));
   return bar;
  }
- const dailyHeaders=['ระดับชั้น','ห้อง','ทั้งหมด','เช็กแล้ว','มาเรียน','ลา','มาสาย','ขาด','ยังไม่บันทึก','มาเรียน %','เช็กแล้ว %'];
+ const dailyHeaders=['ระดับชั้น','ห้อง','ทั้งหมด','เช็กแล้ว','มาเรียน','ลา','มาสาย','ขาด','ยังไม่บันทึก','มาเรียน %','เช็กแล้ว %','ห้องบันทึกครบ'];
  function cellsForGrade(row,label){
   return [label,row.classroom_count,fmt(row.enrolled),fmt(row.checked),
    fmt(row.present),fmt(row.leave),fmt(row.late),fmt(row.absent),
-   fmt(row.unchecked),row.present_percent+'%',row.coverage_percent+'%'];
+   fmt(row.unchecked),row.present_percent+'%',row.coverage_percent+'%',(row.completed_rooms||0)+'/'+(row.classroom_count||0)];
  }
  function table(headings,className){
   const wrap=n('div','rd-ar-scroll');
@@ -98,7 +98,7 @@
   ]));
   const heading=add(n('div','rd-ar-report-heading'),
    text('h3','รายงานสรุปการมาเรียน • '+dateLong(data.school_date)),
-   text('p','โรงเรียนรัษฎา • ข้อมูลเช็กชื่อรายวันจากฐานข้อมูลจริง','rd-ar-sub'));
+   text('p','โรงเรียนรัษฎา • ห้องที่บันทึกครบ '+(d.completed_rooms||0)+'/'+(d.classroom_count||0)+' ห้อง (เฉพาะห้องที่มีนักเรียนในวันที่เลือก)','rd-ar-sub'));
   host.append(heading);
   const t=table(dailyHeaders,'rd-ar-grade-table');
   const groups=data.grades||[];
@@ -111,7 +111,7 @@
   const foot=n('tr','rd-ar-total');
   const totals=[ 'รวม', '—',fmt(d.enrolled),fmt(d.checked),fmt(d.present),
    fmt(d.leave),fmt(d.late),fmt(d.absent),fmt(d.unchecked),
-   (d.present_percent||0)+'%',(d.coverage_percent||0)+'%'];
+   (d.present_percent||0)+'%',(d.coverage_percent||0)+'%',(d.completed_rooms||0)+'/'+(d.classroom_count||0)];
   for(const v of totals)td(foot,v);
   t.tfoot.append(foot);host.append(t.wrap);
   const legend=n('div','rd-ar-legend');
@@ -119,7 +119,7 @@
    const dot=n('i','');dot.style.backgroundColor=color;
    legend.append(add(n('span'),dot,text('small',label)));
   }
-  host.append(legend,text('p','หมายเหตุ: สถานะลาเป็นยอดรวม ยังไม่แยกลาป่วย/ลากิจ • ยังไม่เช็กชื่อ ≠ ขาดเรียน • อัตรามาเรียนคิดจากนักเรียนทั้งหมด • อัตราเช็กแล้วคิดจากนักเรียนทั้งหมด','rd-ar-note'));
+  host.append(legend,text('p','หมายเหตุ: สถานะลาเป็นยอดรวม ยังไม่แยกลาป่วย/ลากิจ • ยังไม่เช็กชื่อ ≠ ขาดเรียน • อัตรามาเรียนและอัตราเช็กแล้วคิดจากนักเรียนทั้งหมด • ห้องบันทึกครบ = บันทึกครบทุกคนในทะเบียนวันที่เลือก','rd-ar-note'));
   if(groups.length){
    host.append(text('h4','ภาพรวมสถานะการมาเรียนแต่ละระดับชั้น','rd-ar-chart-title'));
    const chart=n('div','rd-ar-grade-bars');
