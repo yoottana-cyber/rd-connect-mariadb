@@ -382,3 +382,78 @@
  :root:not([data-theme="dark"]) body{background:#fff!important}
  .rd-shell .rd-workspace :is(.card,.rd-ar-page){box-shadow:none!important}
 }
+
+
+/* Emerald V6.1: report contrast + readable density.
+   Screenshot regression: generic workspace h2 styling set a dark heading color
+   on the dark emerald report hero. This explicit hero selector must win the
+   light-mode generic heading rule without changing normal section headings. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-hero{
+ background:var(--rd6-hero)!important;color:#fff;
+ padding:clamp(20px,2.2vw,30px);
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-hero :is(h2,p,.rd-ar-kicker){
+ color:#fff!important;
+ text-shadow:0 1px 2px rgba(0,45,26,.12)
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-hero h2{
+ font-size:clamp(24px,2.4vw,32px);
+ font-weight:850;line-height:1.3;
+ letter-spacing:-.02em;margin:6px 0 9px
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-hero p{
+ font-size:clamp(14px,1.05vw,16px);line-height:1.65;
+ max-width:68ch;opacity:1
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-kicker{
+ font-size:12px;font-weight:800;letter-spacing:.065em
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page :is(.rd-ar-feedback,.rd-ar-note,.rd-ar-sub){
+ color:#456a5b;font-size:clamp(13px,.94vw,15px);line-height:1.6
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-field{
+ color:#1c5942;font-size:14px;font-weight:740
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-field :is(input,select){
+ font-size:15px;min-height:45px;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-btn{
+ font-size:14px;min-height:44px
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-kpi-title{
+ color:inherit;font-size:13px;line-height:1.5
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-kpi strong{
+ color:inherit;font-size:clamp(25px,2.45vw,34px)
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-kpi small{
+ color:inherit;font-size:12px;line-height:1.4;opacity:.95
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-report-heading h3{
+ color:#075e45;font-size:clamp(20px,1.8vw,26px);line-height:1.4
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-table{
+ font-size:clamp(13px,.94vw,15px)
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-table :is(th,td){
+ line-height:1.55
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-link{
+ font-size:clamp(13px,.91vw,14px);line-height:1.45
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-group-heading{
+ font-size:12px;font-weight:800
+}
+/* Keep dark-mode report hero high-contrast too; otherwise the shared heading
+   styles could again inherit a dark accent while the hero stays dark. */
+:root[data-theme="dark"] .rd-shell .rd-workspace .rd-ar-page .rd-ar-hero :is(h2,p,.rd-ar-kicker){
+ color:#fff!important
+}
+@media(max-width:780px){
+ :root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-hero{
+  padding:18px 16px
+ }
+ :root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-field :is(input,select){
+  font-size:16px
+ }
+}
