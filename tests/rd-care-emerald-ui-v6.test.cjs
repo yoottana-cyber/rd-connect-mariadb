@@ -24,7 +24,7 @@ test('Emerald V6 is served last for LIVE, not loaded in LAB, with no cache poiso
  const old=html.indexOf('professional-ui.css');
  const oldGreen=html.indexOf('gradient-v4.css');
  const priorReport=html.indexOf('attendance-report.css');
- const newest=html.indexOf('emerald-ui-v6.css?rd_visual=20261115_emerald_v6');
+ const newest=html.indexOf('emerald-ui-v6.css?rd_visual=20261115_emerald_v6_1');
  assert.ok(old>=0&&oldGreen>old&&priorReport>oldGreen&&newest>priorReport);
  assert.equal(asset('emerald-ui-v6.css','lab').status,404);
  assert.doesNotMatch(asset('index.html','lab').body,/emerald-ui-v6\.css/);
@@ -59,6 +59,15 @@ test('New theme applies green to entire staff and family workflow without hiding
  assert.doesNotMatch(css,/@import\b|url\s*\(\s*['"]?https?:/);
  assert.doesNotMatch(css,/display:none!important|pointer-events:none!important/,
   'visual skin must not hide or disable navigation');
+});
+test('report hero stays white on dark-green gradient even with global h2 overrides',()=>{
+ const css=fs.readFileSync(path.join(root,'src/rd-care-emerald-ui-v6.css'),'utf8');
+ assert.match(css,/Emerald V6\.1: report contrast/);
+ assert.match(css,/:root:not\(\[data-theme="dark"\]\) \.rd-shell \.rd-workspace \.rd-ar-page \.rd-ar-hero :is\(h2,p,\.rd-ar-kicker\)\{\s*color:#fff!important/);
+ assert.match(css,/\.rd-ar-page \.rd-ar-hero h2\{\s*font-size:clamp\(24px/);
+ assert.match(css,/\.rd-ar-page \.rd-ar-field :is\(input,select\)\{\s*font-size:15px/);
+ assert.match(css,/\.rd-sidebar \.rd-sidebar-link\{\s*font-size:clamp\(13px/);
+ assert.match(css,/:root\[data-theme="dark"\] \.rd-shell \.rd-workspace \.rd-ar-page \.rd-ar-hero :is\(h2,p,\.rd-ar-kicker\)\{\s*color:#fff!important/);
 });
 test('Attendance signal colors and danger actions remain semantically distinct',()=>{
  const skin=fs.readFileSync(path.join(root,'src/rd-care-emerald-ui-v6.css'),'utf8');
