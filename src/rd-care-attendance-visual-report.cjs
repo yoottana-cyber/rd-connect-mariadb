@@ -36,7 +36,7 @@ async function daily(db,u,value){
  staff(u);
  const date=cleanDate(value||today());
  if(date>today())throw C.err(400,'report_future_date');
- const sql='SELECT c.grade,c.label AS classroom_label,e.student_id,d.status AS attendance_status '+
+ const sql='SELECT c.id AS classroom_id,c.grade,c.label AS classroom_label,e.student_id,d.status AS attendance_status '+
   'FROM student_enrollments e JOIN classrooms c ON c.id=e.classroom_id '+
   'JOIN students s ON s.id=e.student_id '+
   'LEFT JOIN daily_attendance d ON d.student_id=e.student_id AND d.school_date=? '+
@@ -52,18 +52,24 @@ async function daily(db,u,value){
  for(const r of rows){
   const grade=Number(r.grade);
   if(!Number.isSafeInteger(grade)||grade<1)throw C.err(500,'report_invalid_grade');
-  if(!grades.has(grade))grades.set(grade,{grade,...zero(),classrooms:new Set()});
+  if(!grades.has(grade))grades.set(grade,{grade,...zero(),rooms:new Map()});
   const g=grades.get(grade);
-  g.classrooms.add(String(r.classroom_label));
+  const roomKey=String(r.classroom_id??r.classroom_label);
+  if(!g.rooms.has(roomKey))g.rooms.set(roomKey,zero());
   const status=r.attendance_status==null?'unchecked':String(r.attendance_status);
+  stat(g.rooms.get(roomKey),status);
   stat(g,status);stat(total,status);
  }
  return {ok:true,read_only:true,school_date:date,
   basis:'effective_student_enrollments_on_date',
   grades:[...grades.values()].sort((a,b)=>a.grade-b.grade).map(g=>{
-   const {classrooms:rooms,...rest}=g;
-   return {...decorated(rest),classroom_count:rooms.size}
-  }),total:decorated(total)};
+   const {rooms,...rest}=g;
+   return {...decorated(rest),classroom_count:rooms.size,
+    completed_rooms:[...rooms.values()].filter(x=>x.enrolled>0&&x.unchecked===0).length}
+  }),total:{...decorated(total),
+   classroom_count:[...grades.values()].reduce((n,g)=>n+g.rooms.size,0),
+   completed_rooms:[...grades.values()].reduce((n,g)=>n+
+    [...g.rooms.values()].filter(x=>x.enrolled>0&&x.unchecked===0).length,0)}};
 }
 function range(year,month){
  const y=integer(year,2000,2100,'report_invalid_year');
