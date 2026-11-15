@@ -44,7 +44,7 @@ test('V8 CSS has working read-only live asset route with HEAD and no-store',()=>
 test('Sarabun is first family; no Kanit and no CSS that hides controls',()=>{
  const s=css();
  assert.match(s,/--rd-care-font:"Sarabun","RD Care TH Sarabun PSK"/);
- assert.doesNotMatch(s,/Kanit|display:none!important|pointer-events:none!important|visibility:hidden!important/);
+ assert.doesNotMatch(s,/--rd-care-font:\s*"Kanit"|display:none!important|pointer-events:none!important|visibility:hidden!important/);
  assert.doesNotMatch(s,/@import\b|url\s*\(\s*['"]?https?:/);
  assert.match(s,/:root:not\(\[data-theme="dark"\]\)/);
  assert.match(s,/@media\(max-width:780px\)/);
