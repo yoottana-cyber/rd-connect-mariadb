@@ -24,7 +24,7 @@ test('Emerald V6 is served last for LIVE, not loaded in LAB, with no cache poiso
  const old=html.indexOf('professional-ui.css');
  const oldGreen=html.indexOf('gradient-v4.css');
  const priorReport=html.indexOf('attendance-report.css');
- const newest=html.indexOf('emerald-ui-v6.css?rd_visual=20261115_emerald_v6_1');
+ const newest=html.indexOf('emerald-ui-v6.css?rd_visual=20261115_emerald_v6_2');
  assert.ok(old>=0&&oldGreen>old&&priorReport>oldGreen&&newest>priorReport);
  assert.equal(asset('emerald-ui-v6.css','lab').status,404);
  assert.doesNotMatch(asset('index.html','lab').body,/emerald-ui-v6\.css/);
@@ -80,4 +80,50 @@ test('Attendance signal colors and danger actions remain semantically distinct',
  assert.match(skin,/not\(\.danger\)/);
  assert.doesNotMatch(skin,/\.(?:warn|danger|error)\s*\{[^}]*#0(?:64f3b|75c46)/);
  assert.match(skin,/prefers-reduced-motion/);
+});
+
+
+function contrastRatio(hexA,hexB){
+ function luminance(hex){
+  const channels=hex.match(/[a-f\d]{2}/gi).map(x=>parseInt(x,16)/255)
+   .map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+  return channels[0]*.2126+channels[1]*.7152+channels[2]*.0722;
+ }
+ const a=luminance(hexA),b=luminance(hexB);
+ return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+}
+test('Emerald V6.2 keeps white text readable at EVERY stop of the dark-green hero gradient',()=>{
+ const css=fs.readFileSync(path.join(root,'src/rd-care-emerald-ui-v6.css'),'utf8');
+ assert.match(css,/Emerald V6\.2 — accessible text colors by actual surface/);
+ const match=css.match(/--rd6-hero:linear-gradient\([^;]+;/);
+ assert.ok(match,'dark gradient design token is present');
+ const stops=[...match[0].matchAll(/#[\da-f]{6}/gi)].map(m=>m[0]);
+ assert.equal(stops.length,4);
+ for(const background of stops)
+  assert.ok(contrastRatio('#ffffff',background)>=4.5,
+   'Hero white-on-green must meet AA normal text contrast: '+background);
+ assert.ok(contrastRatio('#173f31','#eaf9f0')>=7);
+ assert.ok(contrastRatio('#47675a','#f5fcf8')>=4.5);
+});
+test('DMC headers, nested care banner, photo header and report get white text while white buttons stay dark',()=>{
+ const css=fs.readFileSync(path.join(root,'src/rd-care-emerald-ui-v6.css'),'utf8');
+ assert.match(css,/\.rd-dmc-page \.rd-dmc-head h2\s*\{\s*color:#fff!important/);
+ assert.match(css,/\.rd-dmc-page \.rd-dmc-section \.rd-dmc-care-banner :is\(h2,h3,h4,p,small\)\{\s*color:#fff!important/);
+ assert.match(css,/\.rd-shell \.rd-photo-head :is\(h1,h2,h3,p,small\)\s*\{\s*color:#fff!important/);
+ assert.match(css,/\.rd-dmc-head \.rd-dmc-button,[\s\S]*?background:#fff!important;color:#07553d!important/);
+ assert.match(css,/\.rd-ar-page \.rd-ar-hero :is\(h2,p,\.rd-ar-kicker\)\{\s*color:#fff!important/);
+});
+test('V6.2 preserves semantic warning, report table modes and dark-on-light inputs',()=>{
+ const css=fs.readFileSync(path.join(root,'src/rd-care-emerald-ui-v6.css'),'utf8');
+ assert.match(css,/\.stats\.stat-amber :is\([\s\S]*?color:#382c03!important/);
+ assert.match(css,/\.rd-ar-kpi\.yellow :is\([\s\S]*?color:#473504!important/);
+ assert.match(css,/\.table thead th\{\s*color:#155741!important/);
+ assert.match(css,/\.rd-ar-table thead th\{\s*color:#fff!important/);
+ assert.match(css,/::placeholder \{color:#557364;opacity:1\}/);
+ assert.match(css,/\.rd-portal-mobile \.rd-portal-hero :is\(/);
+ assert.doesNotMatch(css,/(?:\.rd-workspace|\.rd-dmc-page)\s+\*\s*\{\s*color:/);
+ // Text contrast for the new white-label KPI gradient extremes.
+ for(const dark of ['#0a8060','#158669','#b54b62','#086e9e','#486b5c'])
+  assert.ok(contrastRatio('#ffffff',dark)>=4.5,
+    'KPI text would be too faint on '+dark);
 });
