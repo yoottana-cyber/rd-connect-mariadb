@@ -519,6 +519,11 @@
 :root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-dmc-page .rd-dmc-head h2 {
  color:#fff!important;font-weight:850;line-height:1.3;
 }
+/* The care banner is nested inside a pale DMC section. Its heading
+   must win even over the section's own dark heading declaration above. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-dmc-page .rd-dmc-section .rd-dmc-care-banner :is(h2,h3,h4,p,small){
+ color:#fff!important;text-shadow:0 1px 2px rgba(0,37,24,.12)
+}
 /* DMC summary cards are pale, even though the section banner above is dark. */
 :root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-dmc-care-metric>span,
 :root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-dmc-care-metric>small {
