@@ -67,10 +67,15 @@
   const node=dialog?.querySelector('.rd-dmc-status');
   if(!node)return;node.textContent=message;node.classList.toggle('rd-dmc-error',isError);
  }
- function close(){
-  if(busy)return;
+ function dispose(){
   seq++;candidates=[];matched=[];approved.clear();preparedTerm='';
   const old=dialog;dialog=null;old?.remove();
+ }
+ function close(){
+  if(busy)return;
+  const home=$('#rdSidebarNav [data-tab="dashboard"]')||$('[data-tab="dashboard"]');
+  if(home&&dialog?.isConnected){home.click();return}
+  dispose();
  }
  const label=(text,control)=>{
   const n=make('label',text,'rd-dmc-field');
@@ -312,13 +317,19 @@
   finally{busy=false}
  }
  async function open(){
-  if(dialog)return;
-  if(!role)return;
-  const shade=make('div','','rd-dmc-overlay');
-  const panel=make('section','','rd-dmc-panel');panel.setAttribute('role','dialog');
-  panel.setAttribute('aria-label','ประวัตินักเรียนจาก DMC');panel.setAttribute('aria-modal','true');
+  const host=$('#rdAddonPage[data-addon="dmc"]');
+  if(!host){
+   const route=$('#rdSidebarNav [data-tab="studentHistory"]')||$('[data-tab="studentHistory"]');
+   if(route)route.click();
+   return;
+  }
+  if(dialog?.isConnected)return;
+  if(dialog)dispose();
+  if(!role){await authorize();if(!role)return}
+  const panel=make('section','','rd-dmc-panel rd-dmc-page');
+  panel.setAttribute('aria-label','ประวัตินักเรียนจาก DMC');
   const head=make('header','','rd-dmc-head');
-  head.append(make('h2','📚 ประวัตินักเรียน DMC'),button('ปิด',close));
+  head.append(make('h2','📚 ประวัตินักเรียน DMC'),button('← กลับหน้าหลัก',close));
   const status=make('p','กำลังตรวจสอบสิทธิ์...','rd-dmc-status');
   const find=block('ค้นหาประวัตินักเรียน');
   const searchInput=make('input','','rd-dmc-search');searchInput.placeholder='เลขประจำตัวนักเรียนหรือชื่อ';
@@ -346,8 +357,7 @@
   const recent=block('ประวัติการนำเข้า DMC');recent.classList.add('rd-dmc-runs');
   panel.append(head,status,find);
   if(role==='admin')panel.append(importer,recent);
-  shade.append(panel);shade.addEventListener('click',e=>{if(e.target===shade)close()});
-  dialog=shade;document.body.append(shade);searchInput.focus();
+  dialog=panel;host.replaceChildren(panel);searchInput.focus();
   try{
    const st=await req('status');
    if(!dialog)return;
@@ -382,7 +392,7 @@
  }
  function install(){
   const nav=$('#rdSidebarNav')||$('.rd-sidebar-nav');
-  if(nav&&!nav.querySelector('.rd-dmc-nav')){
+  if(nav&&!nav.querySelector('.rd-dmc-nav')&&!nav.querySelector('[data-tab="studentHistory"]')){
    const group=make('section','','rd-sidebar-group rd-dmc-menu');
    const btn=make('button','','rd-sidebar-link rd-dmc-nav');
    btn.type='button';
@@ -415,12 +425,14 @@
  function scan(){
   queued=false;
   const shell=$('.rd-shell');
-  if(!shell){seenShell=null;return}
+  if(!shell){seenShell=null;role='';csrf='';if(dialog)dispose();return}
+  // Native navigation replaces the workspace. Drop stale view references.
+  if(dialog&&!dialog.isConnected)dispose();
   if(seenShell!==shell){seenShell=shell;role='';csrf='';void authorize()}
   else if(role)install();
  }
  const observer=new MutationObserver(()=>{if(!queued){queued=true;queueMicrotask(scan)}});
  observer.observe($('#app')||document.body,{childList:true,subtree:true});
  scan();
- window.RDStudentDMC=Object.freeze({open});
+ window.RDStudentDMC=Object.freeze({open,isBusy:()=>busy});
 })();
