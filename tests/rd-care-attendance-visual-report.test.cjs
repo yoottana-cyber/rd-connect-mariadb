@@ -53,6 +53,9 @@ test('daily grade summary distinguishes unchecked from absence and uses date-eff
  assert.equal(r.total.coverage_percent,80);
  assert.deepEqual(r.grades.map(g=>g.grade),[1,2]);
  assert.equal(r.grades[0].classroom_count,1);
+ assert.equal(r.grades[0].completed_rooms,0,'unrecorded pupil means room is incomplete');
+ assert.equal(r.total.classroom_count,2);
+ assert.equal(r.total.completed_rooms,1);
  assert.match(h.queries.find(q=>q.sql.includes('attendance_status')).sql,/student_enrollments/);
  assert.ok(h.queries.every(q=>q.sql.startsWith('SELECT ')));
 });
@@ -98,6 +101,7 @@ test('report bridge and native menu expose only GET read endpoints and styled pr
  assert.match(preview,/attendance-report\.css/);
  assert.match(preview,/attendanceReports/);
  assert.match(ui,/RDAttendanceReports=Object\.freeze/);
+ assert.match(ui,/ห้องบันทึกครบ/);
  assert.match(ui,/window\.print\(\)/);
  assert.match(ui,/A3 landscape/);
  assert.match(css,/rd-ar-month-table/);
