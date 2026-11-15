@@ -54,8 +54,8 @@ async function ready(db){
  if(!state.installed)throw C.err(503,'dmc_revision_schema_'+state.reason);
 }
 async function status(db,u){
- admin(u);
- return {ok:true,...await schema(db)};
+ S.deny(['admin','affairs','teacher'],u);
+ return {ok:true,...await schema(db),can_install:u.role==='admin'};
 }
 async function install(db,u){
  admin(u);
