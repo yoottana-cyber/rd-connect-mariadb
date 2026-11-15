@@ -169,11 +169,11 @@ async function allowed(db,u,studentId){
 async function lookup(db,u,no,env){
  staff(u);await ready(db);
  const key=schoolNo(no);
- const student=await D.one(db,'SELECT s.id,s.student_no,s.full_name,c.label AS classroom_label,s.active FROM students s LEFT JOIN classrooms c ON c.id=s.classroom_id WHERE s.student_no=? LIMIT 1',[key]);
+ const student=await D.one(db,'SELECT s.id,s.student_no,s.full_name,s.roll_no,c.label AS classroom_label,s.active FROM students s LEFT JOIN classrooms c ON c.id=s.classroom_id WHERE s.student_no=? LIMIT 1',[key]);
  if(!student||(!Number(student.active)&&u.role!=='admin'))throw C.err(404,'dmc_student_not_found');
  if(!await allowed(db,u,student.id))throw C.err(403,'forbidden');
  const rows=await D.rows(db,"SELECT academic_year,semester,profile_json,national_id_enc,DATE_FORMAT(DATE_ADD(updated_at,INTERVAL 7 HOUR),'%Y-%m-%d %H:%i') AS updated_at FROM student_dmc_history WHERE student_id=? ORDER BY academic_year DESC,semester DESC LIMIT 24",[student.id]);
- return {ok:true,student:{student_no:String(student.student_no),full_name:String(student.full_name),classroom_label:String(student.classroom_label||'')},
+ return {ok:true,student:{id:Number(student.id),student_no:String(student.student_no),full_name:String(student.full_name),roll_no:Number(student.roll_no||0),classroom_label:String(student.classroom_label||'')},
   history:rows.map(r=>({academic_year:Number(r.academic_year),semester:Number(r.semester),
    profile:JSON.parse(String(r.profile_json)),
    ...(u.role==='admin'?{national_id:decryptNationalId(r.national_id_enc,env)}:{}),

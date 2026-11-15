@@ -25,7 +25,7 @@ function setup(){
     return args[0]==='STU00077'?{id:42}:null;
    if(sql.includes('FROM student_dmc_history WHERE student_id=? AND academic_year=?'))return null;
    if(sql.includes('FROM students s LEFT JOIN classrooms c')&&sql.includes('WHERE s.student_no=?'))
-    return {id:42,student_no:'STU00077',full_name:'เด็กชาย ตัวอย่าง ทดสอบ',classroom_label:'ม.1/1',active:1};
+    return {id:42,student_no:'STU00077',full_name:'เด็กชาย ตัวอย่าง ทดสอบ',roll_no:8,classroom_label:'ม.1/1',active:1};
    if(sql.includes('FROM students s JOIN classroom_advisors'))
     return args[0]===77?{id:42}:null;
    return null;
@@ -74,6 +74,9 @@ test('DMC upload preserves school student_no and never writes to students',async
   {academic_year:2569,semester:2,rows:[example,example]},env),/dmc_duplicate_student_no/);
  const admin=await h.api.lookup(h.db,{role:'admin',id:1},'STU00077',env);
  assert.equal(admin.history[0].national_id,example.national_id);
+ assert.equal(admin.student.id,42);
+ assert.equal(admin.student.roll_no,8);
+ assert.equal(admin.student.student_no,'STU00077');
  const advisor=await h.api.lookup(h.db,{role:'teacher',id:77},'STU00077',env);
  assert.equal(Object.hasOwn(advisor.history[0],'national_id'),false);
  await assert.rejects(()=>h.api.lookup(h.db,{role:'teacher',id:99},'STU00077',env),/forbidden/);
@@ -93,11 +96,15 @@ test('national ID is not a matching key, searchable field or part of profile JSO
  assert.match(input,/national_id:nid,profile/);
  assert.match(input,/api\/student-history/);
  assert.match(parser,/index>=39/);
- assert.match(preview,/dmc-history-addon\.js\?rd_dmc=20261115_pagev4/);
+ assert.match(preview,/dmc-history-addon\.js\?rd_dmc=20261115_photo_v5/);
  const styles=fs.readFileSync(path.join(root,'src/rd-care-dmc-history.css'),'utf8');
  assert.match(styles,/\.rd-sidebar \.rd-sidebar-nav \.rd-dmc-nav/);
  assert.match(styles,/color:#f1fff9/);
  assert.match(input,/rd-sidebar-link rd-dmc-nav/);
+ assert.match(input,/rd-photo-shared-dmc/);
+ assert.match(input,/dataset\.rdPhotoId/);
+ assert.doesNotMatch(input,/api\/student-photos\/.*\/image/);
+ assert.match(styles,/\.rd-dmc-student-header/);
  assert.match(input,/compare','POST'/);
  assert.match(input,/apply','POST'/);
  assert.match(input,/restore','POST'/);

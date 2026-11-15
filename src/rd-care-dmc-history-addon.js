@@ -112,8 +112,23 @@
   try{
    const data=await req('profile?student_no='+encodeURIComponent(no));
    if(!dialog)return;
-   target.append(make('h3',data.student.full_name+' • '+data.student.student_no));
-   target.append(make('p','ห้องปัจจุบัน '+data.student.classroom_label));
+   // Reuse the cookie-authenticated shared photo viewer, including tap-to-zoom.
+   // No public image URLs and no duplicate student portrait storage.
+   const studentHead=make('section','','rd-dmc-student-header');
+   const picture=make('span','👤','rd-photo-shared rd-photo-shared-dmc');
+   picture.dataset.rdPhotoId=String(data.student.id);
+   picture.dataset.photoState='';
+   picture.dataset.rdPhotoName=String(data.student.full_name);
+   picture.dataset.rdPhotoClassroom=String(data.student.classroom_label||'');
+   picture.dataset.rdPhotoRoll=String(data.student.roll_no||'');
+   picture.setAttribute('aria-label','รูปนักเรียน (ถ้ามี)');
+   const identity=make('div','','rd-dmc-student-identity');
+   identity.append(make('h3',data.student.full_name));
+   identity.append(make('p','ชั้น '+(data.student.classroom_label||'ไม่ระบุชั้น')+
+    ' · เลขที่ '+(data.student.roll_no||'ไม่ระบุ')+
+    ' · เลขประจำตัว '+data.student.student_no,'rd-dmc-muted'));
+   studentHead.append(picture,identity);
+   target.append(studentHead);
    if(!data.history.length)target.append(make('p','ยังไม่มีประวัติ DMC ปัจจุบัน แต่ยังดูประวัติการเปลี่ยนแปลงได้'));
    for(const history of data.history){
     const section=block('ภาคเรียน '+history.semester+'/'+history.academic_year);
