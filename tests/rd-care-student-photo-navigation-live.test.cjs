@@ -51,6 +51,29 @@ test('served LIVE app.js and navigation-ui.js carry native menu, without editing
  assert.match(String(app.body),/rdAddonPage/);
  assert.match(String(app.body),/window\.RDStudentDMC/);
  assert.match(String(app.body),/ยังโหลดหน้า/);
+ // Regression: the server-side navigation guard MUST authorize both new tabs
+ // for Admin, teacher and staff using the same menu model as the visible UI.
+ // Previously the guard was applied first and captured an older menu list.
+ const served=String(app.body);
+ const from=served.indexOf('function staffNavigationItems(){');
+ const to=served.indexOf('function chrome(content){',from);
+ assert.ok(from>=0&&to>from,'LIVE navigation helper is installed');
+ const helper=served.slice(from,to);
+ for(const role of ['admin','teacher','staff','affairs']){
+  const state={user:{id:1,role,student_affairs:role==='affairs'?1:0}};
+  const allowed=new Function('state','canTeach',helper+
+   '\\nreturn {allowed:allowedStaffTab,items:staffNavigationItems()};')(
+    state,()=>['teacher','staff'].includes(role));
+  for(const id of ['studentPhotos','studentHistory']){
+   assert.equal(allowed.allowed(id),true,role+' must access '+id);
+   assert.ok(allowed.items.some(item=>item[0]===id),role+' must see '+id);
+  }
+ }
+ const portalState={user:{id:6,role:'student'}};
+ const denied=new Function('state','canTeach',helper+
+  '\\nreturn allowedStaffTab;')(portalState,()=>false);
+ assert.equal(denied('studentPhotos'),false);
+ assert.equal(denied('studentHistory'),false);
  const nav=await get('/navigation-ui.js');
  assert.equal(nav.status,200);
  assert.match(String(nav.body),/pages:\['dashboard','studentPhotos','studentHistory'\]/);
