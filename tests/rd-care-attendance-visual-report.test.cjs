@@ -253,3 +253,30 @@ test('Print refuses stale/unverified source data instead of fabricating a report
  missing.call();
  assert.equal(missing.printed.html,'');
 });
+
+
+test('live print CSS is served with same-origin CSP and no-store, inaccessible in LAB',()=>{
+ const {preview}=require('../src/legacy-preview.cjs');
+ function visit(mode,method='GET'){
+  const captured={status:null,headers:{},body:''};
+  const cfg={mount:'/web/rd-care',env:{
+   RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1',RD_OPERATION_MODE:mode
+  }};
+  const req={method};
+  const res={writeHead(status,headers){captured.status=status;captured.headers=headers},
+   end(body){captured.body=String(body||'')}};
+  const handled=preview(req,res,{pathname:'/original-ui/attendance-print.css'},cfg,
+   ()=>({'Content-Security-Policy':"default-src 'self'; style-src 'self'"}),
+   (_res,status,value)=>{captured.status=status;captured.body=JSON.stringify(value);return true});
+  assert.equal(handled,true);
+  return captured;
+ }
+ const live=visit('live');
+ assert.equal(live.status,200);
+ assert.match(live.headers['Content-Type'],/text\/css/);
+ assert.equal(live.headers['Cache-Control'],'no-store');
+ assert.match(live.body,/@page rd-daily/);
+ assert.match(live.body,/\.report-signatures/);
+ assert.equal(visit('live','HEAD').body,'');
+ assert.equal(visit('lab').status,404);
+});
