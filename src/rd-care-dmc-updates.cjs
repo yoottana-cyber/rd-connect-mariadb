@@ -115,6 +115,10 @@ function assess(student,term,old,row,env){
  const risky=nameMismatch||changed.some(x=>REQUIRED_REVIEW.has(x));
  const state=!old?'new':changed.length===0?'unchanged':risky?'review':'changed';
  return {student_no:row.no,status:state,changed_fields:changed,
+  // Never disclose national-ID digits in comparison output.
+  diff:changed.map(k=>k==='national_id'?
+   {field:k,before:'(ปกปิด)',after:'(ปกปิด)'}:
+   {field:k,before:before?.[k]??'',after:row.data[k]}),
   review_required:risky&&state!=='unchanged',
   name_mismatch:nameMismatch,
   registered_name:String(student.full_name),
