@@ -102,8 +102,12 @@ test('report bridge and native menu expose only GET read endpoints and styled pr
  assert.match(preview,/attendanceReports/);
  assert.match(ui,/RDAttendanceReports=Object\.freeze/);
  assert.match(ui,/ห้องบันทึกครบ/);
- assert.match(ui,/window\.print\(\)/);
+ assert.match(ui,/win\.print\(\)/);
  assert.match(ui,/A3 landscape/);
+ assert.match(ui,/A4 portrait/);
+ assert.match(preview,/attendance-report-addon\\.js\\?rd_visual=20261115_print_v2/);
+ assert.match(ui,/report-signatures/);
+ assert.match(ui,/print-legend/);
  assert.match(css,/rd-ar-month-table/);
  assert.match(css,/rd-ar-summary/);
  assert.doesNotMatch(src,/\b(db\.execute|D\.tx|INSERT INTO|UPDATE students|DELETE FROM)\b/);
