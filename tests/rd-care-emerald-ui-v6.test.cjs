@@ -190,7 +190,7 @@ test('A4/A3 paper CSS has legible print labels and explicit colored attendance s
  assert.match(print,/@page rd-daily \{size:A4 portrait/);
  assert.match(print,/@page rd-monthly \{size:A3 landscape/);
  for(const [foreground,background] of [
-  ['#fff','#07543e'],['#4a6256','#fff'],['#942d40','#fce7e8'],
+  ['#ffffff','#07543e'],['#4a6256','#ffffff'],['#942d40','#fce7e8'],
   ['#365b48','#f4faf6'],['#0a6145','#e9f7ef']
  ])assert.ok(contrastRatio(foreground,background)>=4.5,
   'print/PDF contrast must pass for '+foreground+' / '+background);
