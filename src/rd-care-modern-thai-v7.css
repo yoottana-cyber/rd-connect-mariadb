@@ -1,0 +1,294 @@
+/*
+ * RD Care Modern Thai V7 (reference-inspired first pass)
+ * A compact, readable school MIS visual system with modern Thai UI typography.
+ * The referenced third-party demo could not be inspected directly;
+ * no claim of exact font/style replication is made here.
+ * No backend, permissions, data, PWA scope or print report changes.
+ */
+:root{
+ --rd-care-font:"Prompt","Noto Sans Thai","Leelawadee UI","Thonburi",Tahoma,sans-serif;
+ --rd-font-th:var(--rd-care-font);
+ --rdp-font-readable:var(--rd-care-font);
+ --rd7-primary:#0b7758;
+ --rd7-primary-dark:#07513d;
+ --rd7-primary-soft:#eaf7f1;
+ --rd7-surface:#ffffff;
+ --rd7-surface-soft:#f6faf8;
+ --rd7-line:#dbe9e1;
+ --rd7-text:#183c32;
+ --rd7-sub:#506b60;
+ --rd7-shadow:0 3px 10px rgba(25,70,52,.035),0 10px 28px rgba(25,70,52,.045);
+}
+/* The original school app hardcodes TH Sarabun PSK with !important,
+   but all selectors resolve through --rd-care-font. Replacing the token
+   here updates live staff, student and guardian screens in one pass. */
+html,body{
+ font-family:var(--rd-care-font)!important;
+ -webkit-font-smoothing:antialiased;
+ text-rendering:optimizeLegibility;
+}
+:root:not([data-theme="dark"]) body{
+ background:#f5f8f7!important;color:var(--rd7-text);
+}
+:root:not([data-theme="dark"]) .rd-shell{
+ color:var(--rd7-text);
+}
+/* Clean system-like navigation: deeper matte green, simple active surface. */
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar{
+ background:linear-gradient(180deg,#123f36,#07583e 100%)!important;
+ box-shadow:3px 0 16px rgba(7,50,35,.11)!important;
+ border-color:rgba(255,255,255,.10);
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-link{
+ border-radius:10px;
+ min-height:43px;
+ padding-block:7px;
+ font-size:14px!important;
+ line-height:1.5;
+ font-weight:550;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-label{
+ font-size:14px!important;font-weight:550;line-height:1.55;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-group-heading{
+ font-size:12px!important;font-weight:700;line-height:1.5;
+ letter-spacing:0;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-link.active{
+ background:#f3fbf6!important;color:#08543d!important;
+ box-shadow:0 4px 13px rgba(4,45,28,.10);
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-link.active :is(
+ .rd-sidebar-label,.rd-sidebar-symbol
+){color:#08543d!important}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar :is(
+ .rd-sidebar-search input,.rd-nav-empty
+){font-size:14px!important}
+/* Stable white topbar and identity block. */
+:root:not([data-theme="dark"]) .rd-shell>.top{
+ background:#fff!important;
+ border:1px solid var(--rd7-line)!important;
+ box-shadow:var(--rd7-shadow)!important;
+ border-radius:15px;
+ padding:12px 18px;
+}
+:root:not([data-theme="dark"]) .rd-shell>.top .brand h1{
+ font-size:20px!important;font-weight:750;line-height:1.4;
+ color:#07533b;
+}
+:root:not([data-theme="dark"]) .rd-shell>.top .brand p{
+ font-size:12px!important;line-height:1.55;color:var(--rd7-sub);
+}
+:root:not([data-theme="dark"]) .rd-shell .user :is(strong,span:not(.rd-user-avatar)){
+ font-size:13px!important;line-height:1.5;
+}
+/* Page title and content fields are compact enough for data-intensive
+   staff workflows, but retain 44px+ touch targets for mobile. */
+:root:not([data-theme="dark"]) .rd-shell .rd-content-head{
+ background:linear-gradient(115deg,#fff,#f0f9f4)!important;
+ border-color:var(--rd7-line);
+ border-radius:16px;
+ box-shadow:none!important;
+ padding:17px 20px;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-content-head h2{
+ font-size:clamp(21px,2.1vw,26px)!important;line-height:1.4;
+ font-weight:750;color:#0a5b42;
+ letter-spacing:0;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-content-head p,
+:root:not([data-theme="dark"]) .rd-shell .rd-breadcrumb{
+ font-size:13px!important;line-height:1.6;color:var(--rd7-sub);
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-global-search label{
+ font-size:14px!important;font-weight:650;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-global-search input{
+ font-size:15px!important;min-height:45px;
+}
+/* White cards, warm data ink, smaller radius and natural spacing. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .card,.rd-settings-panel,.rd-settings-feature,
+ .rd-photo-item,.rd-dmc-section,.rd-dmc-part,.rd-dmc-care-card,
+ .rd-ar-page,.smart-apps-card
+){
+ background:var(--rd7-surface)!important;
+ border:1px solid var(--rd7-line);
+ border-radius:15px;
+ box-shadow:var(--rd7-shadow);
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .card,.rd-dmc-section,.rd-settings-panel
+) :is(p,small,.muted){line-height:1.7}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-care-dash-section-head h3,.dashboard-section-title,.card>h3:first-child
+){
+ font-size:clamp(18px,1.7vw,22px)!important;
+ font-weight:750;line-height:1.45;letter-spacing:0;
+ color:#0c5943;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-care-dash-section-head p,.rd-care-dash-note,
+ .rd-dmc-muted,.rd-photo-help,.rd-photo-meta,.rd-ar-sub
+){
+ font-size:13px!important;line-height:1.7;color:var(--rd7-sub);
+}
+/* Welcome and themed headings stay green, but use restrained gradients. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .dashboard-hero,.rd-care-dash-hero,.rd-dmc-head,
+ .rd-dmc-care-banner,.rd-photo-head,.rd-ar-hero
+){
+ background:linear-gradient(112deg,#07513d,#0a785a)!important;
+ border-color:rgba(255,255,255,.14);
+ border-radius:16px!important;
+ box-shadow:0 10px 22px rgba(6,91,62,.11)!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .dashboard-hero,.rd-care-dash-hero,.rd-dmc-head,
+ .rd-dmc-care-banner,.rd-photo-head,.rd-ar-hero
+) :is(h1,h2,h3,h4,p,small){
+ color:#fff!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .dashboard-hero,.rd-care-dash-hero
+) h2{
+ font-size:clamp(25px,2.45vw,32px)!important;
+ font-weight:780;letter-spacing:0;line-height:1.4;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-dmc-head,.rd-photo-head,.rd-ar-hero
+) h2{
+ font-size:clamp(23px,2.2vw,29px)!important;
+ font-weight:750;letter-spacing:0;
+}
+/* White back controls inside green heading remain dark. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-dmc-head .rd-dmc-button,.rd-photo-head .rd-photo-close
+){background:#fff!important;color:#09553e!important}
+/* Metric cards: strong value and descriptive label should have clear scale. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats{
+ border-radius:15px!important;min-height:102px;
+ box-shadow:0 8px 18px rgba(4,84,56,.10)!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-care-dash-stat-info strong{
+ font-size:clamp(26px,2.65vw,34px)!important;
+ font-weight:780;line-height:1.17;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-care-dash-stat-info small{
+ font-size:13px!important;font-weight:620;line-height:1.5;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-care-dash-stat-note{
+ font-size:12px!important;line-height:1.55;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-care-dash-stat .stat-icon{
+ border-radius:11px;
+}
+/* Quick action tiles: less ornamental but still distinct. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .quick-action{
+ background:#fff!important;
+ border:1px solid var(--rd7-line);
+ border-radius:13px!important;
+ box-shadow:0 3px 12px rgba(8,79,55,.04);
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .quick-symbol{
+ border-radius:12px;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .quick-text strong{
+ font-size:14px!important;font-weight:690;line-height:1.5;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .quick-text small{
+ font-size:12px!important;line-height:1.6;
+}
+/* Buttons + inputs */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .button,button.button,.rd-ar-btn,.rd-dmc-button
+){
+ font-size:14px!important;font-weight:650;line-height:1.5;
+ min-height:43px;border-radius:10px;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .field label,.rd-ar-field,.rd-settings .field label
+){
+ font-size:14px!important;font-weight:650;line-height:1.5;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ input:not([type="checkbox"]):not([type="radio"]),select,textarea
+){
+ font-size:15px!important;line-height:1.55;
+ border-radius:10px;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .table,.table th,.table td,.rd-ar-table,.rd-ar-table th,.rd-ar-table td
+){
+ font-size:13.5px!important;line-height:1.5;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .table th,.rd-ar-table th
+){font-weight:750}
+:root:not([data-theme="dark"]) .rd-shell .attendance-list .student-name{
+ font-size:15px!important;font-weight:700;line-height:1.5;
+}
+:root:not([data-theme="dark"]) .rd-shell .attendance-list .student-sub{
+ font-size:12px!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .attendance-list .pill{
+ font-size:13px!important;min-height:44px;
+}
+/* Student / guardian dashboards should use the same font scale. */
+:root:not([data-theme="dark"]) .rd-portal-mobile{
+ font-size:14px!important;line-height:1.65;
+}
+:root:not([data-theme="dark"]) .rd-portal-mobile :is(
+ .rd-portal-card h2,.rd-portal-section-heading h2
+){font-size:20px!important;line-height:1.45;font-weight:750}
+:root:not([data-theme="dark"]) .rd-portal-mobile :is(
+ .rd-portal-record-head strong,.rd-portal-quick strong
+){font-size:15px!important}
+:root:not([data-theme="dark"]) .rd-portal-mobile :is(
+ .rd-portal-help,.rd-portal-quick small,.rd-portal-profile p
+){font-size:13px!important;line-height:1.6}
+/* Login typography can stand without a giant display font. */
+:root:not([data-theme="dark"]) .login-wrap .login-brand h1{
+ font-size:clamp(27px,4vw,36px)!important;
+ font-weight:800;letter-spacing:0;line-height:1.35;
+}
+:root:not([data-theme="dark"]) .login-wrap :is(
+ .login-choice-heading h1,.login-choice-body strong
+){font-weight:750;line-height:1.45}
+:root:not([data-theme="dark"]) .login-wrap :is(
+ .field label,.login-choice-body small
+){font-size:14px!important;line-height:1.6}
+:root:not([data-theme="dark"]) .login-wrap :is(
+ input:not([type="checkbox"]),select,button
+){font-size:15px!important;line-height:1.5}
+:root:not([data-theme="dark"]) .login-wrap :is(
+ .login-card,.login-choice-card
+){border-radius:18px;box-shadow:var(--rd7-shadow)}
+/* Dark theme stays dark; only typography and line-height change. */
+:root[data-theme="dark"] body{
+ font-family:var(--rd-care-font)!important;
+}
+:root[data-theme="dark"] .rd-shell .rd-sidebar .rd-sidebar-link,
+:root[data-theme="dark"] .rd-shell .rd-sidebar .rd-sidebar-label{
+ font-size:14px!important;line-height:1.5;
+}
+@media(max-width:780px){
+ :root:not([data-theme="dark"]) .rd-shell>.top{padding:11px 13px;border-radius:12px}
+ :root:not([data-theme="dark"]) .rd-shell .rd-content-head{padding:14px;border-radius:12px}
+ :root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+  input:not([type="checkbox"]):not([type="radio"]),select,textarea
+ ){font-size:16px!important}
+ :root:not([data-theme="dark"]) .rd-portal-mobile :is(
+  input:not([type="checkbox"]),select,textarea
+ ){font-size:16px!important}
+ :root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+  .card,.rd-dmc-section,.rd-photo-item,.rd-ar-page
+ ){border-radius:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ .rd-shell .rd-workspace .quick-action{transition:none!important;transform:none!important}
+}
+@media print{
+ /* The HTML print report uses its own official TH Sarabun stylesheet. */
+ body{font-family:"TH Sarabun PSK","Sarabun",Tahoma,sans-serif}
+}
