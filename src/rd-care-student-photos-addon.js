@@ -7,7 +7,7 @@
  const url=new URL(script.src,location.href);
  const base=url.pathname.slice(0,url.pathname.lastIndexOf('/')+1).replace(/\/original-ui\/$/,'/');
  const endpoint=path=>base+path;
- let allowed=false,csrf='',lastShell=null,checking=false,dialog=null,loadSeq=0,roomId='';
+ let allowed=false,csrf='',lastShell=null,checking=false,dialog=null,loadSeq=0,roomId='',working=false;
  const $=s=>document.querySelector(s);
  const node=(tag,text='',cls='')=>{
   const x=document.createElement(tag);
@@ -38,14 +38,17 @@
   }
   return data;
  }
- function close(){
+ function dispose(){
   if(!dialog)return;
-  const current=dialog;
-  dialog=null;loadSeq++;
-  document.removeEventListener('keydown',onKey);
+  const current=dialog;dialog=null;loadSeq++;
   current.remove();
  }
- function onKey(event){if(event.key==='Escape')close()}
+ function close(){
+  // Navigate with the native RD Care sidebar rather than dismissing a modal.
+  const home=$('#rdSidebarNav [data-tab="dashboard"]')||$('[data-tab="dashboard"]');
+  if(home&&dialog?.isConnected){home.click();return}
+  dispose();
+ }
  function status(text,error=false){
   const target=$('.rd-photo-status');
   if(!target)return;
@@ -137,7 +140,7 @@
     input.addEventListener('change',async()=>{
      const file=input.files?.[0];input.value='';
      if(!file)return;
-     upload.disabled=true;
+     upload.disabled=true;working=true;
      status('กำลังปรับขนาดและบันทึกรูป '+pupil.full_name+'...');
      try{
       const image_base64=await toWebp(file);
@@ -145,7 +148,7 @@
       window.dispatchEvent(new CustomEvent('rd-student-photo-updated',{detail:{id:pupil.id}}));
       if(dialog)await refresh(room,pupil.id);
      }catch(error){status(error.message,true)}
-     finally{upload.disabled=false}
+     finally{upload.disabled=false;working=false}
     });
     controls.append(upload,input);
     if(pupil.has_photo){
@@ -153,12 +156,13 @@
      del.type='button';
      del.addEventListener('click',async()=>{
       if(!confirm('ยืนยันลบรูปของ '+pupil.full_name+'?'))return;
-      del.disabled=true;
+      del.disabled=true;working=true;
       try{
        await request('api/student-photos/'+pupil.id+'/delete',{method:'POST',data:{}});
        window.dispatchEvent(new CustomEvent('rd-student-photo-updated',{detail:{id:pupil.id}}));
        if(dialog)await refresh(room,pupil.id);
       }catch(error){status(error.message,true);del.disabled=false}
+      finally{working=false}
      });
      controls.append(del);
     }
@@ -169,14 +173,20 @@
   }catch(error){if(seq===loadSeq)status(error.message,true)}
  }
  async function open(){
-  if(dialog)return;
-  dialog=node('div','','rd-photo-backdrop');
+  const host=$('#rdAddonPage[data-addon="photo"]');
+  if(!host){
+   const route=$('#rdSidebarNav [data-tab="studentPhotos"]')||$('[data-tab="studentPhotos"]');
+   if(route)route.click();
+   return;
+  }
+  if(dialog?.isConnected)return;
+  if(dialog){dialog=null;loadSeq++}
+  dialog=node('section','','rd-photo-page');
   const card=node('section','','rd-photo-dialog');
-  card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');
   card.setAttribute('aria-label','จัดการรูปนักเรียน');
   const head=node('div','','rd-photo-head');
   head.append(node('h2','📷 รูปนักเรียน'));
-  const x=node('button','ปิด ✕','rd-photo-close');x.type='button';x.addEventListener('click',close);
+  const x=node('button','← กลับหน้าหลัก','rd-photo-close');x.type='button';x.addEventListener('click',close);
   head.append(x);
   const bar=node('div','','rd-photo-toolbar');
   const label=node('label','ห้องเรียน');
@@ -186,10 +196,8 @@
   const state=node('div','กำลังตรวจสิทธิ์...','rd-photo-status');state.setAttribute('role','status');
   const grid=node('div','','rd-photo-grid');
   card.append(head,bar,help,state,grid);dialog.append(card);
-  dialog.addEventListener('click',event=>{if(event.target===dialog)close()});
-  document.body.append(dialog);
-  document.addEventListener('keydown',onKey);
-  x.focus();
+  host.replaceChildren(dialog);
+  select.focus();
   try{
    const data=await request('api/student-photos/rooms');
    if(!dialog)return;
@@ -264,9 +272,11 @@
   const shell=$('.rd-shell');
   if(!shell){
    lastShell=null;allowed=false;csrf='';
-   close();
+   dispose();
    return;
   }
+  // The native SPA replaces its workspace on every menu transition.
+  if(dialog&&!dialog.isConnected){dialog=null;loadSeq++}
   if(lastShell!==shell){
    lastShell=shell;allowed=false;csrf='';
    void authorize();
@@ -274,7 +284,7 @@
  }
  // Native navigation can open the photo editor even when the add-on's
  // optional /api/me authorization probe fails; the API still gates every read/write.
- window.RDStudentPhotos=Object.freeze({open});
+ window.RDStudentPhotos=Object.freeze({open,isBusy:()=>working});
  const observer=new MutationObserver(()=>{
   if(queued)return;queued=true;queueMicrotask(inspect);
  });
