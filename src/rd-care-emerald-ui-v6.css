@@ -662,3 +662,164 @@
   width:100%;margin:8px 0 4px;
  }
 }
+
+
+/* ==============================================================
+   Emerald V6.4 · legibility audit, WCAG AA-oriented color contrast.
+   Every override is surface-aware: dark cards use light text, pale
+   cards/forms use dark text, and warning states retain unique colors.
+   These rules intentionally do NOT recolor all child nodes globally.
+   ============================================================== */
+:root:not([data-theme="dark"]) .rd-shell{
+ --rd-readable-ink:#173f31;
+ --rd-readable-muted:#47675a;
+ --rd-readable-on-dark:#fff;
+}
+/* Earlier green gradients had bright final stops, giving white text
+   contrast ratios below 3:1. Keep each stop within AA text contrast. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats:not(.stat-amber):not(.stat-rose):not(.stat-green):not(.stat-blue):not(.stat-cyan):not(.stat-violet):not(.stat-indigo){
+ background:linear-gradient(130deg,#064e3b,#0a8060)!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .quick-symbol{
+ background:linear-gradient(125deg,#064e3b,#0a8060)!important;
+ color:#fff!important;
+}
+/* Buttons retain green identity but no longer end in mint (2.6:1). */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .button:not(.secondary):not(.ghost):not(.danger),
+ button.button:not(.secondary):not(.ghost):not(.danger)
+){
+ background:linear-gradient(115deg,#07543e,#0a8060)!important;
+ color:#fff!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .button:where(.secondary,.ghost){
+ background:linear-gradient(135deg,#fff,#eaf9f1)!important;
+ color:#07543e!important;
+}
+/* The native dashboard note was inherited from light card styles. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats:not(.stat-amber) :is(
+ .rd-care-dash-stat-note,.rd-care-dash-stat-info small,
+ .rd-care-dash-stat-info strong,.rd-care-dash-stat-info span,
+ .rd-care-dash-stat-label,.stat-label,small,strong,p,span
+){
+ color:#fff!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats.stat-amber :is(
+ .rd-care-dash-stat-note,.rd-care-dash-stat-info small,
+ .rd-care-dash-stat-info strong,.rd-care-dash-stat-info span,
+ .rd-care-dash-stat-label,.stat-label,small,strong,p,span
+){
+ color:#382c03!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats :is(
+ .rd-care-dash-stat-note,.rd-care-dash-stat-info small,small
+){
+ opacity:1!important;line-height:1.5;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats .stat-icon{
+ background:#eefaf3!important;
+ color:#07543e!important;
+}
+/* Native named tiles/quick actions are on white or pale green. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .quick-action,.rd-care-dash-section-head,.rd-settings-panel,
+ .rd-settings-feature,.rd-dmc-section,.rd-photo-item
+) :is(.muted,.rd-care-dash-stat-note,.rd-care-dash-section-head p,
+ small,.rd-photo-meta,.rd-photo-help){
+ color:var(--rd-readable-muted);
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .quick-action,.rd-settings-panel,.rd-settings-feature,.rd-dmc-section,
+ .rd-photo-item
+) :is(h2,h3,h4,strong){
+ color:var(--rd-readable-ink);
+}
+/* Green headings and photo headers: the original photo header gradient
+   had a blue stop too pale for white text. */
+:root:not([data-theme="dark"]) .rd-shell .rd-photo-page .rd-photo-head{
+ background:var(--rd6-hero)!important;color:#fff!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-photo-page .rd-photo-head :is(
+ h1,h2,h3,p,small,.rd-photo-title
+){
+ color:#fff!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-photo-page .rd-photo-close{
+ background:#fff!important;color:#07543e!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-dmc-page .rd-dmc-head :is(h1,h2,h3,p,small),
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-dmc-page .rd-dmc-care-banner :is(h2,h3,h4,p,small){
+ color:#fff!important;
+}
+/* Attendance status pills: the selected PRESENT button no longer ends
+   in a light mint shade that made its label hard to see. */
+:root:not([data-theme="dark"]) .rd-shell .attendance-list .pill[data-status="present"][aria-pressed="true"]{
+ background:linear-gradient(120deg,#07543e,#0a8060)!important;
+ color:#fff!important;border-color:#08694e;
+}
+/* Report tabs are green on white when idle, white on deep green when active. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-btn:is(.active,.rd-ar-print){
+ background:linear-gradient(115deg,#07543e,#0a8060)!important;
+ color:#fff!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-btn:not(.active):not(.rd-ar-print){
+ color:#10573e;background:#fff;
+}
+/* Other status tiles retain their meaning but don't use faint metadata. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-kpi :is(
+ .rd-ar-kpi-title,strong,small
+){opacity:1!important}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-kpi:not(.yellow) :is(
+ .rd-ar-kpi-title,strong,small
+){color:#fff!important}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-kpi.yellow :is(
+ .rd-ar-kpi-title,strong,small
+){color:#382c03!important}
+/* Attendance "not yet recorded" / transfer codes must be legible but
+   not identical to "absent", which is explicitly a different status. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-table tbody td.status-present{
+ color:#126645!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-table tbody td.status-leave{
+ color:#795700!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-table tbody td.status-late{
+ color:#12628b!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-table tbody td.status-absent{
+ color:#9e3043!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-table tbody td.status-unchecked,
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-table tbody td.status-not_enrolled{
+ color:#4e665b!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-table tbody td.status-future{
+ color:#51695e!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-ar-feedback,.rd-ar-note,.rd-ar-sub,.rd-photo-help,
+ .rd-photo-meta,.rd-dmc-muted
+){color:#47675a;opacity:1}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-group-heading{
+ color:#f1fff7!important;
+}
+/* Student and guardian portals: white pale metrics must not inherit
+   hero's white type; preserve light-on-dark only on the hero itself. */
+:root:not([data-theme="dark"]) .rd-portal-mobile :is(.rd-portal-card,.rd-portal-metric) :is(
+ h2,h3,h4,p,small,strong,.rd-portal-label
+){color:#173f31}
+:root:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-hero :is(
+ h1,h2,h3,h4,p,small,strong
+){color:#fff!important}
+/* Dark mode defaults: deep surfaces get pale ink; intentionally do not
+   paint white over light input elements, warning pills or white buttons. */
+:root[data-theme="dark"] .rd-shell .rd-workspace :is(
+ .rd-care-dash-section-head p,.rd-care-dash-stat-note,.rd-photo-help,
+ .rd-photo-meta,.rd-dmc-muted,.rd-ar-feedback,.rd-ar-note
+){color:#d1e7db}
+:root[data-theme="dark"] .rd-shell .rd-workspace .stats:not(.stat-amber) :is(
+ small,strong,.rd-care-dash-stat-note,.rd-care-dash-stat-info span
+){color:#fff!important}
+:root[data-theme="dark"] .rd-shell .rd-workspace .stats.stat-amber :is(
+ small,strong,.rd-care-dash-stat-note,.rd-care-dash-stat-info span
+){color:#382c03!important}
