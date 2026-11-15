@@ -1,0 +1,330 @@
+/*
+ RD Care · Sarabun Reference UI V8 · 16 November 2026
+ Visual interpretation of four user-provided school MIS screenshots.
+ Theme: burgundy sidebar, warm-red accents, blue panel strokes, cool-light canvas,
+ compact white cards and data-dense but readable Thai interfaces.
+ CSS only. No hidden buttons, role changes, API changes, school data or fake stats.
+ */
+:root{
+ --rd-care-font:"Sarabun","RD Care TH Sarabun PSK","Noto Sans Thai",Tahoma,sans-serif;
+ --rd-font-th:var(--rd-care-font);--rdp-font-readable:var(--rd-care-font);
+ --rd8-ink:#243147;--rd8-muted:#5b667c;--rd8-border:#e2e7f0;
+ --rd8-paper:#ffffff;--rd8-canvas:#f3f5fb;
+ --rd8-red:#b52621;--rd8-red-strong:#9f211e;
+ --rd8-burgundy:#641914;--rd8-sidebar:#741a14;--rd8-pink:#da4266;
+ --rd8-blue:#387df4;--rd8-shadow:0 3px 11px rgba(35,48,84,.045),0 9px 25px rgba(35,48,84,.055);
+}
+html,body{font-family:var(--rd-care-font)!important;letter-spacing:normal}
+body :is(button,input,textarea,select,option){font-family:var(--rd-care-font)!important}
+:root:not([data-theme="dark"]) body{background:var(--rd8-canvas)!important;color:var(--rd8-ink)}
+:root:not([data-theme="dark"]) .rd-shell,.rd-shell .rd-workspace{color:var(--rd8-ink)}
+/* Sidebar: burgundy rather than green, with grouped menu and visible selection. */
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar{
+ background:linear-gradient(178deg,#581611 0%,#761a14 48%,#a7231c 100%)!important;
+ border-color:#7f241e!important;color:#fff!important;
+ box-shadow:4px 0 17px rgba(73,20,19,.12)!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-title{
+ background:rgba(255,255,255,.035)!important;
+ border-bottom-color:rgba(255,255,255,.13)
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar :is(
+ .rd-sidebar-group-heading,.rd-sidebar-link:not(.active),
+ .rd-sidebar-link:not(.active) .rd-sidebar-label,
+ .rd-sidebar-link:not(.active) .rd-sidebar-symbol
+){color:#fff!important}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-group-heading{
+ color:#ffdad5!important;font-size:12px!important;font-weight:700;
+ letter-spacing:0;line-height:1.5
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-link{
+ font-size:14px!important;min-height:42px;border:1px solid transparent;
+ border-radius:9px;padding:8px 10px;line-height:1.5;font-weight:650;
+ transition:background .14s ease,color .14s ease
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active{
+ color:#fff!important;background:rgba(255,255,255,.23)!important;
+ border-color:rgba(255,255,255,.10)!important;
+ box-shadow:inset 3px 0 #fff!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-link.active :is(
+ .rd-sidebar-label,.rd-sidebar-symbol
+){color:#fff!important}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-link:not(.active):hover{
+ background:rgba(255,255,255,.14)!important;color:#fff!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar :is(
+ .rd-sidebar-search input,.rd-nav-empty
+){
+ background:rgba(255,255,255,.08);color:#fff!important;
+ border-color:rgba(255,255,255,.24)!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar input::placeholder{color:#f0d3d0!important}
+/* White toolbar, title and navigation hierarchy. */
+:root:not([data-theme="dark"]) .rd-shell>.top{
+ background:#fff!important;border:1px solid #e6e9f0!important;
+ box-shadow:0 1px 5px rgba(33,44,80,.04)!important;
+ border-radius:12px;padding:12px 17px
+}
+:root:not([data-theme="dark"]) .rd-shell>.top .brand h1{
+ color:#4f1b19!important;font-weight:800;font-size:20px!important
+}
+:root:not([data-theme="dark"]) .rd-shell>.top .brand p{color:#647086!important}
+:root:not([data-theme="dark"]) .rd-shell .rd-content-head{
+ background:#fff!important;border:1px solid var(--rd8-border)!important;
+ border-radius:13px;box-shadow:var(--rd8-shadow)!important;
+ padding:17px 20px
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-content-head h2{
+ color:#27344c!important;font-size:clamp(21px,2.05vw,27px)!important;
+ font-weight:800;line-height:1.4;letter-spacing:0
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-content-head :is(p,small,.rd-breadcrumb){
+ color:#59677c!important
+}
+/* Large feature/header strip: warm burgundy to rose, with AA-readable type. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .dashboard-hero,.rd-care-dash-hero,.rd-settings-hero,.rd-affairs-hero,
+ .rd-dmc-head,.rd-dmc-care-banner,.rd-photo-head,.rd-ar-hero
+){
+ background:linear-gradient(110deg,#641914 0%,#971e1b 52%,#bd2a44 100%)!important;
+ color:#fff!important;border:1px solid rgba(255,255,255,.12)!important;
+ border-radius:13px!important;
+ box-shadow:0 8px 19px rgba(112,25,27,.13)!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .dashboard-hero,.rd-care-dash-hero,.rd-settings-hero,.rd-affairs-hero,
+ .rd-dmc-head,.rd-dmc-care-banner,.rd-photo-head,.rd-ar-hero
+) :is(h1,h2,h3,h4,p,small,.hero-chip,.rd-ar-kicker,.rd-photo-title){
+ color:#fff!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-care-dash-hero,.dashboard-hero,.rd-dmc-head,.rd-ar-hero
+) h2{font-size:clamp(24px,2.4vw,31px)!important;line-height:1.38;font-weight:800}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-dmc-head .rd-dmc-button,.rd-photo-head .rd-photo-close
+){background:#fff!important;color:#791f1a!important;text-shadow:none}
+/* White panels, soft shadow and blue top line, as in the reference images. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .card,.rd-settings-panel,.rd-settings-feature,.rd-photo-item,
+ .rd-dmc-page,.rd-dmc-section,.rd-dmc-part,.rd-dmc-care-card,
+ .rd-ar-page,.smart-apps-card
+){
+ background:#fff!important;color:var(--rd8-ink);
+ border:1px solid var(--rd8-border)!important;border-radius:12px!important;
+ box-shadow:var(--rd8-shadow)!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-settings-panel,.rd-dmc-section,.rd-ar-page,.smart-apps-card
+){border-top:3px solid var(--rd8-blue)!important}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .card>h3:first-child,.dashboard-section-title,
+ .rd-care-dash-section-head h3,.rd-ar-report-heading h3
+){color:#26374f!important;font-size:clamp(18px,1.6vw,22px)!important;font-weight:800}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-care-dash-section-head p,.rd-care-dash-note,.rd-photo-help,.rd-photo-meta,
+ .rd-dmc-muted,.rd-ar-note,.rd-ar-sub,.rd-ar-feedback
+){color:#58677b!important;line-height:1.6;opacity:1}
+/* Blue accent in section titles, independent of the red navigation tone. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-care-dash-eyebrow{
+ color:#3565cb!important;font-size:12px!important;font-weight:750;letter-spacing:.025em
+}
+/* Dashboard statistic cards: readable on white with colored top rails.
+   Risk/attendance meaning survives through icon, border and status label. */
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .stats{
+ background:#fff!important;color:#25344a!important;
+ border:1px solid var(--rd8-border)!important;border-top:3px solid #da4b44!important;
+ border-radius:12px!important;box-shadow:var(--rd8-shadow)!important;
+ min-height:106px
+}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .stats.stat-green{border-top-color:#11ba73!important}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .stats:is(.stat-amber,.stat-orange){border-top-color:#f59e0b!important}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .stats:is(.stat-blue,.stat-cyan){border-top-color:#3885f2!important}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .stats:is(.stat-rose,.stat-pink){border-top-color:#e44b61!important}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .stats:is(.stat-violet,.stat-indigo){border-top-color:#8266f5!important}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .stats:not(.rd8-never) :is(
+ strong,small,span,p,.rd-care-dash-stat-note,.rd-care-dash-stat-info span,
+ .rd-care-dash-stat-info small,.rd-care-dash-stat-info strong
+){color:#25344a!important;text-shadow:none!important}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .stats:not(.rd8-never) :is(
+ small,.rd-care-dash-stat-note
+){color:#5b6980!important;opacity:1!important}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .stats .stat-icon{
+ background:#fbe4e2!important;color:#b52621!important;
+ border-radius:10px!important
+}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .stats.stat-green .stat-icon{
+ background:#dcf8e9!important;color:#09764b!important
+}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .stats.stat-amber .stat-icon{
+ background:#fff1cf!important;color:#855407!important
+}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .stats.stat-blue .stat-icon{
+ background:#e7f0ff!important;color:#2862c9!important
+}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .stats.stat-rose .stat-icon{
+ background:#ffe7eb!important;color:#ae2741!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-care-dash-stat-info strong{
+ font-size:clamp(25px,2.4vw,32px)!important;font-weight:800;line-height:1.2
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-care-dash-stat-info small{
+ font-size:13px!important;line-height:1.4
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-care-dash-stat-note{
+ font-size:12px!important;line-height:1.55
+}
+/* Shortcut tiles stay plain white and usable on phone/tablet. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .quick-action{
+ background:#fff!important;color:#26374f!important;
+ border:1px solid var(--rd8-border)!important;border-radius:11px!important;
+ box-shadow:0 2px 8px rgba(24,37,74,.035)!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .quick-action :is(strong,small){
+ color:#27374f!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .quick-action small{
+ color:#637188!important;font-size:12px!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .quick-symbol{
+ color:#fff!important;background:linear-gradient(125deg,#276cdb,#4395f6)!important;
+ border-radius:10px!important
+}
+/* Primary actions use dark warm red, secondaries remain pale with dark labels. */
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace :is(
+ .button:not(.secondary):not(.ghost):not(.danger),
+ button.button:not(.secondary):not(.ghost):not(.danger)
+){
+ background:linear-gradient(112deg,#a5231d,#cf413d)!important;
+ border:1px solid #ac2824!important;color:#fff!important;
+ border-radius:9px!important;box-shadow:0 3px 9px rgba(149,38,30,.13);
+ font-size:14px!important;font-weight:700
+}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .button:where(.secondary,.ghost){
+ background:#fff!important;color:#8b2622!important;border-color:#e7bdb9!important;
+ border-radius:9px!important;box-shadow:none
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-dmc-shortcut,.rd-photo-top-shortcut
+){border-radius:9px;font-weight:700}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .field input,.field select,.field textarea,.rd-dmc-page input,
+ .rd-dmc-page select,.rd-ar-field input,.rd-ar-field select
+){
+ background:#fff!important;border:1px solid #d9e2f1!important;
+ border-radius:9px!important;color:#26344b!important;font-size:15px!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .field label,.rd-ar-field,.rd-dmc-class-picker label
+){color:#34425c!important;font-size:14px!important;font-weight:650}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(input,textarea)::placeholder{
+ color:#627087!important;opacity:1
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(input,textarea,select,button):focus-visible{
+ outline:3px solid #a6c4ff;outline-offset:2px
+}
+/* Compact, scan-friendly records like the supplied staff and student tables. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(.table-wrap,.rd-ar-scroll){
+ background:#fff;border:1px solid var(--rd8-border);border-radius:9px;
+ overflow-x:auto;max-width:100%
+}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .table thead th{
+ background:#fff0ef!important;color:#78332e!important;
+ font-size:13px!important;font-weight:800;
+ border-bottom:1px solid #e4c4c0!important;padding:10px 11px!important
+}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .table tbody td{
+ color:#2d3850!important;font-size:13.5px!important;
+ line-height:1.55;padding:10px 11px!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .table tbody tr:nth-child(even){
+ background:#fcfdff
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .table tbody tr:hover{
+ background:#f3f7ff
+}
+/* Reports: keep colored attendance status data, repaint report frame only. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-hero{
+ background:linear-gradient(110deg,#641914,#a82625 68%,#c63855)!important;
+ color:#fff!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-hero :is(h2,p,.rd-ar-kicker){
+ color:#fff!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-kpi{
+ border-radius:10px!important;box-shadow:0 3px 11px rgba(37,43,76,.05)
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-btn:is(.active,.rd-ar-print){
+ background:linear-gradient(112deg,#a5231d,#c73836)!important;
+ border-color:#ae2926!important;color:#fff!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page .rd-ar-btn:not(.active):not(.rd-ar-print){
+ background:#fff!important;border-color:#e7c7c5;color:#842b27!important
+}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace .rd-ar-page .rd-ar-table thead th{
+ background:#7a1f1b!important;color:#fff!important
+}
+/* DMC and photograph pages retain access controls and forms. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-dmc-page .rd-dmc-head :is(h1,h2,h3,p,small),
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-photo-head :is(h1,h2,h3,p,small){
+ color:#fff!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-dmc-page .rd-dmc-care-banner :is(h2,h3,h4,p,small){
+ color:#fff!important
+}
+/* Attendance state chips must NOT all become red, semantics are essential. */
+:root:not([data-theme="dark"]) .rd-shell .attendance-list .student{
+ background:#fff!important;border:1px solid #e3e8f1!important;
+ border-radius:12px!important;box-shadow:var(--rd8-shadow)!important
+}
+:root:not([data-theme="dark"]) .rd-shell .attendance-list .student-name{
+ color:#25334a!important;font-size:15px!important;font-weight:750
+}
+:root:not([data-theme="dark"]) .rd-shell .attendance-list .student-sub{
+ color:#5b6b80!important;font-size:13px!important
+}
+:root:not([data-theme="dark"]) .rd-shell .attendance-list .pill{
+ border-radius:9px!important;min-height:44px;font-size:14px!important
+}
+/* Portals and login: no permissions or navigation events touched. */
+:root:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-card{
+ background:#fff!important;border:1px solid var(--rd8-border)!important;
+ box-shadow:var(--rd8-shadow)!important;border-radius:13px!important
+}
+:root:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-hero{
+ background:linear-gradient(110deg,#641914,#a52629)!important;
+ color:#fff;border-radius:13px!important
+}
+:root:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-hero :is(h1,h2,h3,p,small,strong){
+ color:#fff!important
+}
+:root:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-bottom button.active{
+ color:#9b2724!important;background:#fdf0ef!important
+}
+:root:not([data-theme="dark"]) .login-wrap{
+ background:linear-gradient(147deg,#fff7f6 0%,#f4f5fb 48%,#eceffd 100%)!important
+}
+:root:not([data-theme="dark"]) .login-wrap :is(.login-brand,.login-choice-heading){
+ background:linear-gradient(115deg,#641914,#a52629)!important;color:#fff
+}
+:root:not([data-theme="dark"]) .login-wrap .login-card{
+ background:#fff!important;border-color:#e6d9da!important;
+ border-radius:16px!important;box-shadow:0 17px 39px rgba(83,24,25,.10)!important
+}
+/* Render with mobile touch targets; preserve horizontal table scroll. */
+@media(max-width:780px){
+ :root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-link{min-height:44px}
+ :root:not([data-theme="dark"]) .rd-shell .rd-content-head{padding:13px}
+ :root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+  .field input,.field textarea,.field select,.rd-ar-field input,.rd-ar-field select
+ ){font-size:16px!important;min-height:44px}
+ :root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(.card,.rd-ar-page){border-radius:11px!important}
+ :root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(.table-wrap,.rd-ar-scroll){
+  overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .rd-shell .rd-workspace :is(.quick-action,.button,.rd-ar-btn){transition:none!important;transform:none!important}
+}
+/* User requested Sarabun, not Kanit. Leave official printed PDF
+   TH Sarabun PSK typography and the school's report templates unchanged. */
