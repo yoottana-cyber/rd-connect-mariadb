@@ -24,7 +24,7 @@ test('Emerald V6 is served last for LIVE, not loaded in LAB, with no cache poiso
  const old=html.indexOf('professional-ui.css');
  const oldGreen=html.indexOf('gradient-v4.css');
  const priorReport=html.indexOf('attendance-report.css');
- const newest=html.indexOf('emerald-ui-v6.css?rd_visual=20261115_emerald_v6_3');
+ const newest=html.indexOf('emerald-ui-v6.css?rd_visual=20261115_emerald_v6_4');
  assert.ok(old>=0&&oldGreen>old&&priorReport>oldGreen&&newest>priorReport);
  assert.equal(asset('emerald-ui-v6.css','lab').status,404);
  assert.doesNotMatch(asset('index.html','lab').body,/emerald-ui-v6\.css/);
@@ -142,4 +142,56 @@ test('Emerald V6.3 separates adjacent student shortcuts and readiness buttons wi
  assert.match(app,/rd-dmc-shortcut/);
  assert.match(photoCss,/rd-photo-top-shortcut/);
  assert.doesNotMatch(css,/pointer-events:none!important|display:none!important/);
+});
+
+
+test('Emerald V6.4 bright action gradients and text colors meet minimum contrast targets',()=>{
+ const css=fs.readFileSync(path.join(root,'src/rd-care-emerald-ui-v6.css'),'utf8');
+ assert.match(css,/Emerald V6\.4 · legibility audit/);
+ // All gradient endpoints used with white body/action text meet 4.5:1.
+ for(const background of ['#064e3b','#07543e','#0a8060','#923447','#b54b62']){
+  assert.ok(contrastRatio('#ffffff',background)>=4.5,
+   'white text must be readable on '+background);
+ }
+ // Bright warning labels must remain dark rather than being turned white.
+ for(const background of ['#ffce55','#e9b43a']){
+  assert.ok(contrastRatio('#382c03',background)>=4.5,
+   'dark label must be readable on bright yellow '+background);
+ }
+ assert.ok(contrastRatio('#ffffff','#16b78c')<4.5,
+  'the original bright mint endpoint was not suitable for small white text');
+ assert.ok(contrastRatio('#4e665b','#ffffff')>=4.5);
+ assert.ok(contrastRatio('#173f31','#eaf9f0')>=7);
+ assert.match(css,/\.stats:not\(\.stat-amber\) :is\(/);
+ assert.match(css,/\.stats\.stat-amber :is\(/);
+ assert.match(css,/\.stats \.stat-icon\{\s*background:#eefaf3!important;\s*color:#07543e!important/);
+});
+test('Emerald V6.4 targets dashboard, DMC, photo header, forms, reports and portal without hiding functionality',()=>{
+ const css=fs.readFileSync(path.join(root,'src/rd-care-emerald-ui-v6.css'),'utf8');
+ for(const needle of [
+  '.rd-care-dash-stat-note','.rd-care-dash-stat-info small',
+  '.rd-photo-page .rd-photo-head','.rd-dmc-page .rd-dmc-head',
+  '.rd-ar-page .rd-ar-btn:is(.active,.rd-ar-print)',
+  '.rd-ar-page .rd-ar-table tbody td.status-unchecked',
+  '.rd-ar-page .rd-ar-table tbody td.status-absent',
+  '.rd-portal-mobile .rd-portal-hero',
+  '.attendance-list .pill[data-status="present"][aria-pressed="true"]',
+  '.rd-sidebar-group-heading',':root[data-theme="dark"]'
+ ])assert.ok(css.includes(needle),'missing accessible text treatment for '+needle);
+ assert.doesNotMatch(css,/\.rd-workspace\s+\*\s*\{\s*color:/);
+ assert.doesNotMatch(css,/@import\s|pointer-events:none!important/);
+});
+test('A4/A3 paper CSS has legible print labels and explicit colored attendance statuses',()=>{
+ const print=fs.readFileSync(path.join(root,'src/rd-care-attendance-print.css'),'utf8');
+ assert.match(print,/RD Care V6\.4 — PDF legibility/);
+ assert.match(print,/\.report-table thead th\{background:#07543e;color:#fff\}/);
+ assert.match(print,/\.month-table \.s-unchecked\{color:#4a6256\}/);
+ assert.match(print,/\.month-table \.s-absent\{color:#942d40\}/);
+ assert.match(print,/@page rd-daily \{size:A4 portrait/);
+ assert.match(print,/@page rd-monthly \{size:A3 landscape/);
+ for(const [foreground,background] of [
+  ['#fff','#07543e'],['#4a6256','#fff'],['#942d40','#fce7e8'],
+  ['#365b48','#f4faf6'],['#0a6145','#e9f7ef']
+ ])assert.ok(contrastRatio(foreground,background)>=4.5,
+  'print/PDF contrast must pass for '+foreground+' / '+background);
 });
