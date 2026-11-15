@@ -34,7 +34,9 @@
  const add=(parent,...items)=>{parent.append(...items);return parent};
  const text=(tag,value,cls)=>n(tag,cls,value);
  function td(row,value,cls='',tag='td'){
-  return add(row,text(tag,value,cls));
+  const cell=text(tag,value,cls);
+  row.append(cell);
+  return cell;
  }
  function label(textValue,element){
   const wrap=n('label','rd-ar-field');wrap.append(text('span',textValue),element);return wrap;
@@ -89,7 +91,7 @@
   host.append(summaryCards([
    {title:'นักเรียนทั้งหมด',value:d.enrolled,color:'violet',subtitle:'ตามทะเบียนในวันที่เลือก'},
    {title:'มาเรียน',value:d.present,color:'teal',subtitle:d.present_percent+'% ของนักเรียน'},
-   {title:'ลาป่วย / ลากิจ',value:d.leave,color:'yellow',subtitle:'สถานะลา'},
+   {title:'ลาป่วย / ลากิจ',value:d.leave,color:'yellow',subtitle:'รวมการลาทุกประเภท'},
    {title:'มาสาย',value:d.late,color:'blue'},
    {title:'ขาดเรียน',value:d.absent,color:'red'},
    {title:'ยังไม่เช็กชื่อ',value:d.unchecked,color:'slate',subtitle:'ไม่นับเป็นขาด'}
@@ -117,7 +119,7 @@
    const dot=n('i','');dot.style.backgroundColor=color;
    legend.append(add(n('span'),dot,text('small',label)));
   }
-  host.append(legend,text('p','หมายเหตุ: ยังไม่เช็กชื่อ ≠ ขาดเรียน • อัตรามาเรียนคิดจากนักเรียนทั้งหมด • อัตราเช็กแล้วคิดจากนักเรียนทั้งหมด','rd-ar-note'));
+  host.append(legend,text('p','หมายเหตุ: สถานะลาเป็นยอดรวม ยังไม่แยกลาป่วย/ลากิจ • ยังไม่เช็กชื่อ ≠ ขาดเรียน • อัตรามาเรียนคิดจากนักเรียนทั้งหมด • อัตราเช็กแล้วคิดจากนักเรียนทั้งหมด','rd-ar-note'));
   if(groups.length){
    host.append(text('h4','ภาพรวมสถานะการมาเรียนแต่ละระดับชั้น','rd-ar-chart-title'));
    const chart=n('div','rd-ar-grade-bars');
