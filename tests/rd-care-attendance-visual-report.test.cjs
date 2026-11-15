@@ -103,9 +103,13 @@ test('report bridge and native menu expose only GET read endpoints and styled pr
  assert.match(ui,/RDAttendanceReports=Object\.freeze/);
  assert.match(ui,/ห้องบันทึกครบ/);
  assert.match(ui,/win\.print\(\)/);
- assert.match(ui,/A3 landscape/);
- assert.match(ui,/A4 portrait/);
- assert.match(preview,/attendance-report-addon\\.js\\?rd_visual=20261115_print_v2/);
+ const printCss=fs.readFileSync(path.join(__dirname,'../src/rd-care-attendance-print.css'),'utf8');
+ assert.match(printCss,/@page rd-monthly \{size:A3 landscape/);
+ assert.match(printCss,/@page rd-daily \{size:A4 portrait/);
+ assert.match(preview,/attendance-report-addon\.js\?rd_visual=20261115_print_v2/);
+ assert.match(preview,/attendance-print\.css/);
+ assert.match(ui,/attendance-print\.css/);
+ assert.doesNotMatch(ui,/<style>|style="width:/);
  assert.match(ui,/report-signatures/);
  assert.match(ui,/print-legend/);
  assert.match(css,/rd-ar-month-table/);
