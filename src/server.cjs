@@ -139,6 +139,8 @@ async function api(req,uri,p,res,cfg){
    return Dmc.search(db,u,uri.searchParams.get('q'));
   if(req.method==='GET'&&uri.pathname==='/api/student-history/profile')
    return Dmc.lookup(db,u,uri.searchParams.get('student_no'),cfg.env);
+  if(req.method==='GET'&&uri.pathname==='/api/student-history/overview')
+   return require('./rd-care-student-overview.cjs').overview(db,u,uri.searchParams.get('student_no'));
   if(req.method==='POST'&&uri.pathname==='/api/student-history/install')
    return Dmc.install(db,u);
   if(req.method==='POST'&&uri.pathname==='/api/student-history/preview')

@@ -147,3 +147,64 @@
  .rd-shell .rd-dmc-page .rd-dmc-student-identity h3{font-size:19px}
  .rd-shell .rd-dmc-page .rd-dmc-student-identity p{font-size:14px}
 }
+
+
+/* Care overview • unified read-only student history (DMC page v6). */
+.rd-shell .rd-dmc-page .rd-dmc-care-overview{margin:18px 0 26px;min-width:0}
+.rd-shell .rd-dmc-page .rd-dmc-care-banner{
+ border:1px solid #cce8dd;padding:16px 20px;border-radius:16px;
+ background:linear-gradient(111deg,#e6f8ed,#f5fcf8 55%,#eaf5fd)
+}
+.rd-shell .rd-dmc-page .rd-dmc-care-banner h3{font-size:clamp(19px,2vw,24px);margin:0 0 7px;color:#125847}
+.rd-shell .rd-dmc-page .rd-dmc-care-banner p{margin:3px 0;color:#46687a}
+.rd-shell .rd-dmc-page .rd-dmc-care-metrics{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,146px),1fr));
+ gap:10px;margin:14px 0 19px
+}
+.rd-shell .rd-dmc-page .rd-dmc-care-metric{
+ display:flex;flex-direction:column;min-width:0;gap:3px;
+ border:1px solid #d6e7e0;border-radius:15px;
+ background:linear-gradient(145deg,#fff,#f1faf5);padding:14px;
+ box-shadow:0 4px 15px rgba(14,89,69,.045)
+}
+.rd-shell .rd-dmc-page .rd-dmc-care-metric>span{color:#3f6567;font-size:13px;font-weight:650}
+.rd-shell .rd-dmc-page .rd-dmc-care-metric>strong{
+ color:#116b56;font-size:clamp(23px,2.8vw,31px);line-height:1.2;font-weight:850
+}
+.rd-shell .rd-dmc-page .rd-dmc-care-metric>small{color:#54767c;font-size:11px;line-height:1.4}
+.rd-shell .rd-dmc-page .rd-dmc-care-card{
+ border:1px solid #d7e8e1;background:rgba(255,255,255,.97);
+ border-radius:15px;padding:14px 18px;margin:11px 0
+}
+.rd-shell .rd-dmc-page .rd-dmc-care-card h4{color:#195d50;margin:0 0 7px;font-size:17px}
+.rd-shell .rd-dmc-page .rd-dmc-care-card p{line-height:1.6;margin:5px 0}
+.rd-shell .rd-dmc-page .rd-dmc-care-details{margin:8px 0 0;min-width:0}
+.rd-shell .rd-dmc-page .rd-dmc-care-details>summary{
+ cursor:pointer;font-weight:700;color:#126a55;padding:8px 0
+}
+.rd-shell .rd-dmc-page .rd-dmc-care-list{
+ margin:5px 0 8px;padding:0;list-style:none;max-height:410px;overflow-y:auto
+}
+.rd-shell .rd-dmc-page .rd-dmc-care-list li{
+ padding:9px 8px;line-height:1.6;border-bottom:1px solid #e5f0ea;
+ overflow-wrap:anywhere
+}
+.rd-shell .rd-dmc-page .rd-dmc-care-list li:nth-child(even){background:#f7fbf9}
+.rd-shell .rd-dmc-page .rd-dmc-care-overview .rd-dmc-muted{color:#56727c}
+:root[data-theme="dark"] .rd-shell .rd-dmc-page .rd-dmc-care-banner,
+:root[data-theme="dark"] .rd-shell .rd-dmc-page .rd-dmc-care-metric,
+:root[data-theme="dark"] .rd-shell .rd-dmc-page .rd-dmc-care-card{
+ background:#294651;border-color:#426e69
+}
+:root[data-theme="dark"] .rd-shell .rd-dmc-page .rd-dmc-care-overview :is(
+ h3,h4,p,span,strong,summary,small,li){color:#e5f6ee}
+:root[data-theme="dark"] .rd-shell .rd-dmc-page .rd-dmc-care-list li:nth-child(even){background:#26414d}
+@media(max-width:600px){
+ .rd-shell .rd-dmc-page .rd-dmc-care-banner{padding:12px}
+ .rd-shell .rd-dmc-page .rd-dmc-care-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .rd-shell .rd-dmc-page .rd-dmc-care-metric{padding:11px}
+ .rd-shell .rd-dmc-page .rd-dmc-care-card{padding:12px}
+}
+@media(max-width:350px){
+ .rd-shell .rd-dmc-page .rd-dmc-care-metrics{grid-template-columns:1fr}
+}

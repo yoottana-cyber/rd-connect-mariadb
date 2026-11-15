@@ -129,6 +129,10 @@
     ' · เลขประจำตัว '+data.student.student_no,'rd-dmc-muted'));
    studentHead.append(picture,identity);
    target.append(studentHead);
+   const careHost=make('section','','rd-dmc-care-overview');
+   careHost.setAttribute('aria-label','ข้อมูลดูแลช่วยเหลือนักเรียนแบบครบวงจร');
+   target.append(careHost);
+   void showCareOverview(no,careHost);
    if(!data.history.length)target.append(make('p','ยังไม่มีประวัติ DMC ปัจจุบัน แต่ยังดูประวัติการเปลี่ยนแปลงได้'));
    for(const history of data.history){
     const section=block('ภาคเรียน '+history.semester+'/'+history.academic_year);
@@ -159,6 +163,102 @@
    await showRevisions(no,target);
    say('แสดงประวัติ '+data.history.length+' ภาคเรียน');
   }catch(e){say(e.message,true)}
+ }
+
+
+ // A private, read-only snapshot from RD Care's existing attendance and support
+ // tables. The API enforces the SAME adviser-room scope as DMC profiles.
+ async function showCareOverview(no,host){
+  host.replaceChildren(make('p','กำลังดึงข้อมูลการเรียนและการช่วยเหลือจาก RD Care...','rd-dmc-muted'));
+  const small=(text,cls='')=>make('p',text,cls);
+  const metric=(title,value,note)=>{
+   const el=make('div','','rd-dmc-care-metric');
+   el.append(make('span',title),make('strong',String(value)));
+   if(note)el.append(make('small',note));
+   return el;
+  };
+  const section=(name,note)=>{
+   const el=make('section','','rd-dmc-care-card');
+   el.append(make('h4',name));
+   if(note)el.append(small(note,'rd-dmc-muted'));
+   return el;
+  };
+  const details=(container,title,records,draw)=>{
+   const el=make('details','','rd-dmc-care-details');
+   el.append(make('summary',title));
+   if(!records?.length)el.append(small('ยังไม่มีรายการในช่วงวันที่ที่แสดง'));
+   else{
+    const list=make('ul','','rd-dmc-care-list');
+    for(const row of records)list.append(make('li',draw(row)));
+    el.append(list);
+   }
+   container.append(el);
+  };
+  const attLabels={present:'มาเรียน',late:'มาสาย',absent:'ขาดเรียน',leave:'ลา'};
+  const scoreLabels={conduct:'คะแนนหักพฤติกรรม',adjustment:'คะแนนปรับคืน',merit:'คะแนนความดี'};
+  const followStates={open:'เปิดแฟ้ม',monitoring:'กำลังติดตาม',resolved:'ช่วยเหลือเสร็จสิ้น'};
+  const caseStates={active:'อยู่ระหว่างดำเนินการ',resolved:'สิ้นสุด',cancelled:'ยกเลิก'};
+  try{
+   const data=await req('overview?student_no='+encodeURIComponent(no));
+   if(!host.isConnected)return;
+   host.replaceChildren();
+   const banner=make('div','','rd-dmc-care-banner');
+   banner.append(make('h3','ภาพรวมการดูแลช่วยเหลือนักเรียน'));
+   banner.append(small(data.period.label+' • '+data.period.from+' ถึง '+data.period.to,'rd-dmc-muted'));
+   if(data.period.academic_year&&data.period.semester)
+    banner.append(small('ปีการศึกษา '+data.period.academic_year+' ภาคเรียน '+data.period.semester,'rd-dmc-muted'));
+   host.append(banner);
+   const totals=make('div','','rd-dmc-care-metrics');
+   for(const [key,title] of [
+    ['present','มาเรียน'],['late','มาสาย'],['absent','ขาดเรียน'],['leave','ลา']]){
+    totals.append(metric(title,Number(data.attendance?.counts?.[key]||0),'วันที่บันทึกสถานะ'));
+   }
+   totals.append(metric('หนีเรียน',data.truancy?.count_is_limited?'30+':Number(data.truancy?.count_recent||0),
+    data.truancy?.count_is_limited?'พบอย่างน้อย 30 เหตุการณ์':'เหตุการณ์ในช่วงที่เลือก'));
+   totals.append(metric('คะแนนความดี',Number(data.scores?.totals?.merit||0),'แต้มที่บันทึกในช่วงนี้'));
+   totals.append(metric('คะแนนหัก',Number(data.scores?.totals?.conduct||0),'พฤติกรรมที่ถูกหัก'));
+   totals.append(metric('คะแนนปรับคืน',Number(data.scores?.totals?.adjustment||0),'การปรับคะแนน'));
+   host.append(totals);
+   const attendance=section('ประวัติการมาเรียน','แสดงวันที่ที่มีการบันทึกในระบบเท่านั้น ไม่รวมวันที่ยังไม่ได้เช็กชื่อ');
+   details(attendance,'ดูรายการมาเรียนล่าสุด',data.attendance?.records,
+    row=>row.school_date+' • '+(attLabels[row.status]||row.status));
+   host.append(attendance);
+   const truancy=section('ประวัติการหนีเรียนรายคาบ','แสดงเฉพาะเหตุการณ์หนีเรียนที่ยังไม่ถูกยกเลิก');
+   details(truancy,'ดูเหตุการณ์ล่าสุด',data.truancy?.records,
+    row=>row.school_date+' • '+(row.reason||'หนีเรียนรายคาบ')+
+     ' • '+(row.points_applied?'หัก '+row.points_applied+' คะแนน':'ยังไม่หักคะแนน'));
+   host.append(truancy);
+   const scores=section('คะแนนพฤติกรรมและคะแนนความดี',
+    'ยอดรวมตามวันที่บันทึกรายการในระบบ ไม่ใช่คะแนนสุทธิสะสมทุกปี');
+   details(scores,'ดูรายการคะแนนล่าสุด',data.scores?.records,
+    row=>row.recorded_at+' • '+(scoreLabels[row.type]||row.type)+
+     ' '+row.points+' คะแนน • '+(row.reason||'ไม่ระบุเหตุผล'));
+   host.append(scores);
+   const care=section('ประวัติการติดตามและช่วยเหลือ','ข้อมูลแฟ้มติดตามไม่ใช่การลงโทษ');
+   if(!data.support?.late_followups?.available)
+    care.append(small('ทะเบียนติดตามมาสายยังไม่พร้อม จึงยังไม่แสดงข้อมูลส่วนนี้','rd-dmc-muted'));
+   else details(care,'ดูแฟ้มติดตามการมาสาย',data.support.late_followups.items,
+     row=>'ภาคเรียน '+row.semester+'/'+row.academic_year+
+      ' • '+(followStates[row.state]||row.state)+
+      ' • นัดติดตาม '+(row.next_check_date||'ยังไม่กำหนด'));
+   if(data.support?.affairs_cases?.restricted)
+    care.append(small('ข้อมูลมาตรการฝ่ายกิจการจำกัดสำหรับ Admin และฝ่ายกิจการเท่านั้น','rd-dmc-muted'));
+   else if(!data.support?.affairs_cases?.available)
+    care.append(small('ทะเบียนมาตรการฝ่ายกิจการยังไม่พร้อม','rd-dmc-muted'));
+   else details(care,'ดูประวัติมาตรการฝ่ายกิจการ',data.support.affairs_cases.items,
+     row=>row.school_date+' • '+(row.measure==='probation'?'ทำทัณฑ์บน':
+      row.measure==='reprimand'?'ตักเตือน':row.measure)+
+      ' • '+(caseStates[row.state]||row.state));
+   host.append(care);
+   host.append(small('ข้อมูลส่วนนี้อ่านอย่างเดียว • การแก้ไขให้ดำเนินการผ่านเมนูเจ้าของข้อมูล • จำกัดตามสิทธิ์ผู้ใช้','rd-dmc-muted'));
+  }catch(e){
+   if(!host.isConnected)return;
+   host.replaceChildren();
+   const warning=section('ภาพรวมการดูแลช่วยเหลือยังโหลดไม่สำเร็จ');
+   warning.append(small(e.message,'rd-dmc-error'));
+   warning.append(button('ลองโหลดข้อมูลอีกครั้ง',()=>void showCareOverview(no,host)));
+   host.append(warning);
+  }
  }
 
  const fieldName=key=>key==='national_id'?'เลขบัตรประชาชน (ปกปิด)':({
