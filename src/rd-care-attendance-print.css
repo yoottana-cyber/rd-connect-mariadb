@@ -118,3 +118,32 @@ body.monthly .report-signatures{margin-top:12px}
  .report-sheet{padding:0!important;box-shadow:none!important}
  a{color:inherit;text-decoration:none}
 }
+
+
+/* RD Care V6.4 — PDF legibility on white stock, tinted cards and dark headings.
+   Extra contrast is especially important on black-and-white printers. */
+.report-title-block{background:linear-gradient(112deg,#064e3b,#0a8060);color:#fff}
+.report-title-block :is(h1,p,span){color:#fff}
+.school-brand-copy strong,.section-title h2{color:#064b36}
+.school-brand-copy span,.report-footer{color:#425d50}
+.report-edition{color:#0a6145}
+.meta-chip{color:#214c38}
+.metric small,.section-title span,.report-note p{color:#365b48}
+.report-table thead th{background:#07543e;color:#fff}
+.report-table tbody td{color:#263f34}
+.report-table .s-unchecked,.month-table .s-unchecked{color:#4a6256}
+.report-table .s-not_enrolled,.month-table .s-not_enrolled,
+.report-table .s-future,.month-table .s-future{color:#4c6559}
+.report-table .s-present,.month-table .s-present{color:#106443}
+.report-table .s-leave,.month-table .s-leave{color:#745300}
+.report-table .s-late,.month-table .s-late{color:#115979}
+.report-table .s-absent,.month-table .s-absent{color:#942d40}
+.print-legend{color:#385c4b}
+.report-note{color:#254c3a}
+.report-signatures div{color:#375746}
+.chart-row>span{color:#345547}
+.chart-row>strong{color:#074c35}
+@media screen{
+ .print-toolbar button{background:#07543e;color:#fff;border-color:#07543e}
+ .print-toolbar .secondary{background:#fff;color:#07543e}
+}
