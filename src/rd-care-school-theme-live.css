@@ -1,0 +1,195 @@
+/*
+ RD Care Theme Manager V9
+ - GREEN is the default (Emerald V6 + Modern Thai V7), font Sarabun
+ - BURGUNDY uses the existing user-approved V8 reference CSS (opt-in only)
+ - OCEAN blue is a third admin-selectable preset.
+ No session, role, status, route or attendance logic in this stylesheet.
+ */
+:root{
+ --rd-care-font:"Sarabun","RD Care TH Sarabun PSK","Noto Sans Thai",Tahoma,sans-serif;
+ --rd-font-th:var(--rd-care-font);
+ --rdp-font-readable:var(--rd-care-font)
+}
+html,body{font-family:var(--rd-care-font)!important}
+body :is(button,input,select,textarea,option){font-family:var(--rd-care-font)!important}
+/* Admin theme chooser: standalone layout in existing Settings screen. */
+.rd-shell .rd-workspace .rd-theme-panel{
+ background:#fff!important;color:#263b35!important;
+ margin:14px 0 20px;padding:clamp(15px,2vw,22px);
+ border:1px solid #d7e6de;border-radius:16px;
+ box-shadow:0 4px 17px rgba(22,61,48,.06)
+}
+.rd-shell .rd-workspace .rd-theme-panel-heading{
+ display:flex;align-items:start;justify-content:space-between;
+ flex-wrap:wrap;gap:10px;margin-bottom:17px
+}
+.rd-shell .rd-workspace .rd-theme-panel-heading h3{
+ color:#183f36!important;font-size:clamp(18px,1.8vw,23px)!important;
+ margin:0 0 5px;font-weight:800;line-height:1.45
+}
+.rd-shell .rd-workspace .rd-theme-panel-heading p{
+ color:#506b60!important;margin:0;font-size:14px;line-height:1.6
+}
+.rd-shell .rd-workspace .rd-theme-admin-only{
+ background:#e9f6ee;border:1px solid #c5e5d4;border-radius:999px;
+ padding:5px 11px;font-size:12px;font-weight:750;color:#146a49
+}
+.rd-shell .rd-workspace .rd-theme-options{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:12px;margin:0 0 16px
+}
+.rd-shell .rd-workspace .rd-theme-choice{
+ display:flex;align-items:center;gap:10px;cursor:pointer;
+ padding:12px;min-width:0;min-height:74px;
+ border:2px solid #dae7dd;border-radius:13px;
+ background:#fbfdfc;color:#2d4b3d!important;
+ font-size:14px;font-weight:750;line-height:1.5;
+ transition:border-color .14s ease,background .14s ease
+}
+.rd-shell .rd-workspace .rd-theme-choice:has(input:checked){
+ background:#effbf3;border-color:#0a8965;
+ box-shadow:0 0 0 2px rgba(10,137,101,.12)
+}
+.rd-shell .rd-workspace .rd-theme-choice input{
+ accent-color:#087d5b;width:18px;height:18px;flex:none;margin:0
+}
+.rd-shell .rd-workspace .rd-theme-swatch{
+ display:flex;align-items:center;gap:3px;
+ border-radius:7px;padding:6px;flex:none;background:#edf5ef
+}
+.rd-shell .rd-workspace .rd-theme-swatch i{
+ display:block;width:14px;height:23px;border-radius:4px
+}
+.rd-shell .rd-workspace .rd-theme-green .rd-theme-swatch i:nth-child(1){background:#07533f}
+.rd-shell .rd-workspace .rd-theme-green .rd-theme-swatch i:nth-child(2){background:#0e8664}
+.rd-shell .rd-workspace .rd-theme-green .rd-theme-swatch i:nth-child(3){background:#2bbf93}
+.rd-shell .rd-workspace .rd-theme-burgundy .rd-theme-swatch i:nth-child(1){background:#641914}
+.rd-shell .rd-workspace .rd-theme-burgundy .rd-theme-swatch i:nth-child(2){background:#9f211e}
+.rd-shell .rd-workspace .rd-theme-burgundy .rd-theme-swatch i:nth-child(3){background:#da4266}
+.rd-shell .rd-workspace .rd-theme-ocean .rd-theme-swatch i:nth-child(1){background:#112e51}
+.rd-shell .rd-workspace .rd-theme-ocean .rd-theme-swatch i:nth-child(2){background:#185a9b}
+.rd-shell .rd-workspace .rd-theme-ocean .rd-theme-swatch i:nth-child(3){background:#398bd3}
+.rd-shell .rd-workspace .rd-theme-actions{
+ display:flex;align-items:center;flex-wrap:wrap;gap:10px
+}
+.rd-shell .rd-workspace .rd-theme-actions button{
+ min-height:44px;padding:10px 16px;border-radius:10px;
+ font-size:14px;font-weight:750;cursor:pointer;
+ font-family:var(--rd-care-font)
+}
+.rd-shell .rd-workspace .rd-theme-save{
+ background:#08775a;color:#fff;border:1px solid #08684e
+}
+.rd-shell .rd-workspace .rd-theme-reset{
+ background:#fff;color:#26564a;border:1px solid #c9e2d2
+}
+.rd-shell .rd-workspace .rd-theme-actions button:disabled{
+ cursor:wait;opacity:.7
+}
+.rd-shell .rd-workspace [data-theme-status]{
+ color:#36584b;font-size:13px;line-height:1.6;flex:1 1 230px
+}
+.rd-shell .rd-workspace .rd-theme-help{
+ font-size:12px;line-height:1.7;color:#597469;
+ margin:12px 0 0
+}
+.rd-shell .rd-workspace .rd-theme-panel :is(button,input):focus-visible{
+ outline:3px solid #6dbda2;outline-offset:3px
+}
+/* Ocean palette: stronger page/section selective selectors win V6/V7
+   without changing the red/amber/blue attendance semantics. */
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) body{
+ background:#f4f8fe!important;color:#203750
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-sidebar{
+ background:linear-gradient(175deg,#0c294a,#164d83 58%,#165d9f)!important;
+ border-color:#153c68!important
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active{
+ background:linear-gradient(125deg,#fff,#eaf4fe)!important;
+ color:#163e6c!important
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-link.active :is(.rd-sidebar-label,.rd-sidebar-symbol){
+ color:#163e6c!important
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-content-head{
+ background:linear-gradient(120deg,#fff,#edf5ff)!important;
+ border-color:#d5e3f3
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-content-head h2{
+ color:#174878!important
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell>.top{
+ background:linear-gradient(115deg,#fff,#eef6ff)!important;
+ border-color:#d5e3f3!important
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell>.top .brand h1{
+ color:#184977!important
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .dashboard-hero,.rd-care-dash-hero,.rd-settings-hero,.rd-affairs-hero,
+ .rd-dmc-head,.rd-dmc-care-banner,.rd-photo-head,.rd-ar-hero
+){
+ background:linear-gradient(115deg,#102f55,#16558d 61%,#216ca6)!important;
+ color:#fff!important;border-color:rgba(255,255,255,.14)!important
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .dashboard-hero,.rd-care-dash-hero,.rd-settings-hero,.rd-affairs-hero,
+ .rd-dmc-head,.rd-dmc-care-banner,.rd-photo-head,.rd-ar-hero
+) :is(h1,h2,h3,h4,p,small){color:#fff!important}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .card,.rd-settings-panel,.rd-dmc-section,.rd-photo-item,.rd-ar-page,.smart-apps-card
+){background:#fff!important;border-color:#d9e6f2!important}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-settings-panel{
+ border-top-color:#347fd4!important
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .card>h3:first-child,.rd-care-dash-section-head h3,.dashboard-section-title,.rd-ar-report-heading h3
+){color:#174879!important}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-workspace .stats:is(
+ .stat-violet,.stat-indigo
+){background:linear-gradient(125deg,#102e55,#164c83)!important}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-workspace .stats:not(
+ .stat-amber,.stat-rose,.stat-green,.stat-blue,.stat-cyan,.stat-violet,.stat-indigo
+){background:linear-gradient(125deg,#102e55,#1a598f)!important}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .button:not(.secondary):not(.ghost):not(.danger),
+ button.button:not(.secondary):not(.ghost):not(.danger)
+){background:linear-gradient(112deg,#174e83,#1c6399)!important;
+ border-color:#205887!important;color:#fff!important}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .button.secondary,.button.ghost
+){background:#fff!important;color:#185080!important;border-color:#c5d8ec!important}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-workspace .quick-symbol{
+ background:linear-gradient(112deg,#174c7a,#276db0)!important;color:#fff!important
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-workspace .table thead th{
+ background:#e8f2fe!important;color:#1e507c!important
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-table thead th{
+ background:#164a7f!important;color:#fff!important
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-btn:is(.active,.rd-ar-print){
+ background:linear-gradient(112deg,#174e83,#1c6399)!important;color:#fff!important;
+ border-color:#1d5d91!important
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-hero{
+ background:linear-gradient(112deg,#103355,#1b6199)!important;color:#fff!important
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-hero :is(h1,h2,h3,p,small,strong){
+ color:#fff!important
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .login-wrap{
+ background:linear-gradient(140deg,#f4faff,#e8f2fe)!important
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]) .login-wrap :is(.login-brand,.login-choice-heading){
+ background:linear-gradient(115deg,#10345d,#205c94)!important;color:#fff!important
+}
+@media(max-width:650px){
+ .rd-shell .rd-workspace .rd-theme-options{grid-template-columns:1fr}
+ .rd-shell .rd-workspace .rd-theme-choice{min-height:60px}
+ .rd-shell .rd-workspace .rd-theme-actions button{flex:1 1 160px}
+}
+@media(prefers-reduced-motion:reduce){
+ .rd-shell .rd-workspace .rd-theme-choice{transition:none}
+}
