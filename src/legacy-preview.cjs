@@ -472,7 +472,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   // Show only a short opaque code fingerprint; no source paths, secrets or PII.
   // Keep original index.html bytes untouched; this is server-side LIVE output.
   if(live&&output.includes('</body>')){
-   output=output.replace('</body>','<script defer src="./student-photo-addon.js?rd_photo=20261115_page80"></script><script defer src="./student-photo-display.js?rd_photo_display=20261113c"></script><script defer src="./dmc-history-addon.js?rd_dmc=20261115_picker_v7"></script></body>');
+   output=output.replace('</body>','<script defer src="./student-photo-addon.js?rd_photo=20261115_page80"></script><script defer src="./student-photo-display.js?rd_photo_display=20261113c"></script><script defer src="./dmc-history-addon.js?rd_dmc=20261115_search_v8"></script></body>');
    output=output.replace('</body>','<small class="rd-care-version-label" aria-label="เวอร์ชัน RD Care">'+
     'RD Care · '+WebRelease.version.slice(0,12)+'</small></body>');
   }
