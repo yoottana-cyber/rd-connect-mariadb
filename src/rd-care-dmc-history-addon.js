@@ -46,7 +46,7 @@
   dmc_decryption_failed:'ไม่สามารถถอดรหัสข้อมูลเลขบัตรประชาชน',
   forbidden:'ไม่มีสิทธิ์เข้าถึงข้อมูลนี้',csrf_required:'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่'
  };
- let role='',csrf='',seenShell=null,authing=false,dialog=null,busy=false;
+ let role='',csrf='',seenShell=null,authPromise=null,dialog=null,busy=false;
  let candidates=[],matched=[],lastMismatch=0,seq=0,approved=new Set(),preparedTerm='',updatesReady=false;
  const req=async (route,method='GET',body)=>{
   const config={method,credentials:'same-origin',cache:'no-store'};
@@ -410,16 +410,18 @@
   }
  }
  async function authorize(){
-  if(authing)return;authing=true;
-  try{
-   const res=await fetch(base+'api/me',{credentials:'same-origin',cache:'no-store'});
-   if(!res.ok)throw Error();
-   const data=await res.json();
-   role=['admin','teacher','affairs'].includes(data.account?.role)?data.account.role:'';
-   csrf=data.csrf||'';
-   if(role)install();
-  }catch{role='';csrf=''}
-  finally{authing=false}
+  if(authPromise)return authPromise;
+  authPromise=(async()=>{
+   try{
+    const res=await fetch(base+'api/me',{credentials:'same-origin',cache:'no-store'});
+    if(!res.ok)throw Error();
+    const data=await res.json();
+    role=['admin','teacher','affairs'].includes(data.account?.role)?data.account.role:'';
+    csrf=data.csrf||'';
+    if(role)install();
+   }catch{role='';csrf=''}
+  })();
+  try{await authPromise}finally{authPromise=null}
  }
  let queued=false;
  function scan(){
@@ -428,7 +430,7 @@
   if(!shell){seenShell=null;role='';csrf='';if(dialog)dispose();return}
   // Native navigation replaces the workspace. Drop stale view references.
   if(dialog&&!dialog.isConnected)dispose();
-  if(seenShell!==shell){seenShell=shell;role='';csrf='';void authorize()}
+  if(seenShell!==shell){seenShell=shell;void authorize()}
   else if(role)install();
  }
  const observer=new MutationObserver(()=>{if(!queued){queued=true;queueMicrotask(scan)}});
