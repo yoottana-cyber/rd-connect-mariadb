@@ -47,3 +47,17 @@
 }
 .rd-dmc-shortcut{background:#e3f7ec;color:#11553b;border:1px solid #b4dccc;border-radius:10px;padding:8px;font:inherit;cursor:pointer}
 @media(max-width:620px){.rd-dmc-overlay{padding:0;align-items:stretch}.rd-dmc-panel{border-radius:0;max-height:100dvh;width:100%;padding:12px}.rd-dmc-details{grid-template-columns:minmax(90px,40%) 1fr}.rd-dmc-head h2{font-size:21px}}
+
+/* DMC import comparison and immutable change history */
+.rd-dmc-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:10px 0}
+.rd-dmc-metric{display:flex;flex-direction:column;gap:2px;border:1px solid #d2e3d9;border-radius:12px;padding:10px;background:#f7fdfa}
+.rd-dmc-metric strong{font-size:24px;color:#076a4d}
+.rd-dmc-metric span{font-size:13px}
+.rd-dmc-diff,.rd-dmc-change{border:1px solid #dae6e6;border-radius:12px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
+.rd-dmc-diff details,.rd-dmc-change details{margin-top:6px}
+.rd-dmc-diff summary,.rd-dmc-change summary{cursor:pointer;color:#086c51}
+.rd-dmc-approve{display:flex;gap:10px;align-items:flex-start;font-weight:650;padding:8px;border-radius:9px;background:#fff8df;cursor:pointer}
+.rd-dmc-panel .rd-dmc-approve input{width:18px;height:18px;flex:none;margin:3px 0 0}
+.rd-dmc-warning{color:#9a571d;font-weight:600}
+.rd-dmc-runlist{max-height:260px;overflow:auto}
+.rd-dmc-runlist p{border-bottom:1px solid #e2e8f0;padding-bottom:7px}

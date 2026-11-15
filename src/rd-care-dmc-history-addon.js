@@ -47,7 +47,7 @@
   forbidden:'ไม่มีสิทธิ์เข้าถึงข้อมูลนี้',csrf_required:'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่'
  };
  let role='',csrf='',seenShell=null,authing=false,dialog=null,busy=false;
- let candidates=[],matched=[],lastMismatch=0,seq=0;
+ let candidates=[],matched=[],lastMismatch=0,seq=0,approved=new Set(),preparedTerm='',updatesReady=false;
  const req=async (route,method='GET',body)=>{
   const config={method,credentials:'same-origin',cache:'no-store'};
   if(method==='POST'){
@@ -69,7 +69,7 @@
  }
  function close(){
   if(busy)return;
-  seq++;candidates=[];matched=[];
+  seq++;candidates=[];matched=[];approved.clear();preparedTerm='';
   const old=dialog;dialog=null;old?.remove();
  }
  const label=(text,control)=>{
@@ -136,93 +136,179 @@
     }
     target.append(section);
    }
+   await showRevisions(no,target);
    say('แสดงประวัติ '+data.history.length+' ภาคเรียน');
   }catch(e){say(e.message,true)}
  }
- async function prepare(){
-  if(busy||!dialog||role!=='admin')return;
-  const file=dialog.querySelector('.rd-dmc-file').files?.[0];
-  if(!file){say('กรุณาเลือกไฟล์ DMC .xlsx',true);return}
-  if(!/\.xlsx$/i.test(file.name)||file.size>8_000_000){say('รองรับ .xlsx ขนาดไม่เกิน 8 MB',true);return}
-  busy=true;matched=[];candidates=[];lastMismatch=0;
+
+ const fieldName=key=>key==='national_id'?'เลขบัตรประชาชน (ปกปิด)':({
+  given_name:'ชื่อ',surname:'นามสกุล',prefix:'คำนำหน้า',
+  birth_date:'วันเกิด',house_no:'บ้านเลขที่',guardian_name:'ชื่อผู้ปกครอง'
+ })[key]||key;
+ function clearPreview(){
+  candidates=[];matched=[];approved.clear();preparedTerm='';
+  const area=dialog?.querySelector('.rd-dmc-preview');area?.replaceChildren();
+  const action=dialog?.querySelector('.rd-dmc-import');if(action)action.disabled=true;
+ }
+ async function showRuns(){
+  const area=dialog?.querySelector('.rd-dmc-runs');if(!area||!updatesReady||role!=='admin')return;
+  const old=area.querySelector('.rd-dmc-runlist');old?.remove();
+  const host=make('div','','rd-dmc-runlist');area.append(host);
   try{
-   say('กำลังอ่านไฟล์ DMC โดยไม่นำข้อมูลเข้าฐานข้อมูล...');
-   const module=await import('./dmc-xlsx-reader.js?rd_dmc=20261115v2');
-   const rows=await module.readXlsxRows(file);
-   const head=rows[0]||[];
-   if(head.length<39||String(head[2]||'').trim()!=='เลขประจำตัวนักเรียน'||
-     String(head[5]||'').trim()!=='เลขประจำตัวนักเรียน'||
-     String(head[8]||'').trim()!=='ชื่อ'||String(head[9]||'').trim()!=='นามสกุล')
-    throw Error('รูปแบบไฟล์ไม่ตรงกับ DMC ของโรงเรียน: ต้องมีหัวข้อมูล 39 คอลัมน์ และใช้คอลัมน์ F เป็นเลขประจำตัวโรงเรียน');
-   const keys=new Set();
+   const result=await req('runs');
+   if(!(result.items||[]).length){host.append(make('p','ยังไม่มีการอัปเดต DMC'));return}
+   for(const item of (result.items||[]).slice(0,25)){
+    host.append(make('p','#'+item.run_id+' • '+item.semester+'/'+item.academic_year+
+     ' • '+item.source_name+' • '+item.actor+
+     ' • เพิ่ม '+item.inserted+' • อัปเดต '+item.updated+
+     (item.completed?' • เสร็จสิ้น':' • ยังไม่จบ'),'rd-dmc-muted'));
+   }
+  }catch(e){host.append(make('p',e.message))}
+ }
+ async function showRevisions(no,host){
+  if(!updatesReady)return;
+  const section=block('ประวัติการอัปเดตและคืนข้อมูล DMC');host.append(section);
+  try{
+   const response=await req('changes?student_no='+encodeURIComponent(no));
+   const latest=new Set();
+   if(!(response.items||[]).length)section.append(make('p','ยังไม่มีประวัติการเปลี่ยนแปลง'));
+   for(const item of response.items||[]){
+    const term=item.semester+'/'+item.academic_year;
+    const key=item.academic_year+'-'+item.semester,isLatest=!latest.has(key);
+    latest.add(key);
+    const card=make('div','','rd-dmc-change');
+    card.append(make('strong',term+' • '+(item.action==='restore'?'คืนค่า':item.action==='insert'?'บันทึกใหม่':'อัปเดต')));
+    card.append(make('p',item.at_time+' • '+item.actor,'rd-dmc-muted'));
+    card.append(make('p','ข้อมูลที่เปลี่ยน: '+(item.changed_fields||[]).map(fieldName).join(', ')));
+    if(item.reason)card.append(make('p','เหตุผล: '+item.reason));
+    if(role==='admin'&&item.diff?.length){
+     const detail=make('details');detail.append(make('summary','ดูค่าก่อน → หลัง (เลขบัตรไม่แสดง)'));
+     for(const diff of item.diff)detail.append(make('p',fieldName(diff.field)+': '+
+      (diff.before||'—')+' → '+(diff.after||'—')));
+     card.append(detail);
+    }
+    if(role==='admin'&&isLatest){
+     card.append(button('คืนค่าก่อนรายการนี้',async()=>{
+      if(!window.confirm('คืนข้อมูล DMC ก่อนการเปลี่ยนแปลงล่าสุดของเลขนักเรียน '+no+' ?'))return;
+      const reason=window.prompt('เหตุผลการคืนข้อมูล (10–300 ตัวอักษร)');if(reason===null)return;
+      if(reason.trim().length<10){say('เหตุผลต้องมีอย่างน้อย 10 ตัวอักษร',true);return}
+      try{await req('restore','POST',{revision_id:item.id,confirm:no,reason:reason.trim()});
+       await view(no);say('คืนค่า DMC แล้ว และบันทึกประวัติการคืนค่า');}
+      catch(e){say(e.message,true)}
+     }));
+    }
+    section.append(card);
+   }
+  }catch(e){section.append(make('p',e.message,'rd-dmc-error'))}
+ }
+ async function prepare(){
+  if(busy||role!=='admin'||!dialog)return;
+  if(!updatesReady){say('กรุณาเปิดใช้ทะเบียนประวัติการอัปเดตก่อน',true);return}
+  const file=dialog.querySelector('.rd-dmc-file').files?.[0];
+  if(!file||!/\.xlsx$/i.test(file.name)||file.size>8000000){say('กรุณาเลือกไฟล์ DMC .xlsx ไม่เกิน 8 MB',true);return}
+  const year=Number(dialog.querySelector('.rd-dmc-year').value),semester=Number(dialog.querySelector('.rd-dmc-semester').value);
+  if(!Number.isInteger(year)||year<2500||year>2700||![1,2].includes(semester)){say('ปีการศึกษา/ภาคเรียนไม่ถูกต้อง',true);return}
+  busy=true;clearPreview();
+  try{
+   say('กำลังอ่านและเปรียบเทียบ DMC (ยังไม่มีการบันทึก)...');
+   const {readXlsxRows}=await import('./dmc-xlsx-reader.js?rd_dmc=20261115v2');
+   const rows=await readXlsxRows(file),header=rows[0]||[];
+   if(header.length<39||String(header[2]||'').trim()!=='เลขประจำตัวนักเรียน'||
+     String(header[5]||'').trim()!=='เลขประจำตัวนักเรียน'||
+     String(header[8]||'').trim()!=='ชื่อ'||String(header[9]||'').trim()!=='นามสกุล')
+    throw Error('ไฟล์ DMC ต้องมีหัวตาราง 39 คอลัมน์ (F คือเลขประจำตัวโรงเรียน)');
+   const unique=new Set();
    for(const row of rows.slice(1)){
-    const no=String(row[5]??'').trim();
-    if(!no)continue;
-    const national_id=String(row[2]??'').trim();
-    if(!/^[0-9A-Za-z._/-]{1,32}$/.test(no))throw Error('รหัสนักเรียนไม่ถูกต้องที่แถว '+row.source_row);
-    if(!/^\d{13}$/.test(national_id))throw Error('เลขบัตรประชาชนต้องมี 13 หลักที่แถว '+row.source_row);
-    if(keys.has(no))throw Error('เลขประจำตัวนักเรียนซ้ำในไฟล์: '+no);
-    keys.add(no);
+    const no=String(row[5]??'').trim();if(!no)continue;
+    const nid=String(row[2]??'').trim();
+    if(!/^[0-9A-Za-z._/-]{1,32}$/.test(no)||!/^\d{13}$/.test(nid))throw Error('ข้อมูลบัตร/เลขนักเรียนไม่ถูกต้องแถว '+row.source_row);
+    if(unique.has(no))throw Error('เลขนักเรียนซ้ำ: '+no);unique.add(no);
     const profile=Object.fromEntries(DMC.map(([key,index])=>[key,String(row[index]??'').trim()]));
-    if(!profile.given_name||!profile.surname||!profile.grade)throw Error('ข้อมูลชื่อหรือนามสกุลไม่ครบที่แถว '+row.source_row);
-    candidates.push({student_no:no,national_id,profile});
+    if(!profile.grade||!profile.given_name||!profile.surname)throw Error('ข้อมูลชื่อ/ชั้นไม่ครบแถว '+row.source_row);
+    candidates.push({student_no:no,national_id:nid,profile});
    }
-   if(!candidates.length)throw Error('ไม่มีนักเรียนในไฟล์');
-   if(candidates.length>3500)throw Error('ไฟล์ DMC มีนักเรียนมากเกิน 3,500 คน');
-   const registered=new Map();let missing=0;
-   for(let i=0;i<candidates.length;i+=150){
-    const batch=candidates.slice(i,i+150);
-    const result=await req('preview','POST',{student_nos:batch.map(x=>x.student_no)});
-    for(const no of result.matched||[])registered.set(no,String(result.names?.[no]||''));
-    missing+=(result.missing||[]).length;
-    say('ตรวจเลขประจำตัวกับทะเบียน '+Math.min(i+150,candidates.length)+' / '+candidates.length);
+   if(!candidates.length||candidates.length>3500)throw Error('จำนวนรายการผิดปกติ (สูงสุด 3,500)');
+   const result=[];
+   for(let i=0;i<candidates.length;i+=25){
+    const batch=candidates.slice(i,i+25);
+    const out=await req('compare','POST',{academic_year:year,semester,rows:batch});
+    result.push(...(out.items||[]));
+    say('เปรียบเทียบแล้ว '+Math.min(i+25,candidates.length)+' / '+candidates.length);
    }
-   matched=candidates.filter(x=>registered.has(x.student_no));
-   lastMismatch=matched.filter(x=>!nameSame(x.profile,registered.get(x.student_no))).length;
-   const summary=dialog.querySelector('.rd-dmc-preview');summary.replaceChildren();
-   summary.append(make('h3','ผลตรวจสอบไฟล์ก่อนบันทึก'));
-   summary.append(make('p','ทั้งหมด '+candidates.length+' คน • พบเลขประจำตัวใน RD Care '+matched.length+
-    ' คน • ไม่พบ '+missing+' คน • ชื่อไม่ตรง '+lastMismatch+' คน'));
-   if(missing){
-    const list=candidates.filter(x=>!registered.has(x.student_no));
-    summary.append(make('p','เลขประจำตัวที่ไม่พบ (ตัวอย่าง): '+list.slice(0,15).map(x=>x.student_no).join(', ')));
+   const index=new Map(result.map(x=>[x.student_no,x]));
+   matched=candidates.map(x=>({...x,...index.get(x.student_no)}));
+   const counts=Object.fromEntries(['new','changed','review','unchanged','missing'].map(k=>[k,matched.filter(x=>x.status===k).length]));
+   const flagged=matched.filter(x=>x.review_required);
+   lastMismatch=matched.filter(x=>x.name_mismatch).length;
+   const host=dialog.querySelector('.rd-dmc-preview');host.append(make('h3','สรุปผลเปรียบเทียบ'));
+   const grid=make('div','','rd-dmc-metrics');
+   for(const [key,label] of [['new','เพิ่มใหม่'],['changed','เปลี่ยนแปลง'],['review','ต้องตรวจสอบ'],
+    ['unchanged','ไม่เปลี่ยน'],['missing','ไม่พบในทะเบียน']]){
+    const tile=make('div','','rd-dmc-metric');tile.append(make('strong',String(counts[key])),make('span',label));grid.append(tile);
    }
-   if(lastMismatch){
-    summary.append(make('p','โปรดตรวจชื่อที่ไม่ตรงก่อนยืนยัน ข้อมูลจะเชื่อมด้วยเลขประจำตัวโรงเรียนเท่านั้น'));
-    const entries=matched.filter(x=>!nameSame(x.profile,registered.get(x.student_no))).slice(0,12);
-    for(const x of entries)summary.append(make('p',x.student_no+' — DMC: '+
-      x.profile.prefix+x.profile.given_name+' '+x.profile.surname+' / RD Care: '+registered.get(x.student_no)));
+   host.append(grid);
+   host.append(make('p','ต้องอนุมัติข้อมูลสำคัญรายคน '+flagged.length+' • ชื่อไม่ตรงทะเบียน '+lastMismatch));
+   host.append(make('p','รายการที่ไม่เปลี่ยนและไม่พบในทะเบียนจะไม่ถูกบันทึก','rd-dmc-muted'));
+   for(const item of matched.filter(x=>x.review_required||x.status==='changed')){
+    const card=make('div','','rd-dmc-diff');
+    card.append(make('strong',item.student_no+' • '+item.profile.given_name+' '+item.profile.surname));
+    card.append(make('p','สถานะ: '+(item.review_required?'ต้องตรวจสอบก่อน':'เปลี่ยนแปลง')));
+    if(item.name_mismatch)card.append(make('p','ชื่อทะเบียนปัจจุบัน: '+item.registered_name,'rd-dmc-warning'));
+    card.append(make('p','ช่องที่เปลี่ยน: '+(item.changed_fields||[]).map(fieldName).join(', ')));
+    if(item.diff?.length){
+     const details=make('details');details.append(make('summary','ดูค่าก่อน / หลัง'));
+     for(const diff of item.diff)details.append(make('p',fieldName(diff.field)+': '+(diff.before||'—')+
+      ' → '+(diff.after||'—')));
+     card.append(details);
+    }
+    if(item.review_required){
+     const control=make('input');control.type='checkbox';control.checked=false;
+     control.addEventListener('change',()=>{if(control.checked)approved.add(item.student_no);else approved.delete(item.student_no)});
+     const label=make('label','','rd-dmc-approve');
+     label.append(control,make('span','ตรวจข้อมูลรายนี้แล้ว ยืนยันการอัปเดต'));card.append(label);
+    }
+    host.append(card);
    }
-   const confirm=dialog.querySelector('.rd-dmc-import');
-   confirm.disabled=!matched.length;
-   say('ตรวจสอบเสร็จแล้ว ยังไม่ได้บันทึกข้อมูล');
-  }catch(e){candidates=[];matched=[];dialog.querySelector('.rd-dmc-import').disabled=true;say(e.message,true)}
+   const missing=matched.filter(x=>x.status==='missing');
+   if(missing.length)host.append(make('p','เลขที่ไม่พบ (ตัวอย่าง): '+missing.slice(0,30).map(x=>x.student_no).join(', '),'rd-dmc-warning'));
+   preparedTerm=year+'-'+semester;
+   dialog.querySelector('.rd-dmc-import').disabled=!matched.some(x=>!['unchanged','missing'].includes(x.status));
+   say('ตรวจเปรียบเทียบเสร็จแล้ว • ยังไม่ได้บันทึก กรุณาตรวจข้อมูลสำคัญ');
+  }catch(e){clearPreview();say(e.message,true)}
   finally{busy=false}
  }
  async function commit(){
-  if(!dialog||busy||role!=='admin'||!matched.length)return;
+  if(busy||!dialog||role!=='admin'||!preparedTerm)return;
   const year=Number(dialog.querySelector('.rd-dmc-year').value),semester=Number(dialog.querySelector('.rd-dmc-semester').value);
-  if(!Number.isInteger(year)||year<2500||year>2700||![1,2].includes(semester)){
-   say('กรุณาระบุปีการศึกษาและภาคเรียนให้ถูกต้อง',true);return;
-  }
-  const warning='ยืนยันนำเข้าประวัติ DMC '+matched.length+' คน ในภาคเรียน '+semester+'/'+year+
-   '\nจะอัปเดตประวัติเดิมในภาคเรียนเดียวกัน แต่ไม่แก้ทะเบียนนักเรียน\n'+
-   (lastMismatch?'คำเตือน: มีชื่อไม่ตรง '+lastMismatch+' คน\n':'')+
-   'เฉพาะ Admin ดูเลขบัตรประชาชนได้';
-  if(!window.confirm(warning))return;
-  busy=true;const save=dialog.querySelector('.rd-dmc-import');save.disabled=true;
+  if(preparedTerm!==year+'-'+semester){clearPreview();say('เปลี่ยนภาคเรียนแล้ว กรุณาตรวจไฟล์ใหม่',true);return}
+  const changes=matched.filter(x=>!['unchanged','missing'].includes(x.status)&&(!x.review_required||approved.has(x.student_no)));
+  const pending=matched.filter(x=>x.review_required&&!approved.has(x.student_no)).length;
+  if(!changes.length){say('ยังไม่มีรายการที่ยืนยันให้บันทึก',true);return}
+  if(!window.confirm('ยืนยันอัปเดต DMC '+changes.length+' คน ภาคเรียน '+semester+'/'+year+
+   '\nยังไม่อนุมัติ '+pending+' คน (ระบบจะข้าม)'+
+   '\nระบบเก็บประวัติก่อนและหลังทุกครั้ง ไม่เปลี่ยนทะเบียนนักเรียน'))return;
+  busy=true;dialog.querySelector('.rd-dmc-import').disabled=true;
+  let run=0;
   try{
-   let inserted=0,updated=0,missing=0;
-   for(let i=0;i<matched.length;i+=25){
-    const batch=matched.slice(i,i+25);
-    const result=await req('import','POST',{academic_year:year,semester,rows:batch});
-    inserted+=Number(result.inserted||0);updated+=Number(result.updated||0);
-    missing+=(result.missing||[]).length;
-    say('บันทึกแล้ว '+Math.min(i+25,matched.length)+' / '+matched.length);
+   const file=dialog.querySelector('.rd-dmc-file').files?.[0];
+   const started=await req('begin','POST',{academic_year:year,semester,source_name:file?.name||'dmc.xlsx'});
+   run=started.run_id;let added=0,changed=0,skipped=0;
+   for(let i=0;i<changes.length;i+=25){
+    const rows=changes.slice(i,i+25).map(x=>({student_no:x.student_no,national_id:x.national_id,
+     profile:x.profile,expected:x.expected,approve_risky:approved.has(x.student_no)}));
+    const output=await req('apply','POST',{run_id:run,academic_year:year,semester,rows});
+    added+=(output.updated||[]).filter(x=>x.status==='inserted').length;
+    changed+=(output.updated||[]).filter(x=>x.status==='updated').length;
+    skipped+=(output.skipped||[]).length;
+    say('บันทึก '+Math.min(i+25,changes.length)+' / '+changes.length);
    }
-   say('นำเข้าสำเร็จ: เพิ่มประวัติ '+inserted+' • อัปเดต '+updated+' • ไม่พบเลขประจำตัว '+missing);
-   matched=[];candidates=[];
-  }catch(e){say('การนำเข้าไม่ครบ: '+e.message+' • สามารถเลือกไฟล์เดิมและนำเข้าอีกครั้งได้โดยไม่สร้างรายการซ้ำ',true)}
+   await req('finish','POST',{run_id:run});
+   clearPreview();
+   say('สำเร็จ • เพิ่ม '+added+' • ปรับปรุง '+changed+' • ข้าม '+skipped+
+    ' • ยังไม่อนุมัติ '+pending+' • เก็บประวัติการเปลี่ยนแปลงแล้ว');
+   await showRuns();
+  }catch(e){say('นำเข้าไม่ครบ'+(run?' (ชุด #'+run+')':'')+': '+e.message+
+   ' • ตรวจเปรียบเทียบไฟล์อีกครั้งก่อนกดยืนยัน',true)}
   finally{busy=false}
  }
  async function open(){
@@ -240,7 +326,7 @@
   searchInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void search()}});
   find.append(label('ค้นหานักเรียน',searchInput),button('ค้นหา',()=>void search()),
    make('div','','rd-dmc-results'),make('div','','rd-dmc-profile'));
-  const importer=block('นำเข้าประวัตินักเรียนจากไฟล์ DMC');
+  const importer=block('ตรวจเปรียบเทียบและอัปเดตประวัตินักเรียน DMC');
   importer.classList.add('rd-dmc-admin');
   const year=make('input','','rd-dmc-year');year.type='number';year.value='2569';year.min='2500';year.max='2700';
   const term=make('select','','rd-dmc-semester');
@@ -249,7 +335,7 @@
   file.addEventListener('change',()=>{
    const match=/(\d{4})[-_]([12])/.exec(file.files?.[0]?.name||'');
    if(match){year.value=match[1];term.value=match[2]}
-   matched=[];importer.querySelector('.rd-dmc-import').disabled=true;
+   matched=[];approved.clear();preparedTerm='';importer.querySelector('.rd-dmc-import').disabled=true;
   });
   importer.append(make('p','ใช้เลขประจำตัวนักเรียนคอลัมน์ F เชื่อมกับทะเบียน ส่วนคอลัมน์ C เก็บเลขบัตรประชาชนแบบเข้ารหัส'),
    label('ปีการศึกษา',year),label('ภาคเรียน',term),label('ไฟล์ DMC (.xlsx)',file),
@@ -257,8 +343,9 @@
    make('div','','rd-dmc-preview'));
   const importButton=button('ยืนยันบันทึกประวัติ',()=>void commit(),'rd-dmc-import');
   importButton.disabled=true;importer.append(importButton);
+  const recent=block('ประวัติการนำเข้า DMC');recent.classList.add('rd-dmc-runs');
   panel.append(head,status,find);
-  if(role==='admin')panel.append(importer);
+  if(role==='admin')panel.append(importer,recent);
   shade.append(panel);shade.addEventListener('click',e=>{if(e.target===shade)close()});
   dialog=shade;document.body.append(shade);searchInput.focus();
   try{
@@ -273,7 +360,24 @@
      panel.insertBefore(install,find);
      say('ยังไม่ติดตั้งทะเบียนประวัติ DMC: ให้สำรองฐานข้อมูลก่อนกดติดตั้ง');
     }else say('ระบบประวัติ DMC ยังไม่พร้อม ให้ผู้ดูแลระบบติดตั้งก่อน',true);
-   }else say('พร้อมใช้งาน • ข้อมูลประวัติ DMC แยกจากทะเบียนปัจจุบัน');
+   }else{
+    try{
+     const st2=await req('revision-status');
+     updatesReady=st2.installed===true;
+     if(!updatesReady&&role==='admin'){
+      const upgrade=button('เปิดใช้ประวัติการอัปเดต DMC (ครั้งเดียว)',async()=>{
+       try{await req('revision-install','POST',{});updatesReady=true;upgrade.remove();
+        say('เปิดใช้ประวัติการอัปเดตแล้ว');await showRuns();}
+       catch(e){say(e.message,true)}
+      });
+      panel.insertBefore(upgrade,find);
+      say('ก่อนนำเข้า DMC ฉบับใหม่ ให้สำรองฐานข้อมูลและเปิดใช้ทะเบียนประวัติการอัปเดต');
+     }else{
+      say('พร้อมใช้งาน • รองรับเปรียบเทียบและเก็บประวัติ');
+      if(role==='admin')await showRuns();
+     }
+    }catch(e){say(e.message,true)}
+   }
   }catch(e){say(e.message,true)}
  }
  function install(){

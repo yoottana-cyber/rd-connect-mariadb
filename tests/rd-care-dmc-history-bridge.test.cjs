@@ -24,18 +24,18 @@ function launch({role='admin',csrf=CSRF}={}){
 }
 test('DMC status, search and profile reach real API instead of simulated HTTP 501',async()=>{
  const app=launch();
- for(const route of ['status','search?q=STU123','profile?student_no=STU123']){
+ for(const route of ['status','search?q=STU123','profile?student_no=STU123','revision-status','runs','changes?student_no=STU123']){
   const r=await app.fetch(mount+'api/student-history/'+route);
   assert.equal(r.status,200,'route '+route);
  }
- assert.deepEqual(app.calls.map(c=>c.pathname.split('/').at(-1)),['status','search','profile']);
+ assert.deepEqual(app.calls.map(c=>c.pathname.split('/').at(-1)),['status','search','profile','revision-status','runs','changes']);
  assert.equal(app.calls[1].search,'?q=STU123');
  assert.equal(app.calls[2].search,'?student_no=STU123');
  assert.ok(app.calls.every(c=>c.credentials==='same-origin'));
 });
 test('DMC install, preview and import require admin session and reissue cookie-bound CSRF',async()=>{
  const app=launch(),body=JSON.stringify({academic_year:2569,semester:2,rows:[]});
- for(const route of ['install','preview','import']){
+ for(const route of ['install','preview','import','revision-install','compare','begin','apply','finish','restore']){
   const response=await app.fetch(mount+'api/student-history/'+route,{
    method:'POST',headers:{'Content-Type':'application/json','X-RD-CSRF':'injected',
     'Authorization':'Bearer forged'},body});
@@ -47,7 +47,7 @@ test('DMC install, preview and import require admin session and reissue cookie-b
   assert.equal(actual.headers.get('Authorization'),null);
   assert.equal(actual.headers.get('Content-Type'),'application/json');
  }
- assert.equal(app.calls.filter(c=>c.pathname.endsWith('/api/me')).length,3);
+ assert.equal(app.calls.filter(c=>c.pathname.endsWith('/api/me')).length,9);
 });
 test('no DMC writes when user is not admin or missing server CSRF',async()=>{
  const advisor=launch({role:'teacher'});
