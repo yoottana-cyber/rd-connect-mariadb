@@ -24,7 +24,7 @@ test('Emerald V6 is served last for LIVE, not loaded in LAB, with no cache poiso
  const old=html.indexOf('professional-ui.css');
  const oldGreen=html.indexOf('gradient-v4.css');
  const priorReport=html.indexOf('attendance-report.css');
- const newest=html.indexOf('emerald-ui-v6.css?rd_visual=20261115_emerald_v6_2');
+ const newest=html.indexOf('emerald-ui-v6.css?rd_visual=20261115_emerald_v6_3');
  assert.ok(old>=0&&oldGreen>old&&priorReport>oldGreen&&newest>priorReport);
  assert.equal(asset('emerald-ui-v6.css','lab').status,404);
  assert.doesNotMatch(asset('index.html','lab').body,/emerald-ui-v6\.css/);
@@ -126,4 +126,20 @@ test('V6.2 preserves semantic warning, report table modes and dark-on-light inpu
  for(const dark of ['#0a8060','#158669','#b54b62','#086e9e','#486b5c'])
   assert.ok(contrastRatio('#ffffff',dark)>=4.5,
     'KPI text would be too faint on '+dark);
+});
+
+
+test('Emerald V6.3 separates adjacent student shortcuts and readiness buttons without changing actions',()=>{
+ const css=fs.readFileSync(path.join(root,'src/rd-care-emerald-ui-v6.css'),'utf8');
+ const app=fs.readFileSync(path.join(root,'src/rd-care-dmc-history-addon.js'),'utf8');
+ const photoCss=fs.readFileSync(path.join(root,'src/rd-care-student-photos.css'),'utf8');
+ assert.match(css,/Emerald V6\.3 — action spacing/);
+ assert.match(css,/\.rd-global-search :is\(\.rd-photo-top-shortcut,\.rd-dmc-shortcut\)\{/);
+ assert.match(css,/margin-block:12px 4px;margin-inline:0 12px/);
+ assert.match(css,/#rdCareReadinessRun,#rdCareMenuApiRun/);
+ assert.match(css,/column-gap:12px;row-gap:10px/);
+ assert.match(css,/@media\(max-width:360px\)\{[\s\S]*?width:100%;margin:8px 0 4px/);
+ assert.match(app,/rd-dmc-shortcut/);
+ assert.match(photoCss,/rd-photo-top-shortcut/);
+ assert.doesNotMatch(css,/pointer-events:none!important|display:none!important/);
 });
