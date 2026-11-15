@@ -6,7 +6,9 @@
 (()=>{
  const script=document.currentScript;
  if(!script)return;
- const base=new URL('.',script.src);
+ const scriptDir=new URL('.',script.src);
+ const base=scriptDir.pathname.endsWith('/original-ui/')?
+  new URL('../',scriptDir):scriptDir;
  const allowed=['green','burgundy','ocean'];
  const labels={green:'เขียวมรกต',burgundy:'แดงเลือดหมู',ocean:'น้ำเงิน'};
  const redLink=document.querySelector('link[data-rd-theme="burgundy"]');
