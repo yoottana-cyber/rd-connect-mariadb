@@ -85,7 +85,7 @@ test('live UI serves one shared presenter for staff and portal; fallback is resi
  assert.match(style,/\.rd-photo-zoom-backdrop/);
  assert.match(style,/\.rd-photo-zoom-image/);
  assert.match(addon,/avatar\.setAttribute\('role','button'\)/);
- assert.match(preview,/student-photo-addon\.css\?rd_photo=20261113g/);
+ assert.match(preview,/student-photo-addon\.css\?rd_photo=20261115_page80/);
  assert.match(src,/classroom\.textContent='ชั้น '\+classLabel\+' · เลขที่ '/);
  assert.match(src,/name\.textContent=String\(details\.full_name/);
  assert.match(addon,/avatar\.dataset\.rdPhotoClassroom/);
