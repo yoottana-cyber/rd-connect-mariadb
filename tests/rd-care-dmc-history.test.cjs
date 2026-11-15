@@ -93,7 +93,11 @@ test('national ID is not a matching key, searchable field or part of profile JSO
  assert.match(input,/national_id,profile/);
  assert.match(input,/api\/student-history/);
  assert.match(parser,/index>=39/);
- assert.match(preview,/dmc-history-addon\.js\?rd_dmc=20261115v1/);
+ assert.match(preview,/dmc-history-addon\.js\?rd_dmc=20261115v2/);
+ const styles=fs.readFileSync(path.join(root,'src/rd-care-dmc-history.css'),'utf8');
+ assert.match(styles,/\.rd-sidebar \.rd-sidebar-nav \.rd-dmc-nav/);
+ assert.match(styles,/color:#f1fff9/);
+ assert.match(input,/rd-sidebar-link rd-dmc-nav/);
  assert.match(server,/Dmc\.write\(p,u,await reqBody\(req\),cfg\.env\)/);
  assert.match(server,/Dmc\.lookup\(db,u,uri\.searchParams\.get\('student_no'\),cfg\.env\)/);
  assert.doesNotMatch(h.api.CREATE_TABLE,/national_id\s+VARCHAR/);

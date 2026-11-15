@@ -280,8 +280,12 @@
   const nav=$('#rdSidebarNav')||$('.rd-sidebar-nav');
   if(nav&&!nav.querySelector('.rd-dmc-nav')){
    const group=make('section','','rd-sidebar-group rd-dmc-menu');
-   const btn=button('📚 ประวัตินักเรียน',()=>void open(),'rd-dmc-nav');
+   const btn=make('button','','rd-sidebar-link rd-dmc-nav');
+   btn.type='button';
    btn.setAttribute('aria-label','ประวัตินักเรียนจาก DMC');
+   btn.append(make('span','📚','rd-sidebar-symbol'),
+    make('span','ประวัตินักเรียน','rd-sidebar-label'));
+   btn.addEventListener('click',()=>void open());
    group.append(btn);
    const overview=nav.querySelector('[data-nav-group="overview"]');
    if(overview)overview.insertAdjacentElement('afterend',group);else nav.prepend(group);
