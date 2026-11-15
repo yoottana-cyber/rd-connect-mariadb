@@ -11,7 +11,7 @@ function staticAsset(name,mode='live'){
  };
  const cfg={mount:'/web/rd-connect-rebuild-lab',
   env:{RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1',RD_OPERATION_MODE:mode}};
- const handled=preview(req,res,{pathname:'/original-ui/'+name},cfg,()=>({}),
+ const handled=preview(req,res,{pathname:'/original-ui/'+name},cfg,()=>({'Content-Security-Policy':"script-src 'self'; img-src 'self' data:"}),
   (_res,code,data)=>{result.status=code;result.body=JSON.stringify(data);return true});
  assert.equal(handled,true);return result;
 }
@@ -42,7 +42,7 @@ test('both staff pages are native tabs, not full-screen modal overlays',()=>{
  assert.match(servedApp,/studentPhotos','รูปนักเรียน','📷'/);
  assert.match(servedApp,/studentHistory','ประวัตินักเรียน','📚'/);
  assert.match(servedApp,/if\(tab==='studentPhotos'\|\|tab==='studentHistory'\)/);
- assert.match(servedApp,/mount\('<section id=\\"rdAddonPage\\"/);
+ assert.ok(servedApp.includes('mount(\'<section id="rdAddonPage"'));
  assert.match(servedApp,/state\.tab=tab/);
  assert.match(servedNav,/pages:\['dashboard','studentPhotos','studentHistory'\]/);
  // The original attendance draft safeguard must run on every tab switch.
