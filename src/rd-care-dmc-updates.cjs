@@ -150,6 +150,8 @@ async function begin(db,u,body){
  if(!body||Object.keys(body).some(k=>!['academic_year','semester','source_name'].includes(k)))
   throw C.err(400,'dmc_invalid_run');
  const term=Dmc.period(body.academic_year,body.semester);
+ const base=await Dmc.schemaStatus(db);
+ if(!base.installed)throw C.err(503,'dmc_schema_missing');
  const name=String(body.source_name||'').trim();
  if(!name||name.length>180||/[\/\\\u0000-\u001f]/.test(name))
   throw C.err(400,'dmc_invalid_source_name');
@@ -235,20 +237,32 @@ async function runs(db,u){
  }))};
 }
 async function changes(db,u,number){
- const no=Dmc.schoolNo(number),profile=await Dmc.lookup(db,u,no,process.env);
- const row=await D.one(db,'SELECT id FROM students WHERE student_no=?',[no]);
- if(!row)throw C.err(404,'dmc_student_not_found');
+ S.deny(['admin','teacher','affairs'],u);
+ const no=Dmc.schoolNo(number);
+ const row=await D.one(db,
+  'SELECT id,student_no,full_name,active FROM students WHERE student_no=?',[no]);
+ if(!row||(!Number(row.active)&&u.role!=='admin'))throw C.err(404,'dmc_student_not_found');
+ if(!await Dmc.allowed(db,u,row.id))throw C.err(403,'forbidden');
  await ready(db);
  const history=await D.rows(db,
   'SELECT v.id,v.academic_year,v.semester,v.action,v.changed_fields_json,v.reason,'+
+  'v.before_profile_json,v.after_profile_json,'+
   "DATE_FORMAT(DATE_ADD(v.created_at,INTERVAL 7 HOUR),'%Y-%m-%d %H:%i') AS at_time,"+
   'a.display_name AS actor FROM student_dmc_revisions v JOIN accounts a ON a.id=v.actor_id'+
   ' WHERE v.student_id=? ORDER BY v.id DESC LIMIT 50',[row.id]);
- return {ok:true,student:profile.student,items:history.map(r=>({
-  id:Number(r.id),academic_year:Number(r.academic_year),semester:Number(r.semester),
-  action:r.action,changed_fields:JSON.parse(r.changed_fields_json),
-  reason:r.reason||null,at_time:r.at_time,actor:r.actor
- }))};
+ return {ok:true,student:{student_no:no,full_name:String(row.full_name)},items:history.map(r=>{
+  const keys=JSON.parse(r.changed_fields_json);
+  const before=r.before_profile_json?JSON.parse(String(r.before_profile_json)):{};
+  const after=r.after_profile_json?JSON.parse(String(r.after_profile_json)):{};
+  return {
+   id:Number(r.id),academic_year:Number(r.academic_year),semester:Number(r.semester),
+   action:r.action,changed_fields:keys,
+   // National ID is never returned in plaintext, even to the importing Admin.
+   ...(u.role==='admin'?{diff:keys.filter(k=>k!=='national_id')
+    .map(k=>({field:k,before:before[k]??'',after:after[k]??''}))}:{}),
+   reason:r.reason||null,at_time:r.at_time,actor:r.actor
+  };
+ })};
 }
 async function restore(pool,u,body){
  admin(u);
