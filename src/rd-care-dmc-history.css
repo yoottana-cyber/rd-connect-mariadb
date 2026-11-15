@@ -61,3 +61,51 @@
 .rd-dmc-warning{color:#9a571d;font-weight:600}
 .rd-dmc-runlist{max-height:260px;overflow:auto}
 .rd-dmc-runlist p{border-bottom:1px solid #e2e8f0;padding-bottom:7px}
+
+
+/* DMC is an ordinary full-width staff page; no viewport-covering dialog. */
+.rd-shell .rd-workspace .rd-dmc-page{
+ display:block;width:100%;max-width:none;max-height:none;overflow:visible;
+ padding:clamp(13px,2vw,26px);margin:0;border:1px solid #dceae5;
+ border-radius:24px;color:#234153;
+ background:linear-gradient(150deg,#fff 28%,#f6fcf9 70%,#f3f9fc);
+ box-shadow:0 12px 38px rgba(14,75,66,.07);font:inherit
+}
+.rd-shell .rd-dmc-page .rd-dmc-head{
+ padding:18px 20px;margin-bottom:18px;border:0;border-radius:18px;
+ background:linear-gradient(112deg,#0a6250,#0d9770 63%,#278cb0);
+ box-shadow:0 10px 23px rgba(11,104,77,.14)
+}
+.rd-shell .rd-dmc-page .rd-dmc-head h2{font-size:clamp(23px,2.8vw,32px);color:#fff;font-weight:800}
+.rd-shell .rd-dmc-page .rd-dmc-head .rd-dmc-button{
+ margin:0;background:#fff;color:#075b49;border-color:#f5fffb;font-weight:750
+}
+.rd-shell .rd-dmc-page .rd-dmc-section{
+ margin:16px 0;padding:clamp(13px,1.8vw,22px);min-width:0;
+ border:1px solid #dcebe5;border-radius:18px;
+ background:rgba(255,255,255,.93);
+ box-shadow:0 5px 16px rgba(20,73,65,.045)
+}
+.rd-shell .rd-dmc-page .rd-dmc-section h3{
+ padding-bottom:10px;border-bottom:1px solid #e4efe9;color:#185344;
+ font-size:clamp(17px,1.7vw,21px)
+}
+.rd-shell .rd-dmc-page .rd-dmc-button{min-height:42px;font-weight:750;transition:background .15s ease}
+.rd-shell .rd-dmc-page .rd-dmc-results{gap:9px}
+.rd-shell .rd-dmc-page .rd-dmc-result{text-align:left;line-height:1.6}
+.rd-shell .rd-dmc-page .rd-dmc-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,146px),1fr))}
+.rd-shell .rd-dmc-page .rd-dmc-metric{
+ border-color:#cce5da;background:linear-gradient(145deg,#fff,#eaf9f2)
+}
+.rd-shell .rd-dmc-page .rd-dmc-diff,
+.rd-shell .rd-dmc-page .rd-dmc-change{background:linear-gradient(155deg,#fff,#f8fcfb)}
+.rd-shell .rd-dmc-page .rd-dmc-profile{min-width:0}
+.rd-shell .rd-dmc-page .rd-dmc-details{grid-template-columns:minmax(125px,27%) minmax(0,1fr)}
+.rd-shell .rd-dmc-page .rd-dmc-runlist{max-height:none}
+@media(max-width:680px){
+ .rd-shell .rd-workspace .rd-dmc-page{border-radius:18px;padding:12px}
+ .rd-shell .rd-dmc-page .rd-dmc-head{gap:12px;flex-wrap:wrap;padding:14px}
+ .rd-shell .rd-dmc-page .rd-dmc-details{grid-template-columns:minmax(98px,40%) minmax(0,1fr)}
+ .rd-shell .rd-dmc-page .rd-dmc-section{padding:13px}
+ .rd-shell .rd-dmc-page .rd-dmc-head .rd-dmc-button{width:100%}
+}

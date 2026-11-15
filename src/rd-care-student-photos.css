@@ -156,3 +156,71 @@
  .rd-shell .late-qr-entry .row.between{align-items:flex-start;gap:9px;flex-wrap:wrap}
  .rd-shell .late-qr-entry .row.between>.tag{margin-left:auto}
 }
+
+
+/* RD Care full-page portrait workspace v4: the old backdrop is no longer used. */
+.rd-shell .rd-workspace .rd-photo-page{position:relative;width:100%;min-width:0;overflow:visible}
+.rd-shell .rd-workspace .rd-photo-page .rd-photo-dialog{
+ width:100%;max-height:none;overflow:visible;min-width:0;
+ padding:clamp(14px,2.1vw,26px);border:1px solid #d8e9e1;border-radius:24px;
+ background:linear-gradient(155deg,rgba(255,255,255,.98),#f5fcf9 58%,#eef8fb);
+ box-shadow:0 12px 38px rgba(14,76,66,.07);font:inherit
+}
+.rd-shell .rd-photo-page .rd-photo-head{
+ padding:18px 20px;border-radius:18px;margin-bottom:20px;
+ background:linear-gradient(115deg,#0b5e4c 0%,#0e9c72 58%,#299dba 100%);
+ color:#fff;box-shadow:0 9px 24px rgba(10,99,76,.13)
+}
+.rd-shell .rd-photo-page .rd-photo-head h2{
+ color:#fff;font-size:clamp(23px,2.7vw,31px);font-weight:800;margin:0
+}
+.rd-shell .rd-photo-page .rd-photo-close{
+ color:#075e51;background:#fff;border:1px solid rgba(255,255,255,.8);
+ font-weight:750;min-height:42px;white-space:normal
+}
+.rd-shell .rd-photo-page .rd-photo-toolbar{
+ padding:14px 17px;border:1px solid #d9e9e2;border-radius:15px;
+ background:rgba(255,255,255,.8)
+}
+.rd-shell .rd-photo-page .rd-photo-toolbar select{min-height:43px;max-width:100%}
+.rd-shell .rd-photo-page .rd-photo-help{font-size:14px;line-height:1.7}
+.rd-shell .rd-photo-page .rd-photo-status{padding:9px 4px;font-weight:650;min-height:42px}
+.rd-shell .rd-photo-page .rd-photo-grid{
+ grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr));gap:14px
+}
+.rd-shell .rd-photo-page .rd-photo-item{
+ display:flex;gap:14px;text-align:left;align-items:center;
+ border:1px solid #d8e7e2;border-radius:17px;padding:15px;
+ background:linear-gradient(145deg,#fff 45%,#f2faf8);
+ box-shadow:0 5px 15px rgba(16,74,66,.045);min-width:0
+}
+.rd-shell .rd-photo-page .rd-photo-avatar{
+ margin:0;width:82px;height:103px;border-radius:11px;flex:none;
+ box-shadow:0 3px 12px rgba(23,59,53,.1)
+}
+.rd-shell .rd-photo-page .rd-photo-info{min-width:0}
+.rd-shell .rd-photo-page .rd-photo-name{color:#173f44;font-size:15px}
+.rd-shell .rd-photo-page .rd-photo-meta{font-size:13px}
+.rd-shell .rd-photo-page .rd-photo-actions button{
+ min-height:37px;transition:transform .16s ease,background .16s ease
+}
+@media(hover:hover) and (pointer:fine){
+ .rd-shell .rd-photo-page .rd-photo-item:hover{
+  border-color:#89cbb2;box-shadow:0 10px 23px rgba(12,96,69,.09);
+  transform:translateY(-2px)
+ }
+}
+@media(max-width:640px){
+ .rd-shell .rd-workspace .rd-photo-page .rd-photo-dialog{padding:12px}
+ .rd-shell .rd-photo-page .rd-photo-head{flex-wrap:wrap;padding:14px}
+ .rd-shell .rd-photo-page .rd-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .rd-shell .rd-photo-page .rd-photo-item{display:flex;flex-direction:column;align-items:center;text-align:center;padding:11px}
+ .rd-shell .rd-photo-page .rd-photo-avatar{width:88px;height:109px;max-width:100%}
+ .rd-shell .rd-photo-page .rd-photo-actions{justify-content:center}
+ .rd-shell .rd-photo-page .rd-photo-toolbar{padding:12px}
+}
+@media(max-width:390px){
+ .rd-shell .rd-photo-page .rd-photo-grid{grid-template-columns:1fr}
+ .rd-shell .rd-photo-page .rd-photo-item{flex-direction:row;text-align:left}
+ .rd-shell .rd-photo-page .rd-photo-avatar{width:76px;height:94px}
+}
