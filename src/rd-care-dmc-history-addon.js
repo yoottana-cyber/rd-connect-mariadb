@@ -109,7 +109,7 @@
    if(!dialog)return;
    target.append(make('h3',data.student.full_name+' • '+data.student.student_no));
    target.append(make('p','ห้องปัจจุบัน '+data.student.classroom_label));
-   if(!data.history.length){target.append(make('p','ยังไม่มีประวัติ DMC'));say('ไม่มีประวัติ DMC สำหรับนักเรียนนี้');return}
+   if(!data.history.length)target.append(make('p','ยังไม่มีประวัติ DMC ปัจจุบัน แต่ยังดูประวัติการเปลี่ยนแปลงได้'));
    for(const history of data.history){
     const section=block('ภาคเรียน '+history.semester+'/'+history.academic_year);
     section.append(make('p','บันทึกล่าสุด '+history.updated_at,'rd-dmc-muted'));
