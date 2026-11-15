@@ -326,11 +326,15 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
  // Visual attendance reports are optional staff UI; missing files never block Login.
- if(['attendance-report-addon.js','attendance-report.css'].includes(name)){
+ if(['attendance-report-addon.js','attendance-report.css','attendance-print.css'].includes(name)){
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
    return answer(res,404,{ok:false,error:'not_found'});
-  const asset=path.resolve(__dirname,name==='attendance-report-addon.js'?
-   'rd-care-attendance-visual-addon.js':'rd-care-attendance-showcase.css');
+  const reportAssets={
+   'attendance-report-addon.js':'rd-care-attendance-visual-addon.js',
+   'attendance-report.css':'rd-care-attendance-showcase.css',
+   'attendance-print.css':'rd-care-attendance-print.css'
+  };
+  const asset=path.resolve(__dirname,reportAssets[name]);
   let data;try{data=fs.readFileSync(asset)}catch{return answer(res,404,{ok:false,error:'not_found'})}
   res.writeHead(200,{...baseHeaders(),'Content-Type':types[path.extname(asset)],
    'Cache-Control':'no-store','Content-Length':data.length});
