@@ -1,0 +1,384 @@
+/*
+ * RD Care / RATSADA • Emerald UI V6 • unified redesign.
+ * Last stylesheet in LIVE staff + family portals, after legacy patches.
+ * Pure CSS: no permissions, data reads/writes, hidden controls, routes,
+ * menu ordering or attendance state changes. School colors: emerald/mint/white.
+ * Status semantics (leave/late/absent/truancy/errors) remain differentiated.
+ */
+:root{
+ --rd6-forest:#064f3b; --rd6-evergreen:#075c46; --rd6-main:#087e5e;
+ --rd6-leaf:#0d9c77; --rd6-mint:#25bc97; --rd6-pale:#eaf9f0;
+ --rd6-soft:#f5fcf8; --rd6-line:#d4e9dd; --rd6-ink:#183d36;
+ --rd6-sub:#56736c; --rd6-shadow:0 5px 16px rgba(5,73,47,.045),0 15px 38px rgba(5,73,47,.065);
+ --rd6-focus:0 0 0 4px rgba(10,164,119,.16);
+ --rd6-hero:linear-gradient(112deg,#064e3b 0%,#097a5c 46%,#19aa85 78%,#3bd0a2 100%);
+ --rd6-side:linear-gradient(173deg,#053e31 0%,#086548 48%,#08795d 100%);
+ --rd6-paper:linear-gradient(148deg,#fff 38%,#f7fcf9 80%,#eef9f3 100%);
+ --rdp-green:#087f61;--rdp-green-deep:#07543c;
+ --rdp-teal:#128b73;--rdp-stroke:#d8e9de;--rdp-soft:#f1fbf5;
+ --rdp-text:#1c423a;
+}
+/* Foundation: continuous pale green background, natural text and soft geometry. */
+:root:not([data-theme="dark"]){
+ color-scheme:light;
+}
+:root:not([data-theme="dark"]) body{
+ color:var(--rd6-ink);
+ background:
+  radial-gradient(ellipse 650px 410px at -80px -130px,rgba(56,194,142,.20),transparent 77%),
+  radial-gradient(ellipse 630px 530px at 110% 14%,rgba(94,208,161,.12),transparent 75%),
+  linear-gradient(165deg,#f4fbf6 0%,#fbfffd 57%,#eff9f3 100%);
+ background-attachment:fixed
+}
+.rd-shell{color:var(--rd6-ink);font-kerning:normal}
+.rd-shell .rd-workspace{min-width:0;max-width:100%;overflow-wrap:break-word}
+.rd-shell .rd-workspace :is(h1,h2,h3,h4){letter-spacing:-.018em;text-wrap:balance}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(h2,h3,h4){color:var(--rd6-forest)}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(.muted,small,.rd-breadcrumb){color:var(--rd6-sub)}
+/* Navigation is structurally unchanged, but visually rebuilt. */
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar{
+ background:var(--rd6-side)!important;
+ border-right:1px solid rgba(255,255,255,.12);
+ box-shadow:8px 0 27px rgba(3,76,50,.13);
+ color:#f4fff9
+}
+.rd-shell .rd-sidebar .rd-sidebar-title{
+ background:rgba(255,255,255,.055);border-bottom-color:rgba(255,255,255,.13)
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-group-heading,
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-label{
+ color:#edf9f1
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-link{
+ border:1px solid transparent;border-radius:14px;color:#f2fff9;
+ font-weight:670;min-height:43px;
+ transition:background .18s ease,color .18s ease,box-shadow .18s ease,border-color .18s ease
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active{
+ background:linear-gradient(113deg,#fff,#e7faed)!important;
+ color:#076243!important;border-color:rgba(255,255,255,.65);
+ box-shadow:0 8px 19px rgba(1,40,28,.17)
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-link.active :is(.rd-sidebar-symbol,.rd-sidebar-label){
+ color:#075c43!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-sidebar .rd-sidebar-link:not(.active):hover{
+ background:rgba(255,255,255,.14)!important;color:#fff
+}
+.rd-shell .rd-sidebar .rd-sidebar-link:focus-visible{outline:3px solid #c1f4d2;outline-offset:2px}
+/* Topbar */
+:root:not([data-theme="dark"]) .rd-shell>.top{
+ border:1px solid #d2e9db;border-radius:21px;
+ background:linear-gradient(120deg,rgba(255,255,255,.98),rgba(231,249,238,.96) 70%,rgba(218,244,227,.97));
+ box-shadow:var(--rd6-shadow);padding:clamp(12px,1.55vw,20px);
+}
+:root:not([data-theme="dark"]) .rd-shell>.top .brand h1{
+ color:#07553f;font-weight:840;letter-spacing:-.02em
+}
+:root:not([data-theme="dark"]) .rd-shell>.top .brand p{color:#52766b}
+:root:not([data-theme="dark"]) .rd-shell .rd-content-head{
+ border:1px solid #d3e8dc;border-radius:21px;
+ background:linear-gradient(112deg,#fff 5%,#effaf3 60%,#e5f7ec);
+ box-shadow:0 8px 23px rgba(7,95,64,.055);
+ padding:clamp(14px,2vw,24px)
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-content-head h2{color:#075a43;font-weight:850}
+/* Dash hero + functional app shortcuts */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(.dashboard-hero,.rd-settings-hero,.rd-affairs-hero){
+ background:var(--rd6-hero)!important;border:1px solid rgba(255,255,255,.17);
+ border-radius:24px;box-shadow:0 16px 38px rgba(6,105,68,.18);
+ color:#fff
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(.dashboard-hero,.rd-settings-hero,.rd-affairs-hero) :is(h1,h2,h3,p,small,strong){
+ color:#fff
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .hero-chip{
+ color:#eafff1;background:rgba(255,255,255,.12);
+ border:1px solid rgba(255,255,255,.27);
+ border-radius:999px;letter-spacing:.02em
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(.card,.rd-settings-panel,.rd-settings-advisor-import,.smart-apps-card){
+ background:var(--rd6-paper);border:1px solid var(--rd6-line);
+ border-radius:20px;box-shadow:var(--rd6-shadow)
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .card>h3:first-child{
+ color:#0b5947;border-bottom-color:#deeee4
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .quick-action{
+ background:linear-gradient(140deg,#fff 32%,#eefaf2);
+ border:1px solid #d3e8dd;border-radius:18px;
+ box-shadow:0 5px 16px rgba(8,79,55,.045);
+ color:#174a3c
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .quick-action :is(strong,small){
+ color:#164a3b
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .quick-symbol{
+ background:linear-gradient(128deg,#087a59,#16aa7f 73%,#39cfa0);
+ color:#fff;border-radius:15px;
+ box-shadow:0 6px 14px rgba(5,112,76,.16)
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .dashboard-section-title{color:#095d44}
+@media(hover:hover) and (pointer:fine){
+ :root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(.quick-action,.card):hover{
+  border-color:#a8d6be;box-shadow:0 11px 30px rgba(6,97,65,.10)
+ }
+ :root:not([data-theme="dark"]) .rd-shell .rd-workspace .quick-action:hover{transform:translateY(-2px)}
+}
+/* KPI cards. All-neutral gradients by default; retain red for recorded absence
+   and amber for alerts so the meaning of risk is never concealed. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats{
+ color:#fff!important;background:linear-gradient(130deg,#086146,#0e9270)!important;
+ border:0!important;border-radius:20px;box-shadow:0 9px 22px rgba(6,85,62,.13)
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats:is(.stat-violet,.stat-indigo){
+ background:linear-gradient(130deg,#064e3a,#087455)!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats:is(.stat-blue,.stat-cyan){
+ background:linear-gradient(130deg,#09836f,#18af93)!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats.stat-green{
+ background:linear-gradient(130deg,#1b9f70,#37bb85)!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats.stat-rose{
+ background:linear-gradient(130deg,#b54b62,#d86976)!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats.stat-amber{
+ background:linear-gradient(130deg,#bb8716,#e9b43a)!important
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .stats :is(strong,small,.stat-icon){
+ color:#fff!important
+}
+/* All normal controls follow the same green design system. Keep danger/warn
+   classes and attendance statuses untouched. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .button:not(.secondary):not(.ghost):not(.danger),
+ button.button:not(.secondary):not(.ghost):not(.danger)){
+ background:linear-gradient(110deg,#087150,#0a966c 64%,#16b78c)!important;
+ color:#fff;border:1px solid #0b8866;box-shadow:0 4px 12px rgba(7,119,77,.14);
+ border-radius:12px;font-weight:760
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .button:where(.secondary,.ghost){
+ background:linear-gradient(135deg,#fff,#eaf9f1);color:#126747;
+ border:1px solid #c5e4d2;box-shadow:none
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .field input,.field select,.field textarea,.rd-settings input:not([type="checkbox"]):not([type="radio"]),
+ .rd-settings select,.rd-settings textarea,.rd-dmc-search,.rd-dmc-class-picker select){
+ background-color:#fff;color:#1e4239;border-color:#c7e2d2;
+ border-radius:12px;min-width:0;max-width:100%
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .field input,.field select,.field textarea,.rd-settings input,.rd-settings select,
+ .rd-dmc-search,.rd-dmc-class-picker select):focus{
+ border-color:#0e9471;box-shadow:var(--rd6-focus);outline:none
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace input[type="checkbox"],
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace input[type="radio"]{accent-color:#078866}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .field>label{color:#225b47}
+/* Status buttons: green for present; keep amber / blue / red for semantics. */
+:root:not([data-theme="dark"]) .rd-shell .attendance-list .student{
+ background:linear-gradient(135deg,#fff 52%,#f3fcf7);
+ border:1px solid #dcece2;border-radius:18px;
+ padding:clamp(11px,1.5vw,16px);
+ box-shadow:0 5px 15px rgba(4,86,57,.045)
+}
+:root:not([data-theme="dark"]) .rd-shell .attendance-list .student-name{color:#244536}
+:root:not([data-theme="dark"]) .rd-shell .attendance-list .student-sub{color:#607c6d}
+:root:not([data-theme="dark"]) .rd-shell .attendance-list .pill{border-radius:12px;min-height:42px;font-weight:750}
+:root:not([data-theme="dark"]) .rd-shell .attendance-list .pill[data-status="present"][aria-pressed="true"]{
+ background:linear-gradient(120deg,#0b8967,#20b590);border-color:#0a9369;color:#fff
+}
+:root:not([data-theme="dark"]) .rd-shell .attendance-list .pill:focus-visible,
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace button:focus-visible{
+ outline:3px solid #6edeb0;outline-offset:2px
+}
+/* Data density in tables, with intact native horizontal scroll. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(.table-wrap,.rd-import-table-scroll){
+ border:1px solid #d7e8de;border-radius:15px;background:#fff;
+ scrollbar-color:#a1d3ba transparent
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .table th{
+ background:linear-gradient(115deg,#e2f5e9,#effbf4)!important;color:#155741!important;
+ border-bottom:1px solid #b9deca;font-weight:800
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .table td{
+ color:#2d5144;border-bottom-color:#e2efe6
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .table tbody tr:nth-child(even){background:#f9fdfb}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .table tbody tr:hover{background:#eaf8f1}
+/* Forms, settings, DMC/student cards and student portraits follow common look. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-settings-tabs button.active,.rd-affairs-tabs button.active){
+ background:linear-gradient(110deg,#e1f7ea,#d6f4e5);color:#0d684b;
+ border-color:#9fdbb9
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-settings-stat,.rd-settings-feature,.rd-dmc-section,.rd-dmc-care-card,
+ .rd-photo-item,.rd-dmc-metric){
+ border-color:#d8e9df;background:linear-gradient(145deg,#fff 55%,#f1fbf5);
+ box-shadow:0 6px 18px rgba(7,80,51,.055);border-radius:17px
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(
+ .rd-dmc-head,.rd-photo-head,.rd-dmc-care-banner){
+ background:var(--rd6-hero)!important;color:#fff;
+ border-color:rgba(255,255,255,.14);border-radius:19px
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-dmc-care-banner :is(h3,p){
+ color:#fff
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace :is(.rd-dmc-page,.rd-photo-dialog,.rd-ar-page){
+ background:var(--rd6-paper);border-color:#d8eadf;border-radius:23px
+}
+/* Reporting pages: remodel header, tabs, cards, data tables and charts. */
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-page{
+ color:#20483a;box-shadow:var(--rd6-shadow)
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-ar-hero{
+ background:var(--rd6-hero)!important;
+ box-shadow:0 14px 32px rgba(5,111,72,.16)
+}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-kicker{color:#d8ffeb}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-btn{
+ border-color:#c1dfcf;color:#176a50;background:linear-gradient(140deg,#fff,#f1fbf6);
+ border-radius:12px;box-shadow:0 3px 12px rgba(7,90,56,.035)
+}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-btn:is(.active,.rd-ar-print){
+ background:linear-gradient(115deg,#076c4d,#12a67b)!important;
+ color:#fff;border-color:#0b805b
+}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-filters{
+ border-color:#d6e8dc;background:linear-gradient(145deg,#fff,#f4fcf7);border-radius:16px
+}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-field{color:#285845}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-field :is(input,select){
+ border-color:#c8e1d3;color:#254f40
+}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-kpi.violet{
+ background:linear-gradient(128deg,#07533e,#08765a)
+}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-kpi.teal{
+ background:linear-gradient(128deg,#0a9170,#20b894)
+}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-kpi.slate{
+ background:linear-gradient(128deg,#57736b,#6f9385)
+}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-report-heading h3,
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-chart-title{color:#075e45}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-scroll{border-color:#d3e7d8}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-table thead th{
+ background:linear-gradient(112deg,#06513e,#0e845f)!important;
+ color:#fff!important;border-color:#1c8c6b
+}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-table tbody tr:nth-child(even){background:#f7fcf9}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-table tbody tr:hover{background:#eaf9f1}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-table tfoot .rd-ar-total td{
+ background:#e4f5ea;color:#11583f
+}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-grade-row>strong{color:#075c45}
+:root:not([data-theme="dark"]) .rd-ar-page .rd-ar-statusbar{background:#e4efe8}
+/* Role-specific dashboards use one green family rather than blue/purple.
+   Role identity is kept in labels and icons, never by opening permissions. */
+:root:not([data-theme="dark"]) .rd-portal-mobile{
+ --pm-green:#097c5a;--pm-border:#d6e9df;--pm-surface:#f4fcf7
+}
+:root:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-bar{
+ background:linear-gradient(115deg,#fff,#edf9f1);
+ border-bottom-color:#cde5d6
+}
+:root:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-hero,
+:root:not([data-theme="dark"]) .rd-portal-mobile[data-role="student"] .rd-portal-hero,
+:root:not([data-theme="dark"]) .rd-portal-mobile[data-role="guardian"] .rd-portal-hero{
+ background:var(--rd6-hero)!important;color:#fff;
+ border-radius:22px;box-shadow:0 13px 27px rgba(6,90,61,.13)
+}
+:root:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-card{
+ background:var(--rd6-paper);border:1px solid #d6e9df;
+ border-radius:21px;box-shadow:var(--rd6-shadow)
+}
+:root:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-metric{
+ background:linear-gradient(145deg,#fff,#eaf9ef);border:1px solid #daebdf
+}
+:root:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-bottom button.active{
+ color:#075a43;background:#e7f8ec
+}
+/* Login/entry pages */
+:root:not([data-theme="dark"]) .login-wrap{
+ background:radial-gradient(circle at 0 0,rgba(41,180,130,.20),transparent 36%),
+  radial-gradient(circle at 100% 100%,rgba(21,137,91,.11),transparent 38%),
+  linear-gradient(145deg,#f9fff9,#effaf3 60%,#dff4e7)
+}
+:root:not([data-theme="dark"]) .login-wrap .login-card{
+ border:1px solid #d5e8db;border-radius:26px;
+ background:linear-gradient(145deg,#fff,#f5fcf7);
+ box-shadow:0 20px 56px rgba(6,79,50,.14)
+}
+:root:not([data-theme="dark"]) .login-wrap .login-brand,
+:root:not([data-theme="dark"]) .login-choice-wrap .login-choice-heading{
+ background:var(--rd6-hero)
+}
+/* Dark mode: preserve contrast and never apply light palettes to reports. */
+:root[data-theme="dark"]{
+ --rd6-ink:#eaf8ef;--rd6-sub:#b7d3c5;--rd6-line:#396455
+}
+:root[data-theme="dark"] .rd-shell .rd-sidebar{
+ background:linear-gradient(170deg,#062e27,#0d4939 64%,#115641)
+}
+:root[data-theme="dark"] .rd-shell .rd-content-head{
+ background:linear-gradient(112deg,#1f3935,#24473f);border-color:#456958
+}
+:root[data-theme="dark"] .rd-shell .rd-workspace :is(.rd-ar-page,.rd-dmc-page,.rd-photo-dialog){
+ background:#203a34;color:#eaf8ef;border-color:#416657
+}
+:root[data-theme="dark"] .rd-shell .rd-ar-report-heading h3{color:#c5f6d9}
+:root[data-theme="dark"] .rd-shell .rd-ar-page :is(.rd-ar-field,.rd-ar-btn){color:#174d36}
+:root[data-theme="dark"] .rd-shell .rd-ar-page .rd-ar-table{color:#ebf6ed}
+:root[data-theme="dark"] .rd-shell .rd-ar-page .rd-ar-table thead th{
+ background:#105940!important;color:#fff!important
+}
+:root[data-theme="dark"] .rd-shell .rd-ar-page .rd-ar-table tbody tr:nth-child(even){background:#263d37}
+:root[data-theme="dark"] .rd-shell .rd-ar-page .rd-ar-table .status-unchecked{color:#b4c7be}
+:root[data-theme="dark"] .rd-shell .rd-dmc-care-banner{
+ background:linear-gradient(120deg,#074a38,#0e6449);color:#fff
+}
+/* Responsive layouts retain native bottom-nav and table scrolling mechanics. */
+@media(max-width:1100px){
+ .rd-shell .rd-workspace .quick-actions{gap:12px}
+ :root:not([data-theme="dark"]) .rd-shell .rd-workspace .card{border-radius:18px}
+}
+@media(max-width:780px){
+ :root:not([data-theme="dark"]) .rd-shell>.top{border-radius:16px;padding:12px}
+ .rd-shell .rd-workspace{min-width:0;width:100%}
+ .rd-shell .rd-workspace .card{padding:clamp(13px,2.5vw,20px)}
+ .rd-shell .rd-workspace :is(.table-wrap,.rd-ar-scroll){
+  max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch
+ }
+ .rd-shell .rd-workspace :is(.field input,.field select,.field textarea){font-size:16px}
+ .rd-shell .attendance-list .student{gap:10px}
+ .rd-shell .attendance-list .pills{max-width:100%;overflow-x:auto}
+ .rd-shell .attendance-list .pill{min-width:50px;min-height:44px}
+ .rd-portal-mobile .rd-portal-content{gap:14px}
+ .rd-portal-mobile .rd-portal-card{border-radius:18px}
+}
+@media(max-width:450px){
+ .rd-shell .rd-workspace :is(.dashboard-hero,.rd-settings-hero,.rd-affairs-hero){padding:17px;border-radius:18px}
+ .rd-shell .rd-workspace .rd-content-head{padding:13px}
+ .rd-shell .rd-workspace .quick-action{min-width:0}
+ .rd-shell .rd-workspace .stats{border-radius:16px}
+ .rd-shell .rd-workspace .attendance-list .student{padding:10px}
+ .rd-shell .rd-workspace .attendance-list .pills{gap:4px}
+ .rd-shell .rd-workspace .attendance-list .pill{min-width:44px;font-size:12px}
+ .rd-shell .rd-workspace .rd-ar-page{padding:10px;border-radius:16px}
+ .rd-shell .rd-workspace .rd-ar-hero{padding:16px;border-radius:16px}
+ .rd-shell .rd-workspace .rd-ar-kpi{padding:11px}
+}
+@media(hover:none){.rd-shell .rd-workspace .quick-action{transform:none!important}}
+@media(prefers-reduced-motion:reduce){
+ .rd-shell .rd-workspace :is(.quick-action,.pill,.button),
+ .rd-shell .rd-sidebar .rd-sidebar-link{transition:none!important;transform:none!important}
+}
+@media print{
+ :root:not([data-theme="dark"]) body{background:#fff!important}
+ .rd-shell .rd-workspace :is(.card,.rd-ar-page){box-shadow:none!important}
+}
