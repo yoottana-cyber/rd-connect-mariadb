@@ -29,9 +29,16 @@ function patchStudentPhotoNavigation(name,input){
  if(name!=='app.js')return js;
  const nav="const navs=[['dashboard','หน้าหลัก','🏠'],";
  const home=" if(tab==='dashboard')return loadDashboard();";
+ const show="async function showTab(tab,{preserveDate=false}={}){";
+ const checkGuard=" if(!confirmAttendanceExit())return;";
+ if(!js.includes(show)||!js.includes(checkGuard))throw Error('rd_native_showtab_anchor_changed');
  const actions=" const actions=[\n  ['attendance'";
  if(!js.includes(nav)||!js.includes(home))throw Error('rd_student_pages_app_route_changed');
  const staff="['admin','teacher','staff','affairs'].includes(state.user?.role)";
+ js=js.replace(show,show+"\n"+
+  " if((state.tab==='studentPhotos'&&window.RDStudentPhotos?.isBusy?.())||"+
+  "(state.tab==='studentHistory'&&window.RDStudentDMC?.isBusy?.())){"+
+  "toast('กำลังบันทึกข้อมูล กรุณาทำรายการปัจจุบันให้เสร็จก่อนเปลี่ยนหน้า',true);return;}\n");
  js=js.replace(nav,
   "const navs=[['dashboard','หน้าหลัก','🏠'],...("+staff+
   "?[['studentPhotos','รูปนักเรียน','📷'],['studentHistory','ประวัตินักเรียน','📚']]:[]),");
