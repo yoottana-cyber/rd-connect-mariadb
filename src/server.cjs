@@ -108,6 +108,12 @@ function csrf(req,u){const provided=req.headers['x-rd-csrf'];if(typeof provided!
 async function api(req,uri,p,res,cfg){
  if(uri.pathname==='/api/health'&&req.method==='GET')return {ok:true,service:'RD CONNECT REBUILD',operational_mode:operationMode(cfg.env),production_ready:false};
  if(uri.pathname==='/api/app-version'&&req.method==='GET')return {version:WebRelease.version};
+ if(uri.pathname==='/api/ui/theme'&&req.method==='GET'){
+  // Only a fixed palette name. Safe to read before Login for consistent staff,
+  // guardian and student pages; never disclose system settings or sessions.
+  return require('./rd-care-theme-preferences.cjs').read(p);
+ }
+
  if(uri.pathname==='/api/ui-build'&&req.method==='GET'){
   // Report the actual LIVE portal composition, not merely file presence.
   // A partial WinSCP upload must never claim active V3 without its renderer.
@@ -997,6 +1003,12 @@ async function api(req,uri,p,res,cfg){
  m=uri.pathname.match(/^\/api\/admin\/classrooms\/(\d+)\/advisors$/);
  if(m&&req.method==='GET')return {items:await S.advisers(db,u,m[1])};
  if(m&&req.method==='POST')return S.setAdvisors(p,u,m[1],(await reqBody(req)).teacher_ids);
+ if(uri.pathname==='/api/ui/theme'&&req.method==='POST'){
+  if(!writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
+  // Session cookie and CSRF are validated at the API gate above.
+  // The theme module verifies admin role and exact palette allowlist.
+  return require('./rd-care-theme-preferences.cjs').save(p,u,await reqBody(req));
+ }
  if(uri.pathname==='/api/admin/settings'&&req.method==='GET'){S.admin(u);return {items:await D.rows(db,"SELECT setting_key,setting_value FROM app_settings WHERE setting_key<>'schema_sha256'")}}
  if(uri.pathname==='/api/admin/settings'&&req.method==='POST'){S.admin(u);const b=await reqBody(req);if(!/^school_[a-z0-9_]{1,40}$/.test(b.key||''))throw C.err(400,'invalid_setting');await db.execute('INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',[b.key,C.saneString(b.value,400)]);return {ok:true}}
  // Original PWA and MariaDB-native Push device menu share the same account-scoped
