@@ -62,7 +62,7 @@ test('served LIVE app.js and navigation-ui.js carry native menu, without editing
  for(const role of ['admin','teacher','staff','affairs']){
   const state={user:{id:1,role,student_affairs:role==='affairs'?1:0}};
   const allowed=new Function('state','canTeach',helper+
-   '\\nreturn {allowed:allowedStaffTab,items:staffNavigationItems()};')(
+   '\nreturn {allowed:allowedStaffTab,items:staffNavigationItems()};')(
     state,()=>['teacher','staff'].includes(role));
   for(const id of ['studentPhotos','studentHistory']){
    assert.equal(allowed.allowed(id),true,role+' must access '+id);
@@ -71,7 +71,7 @@ test('served LIVE app.js and navigation-ui.js carry native menu, without editing
  }
  const portalState={user:{id:6,role:'student'}};
  const denied=new Function('state','canTeach',helper+
-  '\\nreturn allowedStaffTab;')(portalState,()=>false);
+  '\nreturn allowedStaffTab;')(portalState,()=>false);
  assert.equal(denied('studentPhotos'),false);
  assert.equal(denied('studentHistory'),false);
  const nav=await get('/navigation-ui.js');
