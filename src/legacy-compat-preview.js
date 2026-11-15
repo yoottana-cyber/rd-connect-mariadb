@@ -1622,6 +1622,24 @@
    // authenticated cookie-bound CSRF, retaining the original JSON body.
    return upstream(route,'POST',init);
   }
+  // DMC history uses the authenticated MariaDB API. The old UI compatibility
+  // fetch shim must explicitly forward this route or it returns HTTP 501 even
+  // when the API exists and the current user is the administrator.
+  if(method==='GET'&&['student-history/status','student-history/search',
+    'student-history/profile'].includes(route))
+   return upstream(route+url.search);
+  if(method==='POST'&&['student-history/install','student-history/preview',
+    'student-history/import'].includes(route)){
+   // Never trust a role or CSRF value supplied by the caller. Resolve these
+   // from the existing HttpOnly session, then let the server recheck privileges.
+   const check=await upstream('me');
+   if(!check.ok)return check;
+   const session=await check.json(),user=asStaff(session.account);
+   if(!user||user.role!=='admin')return problem('forbidden',403);
+   csrf=session.csrf||null;staffId=user.id;staffRole=user.role;
+   if(!csrf)return problem('csrf_required',403);
+   return upstream(route,'POST',init);
+  }
   // RD Care Admin Dashboard: forward the exact READ-ONLY readiness route.
   // Use captured native fetch, not the legacy shim, to avoid HTTP 501 and
   // recursion when oldApi and newApi are identical at the application root.
