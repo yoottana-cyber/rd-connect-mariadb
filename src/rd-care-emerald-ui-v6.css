@@ -620,3 +620,45 @@
  .rd-dmc-page input,.rd-dmc-page select,.rd-ar-field input,.rd-ar-field select
  ){font-size:16px}
 }
+
+
+/* Emerald V6.3 — action spacing.
+   Shortcut buttons are independently appended into .rd-global-search by the
+   portrait and DMC add-ons; no parent flex gap exists. Add balanced physical
+   margins so the spacing survives either add-on loading order. */
+.rd-shell .rd-global-search :is(.rd-photo-top-shortcut,.rd-dmc-shortcut){
+ display:inline-flex;align-items:center;justify-content:center;
+ vertical-align:middle;white-space:normal;text-align:center;
+ min-height:44px;max-width:100%;
+ margin-block:12px 4px;margin-inline:0 12px;
+ padding:10px 15px;border-radius:12px;
+ line-height:1.5;gap:7px;
+}
+/* Readiness checks can be rendered on separate lines; prevent stacked
+   controls from visually merging while retaining original click handlers. */
+.rd-shell .rd-workspace :is(#rdCareReadinessRun,#rdCareMenuApiRun){
+ min-height:44px;max-width:100%;
+ margin:0 12px 12px 0;
+ padding:10px 16px;line-height:1.5;
+}
+/* Native button toolbars in forms/tabs are flex containers with semantic gap
+   instead of fragile margins on every button in the application. */
+.rd-shell .rd-workspace :is(.rd-ar-actions,.rd-ar-tabs,.rd-photo-actions,.rd-photo-toolbar,
+ .rd-settings-tabs,.rd-affairs-tabs,.period-tabs){
+ column-gap:12px;row-gap:10px;
+}
+@media(max-width:600px){
+ .rd-shell .rd-global-search :is(.rd-photo-top-shortcut,.rd-dmc-shortcut){
+  margin-block:10px 5px;margin-inline:0 10px;
+  min-height:44px;
+ }
+ .rd-shell .rd-workspace :is(.rd-ar-actions,.rd-ar-tabs,.rd-photo-actions,
+  .rd-photo-toolbar,.rd-settings-tabs,.rd-affairs-tabs,.period-tabs){
+  column-gap:9px;row-gap:9px;
+ }
+}
+@media(max-width:360px){
+ .rd-shell .rd-global-search :is(.rd-photo-top-shortcut,.rd-dmc-shortcut){
+  width:100%;margin:8px 0 4px;
+ }
+}
