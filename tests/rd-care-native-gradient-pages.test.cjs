@@ -44,7 +44,7 @@ test('both staff pages are native tabs, not full-screen modal overlays',()=>{
  assert.match(servedApp,/if\(tab==='studentPhotos'\|\|tab==='studentHistory'\)/);
  assert.ok(servedApp.includes('mount(\'<section id="rdAddonPage"'));
  assert.match(servedApp,/state\.tab=tab/);
- assert.match(servedNav,/pages:\['dashboard','studentPhotos','studentHistory'\]/);
+ assert.match(servedNav,/pages:\['dashboard','studentPhotos','studentHistory','attendanceReports'\]/);
  // The original attendance draft safeguard must run on every tab switch.
  const originalGuard=servedApp.indexOf('if(!confirmAttendanceExit())return;');
  const route=servedApp.indexOf("if(tab==='studentPhotos'||tab==='studentHistory')");

@@ -18,7 +18,7 @@ test('native student-photo menu and dashboard shortcut are visible by staff role
  assert.match(appPatched,/window\.RDStudentPhotos/);
  assert.match(appPatched,/ยังโหลดหน้า/);
  assert.match(appPatched,/teacher','staff','affairs/);
- assert.match(navPatched,/pages:\['dashboard','studentPhotos','studentHistory'\]/);
+ assert.match(navPatched,/pages:\['dashboard','studentPhotos','studentHistory','attendanceReports'\]/);
  assert.equal(Legacy.patchStudentPhotoNavigation('app.js',appPatched),appPatched);
  assert.equal(Legacy.patchStudentPhotoNavigation('other.js',app),app);
 });
@@ -64,7 +64,7 @@ test('served LIVE app.js and navigation-ui.js carry native menu, without editing
   const allowed=new Function('state','canTeach',helper+
    '\nreturn {allowed:allowedStaffTab,items:staffNavigationItems()};')(
     state,()=>['teacher','staff'].includes(role));
-  for(const id of ['studentPhotos','studentHistory']){
+  for(const id of ['studentPhotos','studentHistory','attendanceReports']){
    assert.equal(allowed.allowed(id),true,role+' must access '+id);
    assert.ok(allowed.items.some(item=>item[0]===id),role+' must see '+id);
   }
@@ -76,5 +76,5 @@ test('served LIVE app.js and navigation-ui.js carry native menu, without editing
  assert.equal(denied('studentHistory'),false);
  const nav=await get('/navigation-ui.js');
  assert.equal(nav.status,200);
- assert.match(String(nav.body),/pages:\['dashboard','studentPhotos','studentHistory'\]/);
+ assert.match(String(nav.body),/pages:\['dashboard','studentPhotos','studentHistory','attendanceReports'\]/);
 });

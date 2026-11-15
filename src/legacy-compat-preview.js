@@ -1644,6 +1644,11 @@
    if(!csrf)return problem('csrf_required',403);
    return upstream(route,'POST',init);
   }
+  // Visual attendance reports are read-only. Authentication and staff scope
+  // remain enforced by the real MariaDB server on every request.
+  if(method==='GET'&&['attendance-report/classrooms','attendance-report/daily',
+    'attendance-report/monthly'].includes(route))
+   return upstream(route+url.search);
   // RD Care Admin Dashboard: forward the exact READ-ONLY readiness route.
   // Use captured native fetch, not the legacy shim, to avoid HTTP 501 and
   // recursion when oldApi and newApi are identical at the application root.

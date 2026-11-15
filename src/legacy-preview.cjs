@@ -18,12 +18,13 @@ function patchStudentPhotoNavigation(name,input){
  if(name==='navigation-ui.js'){
   const old="pages:['dashboard']";
   if(!js.includes(old))throw Error('rd_student_pages_nav_groups_changed');
-  js=js.replace(old,"pages:['dashboard','studentPhotos','studentHistory']");
+  js=js.replace(old,"pages:['dashboard','studentPhotos','studentHistory','attendanceReports']");
   const descriptions=" dashboard:'สรุปข้อมูลภาพรวมและทางลัดการทำงานประจำวัน',";
   if(!js.includes(descriptions))throw Error('rd_student_pages_descriptions_changed');
   js=js.replace(descriptions,descriptions+"\n"+
    " studentPhotos:'จัดการรูปนักเรียนตามห้องเรียนในหน้าเต็ม พร้อมสิทธิ์การดูแลตามบทบาท',\n"+
-   " studentHistory:'ค้นหาและตรวจสอบประวัติ DMC พร้อมเปรียบเทียบก่อนนำเข้าข้อมูล',");
+   " studentHistory:'ค้นหาและตรวจสอบประวัติ DMC พร้อมเปรียบเทียบก่อนนำเข้าข้อมูล',\n"+
+   " attendanceReports:'สรุปการมาเรียนแยกชั้นและรายงานรายเดือน พร้อมพิมพ์หรือบันทึก PDF',");
   return js+"\n"+marker+"\n";
  }
  if(name!=='app.js')return js;
@@ -41,10 +42,17 @@ function patchStudentPhotoNavigation(name,input){
   "toast('กำลังบันทึกข้อมูล กรุณาทำรายการปัจจุบันให้เสร็จก่อนเปลี่ยนหน้า',true);return;}\n");
  js=js.replace(nav,
   "const navs=[['dashboard','หน้าหลัก','🏠'],...("+staff+
-  "?[['studentPhotos','รูปนักเรียน','📷'],['studentHistory','ประวัตินักเรียน','📚']]:[]),");
+  "?[['studentPhotos','รูปนักเรียน','📷'],['studentHistory','ประวัตินักเรียน','📚'],['attendanceReports','สถิติและรายงานการมาเรียน','📊']]:[]),");
  // Route integration happens AFTER the original unsaved-attendance check,
  // state.tab assignment and other native menu cleanup. Never bypass them.
  const handler=[
+  " if(tab==='attendanceReports'){",
+  "  if(!"+staff+"){state.tab='dashboard';toast('บัญชีนี้ไม่มีสิทธิ์ดูรายงาน',true);return loadDashboard()}",
+  "  mount('<section id=\"rdAddonPage\" class=\"rd-addon-page\" data-addon=\"reports\" aria-label=\"สถิติและรายงานการมาเรียน\"></section>');",
+  "  if(typeof window.RDAttendanceReports?.open==='function')window.RDAttendanceReports.open();",
+  "  else toast('ไม่สามารถเปิดรายงานได้ กรุณาตรวจไฟล์ส่วนเสริม',true);",
+  "  return;",
+  " }",
   " if(tab==='studentPhotos'||tab==='studentHistory'){",
   "  if(!"+staff+"){state.tab='dashboard';toast('บัญชีนี้ไม่มีสิทธิ์เข้าเมนู',true);return loadDashboard()}",
   "  const isPhoto=tab==='studentPhotos';",
@@ -59,7 +67,7 @@ function patchStudentPhotoNavigation(name,input){
  ].join('\n');
  js=js.replace(home,handler+'\n'+home);
  if(js.includes(actions))js=js.replace(actions," const actions=[\n"+
-  "  ...("+staff+"?[['studentPhotos','📷','รูปนักเรียน','เพิ่มหรือเปลี่ยนรูปนักเรียน','quick-teal'],['studentHistory','📚','ประวัตินักเรียน','ค้นหาและอัปเดต DMC','quick-teal']]:[]),\n"+
+  "  ...("+staff+"?[['studentPhotos','📷','รูปนักเรียน','เพิ่มหรือเปลี่ยนรูปนักเรียน','quick-teal'],['studentHistory','📚','ประวัตินักเรียน','ค้นหาและอัปเดต DMC','quick-teal'],['attendanceReports','📊','สถิติและรายงานการมาเรียน','รายงานรายวันและรายเดือน พร้อมพิมพ์ PDF','quick-purple']]:[]),\n"+
   "  ['attendance'");
  return js+"\n"+marker+"\n";
 }
@@ -317,6 +325,17 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    'Cache-Control':'no-store','Content-Length':data.length});
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
+ // Visual attendance reports are optional staff UI; missing files never block Login.
+ if(['attendance-report-addon.js','attendance-report.css'].includes(name)){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
+   return answer(res,404,{ok:false,error:'not_found'});
+  const asset=path.resolve(__dirname,name==='attendance-report-addon.js'?
+   'rd-care-attendance-visual-addon.js':'rd-care-attendance-showcase.css');
+  let data;try{data=fs.readFileSync(asset)}catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types[path.extname(asset)],
+   'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
  if(name==='gradient-v4.css'){
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
    return answer(res,404,{ok:false,error:'not_found'});
@@ -458,7 +477,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    '<link rel="stylesheet" href="./professional-ui.css?rd_visual=20261109_dashboard_v3">':'';
   let output=html.replace('</head>',overlay+'\n'+professionalCss+'\n'+(live?'<link rel="stylesheet" href="./student-photo-addon.css?rd_photo=20261115_page80">':'')+
    (live?'<link rel="stylesheet" href="./dmc-history.css?rd_dmc=20261115_picker_v7">':'')+
-   (live?'<link rel="stylesheet" href="./gradient-v4.css?rd_visual=20261115v4">':'')+'\n<meta name="mobile-web-app-capable" content="yes">'+
+   (live?'<link rel="stylesheet" href="./gradient-v4.css?rd_visual=20261115v4">':'')+
+   (live?'<link rel="stylesheet" href="./attendance-report.css?rd_visual=20261115_showcase_v1">':'')+'\n<meta name="mobile-web-app-capable" content="yes">'+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
    .replace(entry,shim+'\n'+entry+(live?'\n<script defer src="./account-password-addon.js?rd_pwd=20261106_iso1"></script>\n<script defer src="./portal-profile-addon.js?rd_portal_profile=20261109_v1"></script>\n<script defer src="./account-push-recovery.js?rd_push=20261107_iso2"></script>\n<script defer src="./advisor-coverage-addon.js?rd_advisors=20261107_v63"></script>\n<script defer src="./personnel-import-addon.js?rd_personnel=20261107_v67"></script>\n<script defer src="./personnel-profile-addon.js?rd_profile=20261112_v2"></script>':''));
   // A PWA may retain a previously loaded ES module across launches. Force a
@@ -473,6 +493,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   // Keep original index.html bytes untouched; this is server-side LIVE output.
   if(live&&output.includes('</body>')){
    output=output.replace('</body>','<script defer src="./student-photo-addon.js?rd_photo=20261115_page80"></script><script defer src="./student-photo-display.js?rd_photo_display=20261113c"></script><script defer src="./dmc-history-addon.js?rd_dmc=20261115_search_v8"></script></body>');
+   output=output.replace('</body>',
+    '<script defer src="./attendance-report-addon.js?rd_visual=20261115_showcase_v1"></script></body>');
    output=output.replace('</body>','<small class="rd-care-version-label" aria-label="เวอร์ชัน RD Care">'+
     'RD Care · '+WebRelease.version.slice(0,12)+'</small></body>');
   }

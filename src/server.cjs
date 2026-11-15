@@ -181,6 +181,20 @@ async function api(req,uri,p,res,cfg){
   throw C.err(404,'unknown_api');
  }
 
+ // School-wide attendance report: staff-only, read-only.
+ // This is separate from attendance write authorization and never grants
+ // permission to edit another teacher's classroom registers.
+ if(req.method==='GET'&&uri.pathname.startsWith('/api/attendance-report/')){
+  const Report=require('./rd-care-attendance-visual-report.cjs');
+  if(uri.pathname==='/api/attendance-report/classrooms')
+   return Report.classrooms(db,u);
+  if(uri.pathname==='/api/attendance-report/daily')
+   return Report.daily(db,u,uri.searchParams.get('date'));
+  if(uri.pathname==='/api/attendance-report/monthly')
+   return Report.monthly(db,u,uri.searchParams.get('classroom_id'),
+    uri.searchParams.get('year'),uri.searchParams.get('month'));
+  throw C.err(404,'unknown_api');
+ }
  // Dedicated student photo API: admins and current classroom advisors only.
  // These routes are past the session gate; POST also passes the CSRF gate.
  if(uri.pathname==='/api/student-photos/rooms'&&req.method==='GET')
