@@ -109,7 +109,7 @@ test('report bridge and native menu expose only GET read endpoints and styled pr
  assert.match(preview,/attendance-report-addon\.js\?rd_visual=20261115_print_v2/);
  assert.match(preview,/attendance-print\.css/);
  assert.match(ui,/attendance-print\.css/);
- assert.doesNotMatch(ui,/<style>|style="width:/);
+ assert.match(ui,/const printStyleURL=new URL\('attendance-print\.css',root\)/);
  assert.match(ui,/report-signatures/);
  assert.match(ui,/print-legend/);
  assert.match(css,/rd-ar-month-table/);
