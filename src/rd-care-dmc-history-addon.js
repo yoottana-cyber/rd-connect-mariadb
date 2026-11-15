@@ -48,6 +48,7 @@
  };
  let role='',csrf='',seenShell=null,authPromise=null,dialog=null,busy=false;
  let candidates=[],matched=[],lastMismatch=0,seq=0,approved=new Set(),preparedTerm='',updatesReady=false;
+ let pickerSeq=0,viewSeq=0;
  const req=async (route,method='GET',body)=>{
   const config={method,credentials:'same-origin',cache:'no-store'};
   if(method==='POST'){
@@ -68,7 +69,7 @@
   if(!node)return;node.textContent=message;node.classList.toggle('rd-dmc-error',isError);
  }
  function dispose(){
-  seq++;candidates=[];matched=[];approved.clear();preparedTerm='';
+  seq++;pickerSeq++;viewSeq++;candidates=[];matched=[];approved.clear();preparedTerm='';
   const old=dialog;dialog=null;old?.remove();
  }
  function close(){
@@ -107,11 +108,12 @@
  }
  async function view(no){
   if(!dialog)return;
+  const nextView=++viewSeq;
   const target=dialog.querySelector('.rd-dmc-profile');target.replaceChildren();
   say('กำลังโหลดประวัตินักเรียน...');
   try{
    const data=await req('profile?student_no='+encodeURIComponent(no));
-   if(!dialog)return;
+   if(!dialog||!target.isConnected||nextView!==viewSeq)return;
    // Reuse the cookie-authenticated shared photo viewer, including tap-to-zoom.
    // No public image URLs and no duplicate student portrait storage.
    const studentHead=make('section','','rd-dmc-student-header');
@@ -447,6 +449,88 @@
   head.append(make('h2','📚 ประวัตินักเรียน DMC'),button('← กลับหน้าหลัก',close));
   const status=make('p','กำลังตรวจสอบสิทธิ์...','rd-dmc-status');
   const find=block('ค้นหาประวัตินักเรียน');
+  // Pick current grade -> classroom -> student. This uses the live RD Care
+  // roster, not historic DMC grade fields, and is available to ALL teachers.
+  const picker=make('div','','rd-dmc-class-picker');
+  const gradePick=make('select','','rd-dmc-grade-pick');
+  const roomPick=make('select','','rd-dmc-room-pick');
+  const studentPick=make('select','','rd-dmc-student-pick');
+  const addOption=(select,value,title)=>{
+   const option=make('option',title);
+   option.value=String(value);select.append(option);
+  };
+  const reset=(select,placeholder)=>{
+   select.replaceChildren();addOption(select,'',placeholder);select.value='';
+  };
+  reset(gradePick,'เลือกระดับชั้น');
+  reset(roomPick,'เลือกห้องเรียน');
+  reset(studentPick,'เลือกนักเรียน');
+  gradePick.disabled=true;roomPick.disabled=true;studentPick.disabled=true;
+  picker.append(
+   label('ระดับชั้น',gradePick),
+   label('ห้องเรียน',roomPick),
+   label('นักเรียน',studentPick)
+  );
+  find.append(picker,make('p','เลือกจากทะเบียนนักเรียนปัจจุบัน หรือค้นหาด้วยชื่อ/เลขประจำตัวด้านล่าง','rd-dmc-muted'));
+  let availableRooms=[];
+  const clearSelection=()=>{
+   const results=dialog?.querySelector('.rd-dmc-results');
+   const profile=dialog?.querySelector('.rd-dmc-profile');
+   results?.replaceChildren();profile?.replaceChildren();
+   ++viewSeq;
+  };
+  const chooseGrade=()=>{
+   ++pickerSeq;clearSelection();
+   reset(roomPick,'เลือกห้องเรียน');reset(studentPick,'เลือกนักเรียน');
+   studentPick.disabled=true;roomPick.disabled=!gradePick.value;
+   if(!gradePick.value)return;
+   const rooms=availableRooms.filter(r=>String(r.grade)===gradePick.value);
+   for(const room of rooms)addOption(roomPick,room.id,room.label);
+   say('เลือกห้องเรียน เพื่อแสดงรายชื่อนักเรียน');
+  };
+  gradePick.addEventListener('change',chooseGrade);
+  roomPick.addEventListener('change',async()=>{
+   clearSelection();reset(studentPick,'เลือกนักเรียน');studentPick.disabled=true;
+   const id=roomPick.value,request=++pickerSeq;
+   if(!id){say('กรุณาเลือกห้องเรียน');return}
+   say('กำลังโหลดรายชื่อนักเรียนในห้อง...');
+   try{
+    const data=await req('roster?classroom_id='+encodeURIComponent(id));
+    if(!dialog||request!==pickerSeq||!roomPick.isConnected)return;
+    for(const person of data.items||[]){
+     addOption(studentPick,person.student_no,
+      'เลขที่ '+(person.roll_no||'—')+' · '+person.full_name+' ('+person.student_no+')');
+    }
+    studentPick.disabled=!(data.items||[]).length;
+    say((data.items||[]).length?'พบนักเรียน '+data.items.length+' คน เลือกนักเรียนเพื่อเปิดประวัติ':
+     'ห้องนี้ยังไม่มีนักเรียนที่ใช้งาน');
+   }catch(e){if(request===pickerSeq)say(e.message,true)}
+  });
+  studentPick.addEventListener('change',()=>{
+   clearSelection();
+   if(studentPick.value)void view(studentPick.value);
+  });
+  async function loadClassrooms(){
+   const request=++pickerSeq;
+   say('กำลังโหลดชั้นเรียนและห้องเรียน...');
+   try{
+    const result=await req('classrooms');
+    if(!dialog||request!==pickerSeq||!gradePick.isConnected)return;
+    availableRooms=result.items||[];
+    const grades=new Map();
+    for(const room of availableRooms){
+     const label=String(room.label||'').trim();
+     const display=label.includes('/')?label.slice(0,label.lastIndexOf('/')).trim():
+      ('ระดับชั้น '+room.grade);
+     if(!grades.has(String(room.grade)))grades.set(String(room.grade),display);
+    }
+    reset(gradePick,'เลือกระดับชั้น');
+    for(const [id,title] of grades)addOption(gradePick,id,title);
+    gradePick.disabled=grades.size===0;
+    say(grades.size?'เลือกชั้นเรียนเพื่อดูห้องทั้งหมดของโรงเรียน':
+     'ไม่พบชั้นเรียนที่เปิดใช้งานในทะเบียน',!grades.size);
+   }catch(e){if(request===pickerSeq)say(e.message,true)}
+  }
   const searchInput=make('input','','rd-dmc-search');searchInput.placeholder='เลขประจำตัวนักเรียนหรือชื่อ';
   searchInput.maxLength=60;searchInput.type='search';
   searchInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void search()}});
@@ -472,7 +556,7 @@
   const recent=block('ประวัติการนำเข้า DMC');recent.classList.add('rd-dmc-runs');
   panel.append(head,status,find);
   if(role==='admin')panel.append(importer,recent);
-  dialog=panel;host.replaceChildren(panel);searchInput.focus();
+  dialog=panel;host.replaceChildren(panel);void loadClassrooms();searchInput.focus();
   try{
    const st=await req('status');
    if(!dialog)return;

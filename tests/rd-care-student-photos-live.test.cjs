@@ -44,11 +44,12 @@ test('accept real WebP at fixed width, reject JPEG, spoofed headers and oversize
   e=>e.code==='photo_must_be_webp');
  assert.throws(()=>Photos.decodeImage({image_base64:JPG64.repeat(10000)}));
 });
-test('timetabled teachers without an actual advisor assignment have no photo privileges',async()=>{
+test('teachers can read student portraits across rooms but cannot manage others rooms',async()=>{
  const u={id:9,role:'teacher'},db=fakeDb({advisor:false});
  await assert.rejects(Photos.advisorRoom(db,u,7),e=>e.status===403);
  await assert.rejects(Photos.roster(db,u,7,env),e=>e.status===403);
- await assert.rejects(Photos.read(db,u,42,env),e=>e.status===403);
+ // The image does not yet exist; a 404 (not forbidden) proves read authorization.
+ await assert.rejects(Photos.read(db,u,42,env),e=>e.status===404);
  await assert.rejects(Photos.write(db,u,42,sample(),env),e=>e.status===403);
  assert.equal(fs.existsSync(Photos.photoPath(42,env)),false);
 });

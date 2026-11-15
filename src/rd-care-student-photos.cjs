@@ -114,16 +114,11 @@ async function visible(db,u,raw,env={}){
   throw C.err(403,'forbidden');
  const ids=parseIds(raw);
  let permitted=[];
- if(u.role==='admin'||u.role==='affairs'){
+ // Teachers may view pupil portraits across all active classrooms from
+ // the school-wide student history. This is READ ONLY. Upload / delete /
+ // photo-management room scopes remain advisor-only below.
+ if(['admin','affairs','teacher'].includes(u.role)){
   permitted=ids;
- }else if(u.role==='teacher'){
-  const marks=ids.map(()=>'?').join(',');
-  const matching=await D.rows(db,
-   'SELECT s.id FROM students s WHERE s.active=1 AND s.id IN ('+marks+') '+
-   'AND (EXISTS (SELECT 1 FROM classroom_advisors ca WHERE ca.classroom_id=s.classroom_id AND ca.teacher_id=?) '+
-   'OR EXISTS (SELECT 1 FROM timetables t WHERE t.classroom_id=s.classroom_id AND t.teacher_id=? AND t.active=1))',
-   [...ids,C.id(u.id),C.id(u.id)]);
-  permitted=matching.map(x=>String(x.id));
  }else{
   const linked=await S.visibleStudents(db,u);
   const allowed=new Set(linked.map(String));
@@ -149,7 +144,7 @@ async function readableStudent(db,u,studentId){
   throw C.err(403,'forbidden');
  const row=await D.one(db,'SELECT id,classroom_id FROM students WHERE id=? AND active=1',[id]);
  if(!row)throw C.err(404,'student_not_found');
- if(u.role==='teacher')await S.teacherRoom(db,u,row.classroom_id,'read');
+ // Teacher photo READ is school-wide; write / delete still requires adviser-room permission.
  if(['student','guardian'].includes(u.role)&&!await S.studentAllowed(db,u,id))
   throw C.err(403,'student_link_required');
  return row;

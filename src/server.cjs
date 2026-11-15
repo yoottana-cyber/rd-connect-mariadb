@@ -137,6 +137,10 @@ async function api(req,uri,p,res,cfg){
    return Dmc.status(db,u);
   if(req.method==='GET'&&uri.pathname==='/api/student-history/search')
    return Dmc.search(db,u,uri.searchParams.get('q'));
+  if(req.method==='GET'&&uri.pathname==='/api/student-history/classrooms')
+   return Dmc.classrooms(db,u);
+  if(req.method==='GET'&&uri.pathname==='/api/student-history/roster')
+   return Dmc.roster(db,u,uri.searchParams.get('classroom_id'));
   if(req.method==='GET'&&uri.pathname==='/api/student-history/profile')
    return Dmc.lookup(db,u,uri.searchParams.get('student_no'),cfg.env);
   if(req.method==='GET'&&uri.pathname==='/api/student-history/overview')

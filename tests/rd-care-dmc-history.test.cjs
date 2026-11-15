@@ -79,7 +79,10 @@ test('DMC upload preserves school student_no and never writes to students',async
  assert.equal(admin.student.student_no,'STU00077');
  const advisor=await h.api.lookup(h.db,{role:'teacher',id:77},'STU00077',env);
  assert.equal(Object.hasOwn(advisor.history[0],'national_id'),false);
- await assert.rejects(()=>h.api.lookup(h.db,{role:'teacher',id:99},'STU00077',env),/forbidden/);
+ const anotherTeacher=await h.api.lookup(h.db,{role:'teacher',id:99},'STU00077',env);
+ assert.equal(anotherTeacher.student.student_no,'STU00077');
+ assert.equal(Object.hasOwn(anotherTeacher.history[0],'national_id'),false);
+ await assert.rejects(()=>h.api.lookup(h.db,{role:'guardian',id:99},'STU00077',env),/forbidden/);
 });
 test('national ID is not a matching key, searchable field or part of profile JSON',async()=>{
  const h=setup();
@@ -96,7 +99,7 @@ test('national ID is not a matching key, searchable field or part of profile JSO
  assert.match(input,/national_id:nid,profile/);
  assert.match(input,/api\/student-history/);
  assert.match(parser,/index>=39/);
- assert.match(preview,/dmc-history-addon\.js\?rd_dmc=20261115_care_v6/);
+ assert.match(preview,/dmc-history-addon\.js\?rd_dmc=20261115_picker_v7/);
  const styles=fs.readFileSync(path.join(root,'src/rd-care-dmc-history.css'),'utf8');
  assert.match(styles,/\.rd-sidebar \.rd-sidebar-nav \.rd-dmc-nav/);
  assert.match(styles,/color:#f1fff9/);

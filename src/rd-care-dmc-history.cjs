@@ -161,10 +161,10 @@ async function write(pool,u,body,env){
 }
 async function allowed(db,u,studentId){
  staff(u);
- if(u.role==='admin'||u.role==='affairs')return true;
- const found=await D.one(db,'SELECT s.id FROM students s JOIN classroom_advisors ca ON ca.classroom_id=s.classroom_id AND ca.teacher_id=? WHERE s.id=? AND s.active=1 LIMIT 1',
-  [C.id(u.id),studentId]);
- return !!found;
+ // All staff teachers may READ school-wide student history. Attendance edits,
+ // photo management, DMC import and national-ID access remain independently protected.
+ C.id(studentId);
+ return true;
 }
 async function lookup(db,u,no,env){
  staff(u);await ready(db);
@@ -179,17 +179,37 @@ async function lookup(db,u,no,env){
    ...(u.role==='admin'?{national_id:decryptNationalId(r.national_id_enc,env)}:{}),
    updated_at:String(r.updated_at)}))};
 }
+// Uses the ACTIVE school roster, not the old grade/room saved in DMC files.
+// Teachers, Admin and student-affairs can browse all current classrooms.
+// Student/guardian accounts have no access to these endpoints.
+async function classrooms(db,u){
+ staff(u);
+ const rows=await D.rows(db,
+  'SELECT id,grade,room,label FROM classrooms WHERE active=1 ORDER BY grade,room,id');
+ return {ok:true,items:rows.map(r=>({
+  id:Number(r.id),grade:Number(r.grade),room:Number(r.room),label:String(r.label||'')
+ }))};
+}
+async function roster(db,u,classroomId){
+ staff(u);
+ const roomId=C.id(classroomId);
+ const room=await D.one(db,'SELECT id FROM classrooms WHERE id=? AND active=1 LIMIT 1',[roomId]);
+ if(!room)throw C.err(404,'dmc_classroom_not_found');
+ const rows=await D.rows(db,'SELECT student_no,full_name,roll_no FROM students '+
+  'WHERE classroom_id=? AND active=1 ORDER BY roll_no,student_no LIMIT 501',[roomId]);
+ if(rows.length>500)throw C.err(409,'dmc_classroom_too_large');
+ return {ok:true,classroom_id:roomId,items:rows.map(r=>({
+  student_no:String(r.student_no),full_name:String(r.full_name),
+  roll_no:Number(r.roll_no||0)
+ }))};
+}
 async function search(db,u,query){
  staff(u);
  const q=String(query||'').trim();
  if(q.length<2||q.length>60)throw C.err(400,'dmc_invalid_search');
  const args=['%'+q+'%','%'+q+'%'];
- let where="WHERE s.active=1 AND (s.student_no LIKE ? OR s.full_name LIKE ?)";
- if(u.role==='teacher'){
-  where+=" AND EXISTS(SELECT 1 FROM classroom_advisors ca WHERE ca.classroom_id=s.classroom_id AND ca.teacher_id=?)";
-  args.push(C.id(u.id));
- }
- const rows=await D.rows(db,'SELECT s.student_no,s.full_name,c.label AS classroom_label FROM students s LEFT JOIN classrooms c ON c.id=s.classroom_id '+where+' ORDER BY c.label,s.student_no LIMIT 30',args);
+ const where="WHERE s.active=1 AND (s.student_no LIKE ? OR s.full_name LIKE ?)";
+ const rows=await D.rows(db,'SELECT s.student_no,s.full_name,c.label AS classroom_label FROM students s LEFT JOIN classrooms c ON c.id=s.classroom_id '+where+' ORDER BY c.grade,c.room,s.roll_no,s.student_no LIMIT 30',args);
  return {ok:true,items:rows.map(r=>({student_no:String(r.student_no),full_name:String(r.full_name),classroom_label:String(r.classroom_label||'')}))};
 }
-module.exports={FIELDS,CREATE_TABLE,schoolNo,nationalId,encryptNationalId,decryptNationalId,period,profile,schemaStatus,status,install,preview,write,lookup,search,allowed};
+module.exports={FIELDS,CREATE_TABLE,schoolNo,nationalId,encryptNationalId,decryptNationalId,period,profile,schemaStatus,status,install,preview,write,lookup,search,classrooms,roster,allowed};

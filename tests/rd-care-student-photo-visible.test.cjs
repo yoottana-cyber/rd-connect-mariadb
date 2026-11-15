@@ -50,14 +50,15 @@ test('student and guardian see ONLY linked pupil photos; cannot manage uploads',
   await assert.rejects(Photos.read(unlinked,u,42,env),e=>e.status===403);
  }
 });
-test('teacher without adviser role can see assigned timetable pupil but cannot change image',async()=>{
+test('teachers can view active pupils across classes but cannot manage non-adviser portraits',async()=>{
  const u={id:9,role:'teacher'},db=fake({timetable:true});
  assert.equal((await Photos.visible(db,u,'42',env)).items.length,1);
  assert.equal((await Photos.read(db,u,42,env)).mime_type,'image/webp');
  await assert.rejects(Photos.write(db,u,42,{image_base64:PHOTO},env),e=>e.status===403);
  const unrelated=fake({timetable:false});
- assert.deepEqual((await Photos.visible(unrelated,u,'42',env)).items,[]);
- await assert.rejects(Photos.read(unrelated,u,42,env),e=>e.status===403);
+ assert.equal((await Photos.visible(unrelated,u,'42',env)).items.length,1);
+ assert.equal((await Photos.read(unrelated,u,42,env)).mime_type,'image/webp');
+ await assert.rejects(Photos.remove(unrelated,u,42,{},env),e=>e.status===403);
 });
 test('anonymous/public cannot fetch photo status or binary and no table migration needed',async()=>{
  const src=fs.readFileSync(path.join(Root,'src/server.cjs'),'utf8');

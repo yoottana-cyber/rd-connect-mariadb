@@ -1626,7 +1626,8 @@
   // fetch shim must explicitly forward this route or it returns HTTP 501 even
   // when the API exists and the current user is the administrator.
   if(method==='GET'&&['student-history/status','student-history/search',
-    'student-history/profile','student-history/overview','student-history/revision-status',
+    'student-history/profile','student-history/overview','student-history/classrooms',
+    'student-history/roster','student-history/revision-status',
     'student-history/runs','student-history/changes'].includes(route))
    return upstream(route+url.search);
   if(method==='POST'&&['student-history/install','student-history/preview',

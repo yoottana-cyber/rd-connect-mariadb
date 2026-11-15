@@ -208,3 +208,37 @@
 @media(max-width:350px){
  .rd-shell .rd-dmc-page .rd-dmc-care-metrics{grid-template-columns:1fr}
 }
+
+
+/* Search school-wide by grade -> classroom -> individual pupil. */
+.rd-shell .rd-dmc-page .rd-dmc-class-picker{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:12px;align-items:end;padding:15px 16px;margin:0 0 12px;
+ border:1px solid #cee6db;border-radius:16px;
+ background:linear-gradient(110deg,#eefaf3 10%,#f6fbfc 100%)
+}
+.rd-shell .rd-dmc-page .rd-dmc-class-picker .rd-dmc-field{
+ display:flex;flex-direction:column;min-width:0;margin:0;color:#1d5f4d;
+ font-size:14px;gap:5px
+}
+.rd-shell .rd-dmc-page .rd-dmc-class-picker select{
+ width:100%;min-width:0;min-height:45px;margin:0;
+ border:1px solid #b6d9c9;border-radius:12px;
+ background:#fff;color:#1d3d49;cursor:pointer;overflow:hidden;
+ text-overflow:ellipsis
+}
+.rd-shell .rd-dmc-page .rd-dmc-class-picker select:disabled{
+ color:#768e93;background:#eef3f3;cursor:not-allowed
+}
+:root[data-theme="dark"] .rd-shell .rd-dmc-page .rd-dmc-class-picker{
+ background:linear-gradient(120deg,#25473f,#273f4e);border-color:#47695c
+}
+:root[data-theme="dark"] .rd-shell .rd-dmc-page .rd-dmc-class-picker .rd-dmc-field{color:#e5f4f0}
+@media(max-width:840px){
+ .rd-shell .rd-dmc-page .rd-dmc-class-picker{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rd-shell .rd-dmc-page .rd-dmc-student-pick{grid-column:1/-1}
+}
+@media(max-width:510px){
+ .rd-shell .rd-dmc-page .rd-dmc-class-picker{grid-template-columns:1fr;padding:12px}
+ .rd-shell .rd-dmc-page .rd-dmc-student-pick{grid-column:auto}
+}
