@@ -285,14 +285,23 @@
     '</tbody><tfoot><tr>'+total.map((v,i)=>cell(v,i===0?'left':'')).join('')+
     '</tr></tfoot></table>';
    const bar=(g)=>{
+    // SVG geometric attributes are valid under style-src 'self', unlike
+    // style="width:..." which would be blocked by our CSP.
     const denominator=Number(g.enrolled)||0;
-    if(!denominator)return '<div class="bar-track"><span class="bar-seg unchecked" style="width:100%"></span></div>';
-    return '<div class="bar-track">'+['present','leave','late','absent','unchecked'].
-     map(key=>{
-      const val=Math.max(0,Number(g[key])||0);
-      const width=Math.max(0,Math.min(100,val/denominator*100));
-      return width?'<span class="bar-seg '+key+'" style="width:'+width.toFixed(4)+'%"></span>':'';
-     }).join('')+'</div>';
+    let x=0;
+    const shapes=['present','leave','late','absent','unchecked'].map(key=>{
+     const value=Math.max(0,Number(g[key])||0);
+     const width=denominator?Math.max(0,Math.min(100-x,value/denominator*100)):0;
+     if(!width)return '';
+     const rect='<rect class="bar-seg '+key+'" x="'+x.toFixed(4)+
+      '" y="0" width="'+width.toFixed(4)+'" height="15"></rect>';
+     x+=width;
+     return rect;
+    }).join('');
+    return '<svg class="bar-svg" viewBox="0 0 100 15" preserveAspectRatio="none" '+
+     'role="img" aria-label="กราฟสัดส่วนสถานะการมาเรียน">'+
+     '<rect class="bar-base" x="0" y="0" width="100" height="15"></rect>'+
+     shapes+'</svg>';
    };
    const graphic=groups.length?'<section class="chart-section">'+
     '<div class="section-title"><h2>สัดส่วนสถานะการมาเรียน</h2>'+
@@ -353,134 +362,10 @@
     'ตัวเลขในกล่องสรุปรายเดือนเป็นจำนวนครั้งที่บันทึก ไม่ใช่จำนวนนักเรียนที่ไม่ซ้ำกัน</p></div>';
   }
   const content=monthly?monthlyBody():dailyBody();
-  const styles=[
-   '@page{size:'+ (monthly?'A3 landscape':'A4 portrait') +';margin:11mm 12mm 14mm}',
-   '*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}',
-   'html,body{margin:0;padding:0;background:#fff;color:#183b31}',
-   'body{font-family:"TH Sarabun PSK","Sarabun","Noto Sans Thai",Tahoma,sans-serif;',
-   'font-size:12pt;line-height:1.5}',
-   '.print-toolbar{display:none}.report-sheet{width:100%;margin:0 auto}',
-   '.school-header{display:flex;align-items:center;justify-content:space-between;',
-   'gap:14px;border-bottom:2.5px solid #0c815f;padding:0 0 9px;margin-bottom:12px}',
-   '.school-brand{display:flex;align-items:center;gap:12px;min-width:0}',
-   '.school-crest{width:53px;height:58px;object-fit:contain;flex:none}',
-   '.school-brand-copy{display:flex;flex-direction:column;line-height:1.3}',
-   '.school-brand-copy strong{font-size:19pt;font-weight:800;color:#07543d}',
-   '.school-brand-copy span{font-size:10pt;color:#527267}',
-   '.report-edition{font-size:9.5pt;color:#0c7453;background:#e9f7ef;',
-   'border:1px solid #b9e2c9;border-radius:999px;padding:5px 11px;white-space:nowrap}',
-   '.report-title-block{border-radius:13px;background:linear-gradient(110deg,#064e3b,#0c8563);',
-   'color:#fff;padding:15px 19px;margin-bottom:12px}',
-   '.report-title-block *{color:#fff!important}',
-   '.report-overline{font-size:9pt;letter-spacing:.08em;font-weight:800}',
-   '.report-title-block h1{font-size:23pt;line-height:1.2;margin:4px 0;font-weight:800}',
-   '.report-title-block p{font-size:11.5pt;margin:0;opacity:.96}',
-   '.meta-row{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 13px}',
-   '.meta-chip{border:1px solid #d3e8dc;border-radius:6px;background:#f4fbf7;',
-   'padding:5px 9px;font-size:10pt;color:#245444}',
-   '.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));',
-   'gap:8px;margin:0 0 15px}',
-   '.metric{padding:9px 12px;border-radius:10px;border:1px solid #d1e5d8;',
-   'background:#f6fbf8;display:flex;flex-direction:column;gap:1px;min-width:0;',
-   'break-inside:avoid}',
-   '.metric-label{font-size:10.5pt;color:#345d4a;font-weight:700}',
-   '.metric strong{font-size:24pt;line-height:1.12;font-weight:850}',
-   '.metric small{font-size:9pt;color:#4e6b5e;min-height:13px}',
-   '.metric.forest{background:#e6f2eb;color:#07533b}',
-   '.metric.mint{background:#e3f7ec;color:#09744e}',
-   '.metric.amber{background:#fff3cd;border-color:#eedfa8;color:#815700}',
-   '.metric.blue{background:#e4f2fb;border-color:#cce5f8;color:#12628a}',
-   '.metric.rose{background:#fbe9ec;border-color:#f2d4da;color:#9b3449}',
-   '.metric.slate{background:#edf2f0;border-color:#dae5df;color:#385a50}',
-   '.section-title{display:flex;justify-content:space-between;align-items:end;',
-   'flex-wrap:wrap;gap:7px;margin:14px 0 7px}',
-   '.section-title h2{font-size:15pt;color:#07563f;margin:0;line-height:1.35}',
-   '.section-title span{font-size:9.5pt;color:#527467}',
-   '.report-table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:10.5pt}',
-   '.report-table th,.report-table td{padding:7px 5px;border:1px solid #d7e6dd;',
-   'text-align:center;line-height:1.35;overflow-wrap:anywhere}',
-   '.report-table thead th{background:#0a674f;color:#fff;font-size:10pt;font-weight:760}',
-   '.report-table tbody tr:nth-child(even){background:#f5faf7}',
-   '.report-table tfoot td{background:#e0f2e7;color:#07543b;font-weight:800}',
-   '.report-table .left{text-align:left;font-weight:650}',
-   '.report-table .empty{padding:16px;color:#5c7568}',
-   'thead{display:table-header-group}tfoot{display:table-footer-group}',
-   'tr,.metric,.report-note{break-inside:avoid;page-break-inside:avoid}',
-   '.chart-section{margin-top:14px;break-before:auto}',
-   '.chart-row{display:grid;grid-template-columns:105px 1fr 58px;gap:10px;',
-   'align-items:center;margin:7px 0;break-inside:avoid}',
-   '.chart-row>span{font-size:10.5pt;color:#36584a}',
-   '.chart-row>strong{font-size:10pt;text-align:right;color:#155740}',
-   '.bar-track{height:15px;border-radius:5px;background:#dce8e0;',
-   'display:flex;overflow:hidden}',
-   '.bar-seg{height:100%;display:block}',
-   '.bar-seg.present,.key.present{background:#159d7d}',
-   '.bar-seg.leave,.key.leave{background:#eab637}',
-   '.bar-seg.late,.key.late{background:#298ab7}',
-   '.bar-seg.absent,.key.absent{background:#d45a68}',
-   '.bar-seg.unchecked,.key.unchecked{background:#a7bbb2}',
-   '.print-legend{display:flex;flex-wrap:wrap;gap:8px 15px;margin:12px 0 7px;',
-   'font-size:9.5pt;color:#456457}',
-   '.print-legend span{display:inline-flex;gap:5px;align-items:center}',
-   '.key{display:inline-block;width:10px;height:10px;border-radius:3px}',
-   '.report-note{background:#f4faf6;border-left:3px solid #0b8d68;',
-   'padding:10px 13px;margin:13px 0 12px;font-size:9.5pt;color:#315749}',
-   '.report-note strong{display:block;color:#0a5e46;font-size:10pt;margin-bottom:3px}',
-   '.report-note p{margin:0;line-height:1.6}',
-   '.report-signatures{display:grid;grid-template-columns:1fr 1fr;gap:22px;',
-   'margin:22px 0 6px;break-inside:avoid}',
-   '.report-signatures div{text-align:center;font-size:10pt;color:#4c695c}',
-   '.report-signatures i{display:block;border-bottom:1px solid #a7bfb1;',
-   'height:23px;width:70%;margin:0 auto 5px}',
-   '.report-footer{border-top:1px solid #d8e8df;padding-top:7px;',
-   'display:flex;justify-content:space-between;gap:10px;',
-   'font-size:9pt;color:#5d786c;margin-top:12px}',
-   '.month-table{table-layout:fixed;font-size:8.8pt}',
-   '.month-table th,.month-table td{padding:3px 2px;font-size:8.6pt;',
-   'border-color:#cfded5;line-height:1.35}',
-   '.month-table th:first-child,.month-table td.roll{width:22px}',
-   '.month-table th:nth-child(2),.month-table td.student{width:130px;text-align:left;',
-   'font-weight:650;white-space:normal}',
-   '.month-table th.day{font-size:7.6pt;min-width:0}',
-   '.month-table th.day b,.month-table th.day small{display:block;font-weight:700}',
-   '.month-table th.day small{font-size:6.8pt;opacity:.91}',
-   '.month-table td.day-status{font-size:8.8pt;font-weight:750}',
-   '.month-table .s-present{background:#e1f4ea;color:#117753}',
-   '.month-table .s-leave{background:#fff2cc;color:#795700}',
-   '.month-table .s-late{background:#e2f0f9;color:#12628b}',
-   '.month-table .s-absent{background:#fce7e8;color:#a13144}',
-   '.month-table .s-unchecked{color:#768c80}',
-   '.month-table .s-not_enrolled,.month-table .s-future{color:#81938a}',
-   '.month-table td.rate{color:#087354;font-weight:800}',
-   'body.monthly .school-header{margin-bottom:7px;padding-bottom:6px}',
-   'body.monthly .school-crest{width:42px;height:45px}',
-   'body.monthly .school-brand-copy strong{font-size:16pt}',
-   'body.monthly .report-title-block{padding:10px 14px;margin-bottom:8px}',
-   'body.monthly .report-title-block h1{font-size:19pt}',
-   'body.monthly .meta-row{margin:6px 0 9px}',
-   'body.monthly .metrics{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:11px}',
-   'body.monthly .metric{padding:6px 8px;gap:0}',
-   'body.monthly .metric strong{font-size:17pt}',
-   'body.monthly .metric-label{font-size:9pt}',
-   'body.monthly .metric small{font-size:7.7pt}',
-   'body.monthly .section-title{margin:8px 0 5px}',
-   'body.monthly .section-title h2{font-size:12.5pt}',
-   'body.monthly .report-note{margin:10px 0;font-size:9pt}',
-   'body.monthly .report-signatures{margin-top:12px}',
-   '@media screen{body{background:#eaf1ed;padding:18px}',
-   '.report-sheet{background:#fff;max-width:'+(monthly?'1500px':'820px')+';',
-   'padding:30px;margin:auto;box-shadow:0 10px 35px rgba(8,58,43,.13)}',
-   '.print-toolbar{display:flex;justify-content:flex-end;gap:10px;',
-   'max-width:'+(monthly?'1500px':'820px')+';margin:0 auto 10px}',
-   '.print-toolbar button{padding:10px 16px;border-radius:9px;',
-   'border:1px solid #0b7459;background:#0b7459;color:#fff;font-weight:700;',
-   'font:inherit;cursor:pointer}',
-   '.print-toolbar .secondary{background:#fff;color:#0b7459}',
-   '}',
-   '@media print{.print-toolbar{display:none!important}',
-   'body{background:#fff!important}.report-sheet{padding:0!important;box-shadow:none!important}',
-   'a{color:inherit;text-decoration:none}}'
-  ].join('');
+  // The site has a strict Content Security Policy (style-src 'self').
+  // A linked same-origin stylesheet works in about:blank print windows;
+  // embedded <style> or per-element style attributes can be blocked.
+  const printStyleURL=new URL('attendance-print.css',root).href;
   const signatures='<div class="report-signatures">'+
    '<div><i></i>ผู้จัดทำรายงาน</div><div><i></i>ผู้ตรวจสอบรายงาน</div></div>';
   const footer='<footer class="report-footer"><span>RD Care · โรงเรียนรัษฎา · ข้อมูลจากระบบเช็กชื่อจริง</span>'+
@@ -491,7 +376,7 @@
    '<meta name="viewport" content="width=device-width,initial-scale=1">'+
    '<title>'+escapeHTML(paperTitle)+'</title>'+
    '<link rel="stylesheet" href="'+escapeHTML(fontCSS)+'">'+
-   '<style>'+styles+'</style></head><body class="'+(monthly?'monthly':'daily')+'">'+
+   '<link rel="stylesheet" href="'+escapeHTML(printStyleURL)+'"></head><body class="'+(monthly?'monthly':'daily')+'">'+
    '<div class="print-toolbar">'+
    '<button id="rdPrintNow" type="button">🖨 พิมพ์ / บันทึก PDF</button>'+
    '<button id="rdPrintClose" class="secondary" type="button">ปิดหน้าต่าง</button></div>'+
