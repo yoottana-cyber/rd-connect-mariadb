@@ -940,6 +940,10 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(patchStaffAttendanceLoad(data.toString('utf8')));
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
   data=Buffer.from(patchStaffDuplicateRollNotice(data.toString('utf8')));
+ // Restore the viewport only when staff navigation really changes tabs.
+ // This runs after attendance/nav guards are patched; never affects LAB.
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
+  data=Buffer.from(require('./rd-care-navigation-scroll.cjs').patch(name,data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-mobile.css')
   data=Buffer.from(require('./rd-care-student-dashboard-v3-ui.cjs').patchCss(require('./rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(data.toString('utf8'))));
  // Adapt the original Excel criteria UI in memory, without changing archived sources.
