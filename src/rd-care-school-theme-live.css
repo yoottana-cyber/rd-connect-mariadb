@@ -280,3 +280,60 @@ body :is(button,input,select,textarea,option){font-family:var(--rd-care-font)!im
   color:inherit!important;print-color-adjust:exact;
  }
 }
+
+
+/* RD Care SVG legibility V2 (16 Nov 2026).
+   The Emerald V6 rule for .stats ... :is(...,span) uses !important
+   with a higher specificity than the previous icon-box color rule.
+   Assign the accessible color directly to SVG, not just its span ancestor. */
+:root body .rd-shell .rd-workspace .stats{
+ --rd-stat-svg-bg:#eaf8f0;
+ --rd-stat-svg-fg:#07543e;
+}
+:root body .rd-shell .rd-workspace .stats.stat-amber{
+ --rd-stat-svg-bg:#fff1d2;
+ --rd-stat-svg-fg:#694200;
+}
+:root body .rd-shell .rd-workspace .stats.stat-rose{
+ --rd-stat-svg-bg:#ffe9ee;
+ --rd-stat-svg-fg:#86203b;
+}
+:root body .rd-shell .rd-workspace .stats.stat-blue{
+ --rd-stat-svg-bg:#e7f2ff;
+ --rd-stat-svg-fg:#174f84;
+}
+:root body .rd-shell .rd-workspace .stats.stat-cyan{
+ --rd-stat-svg-bg:#e6f7fc;
+ --rd-stat-svg-fg:#07576c;
+}
+:root body .rd-shell .rd-workspace .stats:is(.stat-violet,.stat-indigo){
+ --rd-stat-svg-bg:#f1eaff;
+ --rd-stat-svg-fg:#4d2d86;
+}
+:root body .rd-shell .rd-workspace .stats :is(.stat-icon,.rd-care-dash-stat-icon){
+ background:var(--rd-stat-svg-bg)!important;
+ border:1px solid rgba(18,60,47,.14)!important;
+ border-radius:12px!important;
+}
+:root body .rd-shell .rd-workspace .stats :is(.stat-icon,.rd-care-dash-stat-icon) .rd-svg-icon-box{
+ color:var(--rd-stat-svg-fg)!important;
+}
+:root body .rd-shell .rd-workspace .stats :is(.stat-icon,.rd-care-dash-stat-icon) .rd-svg-icon-box > svg.rd-svg-icon{
+ color:var(--rd-stat-svg-fg)!important;
+ stroke:var(--rd-stat-svg-fg)!important;
+ opacity:1!important;
+ visibility:visible!important;
+}
+/* Dark mode retains a dark icon tile with a light SVG stroke. */
+:root[data-theme="dark"] body .rd-shell .rd-workspace .stats{
+ --rd-stat-svg-bg:#174937;
+ --rd-stat-svg-fg:#e7fff3;
+}
+:root[data-theme="dark"] body .rd-shell .rd-workspace .stats.stat-amber{
+ --rd-stat-svg-bg:#594313;
+ --rd-stat-svg-fg:#fff1c3;
+}
+:root[data-theme="dark"] body .rd-shell .rd-workspace .stats.stat-rose{
+ --rd-stat-svg-bg:#59263a;
+ --rd-stat-svg-fg:#ffe5ed;
+}
