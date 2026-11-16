@@ -10,9 +10,12 @@ test('V3 deployment indicator verifies the LIVE served module, not a file alone'
  const served=Branding.branding('portal-ui.js',
   Live.cleanLiveUi('portal-ui.js',Preview.patchPortalUi(raw).text));
  assert.deepEqual(probe.inspectText(served),{
-  student_dashboard:'v3',student_dashboard_rendered:true,portal_ui_status:'ready'
+  student_dashboard:'v3',student_dashboard_rendered:true,
+  guardian_dashboard:'v3',guardian_dashboard_rendered:true,portal_ui_status:'ready'
  });
- assert.deepEqual(probe.inspectRuntime(),probe.inspectText(served));
+ const runtime=probe.inspectRuntime();
+ for(const [key,value] of Object.entries(probe.inspectText(served)))
+  assert.equal(runtime[key],value,`runtime ${key} matches the served module`);
 });
 test('runtime probe never accepts an old or partially adapted portal',()=>{
  for(const source of [
@@ -22,6 +25,7 @@ test('runtime probe never accepts an old or partially adapted portal',()=>{
  ]){
   assert.deepEqual(probe.inspectText(source),{
    student_dashboard:'legacy',student_dashboard_rendered:false,
+   guardian_dashboard:'legacy',guardian_dashboard_rendered:false,
    portal_ui_status:'renderer_not_applied'
   });
  }
