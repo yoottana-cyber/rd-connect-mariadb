@@ -165,13 +165,16 @@
  // microtask loops: collect text once per added subtree, then convert a bounded
  // number per animation frame so teacher interactions and browser paint can run.
  const FRAME_TEXT_LIMIT=120;
+ const FRAME_ROOT_LIMIT=48;
+ // A TreeWalker is lazy in browsers. Keep only its cursor rather than eagerly
+ // allocating an array of every text node in a 1,700+ pupil table.
  function scan(root){
-  if(root.nodeType===3)return [root];
-  if(root.nodeType!==1||root.matches(skip)||root.closest('.rd-svg-icon-box'))return [];
-  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
-  const nodes=[];let node;
-  while((node=walker.nextNode()))nodes.push(node);
-  return nodes;
+  if(root.nodeType===3){
+   let unread=true;
+   return {nextNode(){if(!unread)return null;unread=false;return root;}};
+  }
+  if(root.nodeType!==1||root.matches(skip)||root.closest('.rd-svg-icon-box'))return null;
+  return document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
  }
  function start(){
   if(!document.body)return;
@@ -198,15 +201,25 @@
   };
   function flush(){
    queued=false;
-   for(const root of pending){
-    if(root.isConnected)jobs.push({nodes:scan(root),index:0});
-   }
-   pending.clear();
-   let visited=0;
-   while(jobs.length&&visited<FRAME_TEXT_LIMIT){
-    const job=jobs[0];
-    if(job.index>=job.nodes.length){jobs.shift();continue}
-    const node=job.nodes[job.index++];
+   let visited=0,rootsOpened=0;
+   while(visited<FRAME_TEXT_LIMIT){
+    if(!jobs.length){
+     // Many individually inserted rows must not create thousands of walkers
+     // in one frame, even when the rows contain no icon text.
+     if(!pending.size||rootsOpened>=FRAME_ROOT_LIMIT)break;
+     const root=pending.values().next().value;
+     pending.delete(root);
+     rootsOpened++;
+     if(!root.isConnected)continue;
+     const cursor=scan(root);
+     if(cursor)jobs.push({cursor,next:cursor.nextNode()});
+     continue;
+    }
+    const job=jobs[0],node=job.next;
+    if(!node){jobs.shift();continue}
+    // Prefetch before replacing the current text node. A TreeWalker whose
+    // current node was removed from the DOM may otherwise stop prematurely.
+    job.next=job.cursor.nextNode();
     if(node.isConnected)convert(node);
     visited++;
    }
