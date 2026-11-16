@@ -93,7 +93,11 @@
  const variation=/[\uFE0E\uFE0F]/g;
  const seg=typeof Intl!=='undefined'&&typeof Intl.Segmenter==='function'?
   new Intl.Segmenter('th',{granularity:'grapheme'}):null;
+ // Only decorate known presentation surfaces. Names, notes, search results,
+ // table data and user-authored text must remain byte-for-byte unchanged.
  const skip='svg,script,style,noscript,textarea,option,pre,code,[contenteditable],[data-rd-no-svg],.rd-svg-icon-box';
+ const iconHosts='.rd-sidebar-symbol,.rd-mobile-icon,.stat-icon,.rd-care-dash-stat-icon,.quick-symbol,.rd-hero-avatar,.rd-portal-quick-icon,.rd-portal-section-symbol,.rd-portal-metric-symbol,.rd-portal-profile-avatar,.rd-affairs-hero-icon,.rd-settings-feature > span,[aria-hidden="true"]';
+ const labelHosts='h1,h2,h3,h4,h5,h6,button,a,label,.rd-portal-kicker,.summary,.rd-role-install-hint,.rd-portal-help,.rd-portal-notice,.rd-mobile-sheet-note,.rd-priority-heading';
  function svgFor(name){
   const icon=document.createElementNS(NS,'svg');
   icon.setAttribute('viewBox','0 0 24 24');
@@ -118,7 +122,8 @@
   if(clean==='©'||clean==='®'||clean==='™')return null;
   if(symbols.has(clean))return symbols.get(clean);
   if(clean==='!'&&parent.matches('.rd-mobile-icon,.rd-portal-metric-icon,.rd-portal-bottom button span'))return 'warning';
-  if(pictograph.test(part))return 'info';
+  // Unknown pictographs must not be rewritten as a misleading generic icon.
+  // Known UI symbols still resolve through the explicit semantic map above.
   return null;
  }
  function graphemes(value){
@@ -130,11 +135,18 @@
   const parent=node.parentElement;
   if(parent.closest(skip))return;
   const value=node.nodeValue||'';
+  const decorative=!!parent.closest(iconHosts);
+  const label=!!parent.closest(labelHosts);
+  if(!decorative&&!label)return;
   if(!pictograph.test(value)&&![...symbols.keys()].some(x=>value.includes(x))&&!value.includes('!'))return;
   const parts=graphemes(value), rendered=[];
+  const first=parts.findIndex(part=>part.trim()!=='');
   let changed=false;
-  for(const part of parts){
-   const name=iconName(part,parent);
+  for(let i=0;i<parts.length;i++){
+   const part=parts[i];
+   // On mixed-content labels only the leading icon may be replaced.
+   // Arbitrary symbols later in descriptions/names remain literal.
+   const name=(decorative||i===first)?iconName(part,parent):null;
    if(name){rendered.push({name,part});changed=true;}
    else rendered.push({part});
   }
