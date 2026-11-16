@@ -27,6 +27,69 @@ function recovery(message){
  panel.append(card);
  root.replaceChildren(panel);
 }
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',event=>{
+ event.preventDefault();deferredInstall=event;
+});
+function installApp(){
+ const prompt=deferredInstall;
+ if(prompt){
+  deferredInstall=null;
+  void prompt.prompt().catch(()=>{});
+  return;
+ }
+ const note=/iPad|iPhone|iPod/i.test(navigator.userAgent)?
+  'บน iPhone เปิดใน Safari แล้วเลือก แชร์ → เพิ่มไปยังหน้าจอโฮม':
+  'เปิดเมนูเบราว์เซอร์ แล้วเลือก ติดตั้งแอป หรือ เพิ่มไปยังหน้าจอหลัก';
+ const feedback=root.querySelector('#portalMessage');
+ if(feedback)feedback.textContent=note;
+ else window.alert(note);
+}
+// Preserve the original late-report-with-teacher-code entry without requiring
+// the full staff bundle. The backend continues to validate student/code/date.
+function showLegacyLateForm(portal){
+ const wrap=document.createElement('div');
+ wrap.className='login-wrap portal-wrap';
+ wrap.innerHTML=`<section class="card login-card stack">
+  <h2>แจ้งมาสายด้วยตนเอง</h2>
+  <p>ใช้รหัสยืนยันที่ครูเวรออกให้สำหรับนักเรียนแต่ละคน</p>
+  <form id="rdDirectLateForm" class="stack">
+   <div class="field"><label for="rdDirectStudentNo">เลขประจำตัวนักเรียน</label>
+   <input id="rdDirectStudentNo" name="student_no" maxlength="40" autocomplete="off" required></div>
+   <div class="field"><label for="rdDirectLateCode">รหัสยืนยันจากครูเวร</label>
+   <input id="rdDirectLateCode" name="code" maxlength="24" pattern="[a-fA-F0-9]{24}" required></div>
+   <div class="field"><label for="rdDirectLateReason">สาเหตุ (ไม่บังคับ)</label>
+   <textarea id="rdDirectLateReason" name="reason" maxlength="300"></textarea></div>
+   <button type="submit" class="button full">ส่งคำขอให้ครูเวรตรวจสอบ</button>
+  </form>
+  <p id="rdDirectLateResult" role="status" aria-live="polite"></p>
+  <button type="button" class="button secondary full" id="rdDirectLateBack">กลับหน้าเข้าสู่ระบบนักเรียน</button>
+  </section>`;
+ root.replaceChildren(wrap);
+ wrap.querySelector('#rdDirectLateBack').addEventListener('click',()=>portal.showLogin('student'));
+ const form=wrap.querySelector('#rdDirectLateForm');
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const button=form.querySelector('button[type="submit"]');
+  if(button.disabled)return;
+  button.disabled=true;
+  const message=wrap.querySelector('#rdDirectLateResult');
+  message.textContent='กำลังส่งข้อมูล…';
+  try{
+   const response=await fetch(new URL('api/student/late/report',document.baseURI),{
+    method:'POST',credentials:'same-origin',
+    headers:{'content-type':'application/json'},
+    body:JSON.stringify(Object.fromEntries(new FormData(form)))
+   });
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok)throw Error(result.error||'ไม่สามารถส่งคำขอได้');
+   form.hidden=true;
+   message.textContent=result.message||'ส่งคำขอแล้ว กรุณารอครูเวรตรวจสอบ';
+  }catch(error){
+   message.textContent='ส่งคำขอไม่สำเร็จ: '+String(error?.message||'กรุณาลองใหม่');
+  }finally{button.disabled=false}
+ });
+}
 const bootGuard=setTimeout(()=>{
  if(!ready)recovery('โหลดหน้าเข้าสู่ระบบนานเกินไป หรือไฟล์ JavaScript โหลดไม่ครบ');
 },10000);
@@ -37,11 +100,16 @@ try{
  moduleUrl.searchParams.set('rd_portal_direct','20261116_v1');
  moduleUrl.searchParams.set('rd_build',new URL(import.meta.url).searchParams.get('rd_build')||'v1');
  const {createPortalUi}=await import(moduleUrl.href);
- const portal=createPortalUi({
+ try{
+  const pwa=await import(new URL('./pwa-role.js',import.meta.url).href);
+  pwa.configureRolePwa?.(location.search);
+ }catch(error){console.warn('RD_PORTAL_PWA_METADATA_UNAVAILABLE',error)}
+ let portal;
+ portal=createPortalUi({
   root,
   onStaffLogin:()=>location.assign('./?login=staff'),
-  onLegacyLateReport:()=>location.assign('./?login=student&tab=late'),
-  onInstallApp:()=>{},
+  onLegacyLateReport:()=>showLegacyLateForm(portal),
+  onInstallApp:installApp,
   isInstalledPwa:()=>Boolean(window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone===true)
  });
  // Show a usable login immediately even if an old remembered session hangs
