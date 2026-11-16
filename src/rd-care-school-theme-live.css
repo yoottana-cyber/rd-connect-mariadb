@@ -193,3 +193,25 @@ body :is(button,input,select,textarea,option){font-family:var(--rd-care-font)!im
 @media(prefers-reduced-motion:reduce){
  .rd-shell .rd-workspace .rd-theme-choice{transition:none}
 }
+
+
+/* Sarabun final-cascade repair: original Smart School UI explicitly assigns
+   Prompt to h1-h4, buttons, field labels and statistics. Inheriting from body
+   alone cannot override those rules. Keep layout, colors and role logic intact.
+   This stylesheet is loaded after the legacy UI, for all three school themes. */
+:root body :is(
+ h1,h2,h3,h4,h5,h6,
+ .dashboard-section-title,
+ .stats strong,
+ .rd-care-dash-stat-info strong
+){
+ font-family:var(--rd-care-font)!important;
+}
+:root body :is(
+ .button,
+ .field label,
+ .rd-sidebar-link,
+ .rd-global-search input
+){
+ font-family:var(--rd-care-font)!important;
+}
