@@ -353,6 +353,18 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    'Cache-Control':'no-store','Content-Length':data.length});
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
+ // Inline SVG icon adapter used by all LIVE staff, student and guardian views.
+ // Static same-origin JS; never affects the underlying feature routes or database.
+ if(name==='ui-svg-icons.js'){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
+   return answer(res,404,{ok:false,error:'not_found'});
+  const file=path.resolve(__dirname,'rd-care-svg-icons.js');
+  let data;try{data=fs.readFileSync(file)}
+  catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types['.js'],
+   'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
  if(name==='reference-sarabun-v8.css'){
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
    return answer(res,404,{ok:false,error:'not_found'});
@@ -532,6 +544,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live?'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&amp;display=swap">':'')+
    (live?'<link rel="stylesheet" data-rd-theme="burgundy" media="not all" href="./reference-sarabun-v8.css?rd_visual=20261116_sarabun_ref_v8">':'')+
    (live?'<link rel="stylesheet" href="./school-theme.css?rd_theme=20261116_v9">':'')+
+   (live?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_v1"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9"></script>':'')+'\n<meta name="mobile-web-app-capable" content="yes">'+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
    .replace(entry,shim+'\n'+entry+(live?'\n<script defer src="./account-password-addon.js?rd_pwd=20261106_iso1"></script>\n<script defer src="./portal-profile-addon.js?rd_portal_profile=20261109_v1"></script>\n<script defer src="./account-push-recovery.js?rd_push=20261107_iso2"></script>\n<script defer src="./advisor-coverage-addon.js?rd_advisors=20261107_v63"></script>\n<script defer src="./personnel-import-addon.js?rd_personnel=20261107_v67"></script>\n<script defer src="./personnel-profile-addon.js?rd_profile=20261112_v2"></script>':''));
