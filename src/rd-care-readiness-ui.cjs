@@ -13,7 +13,7 @@ function patch(source){
   console.warn('RD_CARE_READINESS_DASHBOARD_VARIANT');
   return original;
  }
- const panel='  ${admin?\'<section class="rd-care-dash-section" aria-labelledby="rdCareReadinessTitle"><div class="card"><h3 id="rdCareReadinessTitle">🩺 ตรวจสุขภาพระบบ RD Care</h3><p>สำหรับผู้ดูแลระบบเท่านั้น • อ่านข้อมูลแบบสรุป ไม่แก้ฐานข้อมูล • กดเมื่อต้องการตรวจ</p><button type="button" class="button secondary" id="rdCareReadinessRun">ตรวจสถานะระบบ</button><div id="rdCareReadinessResult" role="status" aria-live="polite"></div><button type="button" class="button secondary" id="rdCareMenuApiRun">ตรวจเมนูและ API</button><div id="rdCareMenuApiResult" role="status" aria-live="polite"></div></div></section>\':\'\'}';
+ const panel="  ${admin?'<section class=\"rd-care-dash-section\" aria-labelledby=\"rdCareReadinessTitle\"><details class=\"rd-care-readiness-details\"><summary id=\"rdCareReadinessTitle\">ตรวจสุขภาพระบบ RD Care <span class=\"rd-care-readiness-hint\">เฉพาะผู้ดูแลระบบ</span></summary><div class=\"rd-care-readiness-content\"><p>ตรวจสอบเมื่อจำเป็น • รายงานเป็นข้อมูลสรุปโดยไม่แก้ฐานข้อมูล</p><div class=\"rd-care-readiness-actions\"><button type=\"button\" class=\"button secondary\" id=\"rdCareReadinessRun\">ตรวจสถานะระบบ</button><button type=\"button\" class=\"button secondary\" id=\"rdCareMenuApiRun\">ตรวจเมนูและ API</button></div><div id=\"rdCareReadinessResult\" role=\"status\" aria-live=\"polite\"></div><div id=\"rdCareMenuApiResult\" role=\"status\" aria-live=\"polite\"></div></div></details></section>':''}";
  const listener=[
  " bindFilters(loadDashboard);",
  " $('#rdCareReadinessRun')?.addEventListener('click',()=>safeRun(async()=>{",
@@ -304,7 +304,11 @@ function patch(source){
  " }));",
  " $('#refreshDashboard')?.addEventListener"
  ].join('\n');
- return original.replace(anchor,panel+'\n'+anchor)
+ // Keep the daily indicators first; technical diagnostics stay collapsed
+ // after the dashboard charts until the administrator explicitly opens them.
+ const noteAnchor='  <p class="rd-care-dash-note" role="note">';
+ if(original.split(noteAnchor).length!==2)return original;
+ return original.replace(noteAnchor,panel+'\n'+noteAnchor)
   .replace(handler,listener)+'\n/* '+MARK+' */\n';
 }
 module.exports={patch,MARK};
