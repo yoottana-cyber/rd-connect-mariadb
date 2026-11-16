@@ -20,6 +20,9 @@ function serve(path,method='GET',mode='live'){
 test('students/guardians start portal directly without any staff app.js entry',()=>{
  for(const role of ['student','guardian']){
   const html=serve('index.html?login='+role).body;
+  const schoolRoot=serve('?login='+role).body;
+  assert.ok(schoolRoot.includes('./portal-entry.js?rd_build='),
+   'root role page should also use isolated portal');
   assert.match(html,/type="module" src="\.\/portal-entry\.js\?rd_build=[a-f0-9]{20}"/);
   assert.doesNotMatch(html,/type="module" src="\.\/app\.js\?rd_build=/);
   assert.match(html,/src="\.\/compat-preview\.js"/);
@@ -49,6 +52,11 @@ test('direct portal entry serves JavaScript that parses and catches bootstrap fa
  assert.match(entry.body,/portal\.resume\(role\)/);
  assert.match(entry.body,/setTimeout\(/);
  assert.match(entry.body,/RD_PORTAL_DIRECT_BOOT_FAILED/);
+ assert.match(entry.body,/configureRolePwa/);
+ assert.match(entry.body,/onInstallApp:installApp/);
+ assert.match(entry.body,/rdDirectLateForm/);
+ assert.match(entry.body,/api\\/student\\/late\\/report/);
+ assert.match(entry.body,/onLegacyLateReport:\\(\\)=>showLegacyLateForm\\(portal\\)/);
  assert.doesNotMatch(entry.body,/\bfrom\s+['"]\.\/app\.js/);
  const check=cp.spawnSync(process.execPath,['--input-type=module','--check'],{
   input:entry.body,encoding:'utf8'});
