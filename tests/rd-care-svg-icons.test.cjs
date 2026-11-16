@@ -91,6 +91,7 @@ test('icon rendering replaces decorative glyphs with SVG and keeps editable text
   hasAttribute(k){return Object.hasOwn(this.attributes,k);}
   matches(selector){
    if(selector==='button'&&this.tag==='button')return true;
+   if(selector.split(',').some(part=>part.trim()===this.tag))return true;
    if(selector.includes('[contenteditable]')&&this.hasAttribute('contenteditable'))return true;
    if(selector.includes('.rd-svg-icon-box')&&this.className==='rd-svg-icon-box')return true;
    if(selector.includes('svg')&&this.tag==='svg')return true;
@@ -139,7 +140,12 @@ test('icon rendering replaces decorative glyphs with SVG and keeps editable text
  assert.equal(menu.attributes['aria-label'],'เมนู');
  assert.equal(editable.textContent,'📷 รูปของนักเรียน');
  assert.ok(observer.options.characterData);
- const dynamic=body.appendChild(element('p','🔔 การแจ้งเตือน'));
+ const userNote=body.appendChild(element('p','📅 วันเกิดของนักเรียน'));
+ assert.equal(userNote.textContent,'📅 วันเกิดของนักเรียน',
+  'data text must retain its original symbols');
+ const unknown=body.appendChild(element('h3','😀 ข้อความส่วนตัว'));
+ assert.equal(unknown.textContent,'😀 ข้อความส่วนตัว');
+ const dynamic=body.appendChild(element('h3','🔔 การแจ้งเตือน'));
  observer.callback([{type:'childList',addedNodes:[dynamic]}]);
  await Promise.resolve();
  assert.equal(all(dynamic,'rd-svg-icon-box').length,1);
