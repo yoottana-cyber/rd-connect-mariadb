@@ -452,3 +452,34 @@ body :is(button,input,select,textarea,option){font-family:var(--rd-care-font)!im
   font-size:10.5px!important;
  }
 }
+
+
+/* The boot recovery link must stay readable if application JavaScript fails. */
+:root body .rd-boot-help{
+ text-align:center;
+ margin:18px auto;
+ font:600 16px/1.6 var(--rd-care-font,Sarabun,Arial,sans-serif);
+}
+:root body .rd-boot-help a,
+:root body .rd-boot-failure a{
+ color:#065e46!important;
+ text-decoration:underline!important;
+ text-underline-offset:3px;
+}
+:root body .rd-boot-failure{
+ max-width:440px;
+ margin:20px auto;
+ padding:20px;
+ border:1px solid #b7dccc;
+ border-radius:14px;
+ background:#fff;
+ color:#184937;
+ box-shadow:0 8px 24px rgba(0,50,30,.08);
+ font:500 16px/1.7 var(--rd-care-font,Sarabun,Arial,sans-serif);
+}
+:root body .rd-boot-failure h2{font-size:20px;color:#07563f;margin:0 0 8px}
+:root body .rd-boot-failure p{color:#335d4d;overflow-wrap:anywhere}
+:root body .rd-boot-help a:focus-visible,
+:root body .rd-boot-failure a:focus-visible{
+ outline:3px solid #13815c;outline-offset:3px;
+}
