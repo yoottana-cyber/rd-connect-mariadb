@@ -25,9 +25,10 @@
    button.textContent='โหลดหน้าใหม่';
    button.addEventListener('click',async()=>{
     button.disabled=true;button.textContent='กำลังโหลดหน้าใหม่…';
+    // A hung SW update must not freeze the repair action.
     try{
-     const reg=await navigator.serviceWorker?.getRegistration?.();
-     if(reg)await reg.update();
+     void navigator.serviceWorker?.getRegistration?.()
+      .then(reg=>reg?.update?.()).catch(()=>{});
     }catch{}
     const url=new URL(location.href);
     url.searchParams.set('rd_portal_retry',String(Date.now()));
