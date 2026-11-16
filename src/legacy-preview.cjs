@@ -104,6 +104,40 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8'
 // Delegation keeps each visible [data-tab] action functional after replacement.
 // Make staff attendance reads observable and recoverable instead of leaving
 // an apparently inert menu. This patches only the served LIVE staff module.
+// Warn when two distinct students share a classroom roll number. The pupil ID,
+// rather than roll_no, remains the stable key for saved attendance and history.
+function patchStaffDuplicateRollNotice(input){
+ let js=String(input);
+ if(js.includes('RD_CARE_DUPLICATE_ROLL_NOTICE_V1'))return js;
+ const begin=js.indexOf('function renderAttendance(){');
+ const end=js.indexOf('\nfunction ',begin+1);
+ if(begin<0||end<begin){console.warn('RD_CARE_ROLL_NOTICE_LAYOUT_VARIANT');return js}
+ let render=js.slice(begin,end);
+ const students=" const students=state.students.map(s=>";
+ const list=' <div class="attendance-list">${students||emptyRosterHint()}</div>';
+ if(render.split(students).length!==2||render.split(list).length!==2){
+  console.warn('RD_CARE_ROLL_NOTICE_ANCHOR_MISSING');return js;
+ }
+ const counts=[
+  ' // RD_CARE_DUPLICATE_ROLL_NOTICE_V1',
+  ' const rdRollCounts=new Map();',
+  ' for(const pupil of state.students){',
+  '  const roll=Number(pupil.roll_no);',
+  '  if(Number.isSafeInteger(roll)&&roll>0)rdRollCounts.set(roll,(rdRollCounts.get(roll)||0)+1);',
+  ' }',
+  ' const rdRepeatedRolls=[...rdRollCounts].filter(([,n])=>n>1).sort((a,b)=>a[0]-b[0]);',
+  ' const rdRollConflictNotice=rdRepeatedRolls.length?',
+  '  \'<div class="warn" role="status"><strong>ตรวจพบเลขที่ซ้ำในทะเบียน\'+',
+  '  (state.rosterInfo?.source===\'student_enrollments\'?\'ย้อนหลัง\':\'ปัจจุบัน\')+\'</strong> • \'+',
+  '  rdRepeatedRolls.slice(0,8).map(([roll,n])=>\'เลขที่ \'+roll+\' (\'+n+\' คน)\').join(\' • \')+',
+  '  (rdRepeatedRolls.length>8?\' • และอื่น ๆ\':\'\')+',
+  '  \'<p>แสดงเลขที่ตามทะเบียนของวันที่เลือก โดยไม่ได้เปลี่ยนเลขที่หรือข้อมูลเช็กชื่ออัตโนมัติ กรุณาให้ผู้ดูแลระบบตรวจสอบทะเบียน</p></div>\':\'\';'
+ ].join('\n');
+ render=render.replace(students,counts+'\n'+students);
+ render=render.replace(list,' ${rdRollConflictNotice}\n'+list);
+ return js.slice(0,begin)+render+js.slice(end);
+}
+
 function patchStaffAttendanceLoad(input){
  let js=String(input);
  if(js.includes('RD_CARE_ATTENDANCE_STAGED_V1'))return js;
@@ -904,6 +938,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(patchStaffMenuDelegation(data.toString('utf8')));
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
   data=Buffer.from(patchStaffAttendanceLoad(data.toString('utf8')));
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
+  data=Buffer.from(patchStaffDuplicateRollNotice(data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-mobile.css')
   data=Buffer.from(require('./rd-care-student-dashboard-v3-ui.cjs').patchCss(require('./rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(data.toString('utf8'))));
  // Adapt the original Excel criteria UI in memory, without changing archived sources.
@@ -933,4 +969,4 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  res.end(req.method==='HEAD'?undefined:data);
  return true;
 }
-module.exports={preview,resolveFontAsset,patchStudentPhotoNavigation,patchPortalUi,patchStaffMenuDelegation,patchStaffAttendanceLoad,patchScorePolicyApp,patchAdjustmentUi,patchAdjustmentLoaderApp,patchScoreRecordingUi,patchScoreHistoryUi,LEGACY_RECOVERY_VERSION};
+module.exports={preview,resolveFontAsset,patchStudentPhotoNavigation,patchPortalUi,patchStaffMenuDelegation,patchStaffAttendanceLoad,patchStaffDuplicateRollNotice,patchScorePolicyApp,patchAdjustmentUi,patchAdjustmentLoaderApp,patchScoreRecordingUi,patchScoreHistoryUi,LEGACY_RECOVERY_VERSION};
