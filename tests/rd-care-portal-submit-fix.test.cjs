@@ -8,7 +8,7 @@ function served(name,mode='live'){
  const cfg={mount:'/web/rd-care',env:{RD_LEGACY_UI_PREVIEW:'1',
   RD_LEGACY_AUTH_PREVIEW:'1',RD_OPERATION_MODE:mode}};
  assert.equal(preview({method:'GET',url:'/web/rd-care/'+name},res,
-  {pathname:'/original-ui/'+name},cfg,()=>({}),
+  {pathname:'/original-ui/'+name},cfg,()=>({'Content-Security-Policy':"default-src 'self'; script-src 'self'; img-src 'self' data:"}),
   (_,status,value)=>{r.status=status;r.body=JSON.stringify(value);return true}),true);
  return r;
 }
