@@ -1,0 +1,59 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),cp=require('node:child_process');
+const {preview}=require('../src/legacy-preview.cjs');
+function served(path,mode='live'){
+ const output={status:0,body:'',headers:{}};
+ const res={writeHead(status,headers){output.status=status;output.headers=headers;},end(data){output.body=String(data||'');}};
+ const cfg={mount:'/web/rd-care',env:{RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1',RD_OPERATION_MODE:mode}};
+ const url='/web/rd-care/'+path;
+ const uri=new URL('https://school.invalid/original-ui/'+path);
+ assert.equal(preview({method:'GET',url},res,uri,cfg,
+  ()=>({'Content-Security-Policy':"default-src 'self'; script-src 'self'; img-src 'self' data:"}),
+  (_,status,value)=>{output.status=status;output.body=JSON.stringify(value);return true}),true);
+ return output;
+}
+function parses(code){
+ const child=cp.spawnSync(process.execPath,['--input-type=module','--check'],{input:code,encoding:'utf8'});
+ assert.equal(child.status,0,child.stderr||'JavaScript syntax invalid');
+}
+test('student and guardian login HTML excludes staff-only visual observers and keeps portal scripts',()=>{
+ for(const role of ['student','guardian']){
+  const html=served('index.html?login='+role).body;
+  assert.match(html,/portal-entry\.js\?rd_build=/);
+  assert.doesNotMatch(html,/<script[^>]*ui-svg-icons\.js/);
+  for(const filename of ['student-photo-addon.js','student-photo-display.js','dmc-history-addon.js',
+    'attendance-report-addon.js','advisor-coverage-addon.js','personnel-import-addon.js','personnel-profile-addon.js'])
+   assert.ok(!html.includes('<script defer src="./'+filename),'role '+role+' should not load '+filename);
+  assert.ok(html.includes('account-push-recovery.js'));
+  assert.ok(html.includes('portal-profile-addon.js'));
+ }
+});
+test('staff retains its existing staff-only add-ons and receives a delegated navigation binder',()=>{
+ const html=served('index.html?login=staff').body;
+ for(const filename of ['student-photo-addon.js','dmc-history-addon.js','attendance-report-addon.js','ui-svg-icons.js'])
+  assert.ok(html.includes(filename),'staff addon missing: '+filename);
+ assert.match(html,/type="module" src="\.\/app\.js\?rd_build=/);
+ const app=served('app.js').body;
+ assert.match(app,/RD_CARE_STAFF_MENU_DELEGATE_V1/);
+ assert.match(app,/document\.addEventListener\('click',event=>\{/);
+ assert.ok(app.includes("button[data-tab]"));
+ assert.ok(app.includes('safeRun(()=>showTab(tab))'));
+ assert.doesNotMatch(app,/\$\$\('\[data-tab\]'\)\.forEach\(btn=>btn\.addEventListener/);
+ parses(app);
+});
+test('portal error status sits by the submit button with bounded request and accessible text',()=>{
+ const js=served('portal-ui.js').body;
+ assert.match(js,/RD_PORTAL_LOGIN_VISIBLE_STATUS_V1/);
+ assert.match(js,/submit\.insertAdjacentElement\('afterend',feedback\)/);
+ assert.match(js,/feedback\.setAttribute\('role','alert'\)/);
+ assert.match(js,/scrollIntoView\?\.\(\{block:'nearest'\}\)/);
+ assert.match(js,/button\[type="submit"\]/);
+ assert.match(js,/portal_login_timeout/);
+ parses(js);
+});
+test('LAB never receives LIVE navigation or role-specific script filtering',()=>{
+ const html=served('index.html?login=student','lab').body;
+ assert.match(html,/type="module" src="\.\/app\.js"/);
+ assert.doesNotMatch(html,/portal-entry\.js/);
+ assert.doesNotMatch(served('app.js','lab').body,/RD_CARE_STAFF_MENU_DELEGATE_V1/);
+});
