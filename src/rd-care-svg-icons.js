@@ -93,7 +93,7 @@
  const variation=/[\uFE0E\uFE0F]/g;
  const seg=typeof Intl!=='undefined'&&typeof Intl.Segmenter==='function'?
   new Intl.Segmenter('th',{granularity:'grapheme'}):null;
- const skip='svg,script,style,noscript,textarea,option,pre,code,[contenteditable],[data-rd-no-svg],.rd-svg-icon-box';
+ const skip='svg,script,style,noscript,textarea,option,pre,code,[contenteditable],[data-rd-no-svg],.rd-svg-icon-box,.rd-photo-shared';
  function svgFor(name){
   const icon=document.createElementNS(NS,'svg');
   icon.setAttribute('viewBox','0 0 24 24');
