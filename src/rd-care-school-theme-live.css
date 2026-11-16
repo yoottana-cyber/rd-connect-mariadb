@@ -440,3 +440,30 @@ body :is(button,input,select,textarea,option){font-family:var(--rd-care-font)!im
  .rd-shell .rd-workspace .quick-symbol,
  .rd-shell .rd-workspace .attendance-list .pill[aria-pressed="true"]
 ) .rd-svg-icon-box{opacity:1!important}
+
+
+/* RD_CARE_TRITHEME_CONTRAST_V11
+ * Burgundy V8 used a translucent active menu background while the shared
+ * contrast layer supplied dark ink. That pairing can be only ~2.8:1 on the
+ * lightest sidebar stop. Use an opaque pale active tile with dark text.
+ * The V8 blue quick-icon gradient ended at #4395f6 (white ~3.06:1).
+ * Keep the category/status colors and all non-burgundy themes untouched.
+ */
+:root[data-rd-school-theme="burgundy"]:not([data-theme="dark"]) body
+ .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active{
+ background:#fff1ef!important;
+ color:#432b30!important;
+ border-color:#f6d6d2!important;
+ box-shadow:inset 3px 0 #9b3438,0 2px 8px rgba(75,27,29,.08)!important;
+}
+:root[data-rd-school-theme="burgundy"]:not([data-theme="dark"]) body
+ .rd-shell .rd-sidebar .rd-sidebar-link.active :is(
+ .rd-sidebar-label,.rd-sidebar-symbol,.rd-svg-icon-box,svg.rd-svg-icon
+){
+ color:#432b30!important;
+}
+:root[data-rd-school-theme="burgundy"]:not([data-theme="dark"]) body
+ .rd-shell .rd-workspace .quick-symbol{
+ background:linear-gradient(125deg,#75202d,#92333b)!important;
+ color:#fff!important;
+}
