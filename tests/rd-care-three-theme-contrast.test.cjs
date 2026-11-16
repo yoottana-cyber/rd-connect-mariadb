@@ -97,7 +97,7 @@ test('contrast layer changes no attendance meanings, authentication or dark mode
 });
 test('browser receives versioned contrast CSS after burgundy theme, without cached v10 URL',()=>{
  const old='reference-sarabun-v8.css?rd_visual=20261116_sarabun_ref_v8';
- const newest='school-theme.css?rd_theme=20261116_v11_contrast';
+ const newest='school-theme.css?rd_theme=20261116_v12_contrast';
  assert.ok(preview.indexOf(old)>=0);
  assert.ok(preview.indexOf(newest)>preview.indexOf(old));
  assert.ok(!preview.includes('school-theme.css?rd_theme=20261116_v10_contrast'));
