@@ -99,6 +99,31 @@ function resolveFontAsset(name,publicRoot=path.resolve(__dirname,'../public'),le
 const LEGACY_RECOVERY_VERSION='20261104-adjustment-lazy-v1';
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.csv':'text/csv; charset=utf-8','.txt':'text/plain; charset=utf-8','.ico':'image/x-icon','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf'};
 
+// Bind staff navigation once on document instead of binding only the current
+// buttons. Optional live add-ons can replace the sidebar DOM after a render.
+// Delegation keeps each visible [data-tab] action functional after replacement.
+function patchStaffMenuDelegation(input){
+ const js=String(input);
+ if(js.includes('RD_CARE_STAFF_MENU_DELEGATE_V1'))return js;
+ const old=" $('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>safeRun(()=>showTab(btn.dataset.tab))));";
+ if(!js.includes(old)){console.warn('RD_STAFF_MENU_BINDING_ANCHOR_MISSING');return js}
+ const replacement=[
+  ' // RD_CARE_STAFF_MENU_DELEGATE_V1',
+  ' if(!window.__rdCareStaffMenuBound){',
+  '  window.__rdCareStaffMenuBound=true;',
+  "  document.addEventListener('click',event=>{",
+  "   const button=event.target?.closest?.('button[data-tab]');",
+  "   if(!button||button.disabled||!document.querySelector('#app')?.contains(button))return;",
+  '   const tab=button.dataset.tab;',
+  '   if(!tab)return;',
+  '   event.preventDefault();',
+  '   safeRun(()=>showTab(tab));',
+  '  });',
+  ' }'
+ ].join('\n');
+ return js.replace(old,replacement);
+}
+
 function patchPortalUi(input){
  // Old RAR revisions differ slightly in whitespace and optional modules.
  // A missing optional patch must NEVER turn this JS import into an HTTP 500.
@@ -127,6 +152,21 @@ function patchPortalUi(input){
  // The first button in the login form is "show password", NOT submit.
  // Disable the real submit control to prevent two failed login POSTs.
  // Render the actual backend error as a useful Thai status, never swallow 401.
+ // Put feedback beside the Submit button, not below many links off screen.
+ const backBinding="   select('#portalBack')?.addEventListener('click',onStaffLogin);";
+ if(js.includes(backBinding)&&!js.includes('RD_PORTAL_LOGIN_VISIBLE_STATUS_V1')){
+  js=js.replace(backBinding,[
+   "   // RD_PORTAL_LOGIN_VISIBLE_STATUS_V1",
+   "   const submit=select('#portalLoginForm button[type=\"submit\"]');",
+   "   const feedback=select('#portalMessage');",
+   "   if(submit&&feedback){",
+   "    submit.insertAdjacentElement('afterend',feedback);",
+   "    feedback.setAttribute('role','alert');",
+   "   }",
+   backBinding
+  ].join('\n'));
+  fixes.push('login-visible-feedback');
+ }
  const loginStart="select('#portalLoginForm').addEventListener('submit',async e=>{";
  const loginEnd=" function showPasswordChange(){";
  const start=js.indexOf(loginStart),end=js.indexOf(loginEnd,start);
@@ -158,6 +198,7 @@ function patchPortalUi(input){
    "'ไม่สามารถติดต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบการเชื่อมต่อ':",
    "code||'ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่';",
    "message(label,true);",
+   "select('#portalMessage')?.scrollIntoView?.({block:'nearest'});",
    "}finally{if(button.isConnected){button.disabled=false;button.textContent=buttonLabel}}"
   ].join('');
   if(handler.includes(oldStart)&&handler.includes(oldEnd)){
@@ -595,6 +636,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   const overlay='<link rel="stylesheet" href="./compat-preview.css">';
   const shim='<script src="./compat-preview.js"></script>';
   const live=cfg.env.RD_OPERATION_MODE==='live';
+  const requestedRole=live?new URL(req.url,'https://local.invalid').searchParams.get('login'):null;
+  const portalRoute=requestedRole==='student'||requestedRole==='guardian';
   const dailyWrite=live||cfg.env.RD_LEGACY_DAILY_WRITE_LAB==='1';
   const periodWrite=live||cfg.env.RD_LEGACY_PERIOD_WRITE_LAB==='1';
   const label=live?
@@ -613,10 +656,10 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live?'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&amp;display=swap">':'')+
    (live?'<link rel="stylesheet" data-rd-theme="burgundy" media="not all" href="./reference-sarabun-v8.css?rd_visual=20261116_sarabun_ref_v8">':'')+
    (live?'<link rel="stylesheet" href="./school-theme.css?rd_theme=20261116_v9">':'')+
-   (live?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_v1"></script>':'')+
+   (live&&!portalRoute?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_v1"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9"></script>':'')+'\n<meta name="mobile-web-app-capable" content="yes">'+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
-   .replace(entry,shim+'\n'+entry+(live?'\n<script defer src="./account-password-addon.js?rd_pwd=20261106_iso1"></script>\n<script defer src="./portal-profile-addon.js?rd_portal_profile=20261109_v1"></script>\n<script defer src="./account-push-recovery.js?rd_push=20261107_iso2"></script>\n<script defer src="./advisor-coverage-addon.js?rd_advisors=20261107_v63"></script>\n<script defer src="./personnel-import-addon.js?rd_personnel=20261107_v67"></script>\n<script defer src="./personnel-profile-addon.js?rd_profile=20261112_v2"></script>':''));
+   .replace(entry,shim+'\n'+entry+(live?"\n<script defer src=\"./account-password-addon.js?rd_pwd=20261106_iso1\"></script>\n<script defer src=\"./portal-profile-addon.js?rd_portal_profile=20261109_v1\"></script>\n<script defer src=\"./account-push-recovery.js?rd_push=20261107_iso2\"></script>"+(portalRoute?'':"\n<script defer src=\"./advisor-coverage-addon.js?rd_advisors=20261107_v63\"></script>\n<script defer src=\"./personnel-import-addon.js?rd_personnel=20261107_v67\"></script>\n<script defer src=\"./personnel-profile-addon.js?rd_profile=20261112_v2\"></script>"):''));
   // A PWA may retain a previously loaded ES module across launches. Force a
   // fresh module graph per deployed code fingerprint, without changing PWA identity.
   if(live){
@@ -626,15 +669,14 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    output=output.replace(originalEntry,freshEntry);
    // Students/guardians enter through a small independent module.
    // Staff, QR gate links and LAB continue using the original app.js.
-   const role=new URL(req.url,'https://local.invalid').searchParams.get('login');
-   if(role==='student'||role==='guardian'){
+   if(portalRoute){
     output=output.replace(freshEntry,
      '<script type="module" src="./portal-entry.js?rd_build='+WebRelease.version+'"></script>');
    }
   }
   // Show only a short opaque code fingerprint; no source paths, secrets or PII.
   // Keep original index.html bytes untouched; this is server-side LIVE output.
-  if(live&&output.includes('</body>')){
+  if(live&&!portalRoute&&output.includes('</body>')){
    output=output.replace('</body>','<script defer src="./student-photo-addon.js?rd_photo=20261115_page80"></script><script defer src="./student-photo-display.js?rd_photo_display=20261113c"></script><script defer src="./dmc-history-addon.js?rd_dmc=20261115_search_v8"></script></body>');
    output=output.replace('</body>',
     '<script defer src="./attendance-report-addon.js?rd_visual=20261115_print_v2"></script></body>');
@@ -805,6 +847,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(patchStudentPhotoNavigation(name,data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&path.extname(file).toLowerCase()==='.js')
   data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
+  data=Buffer.from(patchStaffMenuDelegation(data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-mobile.css')
   data=Buffer.from(require('./rd-care-student-dashboard-v3-ui.cjs').patchCss(require('./rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(data.toString('utf8'))));
  // Adapt the original Excel criteria UI in memory, without changing archived sources.
@@ -834,4 +878,4 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  res.end(req.method==='HEAD'?undefined:data);
  return true;
 }
-module.exports={preview,resolveFontAsset,patchStudentPhotoNavigation,patchPortalUi,patchScorePolicyApp,patchAdjustmentUi,patchAdjustmentLoaderApp,patchScoreRecordingUi,patchScoreHistoryUi,LEGACY_RECOVERY_VERSION};
+module.exports={preview,resolveFontAsset,patchStudentPhotoNavigation,patchPortalUi,patchStaffMenuDelegation,patchScorePolicyApp,patchAdjustmentUi,patchAdjustmentLoaderApp,patchScoreRecordingUi,patchScoreHistoryUi,LEGACY_RECOVERY_VERSION};
