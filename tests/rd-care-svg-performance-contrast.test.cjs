@@ -109,13 +109,13 @@ function contrast(a,b){
 test('new action gradient endpoints, selected attendance pill and captions meet WCAG AA text',()=>{
  assert.match(css,/RD_CARE_SVG_CONTRAST_AND_WCAG_AA_V1/);
  const pairs=[
-  ['#fff','#075b45'],['#fff','#087253'],
-  ['#fff','#07543e'],['#fff','#08735a'],
-  ['#fff','#4e2c8a'],['#fff','#6540a0'],
-  ['#fff','#085b52'],['#fff','#08736a'],
-  ['#fff','#75420c'],['#fff','#915210'],
-  ['#fff','#812447'],['#fff','#a62e56'],
-  ['#fff','#164b81'],['#fff','#1e5993'],
+  ['#ffffff','#075b45'],['#ffffff','#087253'],
+  ['#ffffff','#07543e'],['#ffffff','#08735a'],
+  ['#ffffff','#4e2c8a'],['#ffffff','#6540a0'],
+  ['#ffffff','#085b52'],['#ffffff','#08736a'],
+  ['#ffffff','#75420c'],['#ffffff','#915210'],
+  ['#ffffff','#812447'],['#ffffff','#a62e56'],
+  ['#ffffff','#164b81'],['#ffffff','#1e5993'],
   ['#465f56','#f2f7f6'],['#465f56','#f5f8fb'],
   ['#185c9b','#e8f4ff']
  ];
