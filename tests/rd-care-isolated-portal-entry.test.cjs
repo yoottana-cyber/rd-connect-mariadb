@@ -55,8 +55,8 @@ test('direct portal entry serves JavaScript that parses and catches bootstrap fa
  assert.match(entry.body,/configureRolePwa/);
  assert.match(entry.body,/onInstallApp:installApp/);
  assert.match(entry.body,/rdDirectLateForm/);
- assert.match(entry.body,/api\\/student\\/late\\/report/);
- assert.match(entry.body,/onLegacyLateReport:\\(\\)=>showLegacyLateForm\\(portal\\)/);
+ assert.ok(entry.body.includes('api/student/late/report'));
+ assert.ok(entry.body.includes('onLegacyLateReport:()=>showLegacyLateForm(portal)'));
  assert.doesNotMatch(entry.body,/\bfrom\s+['"]\.\/app\.js/);
  const check=cp.spawnSync(process.execPath,['--input-type=module','--check'],{
   input:entry.body,encoding:'utf8'});
