@@ -1042,6 +1042,10 @@ async function handle(req,res,{p,cfg}){
  let uri;try{uri=normalized(req.url,cfg.mount)}catch(e){return answer(res,e.status||400,{ok:false,error:e.code||'bad_request'})}
  const origin=req.headers.origin;if(origin&&origin!==cfg.origin)return answer(res,403,{ok:false,error:'origin_denied'});
  try{
+ // Same-origin public recovery is deliberately under /api/: old Service
+ // Workers exclude this path and cannot substitute a cached login shell.
+ if(require('./rd-care-ui-recovery.cjs').respond(req,res,uri.pathname,baseHeaders))
+  return;
  if(uri.pathname==='/api/late/qr.svg'&&req.method==='GET'){const qr=require('qrcode');const svg=await qr.toString(cfg.publicUrl+'/?late_qr=gate',{type:'svg',errorCorrectionLevel:'M',margin:3,width:400});res.writeHead(200,{...baseHeaders(),'Content-Type':'image/svg+xml; charset=utf-8','Content-Security-Policy':"default-src 'none'; img-src 'self'"});return res.end(svg)}
   const photoImage=uri.pathname.match(/^\/api\/student-photos\/([1-9]\d*)\/image$/);
   if(photoImage){
