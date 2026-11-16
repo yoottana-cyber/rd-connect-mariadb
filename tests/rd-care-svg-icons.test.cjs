@@ -60,6 +60,7 @@ test('icon rendering replaces decorative glyphs with SVG and keeps editable text
   setAttribute(k,v){this.attributes[k]=v;if(k==='class')this.className=v;}
   hasAttribute(k){return Object.hasOwn(this.attributes,k);}
   matches(selector){
+   if(selector==='button'&&this.tag==='button')return true;
    if(selector.includes('[contenteditable]')&&this.hasAttribute('contenteditable'))return true;
    if(selector.includes('.rd-svg-icon-box')&&this.className==='rd-svg-icon-box')return true;
    if(selector.includes('svg')&&this.tag==='svg')return true;
