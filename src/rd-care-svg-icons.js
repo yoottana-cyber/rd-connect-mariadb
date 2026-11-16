@@ -57,6 +57,11 @@
   dotBlue:'<circle cx="12" cy="12" r="8" fill="#225bb8" stroke="none"/>',
   dotOrange:'<circle cx="12" cy="12" r="8" fill="#a65b0a" stroke="none"/>',
   dotWhite:'<circle cx="12" cy="12" r="8" fill="#fff" stroke="#53677a"/>',
+  palette:'<path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.2-3.6 2 2 0 0 1 1.2-3.6H18a4 4 0 0 0 4-4A10 10 0 0 0 12 3Z"/><circle cx="7.5" cy="10" r="1"/><circle cx="11" cy="6.8" r="1"/><circle cx="16" cy="8" r="1"/><circle cx="8.5" cy="15" r="1"/>',
+  zap:'<path d="m13 2-9 12h7l-1 8 10-12h-7l0-8Z"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  lightbulb:'<path d="M9 18h6M10 22h4M9 15a6 6 0 1 1 6 0c-1 1-1 2-1 3h-4c0-1 0-2-1-3Z"/>',
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>'
  });
  const aliases=[
@@ -74,7 +79,9 @@
  ['sparkle','✦ ✨'],['list','☷'],['table','▤'],
  ['chat','💬'],['heart','💚 ❤️'],['hospital','🩺'],['cloud','☁ ☁️'],
  ['arrowLeft','←'],['arrowDown','⇩'],['timer','⌁'],
- ['target','◎ 🎯'],['checkSquare','☑'],['dotRed','🔴'],
+ ['target','◎ 🎯'],['palette','🎨 🌈'],['zap','⚡'],['plus','➕'],
+ ['lock','🔒'],['lightbulb','💡'],['sparkle','◈'],
+ ['checkSquare','☑'],['dotRed','🔴'],
  ['dotBlue','🔵'],['dotOrange','🟠'],['dotWhite','⚪']
  ];
  const symbols=new Map();
@@ -121,7 +128,7 @@
   const clean=part.replace(variation,'');
   if(clean==='©'||clean==='®'||clean==='™')return null;
   if(symbols.has(clean))return symbols.get(clean);
-  if(clean==='!'&&parent.matches('.rd-mobile-icon,.rd-portal-metric-icon,.rd-portal-bottom button span'))return 'warning';
+  if(clean==='!'&&parent.closest('.stat-icon,.rd-care-dash-stat-icon,.rd-portal-metric-symbol,.rd-portal-metric-icon,.rd-mobile-icon,.rd-portal-bottom button span'))return 'warning';
   // Unknown pictographs must not be rewritten as a misleading generic icon.
   // Known UI symbols still resolve through the explicit semantic map above.
   return null;
