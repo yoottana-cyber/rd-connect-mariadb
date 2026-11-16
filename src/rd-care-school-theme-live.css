@@ -337,3 +337,106 @@ body :is(button,input,select,textarea,option){font-family:var(--rd-care-font)!im
  --rd-stat-svg-bg:#59263a;
  --rd-stat-svg-fg:#ffe5ed;
 }
+
+
+/* RD_CARE_SVG_CONTRAST_AND_WCAG_AA_V1
+ * Accessible fixed color pairs for light cards, action icons and attendance.
+ * Scoped to actual surfaces: never turn white-on-dark hero text dark and never
+ * collapse the meaning of late/leave/absent/truancy states into one color.
+ * WCAG AA text: >=4.5:1, informative SVG: >=3:1, measured on gradient ends.
+ */
+:root:not([data-theme="dark"]){
+ --rd-access-ink:#173d32;
+ --rd-access-muted:#465f56;
+ --rd-access-nav-ink:#f4fff9;
+}
+:root[data-rd-school-theme="ocean"]:not([data-theme="dark"]){
+ --rd-access-ink:#183954;
+ --rd-access-muted:#415f76;
+ --rd-access-nav-ink:#f5fbff;
+}
+:root[data-rd-school-theme="burgundy"]:not([data-theme="dark"]){
+ --rd-access-ink:#432b30;
+ --rd-access-muted:#65515a;
+ --rd-access-nav-ink:#fff8f7;
+}
+/* Pale surfaces: readable secondary copy and controls. */
+:root:not([data-theme="dark"]) body :is(.rd-shell .rd-workspace,.rd-portal-mobile) :is(
+ .student-sub,.rd-care-dash-stat-note,.rd-breadcrumb,.rd-date-chip,
+ .rd-portal-list-note,.rd-portal-account-hint
+){color:var(--rd-access-muted)!important;opacity:1!important}
+:root:not([data-theme="dark"]) body :is(.rd-shell .rd-workspace,.rd-portal-mobile,.login-wrap) :is(
+ input,textarea
+)::placeholder{color:var(--rd-access-muted)!important;opacity:1!important}
+:root:not([data-theme="dark"]) body :is(.rd-shell .rd-workspace,.rd-portal-mobile) .empty{
+ background:#f2f7f6!important;color:var(--rd-access-muted)!important;
+}
+:root:not([data-theme="dark"]) body .rd-shell .rd-date-chip{
+ background:#f5f8fb!important;color:var(--rd-access-muted)!important;
+}
+:root:not([data-theme="dark"]) body .login-choice-card:nth-child(2) .login-choice-icon{
+ background:#e8f4ff!important;color:#185c9b!important;
+}
+/* Unselected mobile navigation was gray-on-white with < 4.5:1 contrast. */
+:root:not([data-theme="dark"]) body .rd-portal-mobile .rd-portal-bottom button:not(.active){
+ color:var(--rd-access-muted)!important;
+}
+:root[data-theme="dark"] body .rd-portal-mobile .rd-portal-bottom button:not(.active){
+ color:#e0f0e7!important;
+}
+/* Sidebar icon strokes inherit the readable nav label; active state remains
+ * dark ink on the pale active tile in each user-selected school theme. */
+:root:not([data-theme="dark"]) body .rd-shell .rd-sidebar .rd-sidebar-link:not(.active)
+ :is(.rd-sidebar-label,.rd-sidebar-symbol,.rd-svg-icon-box,svg.rd-svg-icon){
+ color:var(--rd-access-nav-ink)!important;
+}
+:root:not([data-theme="dark"]) body .rd-shell .rd-sidebar .rd-sidebar-link.active
+ :is(.rd-sidebar-label,.rd-sidebar-symbol,.rd-svg-icon-box,svg.rd-svg-icon){
+ color:var(--rd-access-ink)!important;
+}
+/* The original selected "present" pill faded to #20b590, on which white
+ * text fails AA. Darker green ends retain the correct status semantics. */
+:root:not([data-theme="dark"]) body .rd-shell .attendance-list
+ .pill[data-status="present"][aria-pressed="true"]{
+ background:linear-gradient(120deg,#075b45,#087253)!important;
+ border-color:#075b45!important;color:#fff!important;
+}
+/* Action SVGs use white strokes. The old bright green/pink/orange ends did
+ * not provide enough contrast. Keep the distinct action categories but
+ * darken both gradient endpoints rather than changing SVG stroke alone. */
+:root:not([data-theme="dark"]):not([data-rd-school-theme="ocean"]):not([data-rd-school-theme="burgundy"])
+ body .rd-shell .rd-workspace .quick-symbol{
+ background:linear-gradient(120deg,#07543e,#08735a)!important;color:#fff!important;
+}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace
+ .quick-action.quick-purple .quick-symbol{
+ background:linear-gradient(120deg,#4e2c8a,#6540a0)!important;
+}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace
+ .quick-action.quick-teal .quick-symbol{
+ background:linear-gradient(120deg,#085b52,#08736a)!important;
+}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace
+ .quick-action.quick-orange .quick-symbol{
+ background:linear-gradient(120deg,#75420c,#915210)!important;
+}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace
+ .quick-action.quick-pink .quick-symbol{
+ background:linear-gradient(120deg,#812447,#a62e56)!important;
+}
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace
+ .quick-action.quick-blue .quick-symbol{
+ background:linear-gradient(120deg,#164b81,#1e5993)!important;
+}
+/* Ocean and burgundy palettes continue to apply their own theme foreground
+ * colors in text, while all icon variants retain sufficient white contrast. */
+:root:not([data-theme="dark"]) body .rd-shell .rd-workspace
+ .quick-symbol .rd-svg-icon-box > svg.rd-svg-icon{
+ color:#fff!important;stroke:#fff!important;
+}
+/* Avoid washed-out contrast from transitions/opacity on hover/focus. */
+:root:not([data-theme="dark"]) body :is(
+ .rd-shell .rd-sidebar .rd-sidebar-link,
+ .rd-shell .rd-workspace .quick-symbol,
+ .rd-shell .rd-workspace .attendance-list .pill[aria-pressed="true"]
+) .rd-svg-icon-box{opacity:1!important}
