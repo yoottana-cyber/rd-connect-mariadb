@@ -124,6 +124,64 @@ function patchPortalUi(input){
   js=js.replace(render,match=>match+"\n   if(inbox.load_error)message('โหลดกล่องข้อความไม่สำเร็จ: '+inbox.load_error,true);");
   fixes.push('message-render-error');
  }
+ // The first button in the login form is "show password", NOT submit.
+ // Disable the real submit control to prevent two failed login POSTs.
+ // Render the actual backend error as a useful Thai status, never swallow 401.
+ const loginStart="select('#portalLoginForm').addEventListener('submit',async e=>{";
+ const loginEnd=" function showPasswordChange(){";
+ const start=js.indexOf(loginStart),end=js.indexOf(loginEnd,start);
+ if(start>=0&&end>start){
+  let handler=js.slice(start,end);
+  const oldStart="e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;";
+  const newStart=[
+   "e.preventDefault();const form=e.currentTarget,button=form.querySelector('button[type=\"submit\"]');",
+   "if(!button||button.disabled)return;",
+   "button.disabled=true;const buttonLabel=button.textContent;",
+   "button.textContent='กำลังตรวจสอบบัญชี…';",
+   "message('กำลังตรวจสอบบัญชี…');"
+  ].join('');
+  const oldEnd="}catch(error){message(error.message,true)}finally{if(button.isConnected)button.disabled=false}";
+  const newEnd=[
+   "}catch(error){",
+   "const code=String(error?.message||'');",
+   "const label=code==='invalid_credentials'?",
+   "'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือบัญชีนี้ยังไม่พร้อมใช้งาน กรุณาตรวจสอบบัญชีที่โรงเรียนออกให้':",
+   "code==='login_temporarily_locked'?",
+   "'มีการเข้าสู่ระบบผิดหลายครั้ง บัญชีถูกล็อกชั่วคราว กรุณารอประมาณ 15 นาทีแล้วลองใหม่':",
+   "code==='invalid_login'?",
+   "'รูปแบบชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง กรุณาตรวจสอบข้อมูลที่กรอก':",
+   "code==='invalid_portal_role'?",
+   "'บัญชีนี้ไม่ตรงกับหน้าประเภทผู้ใช้ที่เลือก':",
+   "code==='portal_login_timeout'?",
+   "'เซิร์ฟเวอร์ตอบกลับช้าเกินไป กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่':",
+   "code==='Failed to fetch'?",
+   "'ไม่สามารถติดต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบการเชื่อมต่อ':",
+   "code||'ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่';",
+   "message(label,true);",
+   "}finally{if(button.isConnected){button.disabled=false;button.textContent=buttonLabel}}"
+  ].join('');
+  if(handler.includes(oldStart)&&handler.includes(oldEnd)){
+   handler=handler.replace(oldStart,newStart).replace(oldEnd,newEnd);
+   js=js.slice(0,start)+handler+js.slice(end);
+   fixes.push('portal-login-submit-status');
+  }
+ }
+ // Bound login requests only; never let a failed network call make the
+ // submit button appear permanently disabled. No automatic retry or POST.
+ const oldFetch="const response=await fetch(API_BASE_URL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});";
+ const newFetch=[
+  "const loginRequest=path==='/api/portal/auth/login';",
+  "const loginAbort=loginRequest?new AbortController():null;",
+  "const loginTimer=loginAbort?setTimeout(()=>loginAbort.abort(),15000):null;",
+  "let response;",
+  "try{response=await fetch(API_BASE_URL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',...(loginAbort?{signal:loginAbort.signal}:{})})}",
+  "catch(error){if(loginAbort?.signal.aborted)throw Error('portal_login_timeout');throw error}",
+  "finally{if(loginTimer!==null)clearTimeout(loginTimer)}"
+ ].join('');
+ if(js.includes(oldFetch)){
+  js=js.replace(oldFetch,newFetch);
+  fixes.push('portal-login-timeout');
+ }
  return {text:js,complete:fixes.includes('logout-error')&&fixes.includes('messages-graceful-real')&&fixes.includes('message-render-error')&&fixes.filter(x=>x==='disable-push').length>=2};
 }
 
