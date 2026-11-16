@@ -64,7 +64,7 @@ test('new photo slots are excluded from SVG conversion from their first mutation
 });
 test('staff loads fresh anti-loop icon/photo files, while portal routes remain isolated',()=>{
  const staff=serve('index.html','staff');
- assert.ok(staff.includes('ui-svg-icons.js?rd_icons=20261116_no_photo_loop_v2'));
+ assert.ok(staff.includes('ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3'));
  assert.ok(staff.includes('student-photo-display.js?rd_photo_display=20261116_no_svg_loop_v2'));
  for(const role of ['student','guardian']){
   const page=serve('index.html',role);
