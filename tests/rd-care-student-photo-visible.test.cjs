@@ -77,7 +77,7 @@ test('live UI serves one shared presenter for staff and portal; fallback is resi
   '.score-student-row','.rd-monitor-student-link','.rd-portal-hero',
   '.rd-portal-profile','data-rd-photo-id','student-photos/visible?ids='])
   assert.ok(src.includes(keyword),'missing placement: '+keyword);
- assert.match(preview,/student-photo-display\.js\?rd_photo_display=20261113c/);
+ assert.match(preview,/student-photo-display\.js\?rd_photo_display=20261116_no_svg_loop_v2/);
  assert.match(src,/function openZoom\(trigger\)/);
  assert.match(src,/function closeZoom\(\)/);
  assert.match(src,/function photoUrl\(source\)/);
