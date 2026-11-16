@@ -467,3 +467,38 @@ body :is(button,input,select,textarea,option){font-family:var(--rd-care-font)!im
  background:linear-gradient(125deg,#75202d,#92333b)!important;
  color:#fff!important;
 }
+
+
+/* RD_CARE_ATTENDANCE_STATUS_CONTRAST_V12
+ * The unselected present/leave/truancy pills and the pressed late/absent/
+ * truancy pills were below 4.5:1 in the attendance showcase stylesheet.
+ * Preserve each semantic status hue; adjust only ink or selected tile tone.
+ * Scope to light mode so dark-mode attendance controls keep their palette.
+ */
+:root:not([data-theme="dark"]) body .rd-shell .attendance-list
+ .pill[data-status="present"]:not([aria-pressed="true"]){
+ color:#096859!important;
+}
+:root:not([data-theme="dark"]) body .rd-shell .attendance-list
+ .pill[data-status="leave"]:not([aria-pressed="true"]){
+ color:#785500!important;
+}
+:root:not([data-theme="dark"]) body .rd-shell .attendance-list
+ .pill[data-status="truancy"]:not([aria-pressed="true"]){
+ color:#8a4614!important;
+}
+:root:not([data-theme="dark"]) body .rd-shell .attendance-list
+ .pill[data-status="late"][aria-pressed="true"]{
+ background:#0c6499!important;color:#fff!important;
+ border-color:#0a547e!important;
+}
+:root:not([data-theme="dark"]) body .rd-shell .attendance-list
+ .pill[data-status="absent"][aria-pressed="true"]{
+ background:#b83146!important;color:#fff!important;
+ border-color:#992639!important;
+}
+:root:not([data-theme="dark"]) body .rd-shell .attendance-list
+ .pill[data-status="truancy"][aria-pressed="true"]{
+ background:#985015!important;color:#fff!important;
+ border-color:#783d0c!important;
+}
