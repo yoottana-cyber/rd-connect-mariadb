@@ -22,9 +22,10 @@ function rule(needle){
  return found;
 }
 function color(declarations,name){
- const found=declarations.match(new RegExp('(?:^|;)\\s*'+name+'\\s*:\\s*(#[0-9a-f]{6})','i'));
+ const found=declarations.match(new RegExp('(?:^|;)\\s*'+name+'\\s*:\\s*(#[0-9a-f]{6}|#[0-9a-f]{3})(?![0-9a-f])','i'));
  assert.ok(found,'missing literal '+name+' in '+declarations);
- return found[1];
+ const hex=found[1].toLowerCase();
+ return hex.length===4?'#'+[...hex.slice(1)].map(c=>c+c).join(''):hex;
 }
 function colorsInGradient(declarations){
  const gradient=declarations.match(/background\s*:\s*linear-gradient\([^)]+\)/i);
