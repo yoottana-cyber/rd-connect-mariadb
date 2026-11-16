@@ -365,6 +365,17 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    'Cache-Control':'no-store','Content-Length':data.length});
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
+ // Role-only entry module: students and guardians do not load staff app.js.
+ if(name==='portal-entry.js'){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
+   return answer(res,404,{ok:false,error:'not_found'});
+  const filename=path.resolve(__dirname,'rd-care-portal-entry.js');
+  let data;try{data=fs.readFileSync(filename)}
+  catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types['.js'],
+   'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
  if(name==='reference-sarabun-v8.css'){
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
    return answer(res,404,{ok:false,error:'not_found'});
@@ -555,6 +566,13 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    const freshEntry='<script type="module" src="./app.js?rd_build='+WebRelease.version+'"></script>';
    if(!output.includes(originalEntry))throw Error('live_app_entry_changed');
    output=output.replace(originalEntry,freshEntry);
+   // Students/guardians enter through a small independent module.
+   // Staff, QR gate links and LAB continue using the original app.js.
+   const role=new URL(req.url,'https://local.invalid').searchParams.get('login');
+   if(role==='student'||role==='guardian'){
+    output=output.replace(freshEntry,
+     '<script type="module" src="./portal-entry.js?rd_build='+WebRelease.version+'"></script>');
+   }
   }
   // Show only a short opaque code fingerprint; no source paths, secrets or PII.
   // Keep original index.html bytes untouched; this is server-side LIVE output.
