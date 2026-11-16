@@ -121,14 +121,14 @@ test('theme JS and CSS served from LIVE only, with no-store and no new deploymen
 test('Sarabun overrides legacy Prompt explicitly on headings and statistic labels',()=>{
  const oldCss=fs.readFileSync(path.resolve(__dirname,
   '../legacy-original-web/smart-school-ui.css'),'utf8');
- assert.match(oldCss,/h1,h2,h3,h4,\\.button,\\.field label,\\.rd-sidebar-link,\\.stats strong\\{font-family:'Prompt'/);
+ assert.ok(oldCss.includes("h1,h2,h3,h4,.button,.field label,.rd-sidebar-link,.stats strong{font-family:'Prompt'"));
  const repair=css.slice(css.indexOf('/* Sarabun final-cascade repair:'));
  assert.ok(repair.length>150,'final cascade override must exist');
- assert.match(repair,/h1,h2,h3,h4,h5,h6/);
- assert.match(repair,/\\.stats strong/);
- assert.match(repair,/\\.button/);
- assert.match(repair,/\\.field label/);
- assert.match(repair,/font-family:var\\(--rd-care-font\\)!important/g);
+ for(const selector of ['h1,h2,h3,h4,h5,h6','.stats strong',
+  '.button','.field label','.rd-sidebar-link']){
+  assert.ok(repair.includes(selector),'missing final font override: '+selector);
+ }
+ assert.ok(repair.includes('font-family:var(--rd-care-font)!important'));
  const html=page('index.html').body;
  assert.ok(html.indexOf('smart-school-ui.css')<html.indexOf('school-theme.css?'),
   'Sarabun override must load after legacy Prompt stylesheet');
