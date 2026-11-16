@@ -57,11 +57,6 @@
   dotBlue:'<circle cx="12" cy="12" r="8" fill="#225bb8" stroke="none"/>',
   dotOrange:'<circle cx="12" cy="12" r="8" fill="#a65b0a" stroke="none"/>',
   dotWhite:'<circle cx="12" cy="12" r="8" fill="#fff" stroke="#53677a"/>',
-  palette:'<path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.2-3.6 2 2 0 0 1 1.2-3.6H18a4 4 0 0 0 4-4A10 10 0 0 0 12 3Z"/><circle cx="7.5" cy="10" r="1"/><circle cx="11" cy="6.8" r="1"/><circle cx="16" cy="8" r="1"/><circle cx="8.5" cy="15" r="1"/>',
-  zap:'<path d="m13 2-9 12h7l-1 8 10-12h-7l0-8Z"/>',
-  plus:'<path d="M12 5v14M5 12h14"/>',
-  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
-  lightbulb:'<path d="M9 18h6M10 22h4M9 15a6 6 0 1 1 6 0c-1 1-1 2-1 3h-4c0-1 0-2-1-3Z"/>',
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>'
  });
  const aliases=[
@@ -79,9 +74,7 @@
  ['sparkle','✦ ✨'],['list','☷'],['table','▤'],
  ['chat','💬'],['heart','💚 ❤️'],['hospital','🩺'],['cloud','☁ ☁️'],
  ['arrowLeft','←'],['arrowDown','⇩'],['timer','⌁'],
- ['target','◎ 🎯'],['palette','🎨 🌈'],['zap','⚡'],['plus','➕'],
- ['lock','🔒'],['lightbulb','💡'],['sparkle','◈'],
- ['checkSquare','☑'],['dotRed','🔴'],
+ ['target','◎ 🎯'],['checkSquare','☑'],['dotRed','🔴'],
  ['dotBlue','🔵'],['dotOrange','🟠'],['dotWhite','⚪']
  ];
  const symbols=new Map();
@@ -100,11 +93,7 @@
  const variation=/[\uFE0E\uFE0F]/g;
  const seg=typeof Intl!=='undefined'&&typeof Intl.Segmenter==='function'?
   new Intl.Segmenter('th',{granularity:'grapheme'}):null;
- // Only decorate known presentation surfaces. Names, notes, search results,
- // table data and user-authored text must remain byte-for-byte unchanged.
  const skip='svg,script,style,noscript,textarea,option,pre,code,[contenteditable],[data-rd-no-svg],.rd-svg-icon-box';
- const iconHosts='.rd-sidebar-symbol,.rd-mobile-icon,.stat-icon,.rd-care-dash-stat-icon,.quick-symbol,.rd-hero-avatar,.rd-portal-quick-icon,.rd-portal-section-symbol,.rd-portal-metric-symbol,.rd-portal-profile-avatar,.rd-affairs-hero-icon,.rd-settings-feature > span,[aria-hidden="true"]';
- const labelHosts='h1,h2,h3,h4,h5,h6,button,a,label,.rd-portal-kicker,.summary,.rd-role-install-hint,.rd-portal-help,.rd-portal-notice,.rd-mobile-sheet-note,.rd-priority-heading';
  function svgFor(name){
   const icon=document.createElementNS(NS,'svg');
   icon.setAttribute('viewBox','0 0 24 24');
@@ -128,9 +117,8 @@
   const clean=part.replace(variation,'');
   if(clean==='©'||clean==='®'||clean==='™')return null;
   if(symbols.has(clean))return symbols.get(clean);
-  if(clean==='!'&&parent.closest('.stat-icon,.rd-care-dash-stat-icon,.rd-portal-metric-symbol,.rd-portal-metric-icon,.rd-mobile-icon,.rd-portal-bottom button span'))return 'warning';
-  // Unknown pictographs must not be rewritten as a misleading generic icon.
-  // Known UI symbols still resolve through the explicit semantic map above.
+  if(clean==='!'&&parent.matches('.rd-mobile-icon,.rd-portal-metric-icon,.rd-portal-bottom button span'))return 'warning';
+  if(pictograph.test(part))return 'info';
   return null;
  }
  function graphemes(value){
@@ -142,18 +130,11 @@
   const parent=node.parentElement;
   if(parent.closest(skip))return;
   const value=node.nodeValue||'';
-  const decorative=!!parent.closest(iconHosts);
-  const label=!!parent.closest(labelHosts);
-  if(!decorative&&!label)return;
   if(!pictograph.test(value)&&![...symbols.keys()].some(x=>value.includes(x))&&!value.includes('!'))return;
   const parts=graphemes(value), rendered=[];
-  const first=parts.findIndex(part=>part.trim()!=='');
   let changed=false;
-  for(let i=0;i<parts.length;i++){
-   const part=parts[i];
-   // On mixed-content labels only the leading icon may be replaced.
-   // Arbitrary symbols later in descriptions/names remain literal.
-   const name=(decorative||i===first)?iconName(part,parent):null;
+  for(const part of parts){
+   const name=iconName(part,parent);
    if(name){rendered.push({name,part});changed=true;}
    else rendered.push({part});
   }

@@ -365,30 +365,6 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    'Cache-Control':'no-store','Content-Length':data.length});
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
- // Optional same-origin boot recovery; only activates if the original
- // splash is still visible after the client module failed to initialize.
- // Always load this minimal boot diagnostic before the ES module graph.
- // A broken import must not leave the initial splash without a recovery link.
- if(name==='ui-boot-health.js'){
-  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
-   return answer(res,404,{ok:false,error:'not_found'});
-  const file=path.resolve(__dirname,'rd-care-boot-health.js');
-  let data;try{data=fs.readFileSync(file)}
-  catch{return answer(res,404,{ok:false,error:'not_found'})}
-  res.writeHead(200,{...baseHeaders(),'Content-Type':types['.js'],
-   'Cache-Control':'no-store','Content-Length':data.length});
-  res.end(req.method==='HEAD'?undefined:data);return true;
- }
- if(name==='ui-portal-recovery.js'){
-  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
-   return answer(res,404,{ok:false,error:'not_found'});
-  const file=path.resolve(__dirname,'rd-care-portal-recovery.js');
-  let data;try{data=fs.readFileSync(file)}
-  catch{return answer(res,404,{ok:false,error:'not_found'})}
-  res.writeHead(200,{...baseHeaders(),'Content-Type':types['.js'],
-   'Cache-Control':'no-store','Content-Length':data.length});
-  res.end(req.method==='HEAD'?undefined:data);return true;
- }
  if(name==='reference-sarabun-v8.css'){
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
    return answer(res,404,{ok:false,error:'not_found'});
@@ -568,17 +544,10 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live?'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&amp;display=swap">':'')+
    (live?'<link rel="stylesheet" data-rd-theme="burgundy" media="not all" href="./reference-sarabun-v8.css?rd_visual=20261116_sarabun_ref_v8">':'')+
    (live?'<link rel="stylesheet" href="./school-theme.css?rd_theme=20261116_v9">':'')+
-   (live?'<script defer src="./ui-boot-health.js?rd_boot=20261116_v2"></script>':'')+
-   (live?'<script defer src="./ui-portal-recovery.js?rd_portal=20261116_v1"></script>':'')+
    (live?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_v1"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9"></script>':'')+'\n<meta name="mobile-web-app-capable" content="yes">'+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
    .replace(entry,shim+'\n'+entry+(live?'\n<script defer src="./account-password-addon.js?rd_pwd=20261106_iso1"></script>\n<script defer src="./portal-profile-addon.js?rd_portal_profile=20261109_v1"></script>\n<script defer src="./account-push-recovery.js?rd_push=20261107_iso2"></script>\n<script defer src="./advisor-coverage-addon.js?rd_advisors=20261107_v63"></script>\n<script defer src="./personnel-import-addon.js?rd_personnel=20261107_v67"></script>\n<script defer src="./personnel-profile-addon.js?rd_profile=20261112_v2"></script>':''));
-  // An ordinary HTML link remains clickable even if the entire JS graph fails.
-  if(live){
-   output=output.replace(/<p class="loading">[^<]*<\/p>/,
-    '<p class="loading">กำลังเตรียม RD Care…</p><p class="rd-boot-help"><a href="./api/ui-recovery">หน้าเว็บค้าง? เปิดหน้าซ่อมแซม RD Care</a></p>');
-  }
   // A PWA may retain a previously loaded ES module across launches. Force a
   // fresh module graph per deployed code fingerprint, without changing PWA identity.
   if(live){
@@ -760,18 +729,6 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(patchStudentPhotoNavigation(name,data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&path.extname(file).toLowerCase()==='.js')
   data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
- // Keep the archived mobile menu unchanged; the served copy gains
- // Tab/Escape keyboard focus containment for its aria-modal drawer.
- if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='mobile-nav.js')
-  data=Buffer.from(require('./rd-care-mobile-accessibility.cjs').patch(name,data.toString('utf8')));
- // Portal read-only API guard: show a retryable error instead of an
- // endless loading screen when a student/guardian request never resolves.
- if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-ui.js')
-  data=Buffer.from(require('./rd-care-portal-read-timeout.cjs').patch(name,data.toString('utf8')));
- // Keep login interactive when a response is slow, and show safe
- // student/guardian role or network errors beside the existing login form.
- if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-ui.js')
-  data=Buffer.from(require('./rd-care-portal-login-feedback.cjs').patch(name,data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-mobile.css')
   data=Buffer.from(require('./rd-care-student-dashboard-v3-ui.cjs').patchCss(require('./rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(data.toString('utf8'))));
  // Adapt the original Excel criteria UI in memory, without changing archived sources.

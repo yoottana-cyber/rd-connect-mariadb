@@ -124,10 +124,6 @@
   queueMicrotask(()=>{
    queued=false;
    const node=document.querySelector('.rd-settings');
-   // Leaving Settings must discard an unsaved site-wide color preview.
-   if(!document.getElementById('rdThemeAdminPanel')&&draft!==saved&&!busy){
-    draft=saved;apply(saved);
-   }
    if(node&&!node.querySelector('#rdThemeAdminPanel')&&!node.dataset.rdThemeNoAdmin)
     void mountAdminPanel(node);
   });
