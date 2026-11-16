@@ -46,7 +46,8 @@ test('SVG library is self-contained and covers navigation, stats, daily and port
  }
 });
 test('statistic SVG strokes have direct high-contrast colors in every school palette',()=>{
- const patch=css.slice(css.indexOf('/* RD Care SVG legibility V2'));
+ const patch=css.slice(css.indexOf('/* RD Care SVG legibility V2'),
+  css.indexOf('/* RD_CARE_SVG_CONTRAST_AND_WCAG_AA_V1'));
  assert.ok(patch.length>1000,'final dashboard icon override must be present');
  assert.match(patch,/\.rd-svg-icon-box > svg\.rd-svg-icon\{/);
  assert.match(patch,/stroke:var\(--rd-stat-svg-fg\)!important/);
