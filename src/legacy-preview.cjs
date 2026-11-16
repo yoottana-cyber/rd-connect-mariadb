@@ -733,6 +733,10 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // Tab/Escape keyboard focus containment for its aria-modal drawer.
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='mobile-nav.js')
   data=Buffer.from(require('./rd-care-mobile-accessibility.cjs').patch(name,data.toString('utf8')));
+ // Portal read-only API guard: show a retryable error instead of an
+ // endless loading screen when a student/guardian request never resolves.
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-ui.js')
+  data=Buffer.from(require('./rd-care-portal-read-timeout.cjs').patch(name,data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-mobile.css')
   data=Buffer.from(require('./rd-care-student-dashboard-v3-ui.cjs').patchCss(require('./rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(data.toString('utf8'))));
  // Adapt the original Excel criteria UI in memory, without changing archived sources.
