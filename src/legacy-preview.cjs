@@ -105,8 +105,8 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8'
 function patchStaffMenuDelegation(input){
  const js=String(input);
  if(js.includes('RD_CARE_STAFF_MENU_DELEGATE_V1'))return js;
- const old=" $('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>safeRun(()=>showTab(btn.dataset.tab))));";
- if(!js.includes(old)){console.warn('RD_STAFF_MENU_BINDING_ANCHOR_MISSING');return js}
+ const navBinding=/^[ \t]*[^\n]*\('\[data-tab\]'\)\.forEach\(btn=>btn\.addEventListener\('click',\(\)=>safeRun\(\(\)=>showTab\(btn\.dataset\.tab\)\)\)\);/m;
+ if(!navBinding.test(js)){console.warn('RD_STAFF_MENU_BINDING_ANCHOR_MISSING');return js}
  const replacement=[
   ' // RD_CARE_STAFF_MENU_DELEGATE_V1',
   ' if(!window.__rdCareStaffMenuBound){',
@@ -121,7 +121,7 @@ function patchStaffMenuDelegation(input){
   '  });',
   ' }'
  ].join('\n');
- return js.replace(old,replacement);
+ return js.replace(navBinding,replacement);
 }
 
 function patchPortalUi(input){
