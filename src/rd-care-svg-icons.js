@@ -90,6 +90,10 @@
   warning:'แจ้งเตือน',document:'เอกสาร',trash:'ลบ',print:'พิมพ์',
   download:'ดาวน์โหลด',link:'ลิงก์',star:'คะแนนความดี',target:'สถานะ'};
  const pictograph=/\p{Extended_Pictographic}/u;
+ // Fast constant-time prefilter: do not compare every body text node against
+ // dozens of alias strings on each MutationObserver pass.
+ const glyphCandidate=/[\p{Extended_Pictographic}⌂✓☑✔♙◷♧▦⌕☷✕↻✉⬇✦▤←⇩⌁◎★☰]/u;
+ const decorativeIcon='.rd-mobile-icon,.rd-portal-metric-icon,.rd-portal-bottom button span,.rd-sidebar-symbol,.quick-symbol,.stat-icon,.rd-care-dash-stat-icon,.rd-portal-quick-icon,.rd-portal-section-symbol,.rd-affairs-hero-icon,.rd-hero-avatar';
  const variation=/[\uFE0E\uFE0F]/g;
  const seg=typeof Intl!=='undefined'&&typeof Intl.Segmenter==='function'?
   new Intl.Segmenter('th',{granularity:'grapheme'}):null;
@@ -118,7 +122,9 @@
   if(clean==='©'||clean==='®'||clean==='™')return null;
   if(symbols.has(clean))return symbols.get(clean);
   if(clean==='!'&&parent.matches('.rd-mobile-icon,.rd-portal-metric-icon,.rd-portal-bottom button span'))return 'warning';
-  if(pictograph.test(part))return 'info';
+  // Unknown emojis in pupil names, messages and free-form notes are content,
+  // not decorative icon controls: preserve their meaning instead of showing info.
+  if(pictograph.test(part)&&parent.matches(decorativeIcon))return 'info';
   return null;
  }
  function graphemes(value){
@@ -130,7 +136,7 @@
   const parent=node.parentElement;
   if(parent.closest(skip))return;
   const value=node.nodeValue||'';
-  if(!pictograph.test(value)&&![...symbols.keys()].some(x=>value.includes(x))&&!value.includes('!'))return;
+  if(!glyphCandidate.test(value)&&!(value.includes('!')&&parent.matches(decorativeIcon)))return;
   const parts=graphemes(value), rendered=[];
   let changed=false;
   for(const part of parts){
@@ -155,33 +161,69 @@
   flush();
   node.parentNode.replaceChild(frag,node);
  }
+ // DOM additions are frequent during attendance rendering. Avoid unbounded
+ // microtask loops: collect text once per added subtree, then convert a bounded
+ // number per animation frame so teacher interactions and browser paint can run.
+ const FRAME_TEXT_LIMIT=120;
  function scan(root){
-  if(root.nodeType===3){convert(root);return;}
-  if(root.nodeType!==1||root.matches(skip)||root.closest('.rd-svg-icon-box'))return;
-  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  if(root.nodeType===3)return [root];
+  if(root.nodeType!==1||root.matches(skip)||root.closest('.rd-svg-icon-box'))return [];
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
   const nodes=[];let node;
-  while((node=w.nextNode()))nodes.push(node);
-  for(const textNode of nodes)convert(textNode);
+  while((node=walker.nextNode()))nodes.push(node);
+  return nodes;
  }
  function start(){
   if(!document.body)return;
-  scan(document.body);
+  const pending=new Set(),jobs=[];
   let queued=false;
-  const pending=new Set();
-  const flush=()=>{
-   queued=false;
-   const work=Array.from(pending);pending.clear();
-   for(const node of work)if(node.isConnected)scan(node);
+  const hasIcon=text=>glyphCandidate.test(text||'')||String(text||'').includes('!');
+  const enqueue=node=>{
+   if(!node||!node.isConnected||![1,3].includes(node.nodeType))return;
+   if(node.nodeType===3){
+    if(!hasIcon(node.nodeValue)||node.parentElement?.closest(skip))return;
+   }else if(node.matches(skip)||node.closest('.rd-svg-icon-box'))return;
+   // Only keep the highest pending subtree, not overlapping new descendants.
+   for(const candidate of pending)if(candidate===node||
+    (candidate.nodeType===1&&candidate.contains?.(node)))return;
+   for(const candidate of pending)if(node.nodeType===1&&node.contains?.(candidate))
+    pending.delete(candidate);
+   pending.add(node);
   };
+  const schedule=()=>{
+   if(queued)return;
+   queued=true;
+   if(typeof requestAnimationFrame==='function')requestAnimationFrame(flush);
+   else queueMicrotask(flush);
+  };
+  function flush(){
+   queued=false;
+   for(const root of pending){
+    if(root.isConnected)jobs.push({nodes:scan(root),index:0});
+   }
+   pending.clear();
+   let visited=0;
+   while(jobs.length&&visited<FRAME_TEXT_LIMIT){
+    const job=jobs[0];
+    if(job.index>=job.nodes.length){jobs.shift();continue}
+    const node=job.nodes[job.index++];
+    if(node.isConnected)convert(node);
+    visited++;
+   }
+   if(jobs.length||pending.size)schedule();
+  }
   const observer=new MutationObserver(records=>{
    for(const record of records){
-    if(record.type==='characterData')pending.add(record.target);
-    else for(const node of record.addedNodes)pending.add(node);
+    if(record.type==='characterData')enqueue(record.target);
+    else for(const node of record.addedNodes)enqueue(node);
    }
-   if(pending.size&&!queued){queued=true;queueMicrotask(flush);}
+   if(pending.size)schedule();
   });
   observer.observe(document.body,{childList:true,characterData:true,subtree:true});
+  enqueue(document.body);
+  flush();
  }
+
  if(document.readyState==='loading')
   document.addEventListener('DOMContentLoaded',start,{once:true});
  else start();
