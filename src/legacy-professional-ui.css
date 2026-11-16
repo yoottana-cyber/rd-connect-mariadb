@@ -1205,12 +1205,6 @@ body{
   gap:7px;
   min-height:132px;
  }
- .rd-shell .rd-workspace .rd-care-dash-stat-info small{
-  font-size:13px;
- }
- .rd-shell .rd-workspace .rd-care-dash-stat-info strong{
-  font-size:26px;
- }
  .rd-shell .rd-workspace .rd-care-dash-shortcuts{
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:9px;
