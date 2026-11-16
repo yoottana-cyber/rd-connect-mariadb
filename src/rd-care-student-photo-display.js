@@ -8,6 +8,11 @@
  const base=new URL('.',script.src).pathname.replace(/\/original-ui\/$/,'/');
  const api=path=>base+path;
  const stored=new Map(),pending=new Set();
+ // Limit photo metadata requests from large attendance/roster pages. The
+ // private photo API still authorizes each pupil; no persistent cache.
+ const PHOTO_BATCH_SIZE=80,MAX_ACTIVE_PHOTO_BATCHES=3;
+ const photoQueue=[];
+ let activeBatches=0;
  const $=(s,root=document)=>root.querySelector(s);
  const idOf=v=>/^[1-9]\d{0,9}$/.test(String(v||''))?String(v):null;
  let scheduled=false,active=false,requestNumber=0;
@@ -180,11 +185,12 @@
    }
   }
  }
- function paint(id){
+ function paint(id,targets){
   const info=stored.get(id);
   if(!info)return;
-  document.querySelectorAll('[data-rd-photo-id]').forEach(s=>{
-   if(s.dataset.rdPhotoId!==id)return;
+  // Inspect passes the current node directly; lookup passes a batch of
+  // matching nodes, avoiding a full document query once per pupil.
+  (targets||document.querySelectorAll('[data-rd-photo-id="'+id+'"]')).forEach(s=>{
    const state=info.version||'none';
    if(s.dataset.photoState===state)return;
    s.dataset.photoState=state;
@@ -225,21 +231,47 @@
     stored.set(id,{version:item?.photo_version||null,
      full_name:item?.full_name||'',classroom_label:item?.classroom_label||'',
      roll_no:item?.roll_no??null});
-    paint(id);
    }
+   const receivedIds=new Set(ids);
+   document.querySelectorAll('[data-rd-photo-id]').forEach(slot=>{
+    const id=slot.dataset.rdPhotoId;
+    if(receivedIds.has(id))paint(id,[slot]);
+   });
   }catch{
    // A failed request must never block attendance, scores or portal UI.
-   if(seq===requestNumber)for(const id of ids){
-    stored.set(id,{version:null});
-    paint(id);
+   if(seq===requestNumber){
+    for(const id of ids)stored.set(id,{version:null});
+    const requested=new Set(ids);
+    document.querySelectorAll('[data-rd-photo-id]').forEach(slot=>{
+     const id=slot.dataset.rdPhotoId;
+     if(requested.has(id))paint(id,[slot]);
+    });
    }
-  }finally{for(const id of ids)pending.delete(id)}
+  }finally{
+   // An obsolete session must not clear a newer session's in-flight IDs.
+   if(seq===requestNumber)for(const id of ids)pending.delete(id);
+  }
+ }
+ function drainPhotoQueue(){
+  while(activeBatches<MAX_ACTIVE_PHOTO_BATCHES&&photoQueue.length){
+   const job=photoQueue.shift();
+   if(job.seq!==requestNumber)continue;
+   activeBatches++;
+   void lookup(job.ids,job.seq).finally(()=>{
+    if(job.seq!==requestNumber)return;
+    activeBatches--;
+    drainPhotoQueue();
+   });
+  }
  }
  function inspect(){
   scheduled=false;
   const loggedIn=Boolean($('.rd-shell,.rd-portal-mobile'));
   if(!loggedIn){
-   if(active){closeZoom();stored.clear();pending.clear();requestNumber++}
+   if(active){
+    closeZoom();stored.clear();pending.clear();requestNumber++;
+    photoQueue.length=0;activeBatches=0;
+   }
    active=false;
    return;
   }
@@ -249,20 +281,22 @@
   document.querySelectorAll('[data-rd-photo-id]').forEach(s=>{
    const id=idOf(s.dataset.rdPhotoId);
    if(!id)return;
-   if(stored.has(id))paint(id);
+   if(stored.has(id))paint(id,[s]);
    else if(!pending.has(id))needed.add(id);
   });
   const list=[...needed];
-  for(let start=0;start<list.length;start+=80){
-   const group=list.slice(start,start+80);
+  for(let start=0;start<list.length;start+=PHOTO_BATCH_SIZE){
+   const group=list.slice(start,start+PHOTO_BATCH_SIZE);
    group.forEach(id=>pending.add(id));
-   void lookup(group,requestNumber);
+   photoQueue.push({ids:group,seq:requestNumber});
   }
+  drainPhotoQueue();
  }
  function schedule(){
   if(scheduled)return;
   scheduled=true;
-  queueMicrotask(inspect);
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(inspect);
+  else queueMicrotask(inspect);
  }
  window.addEventListener('rd-student-photo-updated',event=>{
   const id=idOf(event.detail?.id);
