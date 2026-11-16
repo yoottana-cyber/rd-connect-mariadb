@@ -365,6 +365,18 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    'Cache-Control':'no-store','Content-Length':data.length});
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
+ // Optional same-origin boot recovery; only activates if the original
+ // splash is still visible after the client module failed to initialize.
+ if(name==='ui-portal-recovery.js'){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
+   return answer(res,404,{ok:false,error:'not_found'});
+  const file=path.resolve(__dirname,'rd-care-portal-recovery.js');
+  let data;try{data=fs.readFileSync(file)}
+  catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types['.js'],
+   'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
  if(name==='reference-sarabun-v8.css'){
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
    return answer(res,404,{ok:false,error:'not_found'});
@@ -544,6 +556,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live?'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&amp;display=swap">':'')+
    (live?'<link rel="stylesheet" data-rd-theme="burgundy" media="not all" href="./reference-sarabun-v8.css?rd_visual=20261116_sarabun_ref_v8">':'')+
    (live?'<link rel="stylesheet" href="./school-theme.css?rd_theme=20261116_v9">':'')+
+   (live?'<script defer src="./ui-portal-recovery.js?rd_portal=20261116_v1"></script>':'')+
    (live?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_v1"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9"></script>':'')+'\n<meta name="mobile-web-app-capable" content="yes">'+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
