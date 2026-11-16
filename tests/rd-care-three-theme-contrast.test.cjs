@@ -9,7 +9,11 @@ const green=fs.readFileSync(path.join(root,'rd-care-emerald-ui-v6.css'),'utf8');
 const preview=fs.readFileSync(path.join(root,'legacy-preview.cjs'),'utf8');
 const marker='/* RD_CARE_TRITHEME_CONTRAST_V11';
 const start=css.indexOf(marker);
-const patch=start<0?'':css.slice(start);
+const end=css.indexOf('/* RD_CARE_ATTENDANCE_STATUS_CONTRAST_V12');
+const patch=start<0?'':css.slice(start,end>start?end:undefined);
+const statusPatch=end<0?'':css.slice(end);
+const statusRules=[...statusPatch.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+ .map(m=>({selector:m[1],declarations:m[2]}));
 const rules=[...patch.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
  .map(m=>({selector:m[1],declarations:m[2]}));
 function rule(needle){
@@ -98,4 +102,43 @@ test('browser receives versioned contrast CSS after burgundy theme, without cach
  assert.ok(preview.indexOf(newest)>preview.indexOf(old));
  assert.ok(!preview.includes('school-theme.css?rd_theme=20261116_v10_contrast'));
  assert.match(preview,/\['school-theme\.js','school-theme\.css'\]/);
+});
+
+test('all attendance states remain individually recognizable and readable in idle/pressed forms',()=>{
+ assert.ok(end>start,'new attendance contrast layer must follow three-theme fixes');
+ const show=fs.readFileSync(path.resolve(__dirname,'../src/rd-care-attendance-showcase.css'),'utf8');
+ const base=[...show.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  .map(m=>({selector:m[1],declarations:m[2]}));
+ const original=(status,pressed)=>{
+  const needle='.pill[data-status="'+status+'"]'+(pressed?'[aria-pressed="true"]':'');
+  const entry=base.find(r=>r.selector.includes(needle));
+  assert.ok(entry,'missing original '+needle);
+  return entry.declarations;
+ };
+ const fix=(status,pressed)=>{
+  const needle='.pill[data-status="'+status+'"]'+
+   (pressed?'[aria-pressed="true"]':':not([aria-pressed="true"])');
+  const entry=statusRules.find(r=>r.selector.includes(needle));
+  assert.ok(entry,'missing light-mode fix for '+needle);
+  assert.match(entry.selector,/:root:not\(\[data-theme="dark"\]\)/);
+  return entry.declarations;
+ };
+ for(const status of ['present','leave','truancy']){
+  const bg=color(original(status,false),'background');
+  const fg=color(fix(status,false),'color');
+  assert.ok(contrast(fg,bg)>=4.5,status+' idle: '+fg+' on '+bg);
+  assert.ok(!fix(status,false).includes('background:'),
+   'idle patch should not erase original status background '+status);
+ }
+ for(const status of ['late','absent','truancy']){
+  const decl=fix(status,true);
+  const bg=color(decl,'background'),fg=color(decl,'color');
+  assert.ok(contrast(fg,bg)>=4.5,status+' pressed: '+fg+' on '+bg);
+  assert.ok(original(status,true).includes('color:#fff'),
+   'retain white-on-status meaning');
+ }
+ for(const status of ['present','leave','late','absent','truancy'])
+  assert.ok(show.includes('.pill[data-status="'+status+'"]'),
+   'original five attendance categories stay present: '+status);
+ assert.doesNotMatch(statusPatch,/\.rd-sidebar|\.quick-symbol|\/api\/|display\s*:\s*none/i);
 });
