@@ -54,7 +54,8 @@ test('admin deletes only QR-owned late daily row, retains cancelled record and a
    x.args.join(',')==='91,55,2026-11-07,4'));
   assert.ok(f.calls.some(x=>x.sql?.includes("UPDATE late_records SET state='cancelled'")));
   assert.equal(f.calls.filter(x=>x.audit).length,2);
-  assert.ok(f.calls.some(x=>x.audit?.action==='late_qr_cancelled_admin'));
+  assert.ok(f.calls.some(x=>x.audit?.action==='late_qr_cancelled_admin_school_review'),
+   'cancellation records the authorised role and default school-review reason');
   assert.ok(f.calls.some(x=>x.audit?.action==='daily_qr_late_unmarked'));
   assert.ok(f.calls.some(x=>x.notification?.type==='attendance_daily'));
   assert.equal(f.calls.some(x=>x.sql?.startsWith('UPDATE daily_attendance SET status=')),false);
@@ -66,11 +67,22 @@ test('cancel rejects non-admin and unexpected body before opening transaction',a
  try{
   await assert.rejects(Late.cancel({}, {id:5,role:'teacher'},12,{}),{status:403});
   await assert.rejects(Late.cancel({}, {id:6,role:'student'},12,{}),{status:403});
-  for(const bad of [null,[],{status:'present'},{reason:'wrong_scan'},'{}'])
+  for(const bad of [null,[],{status:'present'},{reason:'invalid_reason'},
+   {reason:''},{reason:'wrong_scan',status:'present'},'{}'])
    await assert.rejects(Late.cancel({},admin,12,bad),{status:400,code:'invalid_late_cancel'});
   assert.equal(count,0);
  }finally{D.tx=old}
 });
+test('affairs may cancel with approved reason, while teacher is still denied',async()=>{
+ const f=fixture();
+ try{
+  const result=await Late.cancel({},{id:2,role:'affairs'},12,{reason:'wrong_scan'});
+  assert.equal(result.late_state,'cancelled');
+  assert.ok(f.calls.some(x=>x.audit?.action==='late_qr_cancelled_affairs_wrong_scan'));
+  assert.ok(f.calls.some(x=>x.sql?.startsWith('DELETE FROM daily_attendance WHERE id=?')));
+ }finally{f.restore()}
+});
+
 test('cancel is refused when teacher edited attendance or incident ledger is active',async()=>{
  for(const options of [
   {status:'present'},{actor:3},{dailyMissing:true},{unlinked:true},
@@ -139,7 +151,8 @@ test('admin QR cancel bridge requires session CSRF and rejects bearer injection'
 test('cancel endpoint remains guarded by live write, server auth and CSRF',()=>{
  const code=fs.readFileSync(path.resolve(__dirname,'../src/server.cjs'),'utf8');
  assert.match(code,/const qrCancel=uri\.pathname\.match/);
- assert.match(code,/S\.admin\(u\);\s+return LegacyLate\.cancel/);
+ assert.match(code,/S\.deny\(\['admin','affairs'\],u\);\s+return LegacyLate\.cancel/);
+ assert.match(code,/const qrCancel=uri\.pathname\.match\(\/\^/);
  assert.match(code,/!writeEnabled\(cfg,'daily'\)/);
  assert.match(code,/if\(req\.method==='POST'\)csrf\(req,u\)/);
 });
