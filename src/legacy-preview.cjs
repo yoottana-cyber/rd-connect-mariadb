@@ -680,6 +680,10 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    output=output.replace('</body>','<script defer src="./student-photo-addon.js?rd_photo=20261115_page80"></script><script defer src="./student-photo-display.js?rd_photo_display=20261113c"></script><script defer src="./dmc-history-addon.js?rd_dmc=20261115_search_v8"></script></body>');
    output=output.replace('</body>',
     '<script defer src="./attendance-report-addon.js?rd_visual=20261115_print_v2"></script></body>');
+
+  }
+  // Both portal and staff pages retain a visible deployment fingerprint.
+  if(live&&output.includes('</body>')){
    output=output.replace('</body>','<small class="rd-care-version-label" aria-label="เวอร์ชัน RD Care">'+
     'RD Care · '+WebRelease.version.slice(0,12)+'</small></body>');
   }
