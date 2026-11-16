@@ -215,3 +215,68 @@ body :is(button,input,select,textarea,option){font-family:var(--rd-care-font)!im
 ){
  font-family:var(--rd-care-font)!important;
 }
+
+
+/* RD Care icon accessibility — inline SVG replaces platform-dependent emoji.
+   Preserve the school-selected palette and original status colors. */
+:root body .rd-svg-icon-box{
+ display:inline-flex;align-items:center;justify-content:center;
+ vertical-align:-.12em;flex:0 0 auto;line-height:1;
+ color:inherit;opacity:1!important;
+}
+:root body .rd-svg-icon-box .rd-svg-icon{
+ display:block;width:1.08em;height:1.08em;
+ min-width:1em;min-height:1em;
+ color:inherit;stroke:currentColor;
+ opacity:1!important;visibility:visible!important;
+}
+:root body :is(
+ .rd-sidebar-symbol,.rd-mobile-icon,.quick-symbol,.stat-icon,
+ .rd-care-dash-stat-icon,.rd-portal-quick-icon,.rd-portal-section-symbol,
+ .rd-affairs-hero-icon,.rd-hero-avatar
+) .rd-svg-icon-box{
+ font-size:20px;
+}
+:root body .rd-shell .rd-sidebar .rd-sidebar-symbol .rd-svg-icon-box{
+ color:inherit!important;
+}
+:root body .rd-shell .rd-sidebar .rd-sidebar-link.active .rd-sidebar-symbol .rd-svg-icon-box{
+ color:inherit!important;
+}
+:root body .rd-shell .rd-workspace .quick-symbol .rd-svg-icon-box,
+:root body .rd-shell .rd-workspace .rd-hero-avatar .rd-svg-icon-box{
+ color:#fff!important;
+}
+/* The original green stats CSS paints every span white, including icons
+   inside nearly white icon tiles. Make the SVG strokes clearly visible. */
+:root body .rd-shell .rd-workspace .stats .stat-icon .rd-svg-icon-box,
+:root body .rd-shell .rd-workspace .stats .rd-care-dash-stat-icon .rd-svg-icon-box{
+ color:#075c43!important;
+}
+:root[data-rd-school-theme="ocean"] body .rd-shell .rd-workspace .stats :is(
+ .stat-icon,.rd-care-dash-stat-icon
+) .rd-svg-icon-box{
+ color:#184c7b!important;
+}
+:root[data-rd-school-theme="burgundy"] body .rd-shell .rd-workspace .stats :is(
+ .stat-icon,.rd-care-dash-stat-icon
+) .rd-svg-icon-box{
+ color:#7b211f!important;
+}
+:root body .rd-portal-mobile :is(.rd-portal-quick-icon,.rd-portal-section-symbol) .rd-svg-icon-box{
+ color:inherit!important;
+}
+:root body button .rd-svg-icon-box,
+:root body a .rd-svg-icon-box{
+ pointer-events:none;
+}
+@media(max-width:480px){
+ :root body :is(.rd-sidebar-symbol,.rd-mobile-icon,.rd-portal-quick-icon) .rd-svg-icon-box{
+  font-size:19px;
+ }
+}
+@media print{
+ :root body .rd-svg-icon-box .rd-svg-icon{
+  color:inherit!important;print-color-adjust:exact;
+ }
+}
