@@ -49,6 +49,18 @@ function patch(name,input){
  block=block.replace(finish,`}finally{
      if(button.isConnected){button.disabled=false;button.textContent=originalLabel;}
     }`);
- return source.slice(0,start)+block+source.slice(end)+'\n/* '+MARK+' */\n';
+ // Make a recovery route reachable without a successful account login.
+ const loginForm=source.indexOf('<form id="portalLoginForm"');
+ const loginFormEnd=loginForm<0?-1:source.indexOf('</form>',loginForm);
+ let original=source;
+ if(loginFormEnd>loginForm&&loginForm>=0){
+  original=source.slice(0,loginFormEnd+7)+
+   '<p class="rd-portal-help"><a href="./api/ui-recovery">หน้าเว็บค้างหรืออัปเดตไม่ได้? ซ่อมแซมหน้าเว็บ</a></p>'+
+   source.slice(loginFormEnd+7);
+ }
+ const formStart=original.indexOf("select('#portalLoginForm').addEventListener('submit'");
+ const formEnd=original.indexOf(' function showPasswordChange()',formStart);
+ if(formStart<0||formEnd<formStart)return source;
+ return original.slice(0,formStart)+block+original.slice(formEnd)+'\n/* '+MARK+' */\n';
 }
 module.exports={patch,MARK};
