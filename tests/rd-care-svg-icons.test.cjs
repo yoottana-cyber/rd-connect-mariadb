@@ -45,6 +45,36 @@ test('SVG library is self-contained and covers navigation, stats, daily and port
   assert.ok(css.includes(selector),'missing SVG legibility rule: '+selector);
  }
 });
+test('statistic SVG strokes have direct high-contrast colors in every school palette',()=>{
+ const patch=css.slice(css.indexOf('/* RD Care SVG legibility V2'));
+ assert.ok(patch.length>1000,'final dashboard icon override must be present');
+ assert.match(patch,/\.rd-svg-icon-box > svg\.rd-svg-icon\{/);
+ assert.match(patch,/stroke:var\(--rd-stat-svg-fg\)!important/);
+ assert.match(patch,/background:var\(--rd-stat-svg-bg\)!important/);
+ assert.match(patch,/\.stats\.stat-amber/);
+ assert.match(patch,/\.stats\.stat-rose/);
+ assert.match(patch,/\.stats\.stat-blue/);
+ assert.match(patch,/\.stats\.stat-cyan/);
+ assert.match(patch,/\.stats:is\(\.stat-violet,\.stat-indigo\)/);
+ const pairs=[
+  ['#07543e','#eaf8f0'],['#694200','#fff1d2'],['#86203b','#ffe9ee'],
+  ['#174f84','#e7f2ff'],['#07576c','#e6f7fc'],['#4d2d86','#f1eaff'],
+  ['#e7fff3','#174937'],['#fff1c3','#594313'],['#ffe5ed','#59263a']
+ ];
+ const lum=h=>[0,2,4].map(i=>parseInt(h.slice(1+i,3+i),16)/255)
+  .map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4)
+  .reduce((v,n,i)=>v+n*[.2126,.7152,.0722][i],0);
+ for(const [fg,bg] of pairs){
+  assert.ok(patch.includes('--rd-stat-svg-fg:'+fg),'ink token missing: '+fg);
+  assert.ok(patch.includes('--rd-stat-svg-bg:'+bg),'tile token missing: '+bg);
+  const contrast=(Math.max(lum(fg),lum(bg))+.05)/
+   (Math.min(lum(fg),lum(bg))+.05);
+  assert.ok(contrast>=4.5,fg+' on '+bg+' has insufficient contrast: '+contrast);
+ }
+ // The colors of attendance meanings and numeric values remain unchanged.
+ assert.doesNotMatch(patch,/\.pill\[data-status|\.attendance-list/);
+});
+
 test('icon rendering replaces decorative glyphs with SVG and keeps editable text untouched',async()=>{
  class Node {
   constructor(type,text=''){this.nodeType=type;this.nodeValue=type===3?text:null;
