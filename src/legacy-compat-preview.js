@@ -1500,7 +1500,7 @@
      !Number.isFinite(Date.parse(selected+'T00:00:00Z')))
     return problem('invalid_lab_period_attendance',400);
    const day=(new Date(selected+'T00:00:00.000Z').getUTCDay()+6)%7+1;
-   const r=await upstream('timetable');
+   const r=await upstream('timetable','GET',{signal:init.signal});
    if(!r.ok)return r;
    const d=await r.json();
    return make(200,{items:(d.items||[]).filter(x=>Number(x.day_of_week)===day).map(x=>({
@@ -1513,17 +1513,17 @@
    // makes an assigned adviser look unassigned. Resolve the actual session
    // independently when needed, without changing any MariaDB assignments.
    if(!staffId||!staffRole){
-    const me=await upstream('me');
+    const me=await upstream('me','GET',{signal:init.signal});
     if(!me.ok)return me;
     const data=await me.json(),user=asStaff(data.account);
     if(!user)return problem('staff_role_required',403);
     csrf=data.csrf||null;staffId=user.id;staffRole=user.role;
    }
-   const r=await upstream('classrooms');
+   const r=await upstream('classrooms','GET',{signal:init.signal});
    if(!r.ok)return r;
    const d=await r.json();
    if(staffRole==='admin'){
-    const advisorResponse=await upstream('legacy-preview/admin/rooms');
+    const advisorResponse=await upstream('legacy-preview/admin/rooms','GET',{signal:init.signal});
     if(!advisorResponse.ok)return advisorResponse;
     const all=new Map(((await advisorResponse.json()).items||[]).map(x=>[String(x.classroom_id),x.advisors||[]]));
     return make(200,{...d,items:(d.items||[]).map(x=>({
@@ -1532,7 +1532,7 @@
      advisor2_user_id:all.get(String(x.id))?.[1]?.id!=null?Number(all.get(String(x.id))[1].id):null
     }))});
    }
-   const advisors=await upstream('legacy-preview/advisor-rooms');
+   const advisors=await upstream('legacy-preview/advisor-rooms','GET',{signal:init.signal});
    if(!advisors.ok)return advisors;
    const rooms=new Set(((await advisors.json()).items||[]).map(x=>String(x.id)));
    return make(200,{...d,items:(d.items||[]).map(x=>({
@@ -1541,7 +1541,7 @@
    }))});
   }
   if(method==='GET'&&route==='dashboard/advisor-rooms'){
-   return upstream('legacy-preview/advisor-rooms'+url.search);
+   return upstream('legacy-preview/advisor-rooms'+url.search,'GET',{signal:init.signal});
   }
   // Historical views are READ ONLY. Never interpret the current roster as
   // proof of past enrollment, and never synthesize Dashboard totals.
@@ -1550,7 +1550,7 @@
    const classroomId=url.searchParams.get('classroom_id')||'';
    if(!/^[1-9]\d{0,9}$/.test(classroomId))return problem('invalid_classroom_id',400);
    const r=await upstream('legacy-preview/history/roster?classroom_id='+
-    encodeURIComponent(classroomId)+'&date='+encodeURIComponent(date));
+    encodeURIComponent(classroomId)+'&date='+encodeURIComponent(date),'GET',{signal:init.signal});
    if(!r.ok)return r;
    const d=await r.json();
    return make(200,{items:d.items||[],roster_info:d.roster_info||null});
@@ -1571,7 +1571,7 @@
      encodeURIComponent(classroomId)+'&date='+encodeURIComponent(date)+
      '&timetable_id='+encodeURIComponent(slot);
    }
-   const r=await upstream(routeName);
+   const r=await upstream(routeName,'GET',{signal:init.signal});
    if(!r.ok)return r;
    const d=await r.json();
    const statuses=new Set(['present','absent','leave','truancy']);
