@@ -40,17 +40,32 @@ function fakeDOM(){
   const e=new Node(1,tag);if(text)e.appendChild(new Node(3,'',text));return e;
  };
  const body=element('body'),animations=[];
+ let walked=0,walkers=0;
  const doc={body,readyState:'complete',
   createElement:tag=>element(tag),createElementNS:(_,tag)=>element(tag),
   createTextNode:text=>new Node(3,'',text),
   createDocumentFragment:()=>new Node(11),
+  // The real DOM TreeWalker is lazy: constructing it must not visit the table.
   createTreeWalker:root=>{
-   const words=[];const collect=r=>{
-    for(const c of r.childNodes){
-     if(c.nodeType===3)words.push(c);else collect(c);
+   walkers++;
+   let current=root,done=false;
+   const following=node=>{
+    if(node.childNodes.length)return node.childNodes[0];
+    while(node&&node!==root){
+     const siblings=node.parentNode.childNodes;
+     const index=siblings.indexOf(node);
+     if(siblings[index+1])return siblings[index+1];
+     node=node.parentNode;
     }
-   };collect(root);let index=0;
-   return {nextNode:()=>words[index++]||null};
+    return null;
+   };
+   return {nextNode(){
+    if(done)return null;
+    let next=following(current);
+    while(next&&next.nodeType!==3)next=following(next);
+    if(!next){done=true;return null}
+    current=next;walked++;return next;
+   }};
   }
  };
  let observer;class Observer{constructor(fn){this.callback=fn;observer=this}
@@ -62,7 +77,8 @@ function fakeDOM(){
  };
  const icons=n=>n.nodeType===1&&n.className==='rd-svg-icon-box'?1:
   n.childNodes.reduce((sum,c)=>sum+icons(c),0);
- return {body,doc,element,animations,mount,getObserver:()=>observer,icons};
+ return {body,doc,element,animations,mount,getObserver:()=>observer,icons,
+  getWalked:()=>walked,getWalkers:()=>walkers};
 }
 test('SVG renderer yields after 120 text nodes and resumes on animation frames',()=>{
  const f=fakeDOM(),rows=[];
@@ -70,6 +86,7 @@ test('SVG renderer yields after 120 text nodes and resumes on animation frames',
  f.mount();
  assert.equal(rows.slice(0,120).reduce((n,x)=>n+f.icons(x),0),120);
  assert.equal(rows.slice(120).reduce((n,x)=>n+f.icons(x),0),0);
+ assert.ok(f.getWalked()<=121,'initial pass must not traverse the entire roster');
  assert.equal(f.animations.length,1,'must yield to browser paint before a full roster');
  let frames=0;
  while(f.animations.length&&frames<10){f.animations.shift()();frames++}
@@ -88,6 +105,22 @@ test('bursty mutations coalesce to one frame, and generated SVGs never cause a r
  const generated=f.body.childNodes[0].childNodes.find(x=>x.className==='rd-svg-icon-box');
  observer.callback([{type:'childList',addedNodes:[generated]}]);
  assert.equal(f.animations.length,0,'generated SVG must not re-trigger conversion');
+});
+test('thousands of separate icon mutations cannot create every walker in one frame',()=>{
+ const f=fakeDOM();f.mount();const observer=f.getObserver();
+ for(let i=0;i<600;i++){
+  const node=f.body.appendChild(f.element('p','📊 นักเรียน '+i));
+  observer.callback([{type:'childList',addedNodes:[node]}]);
+ }
+ assert.equal(f.getWalkers(),1,'new subtrees are queued until browser paint');
+ assert.equal(f.animations.length,1,'one scheduled paint for the burst');
+ f.animations.shift()();
+ assert.ok(f.getWalkers()<=49,'maximum 48 new subtree walkers per frame');
+ assert.equal(f.icons(f.body),48,'only the first chunk of separate roots is painted');
+ let frames=0;
+ while(f.animations.length&&frames++<20)f.animations.shift()();
+ assert.equal(f.icons(f.body),600);
+ assert.ok(frames<20,'all queued rows make forward progress');
 });
 test('unrecognized pupil/message emoji stay meaningful instead of converting to info icon',()=>{
  const f=fakeDOM(),notice=f.body.appendChild(f.element('p','😵 ข้อความจากนักเรียน'));
