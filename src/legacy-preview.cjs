@@ -750,6 +750,10 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // endless loading screen when a student/guardian request never resolves.
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-ui.js')
   data=Buffer.from(require('./rd-care-portal-read-timeout.cjs').patch(name,data.toString('utf8')));
+ // Keep login interactive when a response is slow, and show safe
+ // student/guardian role or network errors beside the existing login form.
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-ui.js')
+  data=Buffer.from(require('./rd-care-portal-login-feedback.cjs').patch(name,data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-mobile.css')
   data=Buffer.from(require('./rd-care-student-dashboard-v3-ui.cjs').patchCss(require('./rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(data.toString('utf8'))));
  // Adapt the original Excel criteria UI in memory, without changing archived sources.
