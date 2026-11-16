@@ -93,7 +93,7 @@ test('green boots as default, red stylesheet disabled unless theme is burgundy',
  const html=r.body;
  assert.match(html,/data-rd-theme="burgundy" media="not all"/);
  const index=html.indexOf('reference-sarabun-v8.css?');
- const theme=html.indexOf('school-theme.css?rd_theme=20261116_v11_contrast');
+ const theme=html.indexOf('school-theme.css?rd_theme=20261116_v12_contrast');
  const script=html.indexOf('school-theme.js?rd_theme=20261116_v9');
  assert.ok(index>=0&&theme>index&&script>theme);
  assert.match(html,/fonts\.googleapis\.com\/css2\?family=Sarabun/);
