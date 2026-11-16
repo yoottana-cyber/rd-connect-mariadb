@@ -75,3 +75,15 @@ test('staff loads fresh anti-loop icon/photo files, while portal routes remain i
  assert.match(serve('ui-svg-icons.js'),/\.rd-photo-shared/);
  assert.match(serve('student-photo-display.js'),/data-rd-no-svg/);
 });
+
+test('staff Safe UI mode leaves login and attendance module active but bypasses optional observers',()=>{
+ const html=serve('index.html','staff&rd_safe=1');
+ assert.match(html,/type="module" src="\.\/app\.js\?rd_build=/);
+ assert.ok(html.includes('compat-preview.js'));
+ for(const optional of ['ui-svg-icons.js','student-photo-display.js','student-photo-addon.js',
+  'dmc-history-addon.js','attendance-report-addon.js']){
+  assert.ok(!html.includes('<script defer src="./'+optional),optional+' should be omitted in Safe UI');
+ }
+ assert.ok(html.includes('Safe UI'));
+ assert.ok(!serve('index.html','student&rd_safe=1').includes('Safe UI'));
+});
