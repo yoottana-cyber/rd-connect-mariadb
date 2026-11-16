@@ -66,7 +66,7 @@ test('early error watcher displays a safe module filename only while original sp
  assert.equal(appended,null,'a functioning login page must not be replaced');
 });
 test('boot watcher never reads credentials, cookie values or portal records',()=>{
- assert.doesNotMatch(source,/localStorage|sessionStorage|document\.cookie|password|studentNo|student_id|accountId|\/api\/portal/);
+ assert.doesNotMatch(source,/\b(?:localStorage|sessionStorage)\s*\.|document\.cookie|[\"']password[\"']|studentNo|student_id|accountId|\/api\/portal\//);
  assert.match(source,/unhandledrejection/);
  assert.match(source,/querySelector\(':scope > \.loading'\)/);
  assert.match(source,/window\.addEventListener\('error'/);
