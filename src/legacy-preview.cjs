@@ -102,6 +102,51 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8'
 // Bind staff navigation once on document instead of binding only the current
 // buttons. Optional live add-ons can replace the sidebar DOM after a render.
 // Delegation keeps each visible [data-tab] action functional after replacement.
+// Make staff attendance reads observable and recoverable instead of leaving
+// an apparently inert menu. This patches only the served LIVE staff module.
+function patchStaffAttendanceLoad(input){
+ let js=String(input);
+ if(js.includes('RD_CARE_ATTENDANCE_STAGED_V1'))return js;
+ const start=" const kind=state.kind,tab=state.tab,date=state.date;";
+ const end=" renderAttendance();\n}\nfunction statusCounts(){";
+ const timetable="  const response=await api('/api/timetable?date='+encodeURIComponent(date)";
+ const roster=" const studentsResponse=await api('/api/students?classroom_id='+roomId";
+ const history=" const attendanceData=await api('/api/attendance'+q);";
+ if(js.split(start).length!==2||js.split(end).length!==2||
+    !js.includes(timetable)||!js.includes(roster)||!js.includes(history)){
+  console.warn('RD_CARE_ATTENDANCE_STAGED_LAYOUT_VARIANT');
+  return js;
+ }
+ const staged=[
+  start,
+  ' // RD_CARE_ATTENDANCE_STAGED_V1',
+  " let rdStage='กำลังตรวจสอบสิทธิ์และห้องเรียน';",
+  " const setRdStage=value=>{rdStage=value;const el=$('#rdAttendanceLoading');if(el)el.textContent=value};",
+  " mount('<section class=\"card stack\" role=\"status\" aria-live=\"polite\"><h2>กำลังเปิดเช็กชื่อ</h2><p id=\"rdAttendanceLoading\">กำลังตรวจสอบสิทธิ์และห้องเรียน</p></section>');",
+  " try{"
+ ].join('\n');
+ js=js.replace(start,staged);
+ js=js.replace(timetable,"  setRdStage('กำลังโหลดตารางสอน');\n"+timetable);
+ js=js.replace(roster," setRdStage('กำลังโหลดรายชื่อนักเรียน');\n"+roster);
+ js=js.replace(history," setRdStage('กำลังโหลดข้อมูลเช็กชื่อที่บันทึกไว้');\n"+history);
+ js=js.replace(end,[
+  " setRdStage('กำลังแสดงรายชื่อนักเรียน');",
+  " renderAttendance();",
+  " }catch(error){",
+  "  if(requestId!==attendanceRequestId||state.tab!==tab||state.date!==date||state.kind!==kind)return;",
+  "  console.error('RD_CARE_ATTENDANCE_LOAD_FAILED',{stage:rdStage,kind,tab},error);",
+  "  const cause=String(error?.message||'ไม่สามารถโหลดข้อมูลได้');",
+  "  mount('<section class=\"card stack\" role=\"alert\"><h2>เปิดเช็กชื่อไม่สำเร็จ</h2>'+",
+  "   '<p>ขั้นตอน: '+esc(rdStage)+'</p><p class=\"warn\">'+esc(cause)+'</p>'+",
+  "   '<button type=\"button\" class=\"button\" id=\"rdAttendanceRetry\">ลองโหลดเช็กชื่ออีกครั้ง</button></section>');",
+  "  $('#rdAttendanceRetry')?.addEventListener('click',()=>safeRun(loadAttendance));",
+  " }",
+  "}",
+  "function statusCounts(){"
+ ].join('\n'));
+ return js;
+}
+
 function patchStaffMenuDelegation(input){
  const js=String(input);
  if(js.includes('RD_CARE_STAFF_MENU_DELEGATE_V1'))return js;
@@ -853,6 +898,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
   data=Buffer.from(patchStaffMenuDelegation(data.toString('utf8')));
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
+  data=Buffer.from(patchStaffAttendanceLoad(data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-mobile.css')
   data=Buffer.from(require('./rd-care-student-dashboard-v3-ui.cjs').patchCss(require('./rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(data.toString('utf8'))));
  // Adapt the original Excel criteria UI in memory, without changing archived sources.
@@ -882,4 +929,4 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  res.end(req.method==='HEAD'?undefined:data);
  return true;
 }
-module.exports={preview,resolveFontAsset,patchStudentPhotoNavigation,patchPortalUi,patchStaffMenuDelegation,patchScorePolicyApp,patchAdjustmentUi,patchAdjustmentLoaderApp,patchScoreRecordingUi,patchScoreHistoryUi,LEGACY_RECOVERY_VERSION};
+module.exports={preview,resolveFontAsset,patchStudentPhotoNavigation,patchPortalUi,patchStaffMenuDelegation,patchStaffAttendanceLoad,patchScorePolicyApp,patchAdjustmentUi,patchAdjustmentLoaderApp,patchScoreRecordingUi,patchScoreHistoryUi,LEGACY_RECOVERY_VERSION};
