@@ -128,6 +128,8 @@
   if(!s){
    s=document.createElement('span');
    s.className='rd-photo-shared rd-photo-shared-'+type;
+   // The SVG icon observer must not convert this dynamic placeholder.
+   s.setAttribute('data-rd-no-svg','');
    s.setAttribute('aria-hidden','true');
    target.prepend(s);
   }
@@ -135,7 +137,11 @@
    s.dataset.rdPhotoId=id;
    s.dataset.photoState='';
   }
-  if(!s.dataset.photoState&&!s.querySelector('img')&&s.textContent!=='👤')s.textContent='👤';
+  // Existing spans may have been converted by a previously cached SVG module.
+  // Never rewrite the replacement SVG back to an emoji: doing so creates a
+  // MutationObserver microtask loop and freezes the whole staff tab.
+  s.setAttribute('data-rd-no-svg','');
+  if(!s.dataset.photoState&&!s.querySelector('img,svg,.rd-svg-icon-box')&&s.textContent!=='👤')s.textContent='👤';
  }
  function collect(){
   const staff=$('.rd-shell');
