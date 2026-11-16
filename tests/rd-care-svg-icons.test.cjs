@@ -37,7 +37,7 @@ test('SVG library is self-contained and covers navigation, stats, daily and port
  assert.match(source,/closest\(skip\)/);
  assert.doesNotMatch(source,/https?:\/\/(?!www\.w3\.org\/2000\/svg)/);
  for(const value of ['🏠','📅','✅','🏫','📊','🔔','⏰','📌','📷','🔎',
-  '🗑','👤','👥','👨‍👩‍👧','🎓','📚','📝','🩺','♧','☰','↻','✉']){
+  '🗑','👤','👥','👨‍👩‍👧','🎓','📚','📝','🩺','♧','☰','↻','✉','🎨','🌈','⚡']){
   assert.ok(source.includes(value),'missing source glyph: '+value);
  }
  for(const selector of ['.rd-care-dash-stat-icon','.rd-sidebar-symbol',
@@ -92,6 +92,7 @@ test('icon rendering replaces decorative glyphs with SVG and keeps editable text
   matches(selector){
    if(selector==='button'&&this.tag==='button')return true;
    if(selector.split(',').some(part=>part.trim()===this.tag))return true;
+   if(this.className&&selector.split(',').some(part=>part.trim().startsWith('.'+this.className)))return true;
    if(selector.includes('[contenteditable]')&&this.hasAttribute('contenteditable'))return true;
    if(selector.includes('.rd-svg-icon-box')&&this.className==='rd-svg-icon-box')return true;
    if(selector.includes('svg')&&this.tag==='svg')return true;
@@ -112,6 +113,8 @@ test('icon rendering replaces decorative glyphs with SVG and keeps editable text
  const body=element('body');
  const heading=body.appendChild(element('h3','📊 สถานะการมาเรียนวันนี้'));
  const menu=body.appendChild(element('button','☰'));
+ const warning=body.appendChild(element('span','!'));
+ warning.className='stat-icon';
  const editable=body.appendChild(element('div'));
  editable.setAttribute('contenteditable','true');
  editable.appendChild(element('span','📷 รูปของนักเรียน'));
@@ -137,6 +140,8 @@ test('icon rendering replaces decorative glyphs with SVG and keeps editable text
  assert.equal(all(heading,'rd-svg-icon-box').length,1);
  assert.equal(heading.textContent,' สถานะการมาเรียนวันนี้');
  assert.equal(all(menu,'rd-svg-icon-box').length,1);
+ assert.equal(all(warning,'rd-svg-icon-box').length,1,'absence KPI must use warning SVG');
+ assert.equal(warning.childNodes[0].attributes['data-rd-svg-icon'],'warning');
  assert.equal(menu.attributes['aria-label'],'เมนู');
  assert.equal(editable.textContent,'📷 รูปของนักเรียน');
  assert.ok(observer.options.characterData);
