@@ -10,16 +10,22 @@ function patch(name,source){
   console.warn('RD_CARE_PORTAL_READ_TIMEOUT_LAYOUT_VARIANT');
   return original;
  }
- const replacement=`  // ${MARK}: only GET is bounded. Never retry or abort writes automatically.
+ const replacement=`  // ${MARK}: Bound read-only GET and one login POST. Never automatically retry writes.
   const abort=method==='GET'&&typeof AbortController==='function'?new AbortController():null;
-  const timeout=abort?setTimeout(()=>abort.abort(),15000):null;
+  const loginAbort=method==='POST'&&path==='/api/portal/auth/login'&&
+   typeof AbortController==='function'?new AbortController():null;
+  // Login POST is tried once only; do not replay it.
+  const timeout=abort?setTimeout(()=>abort.abort(),15000):
+   loginAbort?setTimeout(()=>loginAbort.abort(),20000):null;
   let response,data;
   try{
    response=await fetch(API_BASE_URL+path,{method,headers,
     body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',
-    ...(abort?{signal:abort.signal}:{})});
+    ...(abort?{signal:abort.signal}:loginAbort?{signal:loginAbort.signal}:{})});
    data=await response.json().catch(()=>({}));
   }catch(error){
+   if(loginAbort?.signal.aborted)
+    throw Error('การเข้าสู่ระบบใช้เวลานานเกินไป กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
    if(abort?.signal.aborted)
     throw Error('หมดเวลารอข้อมูลจากโรงเรียน กรุณากดลองอีกครั้ง');
    throw error;
