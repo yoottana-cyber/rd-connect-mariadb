@@ -19,7 +19,7 @@ function page(name,mode='live',method='GET'){
 }
 test('SVG icon bundle is served before original UI modules on both logical mounts',()=>{
  const html=page('index.html').body;
- assert.ok(html.includes('./ui-svg-icons.js?rd_icons=20261116_no_photo_loop_v2'));
+ assert.ok(html.includes('./ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3'));
  assert.ok(html.indexOf('./ui-svg-icons.js?')<html.indexOf('./app.js?rd_build='));
  assert.equal(page('ui-svg-icons.js').status,200);
  assert.match(page('ui-svg-icons.js').headers['Content-Type'],/javascript/);
