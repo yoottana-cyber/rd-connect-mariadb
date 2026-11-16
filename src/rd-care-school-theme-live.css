@@ -502,3 +502,69 @@ body :is(button,input,select,textarea,option){font-family:var(--rd-care-font)!im
  background:#985015!important;color:#fff!important;
  border-color:#783d0c!important;
 }
+
+
+/* RD_CARE_RESPONSIVE_CONTAINMENT_V13
+ * The existing scroll wrappers keep all student, score and attendance
+ * columns intact. Only constrain the wrapper and let wide tables scroll
+ * inside it; never hide cells or clip page-level content.
+ * Extend the existing mobile navigation controls without new JS or CSS files.
+ */
+@media(max-width:780px){
+ :root body .rd-shell .rd-workspace :is(
+  .table-wrap,.period-grid-scroll,.rd-affairs-table-scroll,
+  .rd-criteria-table-scroll,.rd-import-table-scroll,
+  .rd-ar-table-wrap,.rd-stat-table-wrap
+ ){
+  min-width:0;
+  max-width:100%;
+  overflow-x:auto;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+ }
+ :root body .rd-shell .rd-workspace :is(
+  .rd-ar-actions,.rd-photo-actions,.rd-photo-toolbar,
+  .rd-settings-tabs,.rd-affairs-tabs,.period-tabs
+ ){
+  min-width:0;
+  max-width:100%;
+  flex-wrap:wrap;
+  gap:10px;
+ }
+ :root body .rd-shell .rd-workspace :is(
+  .rd-ar-actions,.rd-photo-actions,.rd-photo-toolbar,
+  .rd-settings-tabs,.rd-affairs-tabs,.period-tabs
+ ) :is(button,.button){
+  min-width:0;
+  min-height:44px;
+  white-space:normal;
+  overflow-wrap:anywhere;
+ }
+ :root body .rd-shell .rd-workspace .rd-theme-panel,
+ :root body .rd-shell .rd-workspace .rd-theme-options,
+ :root body .rd-shell .rd-workspace .rd-theme-actions{
+  min-width:0;
+  max-width:100%;
+ }
+}
+@media(max-width:380px){
+ :root body .rd-shell .rd-mobile-bar .rd-mobile-label{
+  font-size:11px;
+  line-height:1.3;
+  white-space:normal;
+  overflow-wrap:anywhere;
+ }
+ :root body .rd-portal-mobile :is(
+  .rd-portal-bottom-student,.rd-portal-bottom-guardian
+ ) button{
+  min-width:0;
+  min-height:72px;
+  font-size:12px;
+  line-height:1.25;
+  white-space:normal;
+  overflow-wrap:anywhere;
+ }
+ :root body .rd-portal-mobile{
+  padding-bottom:calc(100px + env(safe-area-inset-bottom,0px));
+ }
+}
