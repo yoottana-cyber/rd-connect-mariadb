@@ -82,13 +82,24 @@ export function createExecutiveDashboard({api,mount,safeRun,getTab,getUser,dateT
    const list=await api('/api/executive/viewers');
    if(!active()||!root.isConnected)return;
    const items=list.items||[];
-   root.innerHTML='<label for="rdExecAccount">บัญชีครูหรือฝ่ายกิจการ</label>'+
+   const candidates=items.filter(x=>x.suggested),others=items.filter(x=>!x.suggested);
+   const opt=a=>'<option value="'+Number(a.id)+'" data-allowed="'+(a.allowed?'1':'0')+'">'+
+    esc(a.display_name)+' · '+esc(a.position_label||
+    (a.source_role==='5'?'ผู้บริหาร (ยังไม่กำหนดตำแหน่ง)':
+    (a.role==='affairs'?'ฝ่ายกิจการนักเรียน':'ครู')))+(a.allowed?' · ได้รับสิทธิ์แล้ว':'')+
+    '</option>';
+   root.innerHTML='<label for="rdExecAccount">เลือกบัญชีผู้บริหารจากทะเบียนบุคลากร</label>'+
     '<div class="rd-exec-grant-row"><select id="rdExecAccount" aria-label="เลือกบัญชี">'+
     '<option value="">เลือกบัญชี</option>'+
-    items.map(a=>'<option value="'+Number(a.id)+'" data-allowed="'+(a.allowed?'1':'0')+'">'+
-     esc(a.display_name)+' · '+esc(a.role)+'</option>').join('')+
+    (candidates.length?'<optgroup label="ผอ. / รอง ผอ. / ผู้บริหารตามทะเบียน">'+
+     candidates.map(opt).join('')+'</optgroup>':'')+
+    (others.length?'<optgroup label="ครูและฝ่ายกิจการ (ให้สิทธิ์เพิ่มเติมได้)">'+
+     others.map(opt).join('')+'</optgroup>':'')+
     '</select><button type="button" id="rdExecGrant" class="button" disabled>เปิดสิทธิ์ดูรายงาน</button></div>'+
-    '<p class="rd-exec-note">เพิ่มสิทธิ์ดูสรุปเท่านั้น ไม่เปลี่ยนบทบาทเดิมของบัญชี และไม่อนุญาตให้แก้ข้อมูลผ่านหน้านี้</p>';
+    '<p class="rd-exec-note">พบผู้บริหารตามตำแหน่ง '+candidates.length+' บัญชี · '+
+    'ได้รับสิทธิ์ดูสรุปแล้ว '+items.filter(x=>x.allowed).length+' บัญชี · '+
+    'ตำแหน่ง/หน้าที่หลักจากทะเบียนบุคลากรใช้ช่วยค้นหาบัญชีเท่านั้น '+
+    'ผู้ดูแลระบบต้องเปิดสิทธิ์ให้โดยชัดเจน เพราะเจ้าของบัญชีแก้ไขข้อมูลตำแหน่งของตนเองได้</p>';
    const select=root.querySelector('#rdExecAccount'),button=root.querySelector('#rdExecGrant');
    const update=()=>{
     const chosen=select.selectedOptions[0],granted=chosen?.dataset.allowed==='1';
