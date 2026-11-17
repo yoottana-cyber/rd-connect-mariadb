@@ -114,6 +114,58 @@ The reference screenshots contain a behavior-scoring application with a
 different data model. We intentionally preserve RD Care's workflows rather than
 forcing screenshot-only menus, report data or score calculations into it.
 
+## Phase 5 — unified RD Care design system V4 (2026-11-17)
+
+This phase refines **the already deployed reference layout stylesheet**, instead
+of layering a sixth or seventh appearance file on top of the school UI.
+
+### Design decisions
+- `src/rd-care-reference-layout-v3.css` remains the single optional reference
+  overlay file so the server's existing asset URL and WinSCP workflow stay
+  stable; its content is now the V4 tokenized design system.
+- Consistent Sarabun typography, 4/8/12/16/20/24px spacing increments,
+  9/12/16/20px border radii, shared panel shadows and keyboard-focus rings.
+- Compact staff sidebar and sticky desktop masthead, unified dashboard metric
+  cards, quick actions, report panels, attendance rows, filters and forms.
+- High-volume school tables have 14px default data text, clear headings, hover
+  and keyboard focus, horizontally scrollable wrapper, and sticky header
+  inside existing scroll containers. **No columns are hidden.**
+- Consistent empty/loading/toast styling, mobile 44px touch targets, and
+  matching portal cards without modifying student/guardian navigation.
+- Keeps the emerald default and Admin-selectable ocean/burgundy and dark
+  palettes. Green, ocean and burgundy hero gradients were made darker at their
+  lightest stops for 4.5:1 contrast with white body text.
+- No new JavaScript event handlers, authentication logic, API calls, status
+  semantics, schema migrations, Tailwind CDN or global Preflight.
+
+### Updating the LIVE website
+
+1. Pull `feature/exact-original-ui-rar-20261104` in GitHub Desktop.
+2. **Only two runtime files need uploading**, assuming previous Tailwind and
+   reference phase files are already in the live folder:
+   - `src/rd-care-reference-layout-v3.css` (overwrite)
+   - `src/legacy-preview.cjs` (overwrite; refreshes CSS cache key to
+     `reference-layout.css?rd_visual=20261117_reference_v4`)
+3. Restart Node.js and hard-refresh on desktop and phone.
+4. Inspect Admin Dashboard, attendance (saved/unsaved), school settings,
+   staff/student/guardian tables, behavior and reports, three theme palettes,
+   dark mode, QR late scan, print/export and narrow-screen 320px overflow.
+5. If a page's appearance causes trouble, restore those two files from the
+   prior verified commit and restart Node.js. An optional staff-only
+   `?rd_safe=1` route can also be used to compare the safe presentation.
+   No data rollback is required.
+
+### Maintenance rule
+
+Do not keep appending independent competing theme CSS files. Extend the
+existing V4 token definitions and scoped components, test the final CSS
+asset order, then progressively migrate the old modules to the same tokens.
+
+This is a **visual layer and token consolidation**, not a claim that all old
+CSS has already been deleted or rewritten with Tailwind. The relevant runtime
+code remains unchanged. Automated tests do not replace browser screenshot
+review on real devices.
+
 ## Subsequent phases
 1. Review each role and screen on the deployed site against the reference images, then refine the remaining menu-specific gaps without changing workflow semantics.
 2. Consolidate legacy CSS into prefixed Tailwind modules only after screenshot comparisons and real performance measurements.
