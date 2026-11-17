@@ -193,6 +193,35 @@ test('Admin may remove position 12 and safely restore ordinary teacher permissio
  assert.equal(saved.relogin,true);
  assert.ok(f.events.some(e=>e.sql?.startsWith('DELETE FROM sessions')));
 });
+test('Admin moving a legacy affairs account to another department revokes stale affairs role',async()=>{
+ const f=fixture({account:{role:'affairs'},profile:{position_code:'3',source_role:'4'}});
+ const saved=await clientSave(f.pool,admin,2,{...info,role:'4',position:'7'},secret);
+ assert.equal(saved.login_role,'teacher','new department must override legacy affairs role');
+ assert.equal(saved.relogin,true,'role demotion invalidates old sessions');
+ const updated=f.events.find(x=>x.sql?.startsWith('UPDATE accounts SET'));
+ assert.equal(updated.args[2],'teacher');
+ assert.ok(f.events.some(x=>x.sql?.startsWith('DELETE FROM sessions')));
+ assert.ok(f.events.some(x=>x.sql?.startsWith('INSERT INTO audit_logs')));
+});
+test('Admin changing work level away from old affairs grouping removes orphaned affairs access',async()=>{
+ const f=fixture({account:{role:'affairs'},profile:{position_code:'3',source_role:'4'}});
+ const saved=await clientSave(f.pool,admin,2,{...info,role:'3',position:'3'},secret);
+ assert.equal(saved.login_role,'teacher');
+ assert.equal(saved.relogin,true);
+});
+test('Unrelated edits preserve valid historical affairs accounts until Admin reassigns duties',async()=>{
+ const f=fixture({account:{role:'affairs'},profile:{position_code:'3',source_role:'3'}});
+ const saved=await clientSave(f.pool,admin,2,{...info,mobile_no:'0891234567'},secret);
+ assert.equal(saved.login_role,'affairs','name/phone edit must not silently demote legacy rights');
+ assert.equal(saved.relogin,false);
+ assert.equal(f.events.some(x=>x.sql?.startsWith('DELETE FROM sessions')),false);
+});
+test('Unchanged position 12 restores affairs permission only on Admin save',async()=>{
+ const f=fixture({account:{role:'teacher'},profile:{position_code:'12'}});
+ const saved=await clientSave(f.pool,admin,2,{...info,position:'12'},secret);
+ assert.equal(saved.login_role,'affairs');
+ assert.equal(saved.relogin,true);
+});
 test('ordinary user cannot assign or leave affairs position through self-edit',async()=>{
  for(const [account,profile,position] of [
   [{role:'teacher'},{position_code:'3'},'12'],
