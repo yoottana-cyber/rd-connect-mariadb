@@ -4,7 +4,7 @@
 const C=require('./core.cjs');
 const D=require('./database.cjs');
 const S=require('./service.cjs');
-const THEMES=Object.freeze(['green','burgundy','ocean']);
+const THEMES=Object.freeze(['green','burgundy','ocean','white']);
 const KEY='school_ui_theme';
 const normalize=v=>THEMES.includes(v)?v:'green';
 async function read(db){
