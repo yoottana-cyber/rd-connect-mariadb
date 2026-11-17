@@ -28,7 +28,6 @@
    ['5','สุขศึกษาและพลศึกษา'],['6','ศิลปะ'],['7','การงานอาชีพ'],
    ['8','ภาษาต่างประเทศ'],['9','กิจกรรมพัฒนาผู้เรียน'],
    ['0','ฝ่ายบริหาร'],['10','อื่นๆ']],
-  login_role:[['teacher','ครูผู้สอน'],['affairs','ฝ่ายกิจการนักเรียน']]
  };
  const describe={
   incorrect_password:'รหัสผ่านปัจจุบันไม่ถูกต้อง',
@@ -42,6 +41,7 @@
   invalid_personnel_national_id:'เลขบัตรประชาชนต้องมี 13 หลัก',
   personnel_profile_schema_install_required:'ยังไม่ได้ติดตั้งตาราง personnel_profiles',
   personnel_self_permission_denied:'ไม่สามารถแก้ไขสิทธิ์หรือสถานะบัญชีของตัวเองได้',
+  personnel_position_admin_required:'ตำแหน่งเจ้าหน้าที่กิจการนักเรียนต้องเปลี่ยนโดยผู้ดูแลระบบ',
   personnel_account_requires_teacher_or_staff:'บัญชีครู/บุคลากรต้องเลือกทำงานในระดับครูหรือเจ้าหน้าที่',
   csrf_required:'หมดเวลาการยืนยันตัวตน กรุณาเข้าสู่ระบบใหม่',
   login_required:'กรุณาเข้าสู่ระบบใหม่'
@@ -101,29 +101,31 @@
    el.required=required;el.value=String(data[key]||'');
    wrapper.append(lab,el);grid.append(wrapper);
   }
-  if(admin){
-   const w=node('div',null,'field'),lab=node('label','สิทธิ์ใช้งาน RD CONNECT'),
-    select=node('select');select.name='login_role';
-   select.id='rdEditPersonlogin_role';lab.htmlFor=select.id;
-   for(const [value,label] of choices.login_role){
-    const opt=node('option',label);opt.value=value;select.append(opt);
+  const positionSelect=grid.querySelector('[name="position"]');
+  if(positionSelect){
+   const detail=admin?
+    'เลือกเจ้าหน้าที่กิจการนักเรียนเพื่อกำหนดสิทธิ์ฝ่ายกิจการ • หากเปลี่ยนจากตำแหน่งนี้ ระบบจะคืนสิทธิ์ครู':
+    'ตำแหน่งเจ้าหน้าที่กิจการนักเรียนต้องให้ผู้ดูแลระบบเป็นผู้เปลี่ยน';
+   positionSelect.closest('.field')?.append(node('small',detail,'muted'));
+   if(!admin){
+    if(String(data.position||'')==='12'){
+     positionSelect.disabled=true;
+     const hidden=node('input');hidden.type='hidden';hidden.name='position';
+     hidden.value='12';grid.append(hidden);
+    }else positionSelect.querySelector('option[value="12"]')?.setAttribute('disabled','');
    }
-   select.value=data.login_role;w.append(lab,select);grid.append(w);
-  }else{
-   const w=node('div',null,'field');
-   w.append(node('label','สิทธิ์ใช้งาน RD CONNECT'),
-    node('p',data.login_role==='admin'?'ผู้ดูแลระบบ':
-     data.login_role==='affairs'?'ฝ่ายกิจการนักเรียน':'ครูผู้สอน','muted'));
-   grid.append(w);
   }
   const pwdWrap=node('div',null,'field'),pwdLabel=node('label','รหัสผ่านใหม่ (ไม่แก้ไขให้เว้นว่าง)'),
    pwd=node('input');pwd.type='password';pwd.name='password';pwd.maxLength=128;
   pwd.autocomplete='new-password';pwd.id='rdEditPersonpassword';
-  pwd.minLength=data.login_role==='affairs'?12:10;
+  const defaultPosition=String(data.position||'');
+  const syncPassword=()=>{
+   pwd.minLength=positionSelect?.value==='12'||
+    (data.login_role==='affairs'&&defaultPosition!=='12')?12:10;
+  };
+  syncPassword();
   pwdLabel.htmlFor=pwd.id;pwdWrap.append(pwdLabel,pwd);grid.append(pwdWrap);
-  if(admin)grid.querySelector('[name="login_role"]')?.addEventListener('change',e=>{
-   pwd.minLength=e.target.value==='affairs'?12:10;
-  });
+  if(admin)positionSelect?.addEventListener('change',syncPassword);
   if(!admin){
    const w=node('div',null,'field'),lab=node('label','รหัสผ่านปัจจุบัน (เมื่อเปลี่ยน Username / เลขบัตร / รหัสผ่าน)'),
     pwd=node('input');pwd.type='password';pwd.name='current_password';
@@ -144,7 +146,7 @@
   data.revision=String(form.dataset.rdPersonnelRevision||'');
   // Existing legacy Admin form has a computed display_name; the new API
   // derives it from the three name fields and does not accept duplicates.
-  delete data.display_name;delete data.student_affairs;
+  delete data.display_name;delete data.student_affairs;delete data.login_role;
   if(!admin){delete data.login_role;delete data.active;}
   else data.active=String(data.active??'1');
   if(!data.current_password)delete data.current_password;
