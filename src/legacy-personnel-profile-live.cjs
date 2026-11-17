@@ -101,10 +101,9 @@ async function save(pool,u,accountId,body,secret){
    FROM accounts WHERE id=? FOR UPDATE`,[id]);
   if(!old||!STAFF.has(old.role)||(!self&&old.role==='admin'))
    throw C.err(404,'personnel_account_not_found');
-  // The original manual Add Account form supports only teacher/employee
-  // source classifications for login-enabled school accounts.
-  if(old.role!=='admin'&&!['3','4'].includes(data.source_role))
-   throw C.err(400,'personnel_account_requires_teacher_or_staff');
+  // "ทำงานในระดับ" is school personnel metadata, not an account permission.
+  // Admin can save any listed level: teacher(3), staff(4), executive(5),
+  // and general(0). Real access remains in accounts.role and explicit grants.
   const changingLogin=data.username!==String(old.username);
   const needsPassword=self&&(changingLogin||Boolean(data.password)||Boolean(data.national_id));
   if(needsPassword&&!C.verifyPassword(body.current_password||'',old.password_salt,old.password_hash))
@@ -126,6 +125,12 @@ async function save(pool,u,accountId,body,secret){
    throw C.err(400,'personnel_revision_required');
   if(revision(old,original)!==body.revision)
    throw C.err(409,'personnel_profile_changed_reload');
+  // Owners may keep their Admin-assigned executive/general classification,
+  // but cannot independently acquire or drop those classifications.
+  const originalSourceRole=String(original?.source_role||'');
+  if(self&&data.source_role!==originalSourceRole&&
+   (['0','5'].includes(data.source_role)||['0','5'].includes(originalSourceRole)))
+   throw C.err(403,'personnel_source_role_admin_required');
   // Personnel may correct their own public profile, but may never award or
   // revoke schoolwide student-affairs access by editing position code 12.
   // Admin is the only actor who can assign or remove this sensitive duty.
