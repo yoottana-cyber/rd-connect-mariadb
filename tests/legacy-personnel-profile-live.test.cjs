@@ -199,7 +199,7 @@ test('ordinary user cannot assign or leave affairs position through self-edit',a
   [{role:'affairs'},{position_code:'12'},'3']
  ]){
   const f=fixture({account,profile});
-  await assert.rejects(()=>clientSave(f.pool,account.role==='affairs'?affairs:teacher,null,
+  await assert.rejects(()=>clientSave(f.pool,account.role==='affairs'?{id:2,role:'affairs'}:teacher,null,
    {...info,position},secret),{code:'personnel_position_admin_required'});
   assert.equal(f.state.commits,0);
   assert.equal(f.events.filter(e=>e.sql?.startsWith('UPDATE accounts')).length,0);
@@ -207,7 +207,7 @@ test('ordinary user cannot assign or leave affairs position through self-edit',a
 });
 test('self-edit can keep existing school affairs position and other details',async()=>{
  const f=fixture({account:{role:'affairs'},profile:{position_code:'12'}});
- const saved=await clientSave(f.pool,affairs,null,{...info,position:'12',mobile_no:'0891112222'},secret);
+ const saved=await clientSave(f.pool,{id:2,role:'affairs'},null,{...info,position:'12',mobile_no:'0891112222'},secret);
  assert.equal(saved.login_role,'affairs');
  assert.equal(saved.relogin,false);
 });
