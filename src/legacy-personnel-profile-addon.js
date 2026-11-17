@@ -42,7 +42,7 @@
   personnel_profile_schema_install_required:'ยังไม่ได้ติดตั้งตาราง personnel_profiles',
   personnel_self_permission_denied:'ไม่สามารถแก้ไขสิทธิ์หรือสถานะบัญชีของตัวเองได้',
   personnel_position_admin_required:'ตำแหน่งเจ้าหน้าที่กิจการนักเรียนต้องเปลี่ยนโดยผู้ดูแลระบบ',
-  personnel_account_requires_teacher_or_staff:'บัญชีครู/บุคลากรต้องเลือกทำงานในระดับครูหรือเจ้าหน้าที่',
+  personnel_source_role_admin_required:'การเปลี่ยนระดับงานเป็นผู้บริหารหรือบุคคลทั่วไปต้องทำโดยผู้ดูแลระบบ',
   csrf_required:'หมดเวลาการยืนยันตัวตน กรุณาเข้าสู่ระบบใหม่',
   login_required:'กรุณาเข้าสู่ระบบใหม่'
  };
@@ -101,13 +101,28 @@
    el.required=required;el.value=String(data[key]||'');
    wrapper.append(lab,el);grid.append(wrapper);
   }
+  // Work level is personnel metadata, not the account login role.
+  // The Admin can set all four levels; self-service cannot claim/drop
+  // executive or general classification, nor the affairs position 12.
+  const canSetDuties=admin||data.login_role==='admin';
+  const levelSelect=grid.querySelector('[name="role"]');
+  if(levelSelect&&!canSetDuties){
+   if(['0','5'].includes(String(data.role||''))){
+    levelSelect.disabled=true;
+    const current=node('input');current.type='hidden';current.name='role';
+    current.value=String(data.role);grid.append(current);
+   }else for(const code of ['0','5'])
+    levelSelect.querySelector('option[value="'+code+'"]')?.setAttribute('disabled','');
+   levelSelect.closest('.field')?.append(node('small',
+    'เฉพาะผู้ดูแลระบบที่เปลี่ยนระดับงานเป็นผู้บริหารหรือบุคคลทั่วไปได้','muted'));
+  }
   const positionSelect=grid.querySelector('[name="position"]');
   if(positionSelect){
    const detail=admin?
     'เลือกเจ้าหน้าที่กิจการนักเรียนเพื่อกำหนดสิทธิ์ฝ่ายกิจการ • หากเปลี่ยนจากตำแหน่งนี้ ระบบจะคืนสิทธิ์ครู':
     'ตำแหน่งเจ้าหน้าที่กิจการนักเรียนต้องให้ผู้ดูแลระบบเป็นผู้เปลี่ยน';
    positionSelect.closest('.field')?.append(node('small',detail,'muted'));
-   if(!admin){
+   if(!canSetDuties){
     if(String(data.position||'')==='12'){
      positionSelect.disabled=true;
      const hidden=node('input');hidden.type='hidden';hidden.name='position';
