@@ -95,6 +95,8 @@ test('common design covers core school menus, tables, forms, status surfaces and
   '.rd-portal-bottom','.loading','.rd-empty-state','.toast'
  ])assert.ok(sheet.includes(token),'missing unified component '+token);
  assert.match(design,/position:sticky/);
+ assert.match(design,/\.rd-care-dash-stat\{\s*min-height:112px;\s*display:flex;\s*flex-direction:row;/,
+  'Dashboard keeps icon and metric label aligned horizontally');
  assert.match(design,/overflow-wrap:anywhere/);
  assert.match(sheet,/overflow-x:auto|overflow-x:\s*auto/);
  assert.match(design,/min-height:44px/);
