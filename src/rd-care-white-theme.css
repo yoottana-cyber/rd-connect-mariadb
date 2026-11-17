@@ -1,0 +1,203 @@
+/*
+ RD Care White / Clean preset. Opt-in only, applied after all legacy
+ visual layers. Does not touch status pills, authentication or app data.
+ Background / standard text: #ffffff / #172b43 (contrast > 14:1).
+*/
+:root[data-rd-school-theme="white"]:not([data-theme="dark"]){
+ --rdr-green:#334b68;--rdr-green-strong:#253c59;
+ --rdr-green-light:#eaf2ff;--rdr-green-ink:#193c6c;
+ --rdr-green-mid:#245f9c;--rdr-canvas:#ffffff;
+ --rdr-panel:#ffffff;--rdr-ink:#172b43;
+ --rdr-muted:#475569;--rdr-line:#d7e0eb;
+ --rdr-soft:#f5f8fc;--rdr-head:#edf3fa;
+ --rdr-panel-shadow:0 3px 15px rgba(25,43,67,.055);
+ --rdr-hero:linear-gradient(115deg,#ffffff,#f6f9ff);
+ --rdr-side:linear-gradient(180deg,#ffffff,#f9fbfe);
+ --rdr-accent:#245f9c;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"]) body{
+ background:#ffffff!important;color:#172b43!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell.rd-tw-polished{
+ --rdtw-ink:#172b43;--rdtw-muted:#475569;
+ --rdtw-canvas:#ffffff;--rdtw-border:#d7e0eb;
+ --rdtw-brand:#193c6c;--rdtw-brand-dark:#152e50;
+ --rdtw-soft:#f5f8fc;--rdtw-surface:#ffffff;
+ --rdtw-shadow:0 4px 18px rgba(25,43,67,.06);
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell :is(.rd-workspace,.rd-layout){
+ background:#fff!important;color:#172b43!important;
+ background-image:none!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell>.top{
+ background:#fff!important;color:#172b43!important;
+ border-color:#d7e0eb!important;
+ box-shadow:0 1px 10px rgba(24,44,70,.05)!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell>.top :is(.brand h1,.user strong){
+ color:#172b43!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell>.top :is(.brand p,.rd-date-chip,.user span:not(.rd-user-avatar)){
+ color:#475569!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell .rd-sidebar{
+ background:#fff!important;color:#172b43!important;
+ border-right:1px solid #d7e0eb!important;
+ box-shadow:4px 0 16px rgba(24,44,70,.055)!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell .rd-sidebar .rd-sidebar-title{
+ background:#fff!important;border-bottom:1px solid #e2e8f0!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell .rd-sidebar .rd-side-brand :is(strong,small),
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell .rd-sidebar :is(.rd-nav-caption,#sidebarToggle){
+ color:#172b43!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell .rd-sidebar .rd-sidebar-search input{
+ background:#f8fafc!important;border:1px solid #94a3b8!important;
+ color:#172b43!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell .rd-sidebar .rd-sidebar-search input::placeholder{
+ color:#475569!important;opacity:1;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link:not(.active){
+ background:transparent!important;color:#172b43!important;
+ border-color:transparent!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link:not(.active) .rd-sidebar-label{
+ color:#172b43!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link:not(.active):is(:hover,:focus-visible){
+ background:#eaf2ff!important;color:#193c6c!important;
+ border-color:#b9cde8!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active{
+ background:#eaf2ff!important;color:#193c6c!important;
+ border-color:#b9cde8!important;
+ box-shadow:inset 4px 0 var(--rd-menu-group-color,#245f9c)!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active .rd-sidebar-label{
+ color:#193c6c!important;
+}
+/* Category icons and headings stay vivid, even on the white sidebar. */
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell .rd-sidebar .rd-sidebar-group[data-nav-group]
+ .rd-sidebar-link .rd-sidebar-symbol,
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell .rd-sidebar .rd-sidebar-group[data-nav-group]
+ .rd-sidebar-link .rd-sidebar-symbol :is(.rd-svg-icon-box,svg){
+ background:var(--rd-menu-group-color,#334155)!important;
+ color:var(--rd-menu-group-ink,#ffffff)!important;
+ stroke:currentColor!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell .rd-sidebar .rd-sidebar-group[data-nav-group] .rd-sidebar-group-heading{
+ background:var(--rd-menu-group-color,#334155)!important;
+ color:var(--rd-menu-group-ink,#ffffff)!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell .rd-sidebar .rd-sidebar-group[data-nav-group] .rd-sidebar-group-heading :is(span,svg){
+ color:var(--rd-menu-group-ink,#ffffff)!important;
+}
+/* Keep the page hierarchy white and outlined rather than brand-filled. */
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell.rd-tw-polished .rd-workspace :is(
+  .rd-content-head,.dashboard-hero,.rd-care-dash-hero,.rd-settings-hero,
+  .rd-affairs-hero,.rd-dmc-head,.rd-dmc-care-banner,.rd-photo-head,.rd-ar-hero
+ ){
+ background:#ffffff!important;background-image:none!important;
+ color:#172b43!important;border:1px solid #d7e0eb!important;
+ box-shadow:0 3px 16px rgba(22,44,74,.06)!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell.rd-tw-polished .rd-workspace :is(
+  .rd-content-head,.dashboard-hero,.rd-care-dash-hero,.rd-settings-hero,
+  .rd-affairs-hero,.rd-dmc-head,.rd-dmc-care-banner,.rd-photo-head,.rd-ar-hero
+ ) :is(h1,h2,h3,h4,strong){
+ color:#172b43!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell.rd-tw-polished .rd-workspace :is(
+  .rd-content-head,.dashboard-hero,.rd-care-dash-hero,.rd-settings-hero,
+  .rd-affairs-hero,.rd-dmc-head,.rd-dmc-care-banner,.rd-photo-head,.rd-ar-hero
+ ) :is(p,small){
+ color:#475569!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell.rd-tw-polished .rd-workspace :is(
+  .card,.rd-settings-panel,.smart-apps-card,.rd-dmc-section,.rd-photo-item,.rd-ar-page,
+  .rd-care-dash-card,.table-wrap
+ ){
+ background:#ffffff!important;color:#172b43!important;
+ border-color:#d7e0eb!important;
+ box-shadow:0 2px 12px rgba(22,44,74,.045)!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell.rd-tw-polished .rd-workspace :is(.field input,.field select,.field textarea){
+ background:#ffffff!important;color:#172b43!important;
+ border-color:#94a3b8!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell.rd-tw-polished .rd-workspace :is(.field input,.field select,.field textarea)::placeholder{
+ color:#475569!important;opacity:1;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell.rd-tw-polished .rd-workspace :is(.table thead th,.rd-ar-table thead th){
+ background:#eaf2ff!important;color:#193c6c!important;
+ border-color:#cbd9eb!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell.rd-tw-polished .rd-workspace .rd-settings-tabs{
+ background:#ffffff!important;color:#172b43!important;
+ border-color:#d7e0eb!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-mobile-sheet{
+ background:#fff!important;color:#172b43!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-mobile-sheet .rd-mobile-sheet-section:not([data-nav-group])>h3{
+ color:#193c6c!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-mobile-sheet .rd-mobile-sheet-section[data-nav-group]>h3{
+ background:var(--rd-menu-group-color,#334155)!important;
+ color:var(--rd-menu-group-ink,#fff)!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-mobile-sheet .rd-mobile-sheet-section button{
+ background:#f8fafc!important;color:#172b43!important;
+ border-color:#cbd5e1!important;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-mobile-bar{
+ background:#fff!important;color:#172b43!important;
+ border-top:1px solid #d7e0eb!important;
+}
+/* White-themed student and guardian pages keep existing status colors. */
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-portal-mobile{
+ --rdp-surface:#ffffff;--rdp-canvas:#ffffff;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .login-wrap :is(.login-brand,.login-choice-heading){
+ color:#172b43!important;
+}
+@media print{
+ :root[data-rd-school-theme="white"] body{background:white!important}
+}
