@@ -264,14 +264,21 @@ test('duplicate account username and reserved personnel-only username roll back 
   assert.equal(f.events.some(v=>v.sql?.startsWith('UPDATE accounts')),false);
  }
 });
-test('old accounts without a personnel_profiles row create it when owner first saves',async()=>{
+test('old accounts can initialize missing profiles only with server-default classification',async()=>{
  const f=fixture({noProfile:true});
- const out=await clientSave(f.pool,teacher,null,{...info},secret);
+ const out=await clientSave(f.pool,teacher,null,{...info,position:''},secret);
  assert.equal(out.relogin,false);
  const inserted=f.events.find(v=>v.sql?.startsWith('INSERT INTO personnel_profiles'));
  assert.ok(inserted);
  assert.deepEqual(inserted.args.slice(0,2),['teacher01','2']);
  assert.equal(f.state.commits,1);
+});
+test('owner cannot assign a primary position on first profile save without Admin',async()=>{
+ const f=fixture({noProfile:true});
+ await assert.rejects(()=>clientSave(f.pool,teacher,null,{...info},secret),
+  {code:'personnel_position_admin_required'});
+ assert.equal(f.state.commits,0);
+ assert.equal(f.state.rollbacks,1);
 });
 test('Admin and owner share the same MariaDB table, no new schema or destructive delete',()=>{
  const backend=fs.readFileSync(path.resolve(__dirname,'../src/legacy-personnel-profile-live.cjs'),'utf8');
