@@ -35,7 +35,7 @@ body :is(button,input,select,textarea,option){font-family:var(--rd-care-font)!im
  padding:5px 11px;font-size:12px;font-weight:750;color:#146a49
 }
 .rd-shell .rd-workspace .rd-theme-options{
- display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
  gap:12px;margin:0 0 16px
 }
 .rd-shell .rd-workspace .rd-theme-choice{
@@ -69,6 +69,13 @@ body :is(button,input,select,textarea,option){font-family:var(--rd-care-font)!im
 .rd-shell .rd-workspace .rd-theme-ocean .rd-theme-swatch i:nth-child(1){background:#112e51}
 .rd-shell .rd-workspace .rd-theme-ocean .rd-theme-swatch i:nth-child(2){background:#185a9b}
 .rd-shell .rd-workspace .rd-theme-ocean .rd-theme-swatch i:nth-child(3){background:#398bd3}
+.rd-shell .rd-workspace .rd-theme-white .rd-theme-swatch{background:#e2e8f0}
+.rd-shell .rd-workspace .rd-theme-white .rd-theme-swatch i:nth-child(1){background:#ffffff;border:1px solid #94a3b8}
+.rd-shell .rd-workspace .rd-theme-white .rd-theme-swatch i:nth-child(2){background:#f1f5f9;border:1px solid #94a3b8}
+.rd-shell .rd-workspace .rd-theme-white .rd-theme-swatch i:nth-child(3){background:#334155}
+@media (max-width:950px){
+ .rd-shell .rd-workspace .rd-theme-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 .rd-shell .rd-workspace .rd-theme-actions{
  display:flex;align-items:center;flex-wrap:wrap;gap:10px
 }
