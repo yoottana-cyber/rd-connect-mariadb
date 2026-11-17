@@ -134,7 +134,13 @@ function admin(source){
 function mobile(source){
  // Notification remains in the role-filtered navigation group and fixed bar.
  // Remove only the third, redundant shortcut in the sheet footer.
- return source.replace('   <button type="button" data-tab="notifications">🔔 ตั้งค่าแจ้งเตือน</button>\n','');
+ let out=source.replace('   <button type="button" data-tab="notifications">🔔 ตั้งค่าแจ้งเตือน</button>\n','');
+ // Add the SAME stable group ID for colorful mobile category headings.
+ // This never adds or removes any navigation destination or role guard.
+ const old='class="rd-mobile-sheet-section" aria-label="${esc(group.label)}"';
+ const next='class="rd-mobile-sheet-section" data-nav-group="${group.id}" aria-label="${esc(group.label)}"';
+ if(out.includes(old))out=out.replace(old,next);
+ return out;
 }
 function patch(name,input){
  const source=String(input);
