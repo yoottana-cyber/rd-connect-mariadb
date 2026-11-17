@@ -91,34 +91,27 @@ test('principal/deputy are surfaced from existing personnel_profiles, without ne
   'ผู้อำนวยการ','รองผู้อำนวยการ',''
  ]);
  assert.deepEqual(v.items.map(x=>x.suggested),[true,true,false]);
- assert.deepEqual(v.items.map(x=>x.allowed),[false,true,false]);
- assert.equal(v.selection_requires_admin_grant,true);
+ assert.deepEqual(v.items.map(x=>x.allowed),[true,true,false]);
+ assert.equal(v.selection_requires_admin_grant,false);
  assert.match(r.calls[0].sql,/LEFT JOIN personnel_profiles p ON p\.account_id=a\.id/);
  assert.match(r.calls[0].sql,/source_role='5'/);
  assert.ok(!v.items.some(x=>'national_id' in x||'password_hash' in x));
  const fallback=await Exec.viewers(rig({personnel:false}).db,admin);
- assert.equal(fallback.items.length,1);
- assert.equal(fallback.items[0].position_label,'');
+ assert.equal(fallback.items.length,0);
  await assert.rejects(()=>Exec.viewers(r.db,principal),{code:'forbidden'});
 });
-test('Admin grant/revoke is logged and fails atomically; teacher cannot issue grants',async()=>{
+test('old manual grant endpoint cannot override chosen personnel duties',async()=>{
  const r=rig();
- await assert.rejects(()=>Exec.grant(r.db,principal,{account_id:4,enabled:true}),{code:'forbidden'});
- await assert.rejects(()=>Exec.grant(r.db,admin,{account_id:4,enabled:'yes'}),{code:'invalid_executive_grant'});
+ await assert.rejects(()=>Exec.grant(r.db,principal,{account_id:4,enabled:true}),
+  {code:'forbidden'});
+ await assert.rejects(()=>Exec.grant(r.db,admin,{account_id:4,enabled:true}),
+  {code:'executive_grant_replaced_by_personnel_duty'});
  assert.equal(r.calls.length,0);
- await Exec.grant(r.db,admin,{account_id:4,enabled:true});
- await Exec.grant(r.db,admin,{account_id:4,enabled:false});
- assert.equal(r.state.began,2);
- assert.equal(r.state.committed,2);
- assert.equal(r.calls.filter(x=>x.sql.includes('INSERT INTO audit_logs')).length,2);
- assert.ok(r.calls.some(x=>x.sql.includes('DELETE FROM app_settings')));
- const failed=rig({failedTransaction:true});
- await assert.rejects(()=>Exec.grant(failed.db,admin,{account_id:4,enabled:true}),/audit_down/);
- assert.equal(failed.state.rolledBack,1);
- assert.equal(failed.state.committed,0);
+ assert.equal(r.state.began,0);
+ assert.equal(r.state.committed,0);
 });
 test('schoolwide metrics distinguish unchecked from absent using historical room enrollment',async()=>{
- const r=rig({granted:true});
+ const r=rig();
  const day=C.bkkNow().day;
  const result=await Exec.overview(r.db,principal,{date:day,grade:'3'});
  assert.equal(result.read_only,true);
@@ -187,7 +180,7 @@ test('executive module only reads report data; HTML escapes names and has no sco
  const server=read('src/server.cjs');
  assert.match(ui,/createExecutiveDashboard/);
  assert.match(ui,/position_label/);
- assert.match(read('src/rd-care-executive-dashboard.cjs'),/ผู้อำนวยการ/);
+ assert.match(read('src/rd-care-personnel-duty-policy.cjs'),/ผู้อำนวยการ/);
  assert.match(ui,/esc\(a\.display_name\)/);
  assert.match(ui,/read_only!==true/);
  assert.match(ui,/executive\/overview/);
