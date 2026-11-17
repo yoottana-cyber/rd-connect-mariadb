@@ -802,9 +802,10 @@
 .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat{
  min-height:112px;
  display:flex;
- flex-direction:column;
- justify-content:center;
- gap:var(--rdr-space-2);
+ flex-direction:row;
+ align-items:center;
+ justify-content:flex-start;
+ gap:var(--rdr-space-3);
 }
 .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat-info strong{
  font-size:clamp(25px,2.5vw,33px);
