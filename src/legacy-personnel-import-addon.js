@@ -334,16 +334,10 @@
   display.readOnly=true;
   const displayLabel=form.querySelector('label[for="staffDisplay"]');
   if(displayLabel)displayLabel.textContent='ชื่อที่แสดงในระบบ (สร้างจากคำนำหน้าและชื่อ–สกุล)';
-  const roleLabel=form.querySelector('label[for="staffRole"]');
-  if(roleLabel)roleLabel.textContent='สิทธิ์ใช้งาน RD CONNECT *';
-  role.querySelector('option[value="teacher"]')?.replaceChildren(
-   document.createTextNode('ครูผู้สอน'));
-  role.querySelector('option[value="staff"]')?.replaceChildren(
-   document.createTextNode('ฝ่ายกิจการนักเรียน (ครูที่ปรึกษา/หัวหน้าระดับได้)'));
-  const roleHelp=elem('small',
-   'สิทธิ์ใช้งานแยกจากตำแหน่งหลักและกลุ่มสาระ • สิทธิ์ Admin ไม่ถูกสร้างจากฟอร์มนี้',
-   'muted');
-  role.closest('.field')?.append(roleHelp);
+  role.closest('.field')?.remove();
+  position.closest('.field')?.append(elem('small',
+   'เลือกตำแหน่งเจ้าหน้าที่กิจการนักเรียนเพื่อใช้เมนูฝ่ายกิจการ • บัญชีอื่นเป็นครู/บุคลากร',
+   'muted'));
   const check=elem('button','ตรวจสอบ Username ใช้งานได้หรือไม่','button secondary');
   check.type='button';
   const checkResult=elem('span','ยังไม่ได้ตรวจสอบ Username','muted');
@@ -369,13 +363,13 @@
   };
   for(const field of [title,firstname,lastname])field.addEventListener('input',syncName);
   const syncPassword=()=>{
-   password.minLength=role.value==='staff'?12:10;
+   password.minLength=position.value==='12'?12:10;
    password.maxLength=128;
    const label=form.querySelector('#staffPasswordLabel');
    if(label)label.textContent='รหัสผ่านสำหรับบัญชีใหม่ (อย่างน้อย '+
     password.minLength+' ตัวอักษร)';
   };
-  role.addEventListener('change',syncPassword);
+  position.addEventListener('change',syncPassword);
   syncPassword();
   let busy=false;
   username.addEventListener('input',()=>{checkResult.textContent='Username เปลี่ยนแล้ว ยังไม่ได้ตรวจสอบ'});
@@ -402,8 +396,7 @@
     result.textContent='สร้างบัญชีได้เฉพาะครูหรือเจ้าหน้าที่ ส่วนบุคคลทั่วไปและผู้บริหารให้ใช้ศูนย์นำเข้าบุคลากร';
     return;
    }
-   const loginRole=role.value==='staff'?'affairs':role.value==='teacher'?'teacher':null;
-   if(!loginRole){result.textContent='สิทธิ์ระบบไม่ถูกต้อง';return}
+   const loginRole=position.value==='12'?'affairs':'teacher';
    if(password.value.length<(loginRole==='teacher'?10:12)){
     result.textContent='รหัสผ่านต้องยาวอย่างน้อย '+
      (loginRole==='teacher'?10:12)+' ตัวอักษร';
@@ -415,7 +408,7 @@
     password:password.value,role:personRole.value,
     national_id:national.value.trim(),position:position.value,
     person_type:personType.value,subject:subject.value,
-    mobile_no:mobile.value.trim(),login_role:loginRole
+    mobile_no:mobile.value.trim()
    };
    busy=true;
    const submit=form.querySelector('button[type="submit"]');
