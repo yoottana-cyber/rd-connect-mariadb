@@ -31,7 +31,7 @@ function contrast(a,b){
  return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
 }
 test('reference layout loads last on LIVE staff, student and guardian; safe and LAB are unaffected',()=>{
- const needle='reference-layout.css?rd_visual=20261117_reference_v3';
+ const needle='reference-layout.css?rd_visual=20261117_reference_v4';
  for(const query of ['', '?login=student','?login=guardian']){
   const html=served('index.html','live',query);
   assert.equal(html.status,200);
