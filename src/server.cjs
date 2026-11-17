@@ -135,6 +135,21 @@ async function api(req,uri,p,res,cfg){
  }
  const db=await p.getConnection();try{
  const u=await activeAccount(db,req);if(req.method==='POST')csrf(req,u);
+ // Explicitly authorized executive aggregates. Grant changes are Admin-only
+ // and retain the existing HttpOnly cookie + CSRF + audit-log protections.
+ if(uri.pathname.startsWith('/api/legacy-preview/executive/')){
+  const Exec=require('./rd-care-executive-dashboard.cjs');
+  if(req.method==='GET'&&uri.pathname==='/api/legacy-preview/executive/access')
+   return Exec.access(db,u);
+  if(req.method==='GET'&&uri.pathname==='/api/legacy-preview/executive/overview')
+   return Exec.overview(db,u,Object.fromEntries(uri.searchParams));
+  if(req.method==='GET'&&uri.pathname==='/api/legacy-preview/executive/viewers')
+   return Exec.viewers(db,u);
+  if(req.method==='POST'&&uri.pathname==='/api/legacy-preview/executive/grant')
+   return Exec.grant(db,u,await reqBody(req));
+  throw C.err(404,'unknown_api');
+ }
+
  // DMC student history: independent private module. Every endpoint is after
  // cookie authentication; all POSTs also pass the existing CSRF verifier.
  if(uri.pathname.startsWith('/api/student-history/')){
