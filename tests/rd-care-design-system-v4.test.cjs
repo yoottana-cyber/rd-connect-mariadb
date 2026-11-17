@@ -93,7 +93,7 @@ test('common design covers core school menus, tables, forms, status surfaces and
   '.rd-settings-tabs','.rd-affairs-tabs','.period-tabs',
   '.attendance-list','.rd-portal-mobile','.rd-portal-record',
   '.rd-portal-bottom','.loading','.rd-empty-state','.toast'
- ])assert.ok(design.includes(token),'missing V4 component '+token);
+ ])assert.ok(sheet.includes(token),'missing unified component '+token);
  assert.match(design,/position:sticky/);
  assert.match(design,/overflow-wrap:anywhere/);
  assert.match(sheet,/overflow-x:auto|overflow-x:\s*auto/);
