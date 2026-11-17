@@ -138,12 +138,18 @@ async function save(pool,u,accountId,body,secret){
   if(self&&u.role!=='admin'&&data.position_code!==originalPosition&&
    (data.position_code==='12'||originalPosition==='12'))
    throw C.err(403,'personnel_position_admin_required');
-  // Preserve pre-existing school-affairs permissions until Admin explicitly
-  // changes the relevant position. Legacy login_role has no authority here.
+  // A legacy affairs account may have a different saved position. An Admin
+  // reassignment of EITHER duty or work level must re-evaluate that stale role:
+  // position 12 grants affairs, every other position means ordinary staff.
+  // Unrelated name/phone edits do not unexpectedly demote legacy accounts.
+  // Owners never acquire permissions through self-service profile edits.
+  const adminReassigned=!self&&(
+   data.position_code!==originalPosition||
+   data.source_role!==originalSourceRole);
   const role=old.role==='admin'?'admin':
    self?old.role:
    data.position_code==='12'?'affairs':
-   originalPosition==='12'?'teacher':old.role;
+   adminReassigned?'teacher':old.role;
   if(!['teacher','affairs','admin'].includes(role)||
    (!self&&role==='admin'))throw C.err(403,'personnel_self_permission_denied');
   if(data.password&&data.password.length<(role==='affairs'?12:10))
