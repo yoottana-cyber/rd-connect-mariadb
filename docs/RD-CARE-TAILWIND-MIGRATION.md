@@ -48,9 +48,22 @@ This build uses pinned `tailwindcss@4.1.10` and `@tailwindcss/cli@4.1.10` throug
 3. Restart Node.js; test an advisor's daily roster and a teacher's period register on desktop and phone, including loaded late/truancy statuses, notes, 320px layout and unsaved-edit warning.
 4. To roll back phase 2 without changing attendance records, restore the previous `src/legacy-preview.cjs` and restart Node.js. No DB operations are required.
 
+## Phase 3 — staff shell and attendance visual refresh
+
+- Added a visually distinct emerald Sidebar, a clearer top Header, stronger Sarabun hierarchy, more readable student cards, and at least 44px-tall attendance status controls. The existing Tailwind v4 `tw:` utilities remain enabled alongside a scoped design-token layer.
+- The new styles use `.rd-shell.rd-tw-polished` and are contained in the same, locally served `src/rd-care-tailwind-live.css`. The source is mirrored in `src/rd-care-tailwind-input.css` so subsequent builds retain the design. The page does **not** load any third-party Tailwind script.
+- The school-wide color setting still controls green, ocean, burgundy and dark mode. No `data-status` colors or attendance button handlers were replaced.
+- `src/rd-care-tailwind-shell.cjs` adds the opt-in class to the LIVE staff shell without editing archived RAR source, navigation labels, PWA or Admin role checks. Student/guardian pages keep their original UI pending a separate role-specific migration.
+- `tests/rd-care-tailwind-design-v2.test.cjs` checks source/output CSS parity, selected navigation contrast, functional HTML hooks and LIVE-only application.
+
+### Phase 3 deployment
+1. Pull the existing branch in GitHub Desktop.
+2. Upload **exactly these runtime files** to `/rd-care/src/`: `legacy-preview.cjs`, `rd-care-tailwind-shell.cjs`, and `rd-care-tailwind-live.css`. Phase 1 and 2 prerequisites must already be present.
+3. Restart Node.js, hard-refresh, and test active Sidebar item, header, Dashboard, teacher daily/period attendance, 320px width, selected late/absent/truancy badges, and the Admin health check panel.
+4. Roll back this visual refresh by restoring the prior `legacy-preview.cjs` and `rd-care-tailwind-live.css` and restarting Node.js. No database rollback or migration is needed.
+
 ## Subsequent phases
-1. Move common navigation and shell design tokens to Tailwind; retain role guards.
-2. Move reports, student/guardian portal, and Admin menus separately with tests.
-3. Remove redundant old CSS only after measuring migration coverage and preserving the original behavior.
+1. Move reports, student/guardian portal, and Admin menus separately with role-specific tests.
+2. Consolidate existing CSS only after screenshots and performance measurements confirm consistent behavior.
 
 Avoid migrating login, QR scan, Push notifications and data-changing forms during an unrelated visual redesign. Do not remove the original CSS all at once.
