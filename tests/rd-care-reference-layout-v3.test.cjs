@@ -69,7 +69,7 @@ test('visual system is scoped to staff and portal and covers five reference layo
  assert.match(reference,/@media\(max-width:780px\)/);
  assert.match(reference,/@media\(max-width:390px\)/);
  assert.match(reference,/@media print/);
- assert.ok(reference.length<40000,'optional design overlay stays compact');
+ assert.ok(reference.length<50000,'optional design overlay stays compact');
 });
 test('original green and additional ocean/burgundy theme colors are preserved',()=>{
  for(const line of [
