@@ -130,9 +130,9 @@ async function viewers(db,u){
  if(u?.role!=='admin')throw C.err(403,'forbidden');
  const list=await D.rows(db,[
   'SELECT a.id,a.username,a.display_name,a.role,',
-  'IF(s.setting_value=\\'1\\',1,0) AS executive_access',
+  "IF(s.setting_value='1',1,0) AS executive_access",
   'FROM accounts a LEFT JOIN app_settings s',
-  'ON s.setting_key=CONCAT(\\'rd_exec_view_\\',a.id)',
+  "ON s.setting_key=CONCAT('rd_exec_view_',a.id)",
   "WHERE a.active=1 AND a.role IN ('teacher','affairs')",
   'ORDER BY a.display_name,a.id LIMIT 500'
  ].join(' '));
