@@ -1,0 +1,14 @@
+/* RD Care Tailwind v4 pilot — Dashboard only.
+ * Build: npm run css:build:tailwind (development machine).
+ * Prefix tw: avoids collision with legacy .grid/.flex etc.
+ * IMPORTANT: intentionally omit Preflight — do not reset school forms/tables.
+ * Classes are explicit because Dashboard HTML is generated in JS strings.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" prefix(tw);
+@theme {
+  --font-sarabun: "Sarabun", "TH Sarabun PSK", sans-serif;
+  --color-school: #075b45;
+}
+@source inline("tw:font-sarabun tw:min-w-0 tw:space-y-6 tw:space-y-4 tw:!rounded-3xl tw:!rounded-2xl tw:!rounded-xl tw:!rounded-full tw:!p-6 tw:lg:!p-8 tw:!p-5 tw:!p-4 tw:!shadow-lg tw:!shadow-sm tw:hover:!shadow-md tw:transition-shadow tw:duration-200 tw:!gap-4 tw:!min-h-12 tw:!tracking-tight tw:!leading-relaxed tw:inline-flex tw:items-center tw:gap-2 tw:bg-white/15 tw:px-3 tw:py-1 tw:text-xs tw:font-bold tw:text-white tw:!outline-2 tw:focus-visible:!outline-2 tw:focus-visible:!outline-offset-2");
