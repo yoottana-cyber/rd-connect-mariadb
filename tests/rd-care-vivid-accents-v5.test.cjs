@@ -38,7 +38,7 @@ test('vivid V5 is one extra section in existing optional reference stylesheet',(
   const out=serve('index.html',query);
   assert.equal(out.status,200);
   assert.equal((out.body.match(/reference-layout\.css\?rd_visual=/g)||[]).length,1);
-  assert.match(out.body,/reference-layout\.css\?rd_visual=20261117_reference_v5/);
+  assert.match(out.body,/reference-layout\.css\?rd_visual=20261117_reference_v6_executive/);
  }
  assert.doesNotMatch(serve('index.html','?rd_safe=1').body,/reference-layout\.css\?rd_visual=/);
  assert.equal(serve('reference-layout.css','','lab').status,404);
