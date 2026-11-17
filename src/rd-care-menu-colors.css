@@ -1,0 +1,156 @@
+/* RD Care: high-contrast, Admin-customizable category accents.
+ * Decorative presentation only. Never changes attendance/status semantics.
+ * Loaded AFTER all three school themes and reference layers.
+ */
+:root{
+ --rd-menu-overview-bg:#175cd3;--rd-menu-overview-fg:#ffffff;
+ --rd-menu-attendance-bg:#047857;--rd-menu-attendance-fg:#ffffff;
+ --rd-menu-lateness-bg:#9a3412;--rd-menu-lateness-fg:#ffffff;
+ --rd-menu-care-bg:#7e22ce;--rd-menu-care-fg:#ffffff;
+ --rd-menu-roster-bg:#0f766e;--rd-menu-roster-fg:#ffffff;
+ --rd-menu-report-bg:#334bbd;--rd-menu-report-fg:#ffffff;
+ --rd-menu-follow-bg:#be123c;--rd-menu-follow-fg:#ffffff;
+ --rd-menu-management-bg:#475569;--rd-menu-management-fg:#ffffff;
+}
+
+.rd-shell .rd-sidebar .rd-sidebar-group[data-nav-group="overview"],
+.rd-mobile-sheet .rd-mobile-sheet-section[data-nav-group="overview"]{
+ --rd-menu-group-color:var(--rd-menu-overview-bg);
+ --rd-menu-group-ink:var(--rd-menu-overview-fg);
+}
+
+.rd-shell .rd-sidebar .rd-sidebar-group[data-nav-group="attendance"],
+.rd-mobile-sheet .rd-mobile-sheet-section[data-nav-group="attendance"]{
+ --rd-menu-group-color:var(--rd-menu-attendance-bg);
+ --rd-menu-group-ink:var(--rd-menu-attendance-fg);
+}
+
+.rd-shell .rd-sidebar .rd-sidebar-group[data-nav-group="lateness"],
+.rd-mobile-sheet .rd-mobile-sheet-section[data-nav-group="lateness"]{
+ --rd-menu-group-color:var(--rd-menu-lateness-bg);
+ --rd-menu-group-ink:var(--rd-menu-lateness-fg);
+}
+
+.rd-shell .rd-sidebar .rd-sidebar-group[data-nav-group="care"],
+.rd-mobile-sheet .rd-mobile-sheet-section[data-nav-group="care"]{
+ --rd-menu-group-color:var(--rd-menu-care-bg);
+ --rd-menu-group-ink:var(--rd-menu-care-fg);
+}
+
+.rd-shell .rd-sidebar .rd-sidebar-group[data-nav-group="roster"],
+.rd-mobile-sheet .rd-mobile-sheet-section[data-nav-group="roster"]{
+ --rd-menu-group-color:var(--rd-menu-roster-bg);
+ --rd-menu-group-ink:var(--rd-menu-roster-fg);
+}
+
+.rd-shell .rd-sidebar .rd-sidebar-group[data-nav-group="report"],
+.rd-mobile-sheet .rd-mobile-sheet-section[data-nav-group="report"]{
+ --rd-menu-group-color:var(--rd-menu-report-bg);
+ --rd-menu-group-ink:var(--rd-menu-report-fg);
+}
+
+.rd-shell .rd-sidebar .rd-sidebar-group[data-nav-group="follow"],
+.rd-mobile-sheet .rd-mobile-sheet-section[data-nav-group="follow"]{
+ --rd-menu-group-color:var(--rd-menu-follow-bg);
+ --rd-menu-group-ink:var(--rd-menu-follow-fg);
+}
+
+.rd-shell .rd-sidebar .rd-sidebar-group[data-nav-group="management"],
+.rd-mobile-sheet .rd-mobile-sheet-section[data-nav-group="management"]{
+ --rd-menu-group-color:var(--rd-menu-management-bg);
+ --rd-menu-group-ink:var(--rd-menu-management-fg);
+}
+
+/* Solid badges guarantee legibility on green, burgundy and ocean sidebars.
+ * No transparency or color-blending against unknown theme backgrounds. */
+:root .rd-shell .rd-sidebar .rd-sidebar-nav
+ .rd-sidebar-group[data-nav-group] .rd-sidebar-group-heading,
+:root .rd-mobile-sheet .rd-mobile-sheet-section[data-nav-group] > h3{
+ display:flex;align-items:center;gap:8px;
+ padding:9px 11px!important;margin:8px 4px!important;
+ border:1px solid rgba(255,255,255,.24)!important;border-radius:11px;
+ background:var(--rd-menu-group-color,#334155)!important;
+ background-image:none!important;
+ color:var(--rd-menu-group-ink,#ffffff)!important;
+ font-weight:800!important;line-height:1.5!important;
+ letter-spacing:normal!important;
+ box-shadow:0 2px 6px rgba(0,0,0,.10);
+}
+:root .rd-shell .rd-sidebar .rd-sidebar-nav
+ .rd-sidebar-group[data-nav-group] .rd-sidebar-group-heading :is(span,svg),
+:root .rd-mobile-sheet .rd-mobile-sheet-section[data-nav-group] > h3 :is(span,svg){
+ color:var(--rd-menu-group-ink,#fff)!important;
+ fill:none;
+}
+:root .rd-shell .rd-sidebar .rd-sidebar-nav
+ .rd-sidebar-group[data-nav-group] .rd-sidebar-link .rd-sidebar-symbol{
+ background:var(--rd-menu-group-color,#334155)!important;
+ color:var(--rd-menu-group-ink,#fff)!important;
+ border:1px solid rgba(255,255,255,.18)!important;
+}
+:root .rd-shell .rd-sidebar .rd-sidebar-nav
+ .rd-sidebar-group[data-nav-group] .rd-sidebar-link .rd-sidebar-symbol :is(svg,.rd-svg-icon-box){
+ color:var(--rd-menu-group-ink,#fff)!important;
+}
+/* Preserve each theme's proven text/background contrast for active links.
+ * Only add a visible category-colored selection rail. */
+:root .rd-shell .rd-sidebar .rd-sidebar-nav
+ .rd-sidebar-group[data-nav-group] .rd-sidebar-link.active{
+ box-shadow:inset 4px 0 var(--rd-menu-group-color,#334155),0 2px 8px rgba(0,0,0,.1)!important;
+}
+:root .rd-shell .rd-sidebar .rd-sidebar-nav
+ .rd-sidebar-group[data-nav-group] .rd-sidebar-link:focus-visible,
+:root .rd-mobile-sheet .rd-mobile-sheet-section[data-nav-group] button:focus-visible{
+ outline:3px solid #ffe08b!important;outline-offset:2px!important;
+}
+/* Mobile groups share colors with the desktop sidebar. */
+:root .rd-mobile-sheet .rd-mobile-sheet-section[data-nav-group] > h3{
+ margin:10px 0!important;padding:10px 13px!important;
+}
+:root .rd-mobile-sheet .rd-mobile-sheet-section[data-nav-group] button[aria-current="page"]{
+ border-left:4px solid var(--rd-menu-group-color,#334155)!important;
+}
+@media (prefers-reduced-motion:reduce){
+ .rd-sidebar-group[data-nav-group] .rd-sidebar-link{transition:none!important}
+}
+/* Integrated Admin chooser: same location as the existing global theme switch. */
+.rd-shell .rd-workspace #rdMenuColorPanel{
+ margin:14px 0 20px;padding:clamp(14px,2vw,22px);
+ border:1px solid #cbd5e1;border-radius:16px;
+ background:#ffffff!important;color:#0f172a!important;
+ box-shadow:0 4px 17px rgba(15,23,42,.08);
+}
+.rd-shell .rd-workspace #rdMenuColorPanel :is(h3,p,label,span,strong,small){
+ color:#0f172a!important;
+}
+#rdMenuColorPanel .rd-menu-color-head{display:flex;align-items:start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+#rdMenuColorPanel .rd-menu-color-head h3{font-size:20px!important;font-weight:800;margin:0 0 5px}
+#rdMenuColorPanel .rd-menu-color-head p{font-size:14px;line-height:1.6;margin:0;color:#334155!important}
+#rdMenuColorPanel .rd-menu-color-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+#rdMenuColorPanel .rd-menu-color-row{
+ display:flex;justify-content:space-between;align-items:center;gap:12px;
+ background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;
+ padding:9px 11px;min-width:0;
+}
+#rdMenuColorPanel .rd-menu-color-row label{font-size:14px;font-weight:750;line-height:1.45;min-width:0;flex:1}
+#rdMenuColorPanel .rd-menu-color-row input[type="color"]{
+ width:52px;min-width:52px;height:40px;padding:3px;
+ background:#fff;border:1px solid #475569;border-radius:9px;cursor:pointer;
+}
+#rdMenuColorPanel .rd-menu-color-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:15px}
+#rdMenuColorPanel button{
+ min-height:42px;border-radius:10px;border:1px solid #64748b;
+ padding:8px 15px;cursor:pointer;font-weight:750;
+ background:#f8fafc!important;color:#0f172a!important;
+}
+#rdMenuColorPanel button.rd-menu-color-save{
+ background:#075b45!important;color:#fff!important;border-color:#075b45!important;
+}
+#rdMenuColorPanel button:disabled{opacity:.6;cursor:wait}
+#rdMenuColorPanel :is(button,input):focus-visible{outline:3px solid #fbbf24;outline-offset:2px}
+#rdMenuColorPanel [data-menu-color-status]{font-size:13px;color:#334155!important;line-height:1.6;flex:1 1 190px}
+#rdMenuColorPanel .rd-menu-color-note{margin:12px 0 0;color:#334155!important;font-size:13px}
+@media(max-width:650px){
+ #rdMenuColorPanel .rd-menu-color-grid{grid-template-columns:1fr}
+ #rdMenuColorPanel .rd-menu-color-actions button{flex:1 1 auto}
+}
