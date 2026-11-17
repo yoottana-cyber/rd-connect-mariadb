@@ -171,7 +171,7 @@ test('executive module only reads report data; HTML escapes names and has no sco
  const server=read('src/server.cjs');
  assert.match(ui,/createExecutiveDashboard/);
  assert.match(ui,/position_label/);
- assert.match(ui,/ผู้อำนวยการ/);
+ assert.match(read('src/rd-care-executive-dashboard.cjs'),/ผู้อำนวยการ/);
  assert.match(ui,/esc\(a\.display_name\)/);
  assert.match(ui,/read_only!==true/);
  assert.match(ui,/executive\/overview/);
