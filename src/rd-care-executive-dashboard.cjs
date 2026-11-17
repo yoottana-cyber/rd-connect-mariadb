@@ -1,20 +1,27 @@
 'use strict';
-// RD Care Executive Dashboard V1, read-only aggregate views.
-// Explicit, revocable viewer capability stored in existing app_settings.
-// NO new account role and NO schema changes: existing teacher/affairs rights
-// remain unchanged. Viewers see ONLY schoolwide/grade/room aggregates, no
-// student names, ID numbers, or personal cases.
+// RD Care Executive Dashboard V2. Read-only school aggregates.
+// Access uses the Admin-controlled personnel fields, NEVER a client-provided
+// role label or a self-edited position. Old manual app_settings grants ignored.
 const C=require('./core.cjs');
 const D=require('./database.cjs');
+const Duty=require('./rd-care-personnel-duty-policy.cjs');
 const STAFF=new Set(['admin','teacher','affairs']);
 const DAY=86400000;
-const accessKey=id=>'rd_exec_view_'+C.id(id);
-
 async function access(db,u){
  if(!u||!STAFF.has(u.role))return {allowed:false,admin:false};
- if(u.role==='admin')return {allowed:true,admin:true};
- const v=await D.one(db,'SELECT setting_value FROM app_settings WHERE setting_key=?',[accessKey(u.id)]);
- return {allowed:v?.setting_value==='1',admin:false};
+ if(u.role==='admin')return {allowed:true,admin:true,source:'system_admin'};
+ // Only records explicitly linked to the authenticated account count.
+ // An orphan/imported record matching a username MUST NOT grant access.
+ let p=null;
+ try{
+  p=await D.one(db,
+   'SELECT source_role,position_code FROM personnel_profiles WHERE account_id=? LIMIT 1',
+   [C.id(u.id)]);
+ }catch(error){
+  if(error?.code!=='ER_NO_SUCH_TABLE')throw error;
+ }
+ return {allowed:Duty.executive(p?.source_role,p?.position_code),
+  admin:false,source:'admin_set_personnel_duty'};
 }
 async function authorize(db,u){
  const a=await access(db,u);
@@ -126,76 +133,42 @@ async function overview(db,u,query={}){
   incomplete_rooms:incompleteRooms,room_incomplete_total:rooms.filter(r=>r.unchecked>0).length,
   trend:daily,generated_at:new Date().toISOString()};
 }
-// Personnel position_code is an existing self-editable profile field.
-// It is used only to suggest/sort leadership accounts in the Admin picker.
-// Authorization always checks the separate, Admin-approved app_settings grant.
-const POSITION_NAMES=Object.freeze({
- '1':'ผู้อำนวยการ','2':'รองผู้อำนวยการ',
- '4':'ปฏิบัติหน้าที่รองผู้อำนวยการ'
-});
+// Directors are identified by BOTH Admin-controlled personnel fields.
+const POSITION_NAMES=Duty.EXECUTIVE_POSITIONS;
 function viewerItem(row){
  const position_code=String(row.position_code||'');
  const source_role=String(row.source_role||'');
  const position_label=POSITION_NAMES[position_code]||'';
- return {id:Number(row.id),display_name:String(row.display_name),
-  username:String(row.username),role:row.role,
+ const allowed=Duty.executive(source_role,position_code);
+ return {id:Number(row.id),display_name:String(row.display_name||''),
+  username:String(row.username||''),role:row.role,
   position_code,position_label,source_role,
-  suggested:Boolean(position_label||source_role==='5'),
-  allowed:Number(row.executive_access)===1};
+  suggested:source_role==='5'||Boolean(position_label),
+  allowed};
 }
 async function viewers(db,u){
  if(u?.role!=='admin')throw C.err(403,'forbidden');
- const basic=[
-  'SELECT a.id,a.username,a.display_name,a.role,',
-  "IF(s.setting_value='1',1,0) AS executive_access",
-  'FROM accounts a LEFT JOIN app_settings s',
-  "ON s.setting_key=CONCAT('rd_exec_view_',a.id)",
-  "WHERE a.active=1 AND a.role IN ('teacher','affairs')",
-  'ORDER BY a.display_name,a.id LIMIT 500'
- ].join(' ');
- let list;
+ let list=[];
  try{
-  // Account-linked records only. Imported profiles without accounts
-  // cannot be granted access and must never appear as login candidates.
   list=await D.rows(db,[
    'SELECT a.id,a.username,a.display_name,a.role,',
-   'p.position_code,p.source_role,',
-   "IF(s.setting_value='1',1,0) AS executive_access",
+   'p.position_code,p.source_role',
    'FROM accounts a LEFT JOIN personnel_profiles p ON p.account_id=a.id',
-   'LEFT JOIN app_settings s',
-   "ON s.setting_key=CONCAT('rd_exec_view_',a.id)",
    "WHERE a.active=1 AND a.role IN ('teacher','affairs')",
-   "ORDER BY CASE WHEN p.position_code IN ('1','2','4') OR p.source_role='5' THEN 0 ELSE 1 END,",
+   "ORDER BY CASE WHEN p.source_role='5' THEN 0 ELSE 1 END,",
    'a.display_name,a.id LIMIT 500'
   ].join(' '));
  }catch(error){
   if(error?.code!=='ER_NO_SUCH_TABLE')throw error;
-  // Sites that have not installed optional personnel profiles still work.
-  list=await D.rows(db,basic);
  }
  return {ok:true,items:list.map(viewerItem),metadata_source:'personnel_profiles',
-  selection_requires_admin_grant:true};
+  selection_requires_admin_grant:false,
+  permissions_basis:'work_level_5_and_director_or_deputy_primary_duty'};
 }
-async function grant(db,u,body){
+async function grant(db,u){
  if(u?.role!=='admin')throw C.err(403,'forbidden');
- if(!body||typeof body!=='object'||Array.isArray(body)||
-  Object.keys(body).some(x=>!['account_id','enabled'].includes(x))||
-  typeof body.enabled!=='boolean')throw C.err(400,'invalid_executive_grant');
- const id=C.id(body.account_id);
- const account=await D.one(db,
-  "SELECT id,role,active FROM accounts WHERE id=? AND active=1 AND role IN ('teacher','affairs')",[id]);
- if(!account)throw C.err(404,'executive_account_not_found');
- const key=accessKey(id);
- await db.beginTransaction();
- try{
-  if(body.enabled){
-   await db.execute("INSERT INTO app_settings(setting_key,setting_value) VALUES(?,'1') ON DUPLICATE KEY UPDATE setting_value='1'",[key]);
-  }else await db.execute('DELETE FROM app_settings WHERE setting_key=?',[key]);
-  await db.execute(
-   'INSERT INTO audit_logs(actor_id,action,entity_type,entity_id) VALUES(?,?,?,?)',
-   [C.id(u.id),body.enabled?'executive_view_granted':'executive_view_revoked','accounts',String(id)]);
-  await db.commit();
- }catch(e){await db.rollback();throw e}
- return {ok:true,account_id:Number(id),enabled:body.enabled};
+ // Removed deliberately: an old button or stale client cannot override
+ // current personnel duties or re-grant access to a former principal.
+ throw C.err(410,'executive_grant_replaced_by_personnel_duty');
 }
 module.exports={access,authorize,overview,queryDate,normalizeRoom,aggregate,viewerItem,viewers,grant};
