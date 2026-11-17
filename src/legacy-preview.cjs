@@ -938,6 +938,10 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(patchStaffMenuDelegation(data.toString('utf8')));
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
   data=Buffer.from(patchStaffAttendanceLoad(data.toString('utf8')));
+ // Fetch the two independent, authorized attendance GETs concurrently.
+ // Apply after staged-loading instrumentation, without mutating RAR source.
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
+  data=Buffer.from(require('./rd-care-attendance-parallel.cjs').patch(name,data.toString('utf8')));
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
   data=Buffer.from(patchStaffDuplicateRollNotice(data.toString('utf8')));
  // Restore the viewport only when staff navigation really changes tabs.
