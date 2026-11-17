@@ -284,8 +284,7 @@
   const national=input('national_id',13,true);
   national.inputMode='numeric';national.pattern='[0-9]{13}';
   const personRole=selector('role',[
-   ['3','ครู'],['4','เจ้าหน้าที่'],['5','ผู้บริหาร (เก็บทะเบียนได้ แต่เพิ่มบัญชีจากฟอร์มนี้ไม่ได้)'],
-   ['0','บุคคลทั่วไป (เก็บทะเบียนได้ แต่เพิ่มบัญชีจากฟอร์มนี้ไม่ได้)']
+   ['3','ครู'],['4','เจ้าหน้าที่'],['5','ผู้บริหาร'],['0','บุคคลทั่วไป']
   ],true);
   const position=selector('position',[
    ['','ยังไม่กำหนด'],['1','ผู้อำนวยการ'],['2','รองผู้อำนวยการ'],
@@ -346,7 +345,7 @@
   checkWrapper.append(check,checkResult);
   username.closest('.field')?.append(checkWrapper);
   const warning=elem('p',
-   'บุคคลทั่วไปและผู้บริหารสามารถเก็บข้อมูลในศูนย์นำเข้าบุคลากรได้ แต่ไม่ได้รับบัญชีผู้ดูแลระบบอัตโนมัติ • ตำแหน่งหัวหน้าระดับยังต้องกำหนดระดับชั้นในเมนูฝ่ายกิจการ',
+   'ผู้ดูแลระบบเพิ่มบัญชีได้ทุกระดับงาน • ระดับงานเป็นข้อมูลทะเบียน ไม่ใช่สิทธิ์ Admin • บัญชีที่สร้างใหม่จะได้สิทธิ์ครู/บุคลากร หรือฝ่ายกิจการเฉพาะตำแหน่งรหัส 12 • ผู้บริหารต้องได้รับอนุมัติสิทธิ์รายงานแยกต่างหาก • บุคคลทั่วไปที่ได้รับบัญชีจะเข้าถึงข้อมูลในระดับครู จึงควรสร้างให้เฉพาะผู้ได้รับอนุญาต',
    'muted');
   form.append(warning);
   const result=elem('p','', 'muted');
@@ -392,11 +391,7 @@
    if(busy)return;
    syncName();
    if(!form.reportValidity())return;
-   if(!['3','4'].includes(personRole.value)){
-    result.textContent='สร้างบัญชีได้เฉพาะครูหรือเจ้าหน้าที่ ส่วนบุคคลทั่วไปและผู้บริหารให้ใช้ศูนย์นำเข้าบุคลากร';
-    return;
-   }
-   const loginRole=position.value==='12'?'affairs':'teacher';
+     const loginRole=position.value==='12'?'affairs':'teacher';
    if(password.value.length<(loginRole==='teacher'?10:12)){
     result.textContent='รหัสผ่านต้องยาวอย่างน้อย '+
      (loginRole==='teacher'?10:12)+' ตัวอักษร';
