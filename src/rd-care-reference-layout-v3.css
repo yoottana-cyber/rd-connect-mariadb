@@ -1138,3 +1138,182 @@
   box-shadow:none;
  }
 }
+
+
+/* RD_CARE_VIVID_ACCENTS_V5
+ * A vivid, readable secondary palette on top of the existing emerald RD Care
+ * design. These colors identify UI areas, never attendance/behavior statuses.
+ * Keep all three selectable school themes and existing dark/print modes.
+ */
+:root{
+ --rdr-vivid-blue:#1262b0;
+ --rdr-vivid-violet:#6446b7;
+ --rdr-vivid-coral:#b73543;
+ --rdr-vivid-pink:#a3286a;
+ --rdr-vivid-amber:#955000;
+ --rdr-vivid-teal:#087654;
+ --rdr-vivid-cyan:#075c86;
+ --rdr-vivid-indigo:#114b95;
+ --rdr-vivid-ink:#ffffff;
+ --rdr-pale-blue:#e9f3ff;
+ --rdr-pale-violet:#f1edff;
+ --rdr-pale-coral:#fff0ec;
+ --rdr-pale-pink:#fdebf4;
+ --rdr-pale-amber:#fff5dc;
+ --rdr-pale-teal:#e5f8f1;
+ --rdr-pale-cyan:#e8f7ff;
+ --rdr-pale-indigo:#e9eeff;
+}
+/* Vivid icon backgrounds with white text / SVG, preserving the same
+ * dashboard quick action labels, links, roles and button event handlers.
+ * Saturated rather than neon: every icon fill meets normal-text WCAG AA. */
+.rd-shell.rd-tw-polished .rd-workspace .quick-action.quick-blue{
+ --rdr-quick-accent:var(--rdr-vivid-blue);
+ --rdr-quick-tint:var(--rdr-pale-blue);
+}
+.rd-shell.rd-tw-polished .rd-workspace .quick-action.quick-purple{
+ --rdr-quick-accent:var(--rdr-vivid-violet);
+ --rdr-quick-tint:var(--rdr-pale-violet);
+}
+.rd-shell.rd-tw-polished .rd-workspace .quick-action.quick-pink{
+ --rdr-quick-accent:var(--rdr-vivid-pink);
+ --rdr-quick-tint:var(--rdr-pale-pink);
+}
+.rd-shell.rd-tw-polished .rd-workspace .quick-action.quick-orange{
+ --rdr-quick-accent:var(--rdr-vivid-amber);
+ --rdr-quick-tint:var(--rdr-pale-amber);
+}
+.rd-shell.rd-tw-polished .rd-workspace .quick-action.quick-teal{
+ --rdr-quick-accent:var(--rdr-vivid-teal);
+ --rdr-quick-tint:var(--rdr-pale-teal);
+}
+:root:not([data-theme="dark"]) .rd-shell.rd-tw-polished
+ .rd-workspace .quick-action:is(
+ .quick-blue,.quick-purple,.quick-pink,.quick-orange,.quick-teal
+){
+ background:linear-gradient(130deg,#fff 52%,var(--rdr-quick-tint))!important;
+ border:1px solid var(--rdr-line)!important;
+ border-left:3px solid var(--rdr-quick-accent)!important;
+ box-shadow:0 4px 13px rgba(20,65,55,.06)!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace .quick-action:is(
+ .quick-blue,.quick-purple,.quick-pink,.quick-orange,.quick-teal
+) .quick-symbol{
+ background:var(--rdr-quick-accent)!important;
+ color:var(--rdr-vivid-ink)!important;
+ border-radius:12px;
+ box-shadow:0 4px 12px rgba(16,42,58,.12);
+}
+.rd-shell.rd-tw-polished .rd-workspace .quick-action:is(
+ .quick-blue,.quick-purple,.quick-pink,.quick-orange,.quick-teal
+) .quick-symbol :is(.rd-svg-icon-box,svg.rd-svg-icon){
+ color:var(--rdr-vivid-ink)!important;
+}
+:root:not([data-theme="dark"]) .rd-shell.rd-tw-polished .rd-workspace
+ .quick-action:is(.quick-blue,.quick-purple,.quick-pink,.quick-orange,.quick-teal)
+ .quick-text :is(strong,small){
+ color:var(--rdr-ink)!important;
+}
+/* Keep existing stat hues and their meaningful present/absent/late labels.
+ * Only accent the top edge in the same hue, never repaint status content. */
+.rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat.stat-violet{
+ border-top-color:var(--rdr-vivid-violet)!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat.stat-cyan{
+ border-top-color:var(--rdr-vivid-cyan)!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat.stat-blue{
+ border-top-color:var(--rdr-vivid-blue)!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat.stat-indigo{
+ border-top-color:var(--rdr-vivid-indigo)!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat.stat-rose{
+ border-top-color:var(--rdr-vivid-coral)!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat.stat-amber{
+ border-top-color:var(--rdr-vivid-amber)!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat.stat-green{
+ border-top-color:var(--rdr-vivid-teal)!important;
+}
+/* Bright accents on headings are safer than changing data table colors:
+ * the cards remain white, headings retain dark readable text. */
+:root:not([data-theme="dark"]) .rd-shell.rd-tw-polished
+ .rd-workspace .rd-care-dash-section:nth-of-type(3n+1)
+ .rd-care-dash-section-head{
+ border-left:3px solid var(--rdr-vivid-blue);
+ padding-left:12px;
+}
+:root:not([data-theme="dark"]) .rd-shell.rd-tw-polished
+ .rd-workspace .rd-care-dash-section:nth-of-type(3n+2)
+ .rd-care-dash-section-head{
+ border-left:3px solid var(--rdr-vivid-violet);
+ padding-left:12px;
+}
+:root:not([data-theme="dark"]) .rd-shell.rd-tw-polished
+ .rd-workspace .rd-care-dash-section:nth-of-type(3n)
+ .rd-care-dash-section-head{
+ border-left:3px solid var(--rdr-vivid-teal);
+ padding-left:12px;
+}
+/* Category-oriented accents across settings, student photos and reports.
+ * Keep every record, action column, tab state and export control unchanged. */
+.rd-shell.rd-tw-polished .rd-workspace .rd-settings-panel{
+ border-top-color:var(--rdr-vivid-violet)!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace .rd-photo-item{
+ border-top:3px solid var(--rdr-vivid-blue);
+}
+.rd-shell.rd-tw-polished .rd-workspace .rd-dmc-section{
+ border-top-color:var(--rdr-vivid-cyan)!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace .rd-ar-page{
+ border-top-color:var(--rdr-vivid-teal)!important;
+}
+/* Student and guardian portal: add friendly secondary colors on shortcuts
+ * and information cards but not on attendance, warnings or grades. */
+:root:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-quick:nth-child(3n+1){
+ border-top:3px solid var(--rdr-vivid-blue);
+ background:linear-gradient(135deg,#fff 70%,var(--rdr-pale-blue));
+}
+:root:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-quick:nth-child(3n+2){
+ border-top:3px solid var(--rdr-vivid-violet);
+ background:linear-gradient(135deg,#fff 70%,var(--rdr-pale-violet));
+}
+:root:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-quick:nth-child(3n){
+ border-top:3px solid var(--rdr-vivid-teal);
+ background:linear-gradient(135deg,#fff 70%,var(--rdr-pale-teal));
+}
+:root[data-theme="dark"] .rd-shell.rd-tw-polished .rd-workspace
+ .quick-action:is(.quick-blue,.quick-purple,.quick-pink,.quick-orange,.quick-teal){
+ background:var(--rdr-panel);
+ border-color:var(--rdr-line);
+ border-left:3px solid var(--rdr-quick-accent);
+}
+:root[data-theme="dark"] .rd-shell.rd-tw-polished .rd-workspace
+ .quick-action:is(.quick-blue,.quick-purple,.quick-pink,.quick-orange,.quick-teal)
+ .quick-text :is(strong,small){
+ color:var(--rdr-ink);
+}
+@media(max-width:780px){
+ .rd-shell.rd-tw-polished .rd-workspace .quick-action:is(
+  .quick-blue,.quick-purple,.quick-pink,.quick-orange,.quick-teal
+ ){min-height:82px}
+ .rd-shell.rd-tw-polished .rd-workspace .quick-action .quick-symbol{
+  flex-shrink:0;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .rd-shell.rd-tw-polished .rd-workspace .quick-action{
+  transition:none;
+ }
+}
+@media print{
+ .rd-shell.rd-tw-polished .rd-workspace .quick-action:is(
+  .quick-blue,.quick-purple,.quick-pink,.quick-orange,.quick-teal
+ ),.rd-portal-mobile .rd-portal-quick{
+  background:#fff!important;
+  box-shadow:none!important;
+ }
+}
