@@ -11,6 +11,7 @@
   "scripts": {
     "start": "node src/server.cjs",
     "test": "node --test tests/*.test.cjs",
+    "css:build:tailwind": "npx --yes --package=tailwindcss@4.1.10 --package=@tailwindcss/cli@4.1.10 @tailwindcss/cli -i ./src/rd-care-tailwind-input.css -o ./src/rd-care-tailwind-live.css",
     "db:check": "node scripts/schema.cjs --check",
     "db:install": "node scripts/schema.cjs --install",
     "db:verify": "node scripts/schema.cjs --verify",
