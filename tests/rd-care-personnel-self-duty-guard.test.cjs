@@ -13,7 +13,7 @@ test('self-service refuses work-level changes, including first profile initializ
  assert.doesNotMatch(profile,/original!==null\|\|!\['3','4'\]\.includes\(data\.source_role\)/);
 });
 test('self-service refuses primary-duty changes, including first profile initialization',()=>{
- assert.match(profile,/if\(self&&u\.role!=='admin'&&data\.position_code!==originalPosition\)/);
+ assert.match(profile,/if\(self&&u\.role!=='admin'&&String\(data\.position_code\|\|''\)!==originalPosition\)/);
  assert.doesNotMatch(profile,/original!==null\|\|\['1','2','4','12'\]\.includes\(data\.position_code\)/);
 });
 test('only executive level plus director duty grants executive access',()=>{
