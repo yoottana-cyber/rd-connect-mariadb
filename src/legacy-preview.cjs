@@ -814,6 +814,14 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
      '<script type="module" src="./portal-entry.js?rd_build='+WebRelease.version+'"></script>');
    }
   }
+  // Student and guardian dashboards reuse the existing private, read-only
+  // photo presenter. Its /api/student-photos routes enforce account links,
+  // and it shows a neutral avatar if a pupil has no uploaded portrait.
+  // Load only in LIVE portal mode; never mount staff photo-management tools.
+  if(live&&portalRoute&&output.includes('</body>')){
+   output=output.replace('</body>',
+    '<script defer src="./student-photo-display.js?rd_photo_display=20261117_portal_v1"></script></body>');
+  }
   // Show only a short opaque code fingerprint; no source paths, secrets or PII.
   // Keep original index.html bytes untouched; this is server-side LIVE output.
   if(live&&!portalRoute&&!staffSafe&&output.includes('</body>')){
