@@ -956,6 +956,10 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(require('./rd-care-attendance-parallel.cjs').patch(name,data.toString('utf8')));
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
   data=Buffer.from(patchStaffDuplicateRollNotice(data.toString('utf8')));
+ // Tailwind phase 2 changes attendance presentation only. Keep legacy .pill
+ // status classes, draft protection, teachers' saved data and all handlers.
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
+  data=Buffer.from(require('./rd-care-tailwind-attendance.cjs').patch(name,data.toString('utf8')));
  // Restore the viewport only when staff navigation really changes tabs.
  // This runs after attendance/nav guards are patched; never affects LAB.
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
