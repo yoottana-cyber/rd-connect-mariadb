@@ -96,7 +96,7 @@ test('common design covers core school menus, tables, forms, status surfaces and
  ])assert.ok(design.includes(token),'missing V4 component '+token);
  assert.match(design,/position:sticky/);
  assert.match(design,/overflow-wrap:anywhere/);
- assert.match(design,/overflow-x:auto|overflow-x:\s*auto/);
+ assert.match(sheet,/overflow-x:auto|overflow-x:\s*auto/);
  assert.match(design,/min-height:44px/);
  assert.match(design,/focus-visible/);
  assert.match(design,/@media\(max-width:780px\)/);
