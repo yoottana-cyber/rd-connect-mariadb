@@ -62,8 +62,60 @@ This build uses pinned `tailwindcss@4.1.10` and `@tailwindcss/cli@4.1.10` throug
 3. Restart Node.js, hard-refresh, and test active Sidebar item, header, Dashboard, teacher daily/period attendance, 320px width, selected late/absent/truancy badges, and the Admin health check panel.
 4. Roll back this visual refresh by restoring the prior `legacy-preview.cjs` and `rd-care-tailwind-live.css` and restarting Node.js. No database rollback or migration is needed.
 
+## Phase 4 — reference-inspired design for all RD Care menus
+
+The five user-provided screenshots (dashboard, accounts/classrooms, student table,
+behavior recording and student score listing) are used as the **visual layout
+reference**. Their burgundy/red palette, example records, application text and
+features are **not copied**. RD Care retains its original emerald default theme,
+Sarabun font and the Admin-selectable ocean/burgundy themes.
+
+Included visual refinements:
+- More compact, category-grouped left staff navigation with emphasized selected
+  state and existing collapsed/mobile behavior
+- Clean top header, consistent page headings, emerald gradient heroes and
+  status/metric cards
+- White report panels with colored top borders, readable green-tinted data
+  tables, preserved scrolling and all original rows/columns
+- Clearer settings, filters, forms and student attendance cards/buttons
+- Matching visual hierarchy for student/guardian portal cards and login
+- Responsive width 320px+, high-contrast selected navigation, dark-mode and
+  print adjustments
+
+This is an **additive, scoped CSS redesign** on top of the existing precompiled
+Tailwind v4 pilot, not a claim that every legacy selector has already been
+rewritten into Tailwind utilities. The application still has the same
+permissions, status colors, keyboard controls, API calls and database schema.
+
+Runtime changes:
+- `src/rd-care-reference-layout-v3.css` — one local CSS file with reference
+  layout tokens and selectors scoped to the existing `.rd-shell.rd-tw-polished`,
+  `.rd-portal-mobile` and `.login-wrap` containers
+- `src/legacy-preview.cjs` — a LIVE-only local `reference-layout.css` URL
+  loaded **after** `school-theme.css` and the staff Tailwind stylesheet.
+  LAB does not load it, and `?rd_safe=1` excludes the staff overlay.
+- `tests/rd-care-reference-layout-v3.test.cjs` — verifies loading order,
+  staff/student/guardian coverage, contrast, status preservation and rollback
+
+### Deployment (phase 4)
+1. Pull `feature/exact-original-ui-rar-20261104` in GitHub Desktop.
+2. Ensure previous phases have already been deployed. Upload only
+   `src/legacy-preview.cjs` (overwrite) and
+   `src/rd-care-reference-layout-v3.css` (new) to `/rd-care/src/`.
+3. Restart Node.js, hard-refresh the browser, and verify Dashboard, daily and
+   period attendance, Admin settings, reports, staff tables, the student and
+   guardian portal, and the three school themes on phone and desktop.
+4. If a staff page has unexpected styling, use `?rd_safe=1` temporarily to
+   compare with the safe presentation while preserving all real data.
+5. Roll back the optional visual layer by restoring the previous
+   `src/legacy-preview.cjs`, then restart Node.js. There are no DB changes.
+
+The reference screenshots contain a behavior-scoring application with a
+different data model. We intentionally preserve RD Care's workflows rather than
+forcing screenshot-only menus, report data or score calculations into it.
+
 ## Subsequent phases
-1. Move reports, student/guardian portal, and Admin menus separately with role-specific tests.
-2. Consolidate existing CSS only after screenshots and performance measurements confirm consistent behavior.
+1. Review each role and screen on the deployed site against the reference images, then refine the remaining menu-specific gaps without changing workflow semantics.
+2. Consolidate legacy CSS into prefixed Tailwind modules only after screenshot comparisons and real performance measurements.
 
 Avoid migrating login, QR scan, Push notifications and data-changing forms during an unrelated visual redesign. Do not remove the original CSS all at once.
