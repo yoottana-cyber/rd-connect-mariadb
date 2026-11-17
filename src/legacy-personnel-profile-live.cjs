@@ -139,7 +139,7 @@ async function save(pool,u,accountId,body,secret){
   const originalPosition=String(original?.position_code||'');
   if(self&&u.role!=='admin'&&data.source_role!==originalSourceRole)
    throw C.err(403,'personnel_source_role_admin_required');
-  if(self&&u.role!=='admin'&&data.position_code!==originalPosition)
+  if(self&&u.role!=='admin'&&String(data.position_code||'')!==originalPosition)
    throw C.err(403,'personnel_position_admin_required');
   // These two fields now control the business role. Admin's system role
   // remains distinct. An Admin save also reconciles old, stale affairs roles.
