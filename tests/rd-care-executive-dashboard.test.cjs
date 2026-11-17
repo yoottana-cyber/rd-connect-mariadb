@@ -145,6 +145,13 @@ test('LIVE mounts executive dashboard and sidebar; LAB cannot access feature JS 
  assert.match(app.body,/RD_CARE_EXECUTIVE_NAV_V1/);
  assert.match(app.body,/createExecutiveDashboard/);
  assert.match(app.body,/state\.executiveAllowed/);
+ assert.match(app.body,/Promise\.allSettled/);
+ assert.match(app.body,/\/api\/personnel\/profile\/me/);
+ assert.match(app.body,/state\.user\.work_level=String\(p\.role\)/);
+ assert.match(app.body,/if\(state\.user\?\.work_level==='5'\)/);
+ assert.match(app.body,/return 'ผู้อำนวยการ'/);
+ assert.match(app.body,/return 'รองผู้อำนวยการ'/);
+ assert.match(app.body,/return 'ผู้บริหาร'/);
  assert.match(app.body,/if\(!state\.executiveAllowed\)/);
  assert.match(app.body,/if\(!confirmAttendanceExit\(\)\)return/);
  const e=served('executive-dashboard.js');
