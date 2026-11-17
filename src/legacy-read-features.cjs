@@ -63,7 +63,12 @@ async function legacyAdminUsers(db,u){
    WHERE a.role IN ('admin','teacher','affairs')
    ORDER BY a.role,a.display_name,a.id LIMIT 500`);
  }catch(error){
-  if(error?.code!=='ER_NO_SUCH_TABLE')throw error;
+  // Personnel metadata is optional on older/partially migrated installs.
+  // Keep the protected Admin account roster usable on schema mismatch;
+  // never mask connectivity/permission failures or change any account role.
+  if(!['ER_NO_SUCH_TABLE','ER_BAD_FIELD_ERROR'].includes(error?.code))
+   throw error;
+  console.warn('RD_CARE_ADMIN_ROSTER_METADATA_FALLBACK',String(error.code));
   items=await D.rows(db,base);
  }
  return {items:items.map(x=>({
