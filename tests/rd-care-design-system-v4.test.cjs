@@ -7,7 +7,8 @@ const base=path.resolve(__dirname,'..');
 const sheet=fs.readFileSync(path.join(base,'src/rd-care-reference-layout-v3.css'),'utf8');
 const marker='/* RD_CARE_DESIGN_SYSTEM_V4';
 const idx=sheet.indexOf(marker);
-const design=sheet.slice(idx);
+const v5=sheet.indexOf('/* RD_CARE_VIVID_ACCENTS_V5',idx);
+const design=sheet.slice(idx,v5>idx?v5:undefined);
 const original=sheet.slice(0,idx);
 const compiled=fs.readFileSync(path.join(base,'src/rd-care-tailwind-live.css'),'utf8');
 function served(filename,query='',mode='live'){
@@ -47,7 +48,7 @@ test('V4 tokens extend the existing layout instead of introducing another styles
   '--rdr-table-hover','--rdr-input-bg'
  ])assert.ok(design.includes(token),'missing unified token '+token);
  const previewSrc=fs.readFileSync(path.join(base,'src/legacy-preview.cjs'),'utf8');
- assert.match(previewSrc,/reference-layout\.css\?rd_visual=20261117_reference_v4/);
+ assert.match(previewSrc,/reference-layout\.css\?rd_visual=20261117_reference_v5/);
  assert.ok(!previewSrc.includes('reference-layout.css?rd_visual=20261117_reference_v3'));
  const html=served('index.html');
  assert.equal(html.status,200);
