@@ -553,6 +553,17 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    'Cache-Control':'no-store','Content-Length':data.length});
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
+ // Same-origin Executive Dashboard ES module (LIVE staff only).
+ // Data access is separately checked on every authenticated API request.
+ if(name==='executive-dashboard.js'){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
+   return answer(res,404,{ok:false,error:'not_found'});
+  let data;try{data=fs.readFileSync(path.resolve(__dirname,'rd-care-executive-dashboard-ui.js'))}
+  catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types['.js'],
+   'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
  // Inline SVG icon adapter used by all LIVE staff, student and guardian views.
  // Static same-origin JS; never affects the underlying feature routes or database.
  if(name==='ui-svg-icons.js'){
@@ -980,6 +991,9 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // This runs after attendance/nav guards are patched; never affects LAB.
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
   data=Buffer.from(require('./rd-care-navigation-scroll.cjs').patch(name,data.toString('utf8')));
+ // Dedicated read-only executive view; apply after the existing UI adapters.
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
+  data=Buffer.from(require('./rd-care-executive-navigation.cjs').patch(name,data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-mobile.css')
   data=Buffer.from(require('./rd-care-student-dashboard-v3-ui.cjs').patchCss(require('./rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(data.toString('utf8'))));
  // Adapt the original Excel criteria UI in memory, without changing archived sources.
