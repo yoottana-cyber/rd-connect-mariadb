@@ -542,6 +542,17 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    'Cache-Control':'no-store','Content-Length':data.length});
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
+ // Reference-inspired LIVE visual overlay, scoped to existing staff/portal UI.
+ // Emergency rd_safe=1 bypasses its link; no other route uses this CSS.
+ if(name==='reference-layout.css'){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
+   return answer(res,404,{ok:false,error:'not_found'});
+  let data;try{data=fs.readFileSync(path.resolve(__dirname,'rd-care-reference-layout-v3.css'))}
+  catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types['.css'],
+   'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
  // Inline SVG icon adapter used by all LIVE staff, student and guardian views.
  // Static same-origin JS; never affects the underlying feature routes or database.
  if(name==='ui-svg-icons.js'){
@@ -751,6 +762,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live?'<link rel="stylesheet" data-rd-theme="burgundy" media="not all" href="./reference-sarabun-v8.css?rd_visual=20261116_sarabun_ref_v8">':'')+
    (live?'<link rel="stylesheet" href="./school-theme.css?rd_theme=20261116_v13_responsive">':'')+
    (live&&!portalRoute&&!staffSafe?'<link rel="stylesheet" href="./tailwind-ui.css?rd_tw=20261117_dashboard_v1">':'')+
+   (live&&!staffSafe?'<link rel="stylesheet" href="./reference-layout.css?rd_visual=20261117_reference_v3">':'')+
    (live&&!portalRoute&&!staffSafe?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9"></script>':'')+'\n<meta name="mobile-web-app-capable" content="yes">'+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
