@@ -1196,8 +1196,12 @@
    if(!csrf)return problem('csrf_required',403);
    let data;
    try{data=JSON.parse(init.body||'{}');
+    // The old login_role field was removed from the Admin form. Work level
+    // and primary duty are authoritative; the server validates both.
     if(!data||typeof data!=='object'||Array.isArray(data)||
-      !['teacher','affairs'].includes(data.login_role))throw Error('invalid');
+      !['0','3','4','5'].includes(String(data.role))||
+      (data.login_role!==undefined&&
+       !['teacher','affairs'].includes(data.login_role)))throw Error('invalid');
    }catch{return problem('invalid_personnel_account_request',400)}
    return upstream('legacy-preview/admin/personnel-create','POST',{
     headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
