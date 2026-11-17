@@ -78,6 +78,39 @@ test('admin student view includes suspended records and never performs mutations
   await assert.rejects(()=>F.legacyAdminRoomStudents({},teacher,1),{code:'forbidden'});
  }finally{D.rows=original}
 });
+test('Admin user roster uses persisted work level for director and deputy, keeping login authorization separate',async()=>{
+ const original=D.rows;let sql='';
+ D.rows=async(_db,query)=>{sql=query;return [
+  {id:1,role:'admin',username:'admin',display_name:'Admin',active:1,work_level:'5'},
+  {id:2,role:'teacher',username:'director',display_name:'ผอ.',active:1,work_level:'5',position_code:'1'},
+  {id:3,role:'teacher',username:'deputy',display_name:'รอง ผอ.',active:1,work_level:'5',position_code:'2'},
+  {id:4,role:'affairs',username:'affairs',display_name:'ฝ่ายกิจการ',active:1,work_level:'4',position_code:'12'}
+ ]};
+ try{
+  const result=await F.legacyAdminUsers({},admin);
+  assert.match(sql,/LEFT JOIN personnel_profiles p ON p.account_id=a.id/);
+  assert.deepEqual(result.items.map(x=>x.work_level),['5','5','5','4']);
+  assert.deepEqual(result.items.map(x=>x.role),['admin','teacher','teacher','staff']);
+  assert.equal(result.items[1].position_code,'1');
+  assert.equal(result.items[2].position_code,'2');
+  assert.equal(result.items[3].student_affairs,1);
+  assert.equal(JSON.stringify(result).includes('password_hash'),false);
+ }finally{D.rows=original}
+});
+test('Admin roster still works on earlier databases without optional personnel_profiles table',async()=>{
+ const original=D.rows;let calls=0;
+ D.rows=async(_db,sql)=>{
+  calls++;
+  if(sql.includes('LEFT JOIN personnel_profiles'))throw Object.assign(Error('table absent'),{code:'ER_NO_SUCH_TABLE'});
+  return [{id:3,role:'teacher',username:'teacher1',display_name:'Teacher',active:1}];
+ };
+ try{
+  const x=await F.legacyAdminUsers({},admin);
+  assert.equal(calls,2);
+  assert.equal(x.items[0].work_level,null);
+  assert.equal(x.items[0].role,'teacher');
+ }finally{D.rows=original}
+});
 test('admin user account projection is non-secret, protected by admin role',async()=>{
  const original=D.rows;
  D.rows=async()=>[{id:1,role:'admin',username:'admin',display_name:'Admin',active:1},
