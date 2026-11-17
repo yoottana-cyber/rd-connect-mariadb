@@ -77,52 +77,23 @@ export function createExecutiveDashboard({api,mount,safeRun,getTab,getUser,dateT
   if(getUser()?.role!=='admin'||!active())return;
   const root=document.querySelector('#rdExecGrantPanel');
   if(!root)return;
-  root.textContent='กำลังโหลดผู้ได้รับสิทธิ์...';
+  root.textContent='กำลังโหลดบัญชีผู้บริหาร...';
   try{
    const list=await api('/api/executive/viewers');
    if(!active()||!root.isConnected)return;
-   const items=list.items||[];
-   const candidates=items.filter(x=>x.suggested),others=items.filter(x=>!x.suggested);
-   const opt=a=>'<option value="'+Number(a.id)+'" data-allowed="'+(a.allowed?'1':'0')+'">'+
-    esc(a.display_name)+' · '+esc(a.position_label||
-    (a.source_role==='5'?'ผู้บริหาร (ยังไม่กำหนดตำแหน่ง)':
-    (a.role==='affairs'?'ฝ่ายกิจการนักเรียน':'ครู')))+(a.allowed?' · ได้รับสิทธิ์แล้ว':'')+
-    '</option>';
-   root.innerHTML='<label for="rdExecAccount">เลือกบัญชีผู้บริหารจากทะเบียนบุคลากร</label>'+
-    '<div class="rd-exec-grant-row"><select id="rdExecAccount" aria-label="เลือกบัญชี">'+
-    '<option value="">เลือกบัญชี</option>'+
-    (candidates.length?'<optgroup label="ผอ. / รอง ผอ. / ผู้บริหารตามทะเบียน">'+
-     candidates.map(opt).join('')+'</optgroup>':'')+
-    (others.length?'<optgroup label="ครูและฝ่ายกิจการ (ให้สิทธิ์เพิ่มเติมได้)">'+
-     others.map(opt).join('')+'</optgroup>':'')+
-    '</select><button type="button" id="rdExecGrant" class="button" disabled>เปิดสิทธิ์ดูรายงาน</button></div>'+
-    '<p class="rd-exec-note">พบผู้บริหารตามตำแหน่ง '+candidates.length+' บัญชี · '+
-    'ได้รับสิทธิ์ดูสรุปแล้ว '+items.filter(x=>x.allowed).length+' บัญชี · '+
-    'ตำแหน่ง/หน้าที่หลักจากทะเบียนบุคลากรใช้ช่วยค้นหาบัญชีเท่านั้น '+
-    'ผู้ดูแลระบบต้องเปิดสิทธิ์ให้โดยชัดเจน เพราะเจ้าของบัญชีแก้ไขข้อมูลตำแหน่งของตนเองได้</p>';
-   const select=root.querySelector('#rdExecAccount'),button=root.querySelector('#rdExecGrant');
-   const update=()=>{
-    const chosen=select.selectedOptions[0],granted=chosen?.dataset.allowed==='1';
-    button.disabled=!select.value;
-    button.textContent=granted?'ยกเลิกสิทธิ์':'เปิดสิทธิ์ดูรายงาน';
-    button.dataset.enabled=granted?'0':'1';
-   };
-   select.addEventListener('change',update);
-   button.addEventListener('click',()=>safeRun(async()=>{
-    const id=Number(select.value),enabled=button.dataset.enabled==='1';
-    if(!Number.isSafeInteger(id)||id<=0)return;
-    button.disabled=true;
-    try{
-     await api('/api/executive/grant',{method:'POST',body:{account_id:id,enabled}});
-     if(active())await manage();
-    }catch(error){
-     if(active())root.querySelector('.rd-exec-note').textContent=
-      'บันทึกสิทธิ์ไม่สำเร็จ: '+String(error.message||error);
-     button.disabled=false;
-    }
-   }));
+   const leaders=(list.items||[]).filter(x=>x.source_role==='5');
+   const lines=leaders.map(a=>'<tr><th scope="row">'+esc(a.display_name)+
+    '</th><td>'+esc(a.position_label||'ยังไม่กำหนดตำแหน่ง ผอ./รอง ผอ.')+
+    '</td><td>'+(a.allowed?'เข้าดูรายงานได้':'ยังไม่มีสิทธิ์รายงาน')+'</td></tr>').join('');
+   root.innerHTML='<p class="rd-exec-note">สิทธิ์ผู้บริหารกำหนดจากบัญชีครู/บุคลากร: '+
+    'เลือก “ทำงานในระดับ = ผู้บริหาร” และ “ตำแหน่ง/หน้าที่หลัก = ผู้อำนวยการ/รองผู้อำนวยการ” '+
+    'ระบบให้สิทธิ์ดูรายงานโดยอัตโนมัติ ไม่ต้องอนุมัติซ้ำในหน้านี้ และไม่ให้สิทธิ์ Admin</p>'+
+    '<div class="rd-exec-table-wrap"><table class="rd-exec-table">'+
+    '<thead><tr><th scope="col">บัญชี</th><th scope="col">ตำแหน่ง</th><th scope="col">สิทธิ์รายงาน</th></tr></thead>'+
+    '<tbody>'+(lines||'<tr><td colspan="3">ยังไม่มีบัญชีที่กำหนดเป็นระดับผู้บริหาร</td></tr>')+
+    '</tbody></table></div>';
   }catch(error){
-   if(root.isConnected)root.textContent='โหลดสิทธิ์ไม่สำเร็จ: '+String(error.message||error);
+   if(root.isConnected)root.textContent='โหลดรายชื่อผู้บริหารไม่ได้: '+String(error.message||error);
   }
  };
  async function load(){
@@ -149,7 +120,7 @@ export function createExecutiveDashboard({api,mount,safeRun,getTab,getUser,dateT
      grades(result)+'</section>'+trend(result.trend||[])+'</div>'+
     '<section class="rd-exec-panel"><div class="rd-exec-panel-head"><h3>ห้องเรียนที่ต้องติดตาม</h3>'+
     '<small>แสดงสูงสุด 10 ห้อง เรียงตามรายการที่ยังไม่บันทึก</small></div>'+rooms(result)+'</section>'+
-    (getUser()?.role==='admin'?'<section class="rd-exec-panel"><div class="rd-exec-panel-head"><h3>กำหนดสิทธิ์ดูรายงานผู้บริหาร</h3><small>สำหรับ Admin เท่านั้น</small></div>'+
+    (getUser()?.role==='admin'?'<section class="rd-exec-panel"><div class="rd-exec-panel-head"><h3>ผู้บริหารตามทะเบียนบุคลากร</h3><small>อ่านจากสองช่องที่ Admin กำหนด</small></div>'+
      '<div id="rdExecGrantPanel" class="rd-exec-grants"></div></section>':'')+
     '<p class="rd-exec-updated">ข้อมูล ณ '+esc(result.school_date)+
     ' · สร้างรายงาน '+esc(String(result.generated_at||'').slice(0,19).replace('T',' '))+' UTC</p>'+
