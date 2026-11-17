@@ -979,6 +979,10 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(patchStudentPhotoNavigation(name,data.toString('utf8')));
  if(cfg.env.RD_OPERATION_MODE==='live'&&path.extname(file).toLowerCase()==='.js')
   data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
+ // Keep the native People editor open after saving, with fresh row/role data.
+ // Opt-in LIVE module patch only; never modify archived original files.
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='admin-settings.js')
+  data=Buffer.from(require('./rd-care-personnel-inplace-refresh.cjs').patch(name,data.toString('utf8')));
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
   data=Buffer.from(patchStaffMenuDelegation(data.toString('utf8')));
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
