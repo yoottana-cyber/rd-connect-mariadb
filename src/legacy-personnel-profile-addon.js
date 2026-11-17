@@ -101,33 +101,25 @@
    el.required=required;el.value=String(data[key]||'');
    wrapper.append(lab,el);grid.append(wrapper);
   }
-  // Work level is personnel metadata, not the account login role.
-  // The Admin can set all four levels; self-service cannot claim/drop
-  // executive or general classification, nor the affairs position 12.
+  // Work level and primary duty drive the Admin-controlled business
+  // permissions. Both are read-only to other staff, including directors.
   const canSetDuties=admin||data.login_role==='admin';
   const levelSelect=grid.querySelector('[name="role"]');
-  if(levelSelect&&!canSetDuties){
-   if(['0','5'].includes(String(data.role||''))){
-    levelSelect.disabled=true;
-    const current=node('input');current.type='hidden';current.name='role';
-    current.value=String(data.role);grid.append(current);
-   }else for(const code of ['0','5'])
-    levelSelect.querySelector('option[value="'+code+'"]')?.setAttribute('disabled','');
-   levelSelect.closest('.field')?.append(node('small',
-    'เฉพาะผู้ดูแลระบบที่เปลี่ยนระดับงานเป็นผู้บริหารหรือบุคคลทั่วไปได้','muted'));
-  }
   const positionSelect=grid.querySelector('[name="position"]');
-  if(positionSelect){
-   const detail=admin?
-    'เลือกเจ้าหน้าที่กิจการนักเรียนเพื่อกำหนดสิทธิ์ฝ่ายกิจการ • หากเปลี่ยนจากตำแหน่งนี้ ระบบจะคืนสิทธิ์ครู':
-    'ตำแหน่งเจ้าหน้าที่กิจการนักเรียนต้องให้ผู้ดูแลระบบเป็นผู้เปลี่ยน';
-   positionSelect.closest('.field')?.append(node('small',detail,'muted'));
+  for(const [field,name,label] of [
+   [levelSelect,'role','ทำงานในระดับ'],
+   [positionSelect,'position','ตำแหน่ง/หน้าที่หลัก']
+  ]){
+   if(!field)continue;
    if(!canSetDuties){
-    if(String(data.position||'')==='12'){
-     positionSelect.disabled=true;
-     const hidden=node('input');hidden.type='hidden';hidden.name='position';
-     hidden.value='12';grid.append(hidden);
-    }else positionSelect.querySelector('option[value="12"]')?.setAttribute('disabled','');
+    field.disabled=true;
+    const hidden=node('input');hidden.type='hidden';hidden.name=name;
+    hidden.value=String(data[name]||'');grid.append(hidden);
+    field.closest('.field')?.append(node('small',
+     'ข้อมูลนี้กำหนดโดยผู้ดูแลระบบเท่านั้น','muted'));
+   }else if(name==='position'){
+    field.closest('.field')?.append(node('small',
+     'ผู้บริหาร + ผู้อำนวยการ/รองผู้อำนวยการ = สิทธิ์รายงานผู้บริหาร • เจ้าหน้าที่กิจการนักเรียน = สิทธิ์ฝ่ายกิจการ • ไม่ใช่สิทธิ์ Admin','muted'));
    }
   }
   const pwdWrap=node('div',null,'field'),pwdLabel=node('label','รหัสผ่านใหม่ (ไม่แก้ไขให้เว้นว่าง)'),
