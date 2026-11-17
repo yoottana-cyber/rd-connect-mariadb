@@ -264,8 +264,9 @@ function validateNewAccount(body){
     (body.login_role!==undefined&&!['teacher','affairs'].includes(body.login_role)))
   throw C.err(400,'invalid_personnel_account_request');
  const item=normalize(body);
- if(!['3','4'].includes(item.source_role))
-  throw C.err(400,'personnel_account_requires_teacher_or_staff');
+ // This field describes the registry classification, not API permissions.
+ // Admin may create accounts for executives or general personnel, too.
+ // Internal account roles remain teacher by default or affairs at position 12.
  if(!item.title||!item.firstname||!item.lastname)
   throw C.err(400,'personnel_name_required');
  if(!item.national_id||!/^\d{13}$/.test(item.national_id))
