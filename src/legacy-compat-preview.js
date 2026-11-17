@@ -615,6 +615,22 @@
     encodeURIComponent(url.searchParams.get('query')||''));
   if(method==='GET'&&route==='affairs/cases')
    return upstream('legacy-preview/affairs/cases'+url.search);
+  // Management summaries use the authenticated real MariaDB API.
+  // Never translate them into general-purpose student/score endpoints.
+  if(method==='GET'&&['executive/access','executive/overview','executive/viewers'].includes(route))
+   return upstream('legacy-preview/'+route+url.search);
+  if(method==='POST'&&route==='executive/grant'){
+   if(!csrf||!staffRole){
+    const check=await upstream('me');
+    if(!check.ok)return check;
+    const v=await check.json(),actor=asStaff(v.account);
+    if(!actor)return problem('staff_role_required',403);
+    csrf=v.csrf||null;staffRole=actor.role;staffId=actor.id;
+   }
+   if(staffRole!=='admin')return problem('admin_only',403);
+   if(!csrf)return problem('csrf_required',403);
+   return upstream('legacy-preview/executive/grant','POST',init);
+  }
   if(method==='GET'&&route==='affairs/report')
    return upstream('legacy-preview/affairs/report'+url.search);
   if(method==='GET'&&route==='affairs/report/trends')
