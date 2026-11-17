@@ -1017,6 +1017,17 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // Dedicated read-only executive view; apply after the existing UI adapters.
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
   data=Buffer.from(require('./rd-care-executive-navigation.cjs').patch(name,data.toString('utf8')));
+ // Organize the served staff navigation AFTER existing route and role patches.
+ // Optional UI-only module: a partial WinSCP upload must not break any menu.
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&
+    ['navigation-ui.js','mobile-nav.js','app.js','admin-settings.js'].includes(name)){
+  try{
+   data=Buffer.from(require('./rd-care-navigation-categories.cjs')
+    .patch(name,data.toString('utf8')));
+  }catch(error){
+   console.warn('RD_CARE_MENU_CATEGORIES_SKIPPED',String(error?.code||'patch_failed'));
+  }
+ }
  if(cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-mobile.css')
   data=Buffer.from(require('./rd-care-student-dashboard-v3-ui.cjs').patchCss(require('./rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(data.toString('utf8'))));
  // Adapt the original Excel criteria UI in memory, without changing archived sources.
