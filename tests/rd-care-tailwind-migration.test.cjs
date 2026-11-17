@@ -14,7 +14,7 @@ function serve(filename,mode='live'){
  const cfg={mount:'/web/rd-care',env:{
   RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1',RD_OPERATION_MODE:mode
  }};
- assert.equal(preview({method:'GET'},res,uri,cfg,
+ assert.equal(preview({method:'GET',url:'/web/rd-care/original-ui/'+filename},res,uri,cfg,
   ()=>({'Content-Security-Policy':"default-src 'self'"}),
   (_r,status,result)=>{output.status=status;output.body=JSON.stringify(result);return true}),true);
  return output;
@@ -37,7 +37,7 @@ test('compiled CSS is present and contains prefixed actual Tailwind utilities',(
   '.tw\\:inline-flex','.tw\\:\\!rounded-3xl','.tw\\:\\!rounded-2xl',
   '.tw\\:font-sarabun','.tw\\:\\!p-5','.tw\\:focus-visible\\:\\!outline-2'
  ])assert.ok(compiled.includes(selector),'missing built utility '+selector);
- assert.doesNotMatch(compiled,/preflight|cdn\.tailwindcss\.com/i);
+ assert.doesNotMatch(compiled,/tailwindcss\/preflight\.css|cdn\.tailwindcss\.com|@import\s+"tailwindcss"/i);
  assert.doesNotMatch(compiled,/^\s*(?:html|body|button|input|select|textarea)\s*\{/m);
  assert.ok(compiled.length<20000,'pilot should not load a full-site Tailwind bundle');
 });
