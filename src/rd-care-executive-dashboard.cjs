@@ -126,20 +126,55 @@ async function overview(db,u,query={}){
   incomplete_rooms:incompleteRooms,room_incomplete_total:rooms.filter(r=>r.unchecked>0).length,
   trend:daily,generated_at:new Date().toISOString()};
 }
+// Personnel position_code is an existing self-editable profile field.
+// It is used only to suggest/sort leadership accounts in the Admin picker.
+// Authorization always checks the separate, Admin-approved app_settings grant.
+const POSITION_NAMES=Object.freeze({
+ '1':'ผู้อำนวยการ','2':'รองผู้อำนวยการ',
+ '4':'ปฏิบัติหน้าที่รองผู้อำนวยการ'
+});
+function viewerItem(row){
+ const position_code=String(row.position_code||'');
+ const source_role=String(row.source_role||'');
+ const position_label=POSITION_NAMES[position_code]||'';
+ return {id:Number(row.id),display_name:String(row.display_name),
+  username:String(row.username),role:row.role,
+  position_code,position_label,source_role,
+  suggested:Boolean(position_label||source_role==='5'),
+  allowed:Number(row.executive_access)===1};
+}
 async function viewers(db,u){
  if(u?.role!=='admin')throw C.err(403,'forbidden');
- const list=await D.rows(db,[
+ const basic=[
   'SELECT a.id,a.username,a.display_name,a.role,',
   "IF(s.setting_value='1',1,0) AS executive_access",
   'FROM accounts a LEFT JOIN app_settings s',
   "ON s.setting_key=CONCAT('rd_exec_view_',a.id)",
   "WHERE a.active=1 AND a.role IN ('teacher','affairs')",
   'ORDER BY a.display_name,a.id LIMIT 500'
- ].join(' '));
- return {ok:true,items:list.map(r=>({
-  id:Number(r.id),display_name:String(r.display_name),username:String(r.username),
-  role:r.role,allowed:Number(r.executive_access)===1
- }))};
+ ].join(' ');
+ let list;
+ try{
+  // Account-linked records only. Imported profiles without accounts
+  // cannot be granted access and must never appear as login candidates.
+  list=await D.rows(db,[
+   'SELECT a.id,a.username,a.display_name,a.role,',
+   'p.position_code,p.source_role,',
+   "IF(s.setting_value='1',1,0) AS executive_access",
+   'FROM accounts a LEFT JOIN personnel_profiles p ON p.account_id=a.id',
+   'LEFT JOIN app_settings s',
+   "ON s.setting_key=CONCAT('rd_exec_view_',a.id)",
+   "WHERE a.active=1 AND a.role IN ('teacher','affairs')",
+   "ORDER BY CASE WHEN p.position_code IN ('1','2','4') OR p.source_role='5' THEN 0 ELSE 1 END,",
+   'a.display_name,a.id LIMIT 500'
+  ].join(' '));
+ }catch(error){
+  if(error?.code!=='ER_NO_SUCH_TABLE')throw error;
+  // Sites that have not installed optional personnel profiles still work.
+  list=await D.rows(db,basic);
+ }
+ return {ok:true,items:list.map(viewerItem),metadata_source:'personnel_profiles',
+  selection_requires_admin_grant:true};
 }
 async function grant(db,u,body){
  if(u?.role!=='admin')throw C.err(403,'forbidden');
@@ -163,4 +198,4 @@ async function grant(db,u,body){
  }catch(e){await db.rollback();throw e}
  return {ok:true,account_id:Number(id),enabled:body.enabled};
 }
-module.exports={access,authorize,overview,queryDate,normalizeRoom,aggregate,viewers,grant};
+module.exports={access,authorize,overview,queryDate,normalizeRoom,aggregate,viewerItem,viewers,grant};
