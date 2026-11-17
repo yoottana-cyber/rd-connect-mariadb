@@ -89,6 +89,8 @@ test('Admin user roster uses persisted work level for director and deputy, keepi
  try{
   const result=await F.legacyAdminUsers({},admin);
   assert.match(sql,/LEFT JOIN personnel_profiles p ON p.account_id=a.id/);
+  assert.doesNotMatch(sql,/q\.username\s*=\s*a\.username|JOIN personnel_profiles q/);
+  assert.match(sql,/p\.source_role AS work_level/);
   assert.deepEqual(result.items.map(x=>x.work_level),['5','5','5','4']);
   assert.deepEqual(result.items.map(x=>x.role),['admin','teacher','teacher','staff']);
   assert.equal(result.items[1].position_code,'1');
