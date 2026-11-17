@@ -101,15 +101,10 @@ async function save(pool,u,accountId,body,secret){
    FROM accounts WHERE id=? FOR UPDATE`,[id]);
   if(!old||!STAFF.has(old.role)||(!self&&old.role==='admin'))
    throw C.err(404,'personnel_account_not_found');
-  const role=self?old.role:(body.login_role||old.role);
-  if(!['teacher','affairs','admin'].includes(role)||
-   (!self&&role==='admin'))throw C.err(403,'personnel_self_permission_denied');
   // The original manual Add Account form supports only teacher/employee
   // source classifications for login-enabled school accounts.
   if(old.role!=='admin'&&!['3','4'].includes(data.source_role))
    throw C.err(400,'personnel_account_requires_teacher_or_staff');
-  if(data.password&&data.password.length<(role==='affairs'?12:10))
-   throw C.err(400,'personnel_password_minimum');
   const changingLogin=data.username!==String(old.username);
   const needsPassword=self&&(changingLogin||Boolean(data.password)||Boolean(data.national_id));
   if(needsPassword&&!C.verifyPassword(body.current_password||'',old.password_salt,old.password_hash))
@@ -131,6 +126,23 @@ async function save(pool,u,accountId,body,secret){
    throw C.err(400,'personnel_revision_required');
   if(revision(old,original)!==body.revision)
    throw C.err(409,'personnel_profile_changed_reload');
+  // Personnel may correct their own public profile, but may never award or
+  // revoke schoolwide student-affairs access by editing position code 12.
+  // Admin is the only actor who can assign or remove this sensitive duty.
+  const originalPosition=String(original?.position_code||'');
+  if(self&&data.position_code!==originalPosition&&
+   (data.position_code==='12'||originalPosition==='12'))
+   throw C.err(403,'personnel_position_admin_required');
+  // Preserve pre-existing school-affairs permissions until Admin explicitly
+  // changes the relevant position. Legacy login_role has no authority here.
+  const role=old.role==='admin'?'admin':
+   self?old.role:
+   data.position_code==='12'?'affairs':
+   originalPosition==='12'?'teacher':old.role;
+  if(!['teacher','affairs','admin'].includes(role)||
+   (!self&&role==='admin'))throw C.err(403,'personnel_self_permission_denied');
+  if(data.password&&data.password.length<(role==='affairs'?12:10))
+   throw C.err(400,'personnel_password_minimum');
   if(changingLogin){
    const taken=await D.one(db,'SELECT id FROM accounts WHERE username=? AND id<>? FOR UPDATE',
     [data.username,id]);
