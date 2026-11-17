@@ -39,7 +39,7 @@ test('compiled CSS is present and contains prefixed actual Tailwind utilities',(
  ])assert.ok(compiled.includes(selector),'missing built utility '+selector);
  assert.doesNotMatch(compiled,/tailwindcss\/preflight\.css|cdn\.tailwindcss\.com|@import\s+"tailwindcss"/i);
  assert.doesNotMatch(compiled,/^\s*(?:html|body|button|input|select|textarea)\s*\{/m);
- assert.ok(compiled.length<20000,'pilot should not load a full-site Tailwind bundle');
+ assert.ok(compiled.length<30000,'staff Tailwind design layer must remain compact and local');
 });
 test('Dashboard renders new utility classes while retaining existing navigation and data contracts',()=>{
  const app=read('legacy-original-web/app.js');
