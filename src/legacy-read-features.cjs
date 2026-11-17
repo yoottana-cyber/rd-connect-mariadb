@@ -49,9 +49,28 @@ async function monitoringSummary(db,u){
 }
 async function legacyAdminUsers(db,u){
  S.admin(u);
- const items=await D.rows(db,"SELECT id,username,display_name,role,active FROM accounts WHERE role IN ('admin','teacher','affairs') ORDER BY role,display_name,id LIMIT 500");
- return {items:items.map(x=>({...x,role:x.role==='affairs'?'staff':x.role,
-  student_affairs:x.role==='affairs'?1:0}))};
+ // The personnel work level is a descriptive classification, NOT the login
+ // permission. The old listing exposed only accounts.role, causing a principal
+ // with source_role=5 to appear incorrectly as a teacher.
+ const base="SELECT id,username,display_name,role,active FROM accounts WHERE role IN ('admin','teacher','affairs') ORDER BY role,display_name,id LIMIT 500";
+ let items;
+ try{
+  items=await D.rows(db,`SELECT a.id,a.username,a.display_name,a.role,a.active,
+   p.source_role AS work_level,p.position_code
+   FROM accounts a LEFT JOIN personnel_profiles p ON p.account_id=a.id
+   WHERE a.role IN ('admin','teacher','affairs')
+   ORDER BY a.role,a.display_name,a.id LIMIT 500`);
+ }catch(error){
+  if(error?.code!=='ER_NO_SUCH_TABLE')throw error;
+  items=await D.rows(db,base);
+ }
+ return {items:items.map(x=>({
+  id:Number(x.id),username:x.username,display_name:x.display_name,
+  role:x.role==='affairs'?'staff':x.role,
+  active:x.active,student_affairs:x.role==='affairs'?1:0,
+  work_level:['0','3','4','5'].includes(String(x.work_level??''))?String(x.work_level):null,
+  position_code:x.position_code==null?null:String(x.position_code)
+ }))};
 }
 async function legacyAdminRoomStudents(db,u,room){
  S.admin(u);
