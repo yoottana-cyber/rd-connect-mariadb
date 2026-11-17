@@ -153,7 +153,7 @@ test('a changed national identifier is encrypted and never returned or logged as
  assert.equal(JSON.stringify(v).includes(id),false);
  assert.equal(JSON.stringify(f.events.filter(x=>x.sql?.includes('audit_logs'))).includes(id),false);
 });
-test('Admin can change staff login role and status, and revokes sessions atomically',async()=>{
+test('Admin assigns affairs role by changing position 12, and revokes sessions atomically',async()=>{
  const f=fixture();
  const result=await clientSave(f.pool,admin,2,{...info,login_role:'affairs',active:0,
    role:'4',position:'12'},secret);
@@ -172,6 +172,44 @@ test('Admin cannot promote to admin, nor update or deactivate another admin',asy
  const second=fixture({account:{id:2,role:'admin'}});
  await assert.rejects(()=>clientSave(second.pool,admin,2,{...info,login_role:'teacher'},secret),
   {code:'personnel_account_not_found'});
+});
+test('legacy selector cannot elevate access without selecting position 12',async()=>{
+ const ordinary=fixture();
+ const saved=await clientSave(ordinary.pool,admin,2,{
+  ...info,login_role:'affairs'
+ },secret);
+ assert.equal(saved.login_role,'teacher');
+ assert.equal(saved.relogin,false);
+ const row=ordinary.events.find(x=>x.sql?.startsWith('UPDATE accounts SET'));
+ assert.equal(row.args[2],'teacher');
+});
+test('Admin may remove position 12 and safely restore ordinary teacher permission',async()=>{
+ const f=fixture({
+  account:{role:'affairs'},
+  profile:{position_code:'12'}
+ });
+ const saved=await clientSave(f.pool,admin,2,{...info,position:'3'},secret);
+ assert.equal(saved.login_role,'teacher');
+ assert.equal(saved.relogin,true);
+ assert.ok(f.events.some(e=>e.sql?.startsWith('DELETE FROM sessions')));
+});
+test('ordinary user cannot assign or leave affairs position through self-edit',async()=>{
+ for(const [account,profile,position] of [
+  [{role:'teacher'},{position_code:'3'},'12'],
+  [{role:'affairs'},{position_code:'12'},'3']
+ ]){
+  const f=fixture({account,profile});
+  await assert.rejects(()=>clientSave(f.pool,account.role==='affairs'?affairs:teacher,null,
+   {...info,position},secret),{code:'personnel_position_admin_required'});
+  assert.equal(f.state.commits,0);
+  assert.equal(f.events.filter(e=>e.sql?.startsWith('UPDATE accounts')).length,0);
+ }
+});
+test('self-edit can keep existing school affairs position and other details',async()=>{
+ const f=fixture({account:{role:'affairs'},profile:{position_code:'12'}});
+ const saved=await clientSave(f.pool,affairs,null,{...info,position:'12',mobile_no:'0891112222'},secret);
+ assert.equal(saved.login_role,'affairs');
+ assert.equal(saved.relogin,false);
 });
 test('duplicate account username and reserved personnel-only username roll back safely',async()=>{
  for(const key of ['taken','reserved']){
@@ -300,11 +338,11 @@ test('stale self editor cannot undo new admin role, suspension or password reset
   assert.equal(fresh.state.rollbacks,1);
  }
 });
-test('unchanged current revision permits a normal Admin edit and revokes sessions only on permissions change',async()=>{
+test('Admin change to position 12 with current revision revokes sessions only when role changes',async()=>{
  const f=fixture();
  const version=(await Profile.profile(f.db,admin,2)).revision;
  const result=await Profile.save(f.pool,admin,2,{
-  ...info,login_role:'affairs',active:1,role:'4',revision:version
+  ...info,position:'12',active:1,role:'4',revision:version
  },secret);
  assert.equal(result.ok,true);
  assert.equal(result.login_role,'affairs');
