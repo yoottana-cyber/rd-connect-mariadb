@@ -1,0 +1,646 @@
+/*
+ * RD Care — Reference-inspired layout system V3
+ * Visual reference: supplied behavior-system screenshots (dashboard, people,
+ * pupil table, behavior record, summary table). Retain RD Care functionality,
+ * green school theme, Sarabun, role permissions, original status hues.
+ *
+ * Standalone LIVE-only optional stylesheet loaded after the existing Tailwind
+ * pilot and theme layers, so rollback requires no database or API changes.
+ * The selectors target existing staff/portal DOM without inserting controls.
+ * No Preflight/global element resets, hidden columns or popup positioning.
+ */
+:root {
+ --rdr-font:"Sarabun","TH Sarabun PSK","Noto Sans Thai",Tahoma,sans-serif;
+ --rdr-green:#07583f;
+ --rdr-green-strong:#084b38;
+ --rdr-green-light:#e7f5eb;
+ --rdr-green-ink:#074d38;
+ --rdr-green-mid:#10926d;
+ --rdr-canvas:#f3f7f9;
+ --rdr-panel:#fff;
+ --rdr-ink:#223c38;
+ --rdr-muted:#526e67;
+ --rdr-line:#dbe9e3;
+ --rdr-soft:#f3faf6;
+ --rdr-head:#eaf6ee;
+ --rdr-panel-shadow:0 2px 5px rgba(17,62,48,.035),0 12px 27px rgba(12,65,50,.065);
+ --rdr-hero:linear-gradient(108deg,#064b39 0%,#087854 66%,#19a27d 100%);
+ --rdr-side:linear-gradient(180deg,#063b2d 0%,#07543f 55%,#086045 100%);
+ --rdr-accent:#138767;
+}
+:root[data-rd-school-theme="ocean"]{
+ --rdr-green:#164b79;
+ --rdr-green-strong:#153d65;
+ --rdr-green-light:#e7f2fd;
+ --rdr-green-ink:#194a78;
+ --rdr-green-mid:#2576b6;
+ --rdr-canvas:#f2f6fc;
+ --rdr-panel:#fff;
+ --rdr-ink:#233d55;
+ --rdr-muted:#546c82;
+ --rdr-line:#d9e5f3;
+ --rdr-soft:#f1f7fe;
+ --rdr-head:#eaf2fb;
+ --rdr-panel-shadow:0 3px 15px rgba(25,68,112,.065);
+ --rdr-hero:linear-gradient(112deg,#0e3256 0%,#165b94 67%,#287bb4 100%);
+ --rdr-side:linear-gradient(180deg,#112e50 0%,#164d7c 56%,#175f98 100%);
+ --rdr-accent:#287cbe;
+}
+:root[data-rd-school-theme="burgundy"]{
+ --rdr-green:#7e2931;
+ --rdr-green-strong:#69252b;
+ --rdr-green-light:#fff0ee;
+ --rdr-green-ink:#75313a;
+ --rdr-green-mid:#bb4b5d;
+ --rdr-canvas:#f7f5f7;
+ --rdr-panel:#fff;
+ --rdr-ink:#51373a;
+ --rdr-muted:#796066;
+ --rdr-line:#eadcdd;
+ --rdr-soft:#fff7f6;
+ --rdr-head:#f9eceb;
+ --rdr-panel-shadow:0 3px 15px rgba(95,43,51,.06);
+ --rdr-hero:linear-gradient(110deg,#651f23 0%,#9c2e35 70%,#d14b72 100%);
+ --rdr-side:linear-gradient(180deg,#4d1c1e 0%,#79252b 58%,#9a3537 100%);
+ --rdr-accent:#ab424e;
+}
+:root[data-theme="dark"]{
+ --rdr-canvas:#122622;
+ --rdr-panel:#1b352f;
+ --rdr-ink:#e6f4ed;
+ --rdr-muted:#b5d2c7;
+ --rdr-line:#3b6558;
+ --rdr-soft:#223f36;
+ --rdr-head:#234236;
+ --rdr-panel-shadow:0 9px 28px rgba(0,0,0,.18);
+ --rdr-green-light:#234e3c;
+ --rdr-green-ink:#e1fae9;
+}
+/* 1. Frame: narrow permanent rail, compact white top bar, light content.
+ * Preserve original desktop grid and sidebar collapse behavior. */
+.rd-shell.rd-tw-polished{
+ font-family:var(--rdr-font);
+ color:var(--rdr-ink);
+}
+.rd-shell.rd-tw-polished .rd-workspace{
+ min-width:0;
+ background:var(--rdr-canvas);
+}
+:root:not([data-theme="dark"]) .rd-shell.rd-tw-polished .rd-workspace{
+ background-image:none;
+}
+@media(min-width:781px){
+ .rd-shell.rd-tw-polished{
+  grid-template-columns:218px minmax(0,1fr);
+ }
+ .rd-shell.rd-tw-polished:has(.rd-layout.sidebar-collapsed){
+  grid-template-columns:76px minmax(0,1fr);
+ }
+ .rd-shell.rd-tw-polished>.rd-layout>.rd-sidebar{
+  padding:12px 10px 22px;
+  border:0;
+  box-shadow:4px 0 20px rgba(0,0,0,.08);
+ }
+ .rd-shell.rd-tw-polished>.rd-layout>.rd-workspace{
+  padding:22px clamp(14px,2.1vw,34px) 42px;
+ }
+ .rd-shell.rd-tw-polished>.top{
+  min-height:68px;
+  padding:10px clamp(14px,1.7vw,28px);
+ }
+}
+.rd-shell.rd-tw-polished .rd-sidebar{
+ background:var(--rdr-side)!important;
+ color:#f4fff8;
+}
+.rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-title{
+ padding:8px 6px 15px;
+ margin-bottom:13px;
+ border-bottom-color:rgba(255,255,255,.17);
+}
+.rd-shell.rd-tw-polished .rd-sidebar .rd-side-brand img{
+ border-radius:11px;
+ padding:4px;
+ background:#fff;
+}
+.rd-shell.rd-tw-polished .rd-sidebar .rd-side-brand strong{
+ color:#fff;
+ font-size:15px;
+ font-weight:800;
+ line-height:1.35;
+}
+.rd-shell.rd-tw-polished .rd-sidebar .rd-side-brand small{
+ color:#dbefe6;
+ font-size:11px;
+}
+.rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-search{
+ margin-bottom:12px;
+}
+.rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-search input{
+ width:100%;
+ min-height:42px;
+ color:#fff;
+ background:rgba(255,255,255,.13);
+ border:1px solid rgba(255,255,255,.18);
+ border-radius:10px;
+ font-size:13px;
+}
+.rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-search input::placeholder{
+ color:#e3f3ea;
+}
+.rd-shell.rd-tw-polished .rd-sidebar .rd-nav-caption,
+.rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-group-heading{
+ color:#c8e7d8;
+ font-size:11px;
+ font-weight:780;
+ letter-spacing:.025em;
+ margin-top:14px;
+}
+.rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav{
+ gap:3px;
+}
+.rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-link{
+ padding:9px 10px;
+ min-height:43px;
+ border:1px solid transparent;
+ border-radius:10px;
+ color:#ecfaf1;
+ font-size:13.5px;
+ font-weight:650;
+ line-height:1.4;
+}
+.rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-label{
+ font-size:13.5px;
+ font-weight:650;
+ line-height:1.45;
+}
+.rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-symbol{
+ width:28px;
+ height:28px;
+ border-radius:8px;
+ background:rgba(255,255,255,.10);
+}
+.rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-link:not(.active):hover,
+.rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-link:not(.active):focus-visible{
+ background:rgba(255,255,255,.15);
+ color:#fff;
+ border-color:rgba(255,255,255,.12);
+}
+:root:not([data-theme="dark"]) .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active{
+ background:var(--rdr-green-light)!important;
+ border-color:rgba(0,0,0,.05)!important;
+ color:var(--rdr-green-ink)!important;
+ box-shadow:inset 3px 0 var(--rdr-accent),0 4px 10px rgba(0,0,0,.08);
+}
+:root:not([data-theme="dark"]) .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-link.active :is(
+ .rd-sidebar-symbol,.rd-sidebar-label,.rd-svg-icon-box
+){
+ color:var(--rdr-green-ink)!important;
+}
+.rd-shell.rd-tw-polished>.top{
+ background:var(--rdr-panel);
+ border-bottom:1px solid var(--rdr-line);
+ box-shadow:0 2px 10px rgba(9,56,40,.04);
+}
+.rd-shell.rd-tw-polished>.top .brand h1{
+ font-size:19px;
+ font-weight:800;
+ line-height:1.3;
+ color:var(--rdr-green-ink);
+}
+.rd-shell.rd-tw-polished>.top .brand p{
+ color:var(--rdr-muted);
+ font-size:12px;
+}
+.rd-shell.rd-tw-polished>.top .rd-date-chip{
+ border:1px solid var(--rdr-line);
+ background:var(--rdr-soft);
+ color:var(--rdr-green-ink);
+ border-radius:999px;
+ font-size:12px;
+ padding:7px 12px;
+}
+.rd-shell.rd-tw-polished>.top .user strong{
+ color:var(--rdr-ink);
+ font-size:13px;
+}
+.rd-shell.rd-tw-polished>.top .user span:not(.rd-user-avatar){
+ color:var(--rdr-muted);
+ font-size:11px;
+}
+.rd-shell.rd-tw-polished>.top :is(#logout,.theme-switch){
+ min-height:38px;
+ border-radius:10px;
+ font-size:12px;
+}
+.rd-shell.rd-tw-polished .rd-workspace .rd-content-head{
+ background:var(--rdr-panel)!important;
+ color:var(--rdr-ink);
+ padding:14px 18px;
+ border:1px solid var(--rdr-line)!important;
+ border-radius:13px!important;
+ box-shadow:0 3px 12px rgba(14,55,42,.035)!important;
+ gap:12px;
+ margin-bottom:17px;
+}
+.rd-shell.rd-tw-polished .rd-workspace .rd-content-head h2{
+ font-size:clamp(19px,2vw,25px)!important;
+ line-height:1.35;
+ font-weight:800;
+ color:var(--rdr-green-ink)!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace .rd-content-head :is(p,.rd-breadcrumb,small){
+ font-size:12.5px;
+ color:var(--rdr-muted);
+ line-height:1.55;
+}
+/* 2. Reference mastheads / statistics. Gradient remains the configured theme. */
+:root:not([data-theme="dark"]) .rd-shell.rd-tw-polished .rd-workspace :is(
+ .dashboard-hero,.rd-care-dash-hero,.rd-settings-hero,.rd-affairs-hero,
+ .rd-dmc-head,.rd-dmc-care-banner,.rd-photo-head,.rd-ar-hero
+){
+ background:var(--rdr-hero)!important;
+ color:#fff!important;
+ border:1px solid rgba(255,255,255,.13)!important;
+ border-radius:15px!important;
+ padding:clamp(15px,1.8vw,23px);
+ box-shadow:0 10px 21px rgba(10,79,55,.11)!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .dashboard-hero,.rd-care-dash-hero,.rd-settings-hero,.rd-affairs-hero,
+ .rd-dmc-head,.rd-dmc-care-banner,.rd-photo-head,.rd-ar-hero
+) :is(h1,h2,h3,h4,p,small){
+ color:#fff!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace .dashboard-hero{
+ min-height:120px;
+}
+.rd-shell.rd-tw-polished .rd-workspace .stats,
+.rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat{
+ min-width:0;
+ border-radius:13px!important;
+ box-shadow:var(--rdr-panel-shadow)!important;
+ border:1px solid var(--rdr-line)!important;
+ border-top:3px solid var(--rdr-accent)!important;
+ padding:15px 16px!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace .stats strong,
+.rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat-info strong{
+ font-size:clamp(23px,2.1vw,30px);
+ font-weight:850;
+ line-height:1.15;
+ letter-spacing:-.025em;
+ font-variant-numeric:tabular-nums;
+}
+.rd-shell.rd-tw-polished .rd-workspace .stats :is(small,.stat-subtitle),
+.rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat-info small{
+ font-size:12px;
+ line-height:1.55;
+}
+.rd-shell.rd-tw-polished .rd-workspace .quick-action{
+ border:1px solid var(--rdr-line);
+ border-radius:13px;
+ box-shadow:0 3px 12px rgba(14,57,46,.04);
+}
+.rd-shell.rd-tw-polished .rd-workspace .quick-action .quick-text strong{
+ font-size:13px;
+ line-height:1.55;
+ font-weight:750;
+}
+.rd-shell.rd-tw-polished .rd-workspace .quick-action .quick-symbol{
+ border-radius:12px;
+}
+/* 3. Uniform reference panels: colored line on top, compact heading.
+ * Matches tables, filters, statistics, images, school settings, affairs.
+ * Keep all original classes, IDs and event surfaces in place. */
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .card,.rd-settings-panel,.smart-apps-card,.rd-dmc-section,
+ .rd-ar-page,.rd-photo-item,.rd-dmc-part,.rd-dmc-care-card
+){
+ min-width:0;
+ border:1px solid var(--rdr-line);
+ border-radius:14px;
+ box-shadow:var(--rdr-panel-shadow);
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .card,.rd-settings-panel,.smart-apps-card,.rd-dmc-section,.rd-ar-page
+){
+ border-top:3px solid var(--rdr-accent);
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .card h3,.rd-settings-panel-head h3,.rd-ar-report-heading h3,
+ .rd-care-dash-section-head h3,.dashboard-section-title
+){
+ font-family:var(--rdr-font);
+ font-size:clamp(15px,1.25vw,17px);
+ font-weight:800;
+ line-height:1.45;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .rd-settings-panel-head,.rd-care-dash-section-head,
+ .rd-ar-report-heading,.rd-photo-section-heading
+){
+ border-bottom-color:var(--rdr-line);
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(.field label,.rd-settings .field label){
+ font-size:13.5px;
+ font-weight:750;
+ line-height:1.5;
+ color:var(--rdr-ink);
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .field input,.field select,.field textarea,.rd-settings input:not([type="checkbox"]):not([type="radio"]),
+ .rd-settings select,.rd-settings textarea
+){
+ max-width:100%;
+ min-width:0;
+ border:1px solid var(--rdr-line);
+ border-radius:10px;
+ font-size:15px;
+ line-height:1.5;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .field input,.field select,.rd-settings input:not([type="checkbox"]):not([type="radio"]),
+ .rd-settings select
+){
+ min-height:43px;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .button,button.button
+){
+ min-height:42px;
+ border-radius:10px;
+ font-size:13px;
+ font-weight:750;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .button,button.button,button.pill,.quick-action
+):focus-visible{
+ outline:3px solid #e3b24c;
+ outline-offset:2px;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .table-wrap,.rd-affairs-table-scroll,.rd-import-table-scroll,
+ .rd-criteria-table-scroll,.period-grid-scroll,.rd-ar-table-wrap,
+ .rd-stat-table-wrap
+){
+ min-width:0;
+ max-width:100%;
+ overflow-x:auto;
+ overscroll-behavior-x:contain;
+ -webkit-overflow-scrolling:touch;
+ border-radius:12px;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .table,.rd-ar-table,.rd-affairs-attendance-table,.rd-criteria-table,
+ .period-report-table
+){
+ font-size:13.5px;
+ font-variant-numeric:tabular-nums;
+}
+:root:not([data-theme="dark"]) .rd-shell.rd-tw-polished .rd-workspace :is(
+ .table,.rd-ar-table,.rd-affairs-attendance-table,.rd-criteria-table,
+ .period-report-table
+) thead th{
+ background:var(--rdr-head)!important;
+ color:var(--rdr-green-ink)!important;
+ border-bottom:1px solid var(--rdr-line);
+ font-size:13px;
+ font-weight:800;
+ line-height:1.5;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .table,.rd-ar-table,.rd-affairs-attendance-table,.rd-criteria-table,
+ .period-report-table
+) td{
+ padding-block:11px;
+ line-height:1.55;
+ vertical-align:middle;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .table,.rd-ar-table,.rd-affairs-attendance-table,.rd-criteria-table,
+ .period-report-table
+) tbody tr{
+ transition:background-color .12s ease;
+}
+:root:not([data-theme="dark"]) .rd-shell.rd-tw-polished .rd-workspace :is(
+ .table,.rd-ar-table,.rd-affairs-attendance-table,.rd-criteria-table,
+ .period-report-table
+) tbody tr:nth-child(even){
+ background:var(--rdr-soft);
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .table,.rd-ar-table,.rd-affairs-attendance-table,.rd-criteria-table,
+ .period-report-table
+) tbody tr:focus-within{
+ outline:2px solid var(--rdr-accent);
+ outline-offset:-2px;
+}
+.rd-shell.rd-tw-polished .rd-workspace .table :is(button,.button){
+ min-height:36px;
+ border-radius:9px;
+}
+/* Reference's 'form in a right column' inspired affordances without forcing
+ * grid on data-changing forms: panels remain responsive at their native width. */
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .rd-affairs-tabs,.rd-settings-tabs,.period-tabs,
+ .rd-ar-actions,.rd-photo-actions
+){
+ min-width:0;
+ max-width:100%;
+ gap:9px;
+ flex-wrap:wrap;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .rd-settings-stat,.rd-affairs-metrics>div,.rd-dmc-metric,.rd-photo-item
+){
+ border-radius:13px;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .ok,.warn,.summary,.rd-attendance-draft-notice
+){
+ border-radius:11px;
+ line-height:1.7;
+}
+/* Attendance: like the reference's compact student selection cards, but
+ * preserve status colors / state control and improve 320px touch use. */
+.rd-shell.rd-tw-polished .rd-workspace .attendance-list{
+ gap:9px;
+}
+.rd-shell.rd-tw-polished .rd-workspace .attendance-list .student{
+ background:var(--rdr-panel);
+ border:1px solid var(--rdr-line);
+ border-radius:12px;
+ padding:12px 14px;
+ box-shadow:0 2px 7px rgba(13,64,44,.03);
+}
+.rd-shell.rd-tw-polished .rd-workspace .attendance-list .student-name{
+ font-size:15.5px!important;
+ font-weight:800;
+ line-height:1.5;
+ color:var(--rdr-ink)!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace .attendance-list .student-sub{
+ color:var(--rdr-muted);
+ font-size:12.5px;
+}
+.rd-shell.rd-tw-polished .rd-workspace .attendance-list .pill{
+ border-radius:9px;
+ min-height:44px;
+ min-width:48px;
+ font-size:13px;
+ font-weight:800;
+}
+.rd-shell.rd-tw-polished .rd-workspace .attendance-list .pill[aria-pressed="true"]{
+ box-shadow:0 0 0 2px rgba(31,65,50,.12);
+}
+.rd-shell.rd-tw-polished .rd-workspace #saveAttendance{
+ min-height:52px;
+ border-radius:11px;
+ font-size:15px;
+ font-weight:800;
+}
+/* 4. Student / guardian portal: same hierarchy as reference but mobile-first.
+ * Do not touch its account switching, bottom nav or data contract. */
+.rd-portal-mobile{
+ font-family:var(--rdr-font);
+ --pm-bg:var(--rdr-canvas);
+ --pm-border:var(--rdr-line);
+ --pm-surface:var(--rdr-panel);
+ --pm-shadow:var(--rdr-panel-shadow);
+ color:var(--rdr-ink);
+}
+.rd-portal-mobile .rd-portal-bar{
+ border-bottom:1px solid var(--rdr-line);
+ box-shadow:0 3px 12px rgba(7,69,46,.045);
+}
+.rd-portal-mobile .rd-portal-school strong{
+ font-size:18px;
+ font-weight:800;
+ color:var(--rdr-green-ink);
+}
+.rd-portal-mobile .rd-portal-content{
+ gap:15px;
+}
+:root:not([data-theme="dark"]) .rd-portal-mobile .rd-portal-hero{
+ background:var(--rdr-hero)!important;
+ border-radius:15px;
+ padding:clamp(17px,2.4vw,24px);
+ box-shadow:0 10px 22px rgba(5,65,45,.13);
+}
+.rd-portal-mobile .rd-portal-card{
+ border:1px solid var(--rdr-line);
+ border-top:3px solid var(--rdr-accent);
+ border-radius:14px;
+ padding:clamp(14px,2vw,20px);
+ box-shadow:var(--rdr-panel-shadow);
+}
+.rd-portal-mobile .rd-portal-card :is(h2,h3){
+ font-size:clamp(17px,1.7vw,19px);
+ font-weight:800;
+ line-height:1.45;
+}
+.rd-portal-mobile .rd-portal-metric{
+ border:1px solid var(--rdr-line);
+ border-radius:12px;
+}
+.rd-portal-mobile .rd-portal-quick{
+ border:1px solid var(--rdr-line);
+ border-radius:12px;
+ min-height:78px;
+}
+.rd-portal-mobile :is(button,input,select,textarea){
+ font-family:var(--rdr-font);
+}
+.rd-portal-mobile :is(.rd-portal-button,.rd-portal-outline,.rd-portal-text-action){
+ min-height:44px;
+ border-radius:10px;
+}
+.rd-portal-mobile .rd-portal-bottom{
+ border-top:1px solid var(--rdr-line);
+ box-shadow:0 -5px 20px rgba(7,62,42,.07);
+}
+.rd-portal-mobile .rd-portal-bottom button{
+ border-radius:10px;
+}
+/* Login: reference's clean centered surface, without moving auth controls. */
+.login-wrap{
+ font-family:var(--rdr-font);
+}
+.login-wrap .login-card,.login-choice-wrap .login-choice-card{
+ border-radius:16px;
+ border-color:var(--rdr-line);
+ box-shadow:var(--rdr-panel-shadow);
+}
+.login-wrap :is(input,select,.button){
+ min-height:44px;
+ border-radius:10px;
+}
+/* 5. Device adaptation and safe print export. */
+@media(max-width:780px){
+ .rd-shell.rd-tw-polished>.top{
+  min-height:62px;
+  padding:9px 12px;
+ }
+ .rd-shell.rd-tw-polished>.top .brand h1{
+  font-size:17px;
+ }
+ .rd-shell.rd-tw-polished .rd-workspace{
+  padding-inline:11px;
+ }
+ .rd-shell.rd-tw-polished .rd-workspace .rd-content-head{
+  padding:13px 14px;
+ }
+ .rd-shell.rd-tw-polished .rd-workspace :is(
+  .card,.rd-settings-panel,.rd-ar-page,.smart-apps-card
+ ){
+  border-radius:12px;
+ }
+ .rd-shell.rd-tw-polished .rd-workspace .attendance-list .student{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:10px;
+  padding:12px;
+ }
+ .rd-shell.rd-tw-polished .rd-workspace .attendance-list .pills{
+  display:flex;
+  width:100%;
+  flex-wrap:wrap;
+  gap:6px;
+  justify-content:stretch;
+ }
+ .rd-shell.rd-tw-polished .rd-workspace .attendance-list .pill{
+  flex:1 1 56px;
+  min-width:0;
+  padding:9px 7px;
+  text-align:center;
+ }
+ .rd-shell.rd-tw-polished .rd-mobile-bar{
+  border-top:1px solid var(--rdr-line);
+  box-shadow:0 -5px 18px rgba(8,61,43,.10);
+ }
+ .rd-portal-mobile .rd-portal-card{border-radius:12px}
+}
+@media(max-width:390px){
+ .rd-shell.rd-tw-polished .rd-workspace .attendance-list .student-name{font-size:14.5px!important}
+ .rd-shell.rd-tw-polished .rd-workspace .attendance-list .pill{font-size:12.5px}
+ .rd-shell.rd-tw-polished .rd-workspace :is(.row,.rd-ar-actions){flex-wrap:wrap}
+ .rd-portal-mobile .rd-portal-content{padding-inline:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ .rd-shell.rd-tw-polished .rd-workspace :is(.quick-action,.attendance-list .student),
+ .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-link{
+  transition:none;
+ }
+}
+@media print{
+ .rd-shell.rd-tw-polished .rd-workspace,
+ .rd-shell.rd-tw-polished .rd-workspace :is(.card,.rd-ar-page,.rd-settings-panel,.table-wrap),
+ .rd-portal-mobile .rd-portal-card{
+  background:transparent!important;
+  box-shadow:none!important;
+ }
+ .rd-shell.rd-tw-polished .rd-workspace :is(
+  .table,.rd-ar-table,.rd-affairs-attendance-table
+ ) tbody tr{break-inside:avoid}
+}
