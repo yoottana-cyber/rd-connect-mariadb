@@ -234,6 +234,20 @@ test('ordinary user cannot assign or leave affairs position through self-edit',a
   assert.equal(f.events.filter(e=>e.sql?.startsWith('UPDATE accounts')).length,0);
  }
 });
+test('owners cannot change Admin-assigned work level or principal/deputy position',async()=>{
+ const f=fixture();
+ for(const [kind,value] of [
+  ['role',{...info,role:'4'}],
+  ['position',{...info,position:'1'}],
+  ['position',{...info,position:'2'}],
+  ['position',{...info,position:'4'}],
+  ['position',{...info,position:'12'}]
+ ]){
+  await assert.rejects(()=>clientSave(f.pool,teacher,null,value,secret),
+   {code:kind==='role'?'personnel_source_role_admin_required':'personnel_position_admin_required'});
+ }
+ assert.equal(f.state.commits,0);
+});
 test('self-edit can keep existing school affairs position and other details',async()=>{
  const f=fixture({account:{role:'affairs'},profile:{position_code:'12'}});
  const saved=await clientSave(f.pool,{id:2,role:'affairs'},null,{...info,position:'12',mobile_no:'0891112222'},secret);
