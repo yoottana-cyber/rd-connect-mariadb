@@ -201,20 +201,23 @@ test('commit refuses protected accounts and unsafe input before transactions',as
   code:'invalid_personnel_batch'});
 });
 
-test('individual Add Account preserves source personnel codes while using explicit RD CONNECT role',async()=>{
- const item=P.validateNewAccount({...accountForm('teacher1'),national_id:'1234567890123',
-  position:'12',role:'3',login_role:'teacher'});
- assert.equal(item.account_role,'teacher','position 12 must not override an explicit teacher choice');
+test('individual Add Account uses position 12, not the retired RD CONNECT permission selector',()=>{
  const affairs=P.validateNewAccount({...accountForm('affairs1'),national_id:'1234567890123',
+  position:'12',role:'3',login_role:'teacher'});
+ assert.equal(affairs.account_role,'affairs','position 12 grants school affairs despite old teacher value');
+ const teacher=P.validateNewAccount({...accountForm('teacher1'),national_id:'1234567890123',
   position:'3',role:'4',login_role:'affairs',
   password:'StrongAffairsPassword2026'});
- assert.equal(affairs.account_role,'affairs');
+ assert.equal(teacher.account_role,'teacher','old role selector must not elevate an ordinary position');
+ const modern=P.validateNewAccount({...accountForm('affairs3'),national_id:'1234567890123',
+  position:'12',password:'StrongAffairsPassword2026'});
+ assert.equal(modern.account_role,'affairs','no login_role field required');
  for(const value of [
   {...accountForm('t001'),login_role:'admin',national_id:'1234567890123'},
   {...accountForm('t001'),login_role:'guardian',national_id:'1234567890123'},
-  {...accountForm('t001'),login_role:'teacher',national_id:''},
-  {...accountForm('t001'),login_role:'teacher',role:'5',national_id:'1234567890123'},
-  {...accountForm('t001'),login_role:'teacher',password:'short',national_id:'1234567890123'}
+  {...accountForm('t001'),national_id:''},
+  {...accountForm('t001'),role:'5',national_id:'1234567890123'},
+  {...accountForm('t001'),password:'short',national_id:'1234567890123'}
  ])assert.throws(()=>P.validateNewAccount(value));
 });
 test('real MariaDB Add Account creates account and full personnel profile atomically and checks usernames',async()=>{
@@ -225,8 +228,8 @@ test('real MariaDB Add Account creates account and full personnel profile atomic
  const saved=await P.createAccount(db.pool,admin,person,secret);
  assert.equal(saved.created,true);
  assert.equal(saved.username,'teacher1');
- assert.equal(saved.role,'teacher','explicit role is not inferred from position 12');
- assert.equal(db.accounts.get('teacher1').role,'teacher');
+ assert.equal(saved.role,'affairs','position 12 controls new login role');
+ assert.equal(db.accounts.get('teacher1').role,'affairs');
  assert.equal(db.profiles.get('teacher1').account_id,saved.account_id);
  assert.equal(db.commits,1);
  const insert=db.writes.find(x=>x.sql?.startsWith('INSERT INTO personnel_profiles('));
@@ -248,7 +251,7 @@ test('real MariaDB Add Account creates account and full personnel profile atomic
  await assert.rejects(()=>P.createAccount(db.pool,teacher,person,secret),
   {code:'forbidden'});
 });
-test('Add Account accepts explicit student-affairs login for existing school staff role 4',async()=>{
+test('Add Account accepts position-based student-affairs login for existing school staff role 4',async()=>{
  const db=fixture();
  const record={...accountForm('affairs2'),role:'4',position:'12',
   login_role:'affairs',password:'StrongAffairsPassword2026',
@@ -293,7 +296,8 @@ test('existing import center is enhanced by an optional LIVE script, without tou
  assert.match(addon.body,/admin\/personnel-create/);
  assert.match(addon.body,/เลขบัตรประชาชน 13 หลัก/);
  assert.match(addon.body,/ทำงานในระดับ/);
- assert.match(addon.body,/login_role:loginRole/);
+ assert.match(addon.body,/position.value==='12'/);
+ assert.doesNotMatch(addon.body,/สิทธิ์ใช้งาน RD CONNECT/);
  assert.match(addon.body,/event\.stopImmediatePropagation\(\)/);
  const older=request('personnel-import.js');
  assert.equal(older.status,200);
