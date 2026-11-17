@@ -128,14 +128,14 @@ async function save(pool,u,accountId,body,secret){
   // Owners may keep their Admin-assigned executive/general classification,
   // but cannot independently acquire or drop those classifications.
   const originalSourceRole=String(original?.source_role||'');
-  if(self&&data.source_role!==originalSourceRole&&
+  if(self&&u.role!=='admin'&&data.source_role!==originalSourceRole&&
    (['0','5'].includes(data.source_role)||['0','5'].includes(originalSourceRole)))
    throw C.err(403,'personnel_source_role_admin_required');
   // Personnel may correct their own public profile, but may never award or
   // revoke schoolwide student-affairs access by editing position code 12.
   // Admin is the only actor who can assign or remove this sensitive duty.
   const originalPosition=String(original?.position_code||'');
-  if(self&&data.position_code!==originalPosition&&
+  if(self&&u.role!=='admin'&&data.position_code!==originalPosition&&
    (data.position_code==='12'||originalPosition==='12'))
    throw C.err(403,'personnel_position_admin_required');
   // Preserve pre-existing school-affairs permissions until Admin explicitly
