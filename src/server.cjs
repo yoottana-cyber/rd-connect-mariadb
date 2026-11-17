@@ -113,10 +113,6 @@ async function api(req,uri,p,res,cfg){
   // guardian and student pages; never disclose system settings or sessions.
   return require('./rd-care-theme-preferences.cjs').read(p);
  }
- if(uri.pathname==='/api/ui/menu-colors'&&req.method==='GET'){
-  // Public color-only JSON for consistent staff navigation; no account data.
-  return require('./rd-care-theme-preferences.cjs').readMenuColors(p);
- }
 
  if(uri.pathname==='/api/ui-build'&&req.method==='GET'){
   // Report the actual LIVE portal composition, not merely file presence.
@@ -1027,11 +1023,6 @@ async function api(req,uri,p,res,cfg){
   // Session cookie and CSRF are validated at the API gate above.
   // The theme module verifies admin role and exact palette allowlist.
   return require('./rd-care-theme-preferences.cjs').save(p,u,await reqBody(req));
- }
- if(uri.pathname==='/api/ui/menu-colors'&&req.method==='POST'){
-  if(!writeEnabled(cfg,'admin'))throw C.err(403,'lab_admin_write_disabled');
-  // Keep the same cookie, CSRF and role controls as school theme updates.
-  return require('./rd-care-theme-preferences.cjs').saveMenuColors(p,u,await reqBody(req));
  }
  if(uri.pathname==='/api/admin/settings'&&req.method==='GET'){S.admin(u);return {items:await D.rows(db,"SELECT setting_key,setting_value FROM app_settings WHERE setting_key<>'schema_sha256'")}}
  if(uri.pathname==='/api/admin/settings'&&req.method==='POST'){S.admin(u);const b=await reqBody(req);if(!/^school_[a-z0-9_]{1,40}$/.test(b.key||''))throw C.err(400,'invalid_setting');await db.execute('INSERT INTO app_settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)',[b.key,C.saneString(b.value,400)]);return {ok:true}}
