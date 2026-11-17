@@ -7,9 +7,9 @@ const ANCHOR=' return {render,open:id=>{if(adminTabs.some(t=>t.id===id))tab=id;r
 function patch(name,source){
  const js=String(source);
  if(name!=='admin-settings.js'||js.includes(MARK))return js;
- if(js.split(ANCHOR).length!==2||!js.includes('reload:loadAdmin')) {
-  // The originating app.js passes reload:loadAdmin, not this module.
-  if(js.split(ANCHOR).length!==2)throw Error('rd_personnel_inplace_admin_settings_changed');
+ if(js.split(ANCHOR).length!==2) {
+  console.warn('RD_CARE_PERSONNEL_INPLACE_ANCHOR_CHANGED');
+  return js; // Never break the rest of the school Admin screen.
  }
  const handler=`
  // ${MARK}: preserve tab=people, editUserId, search and filters across saves.
