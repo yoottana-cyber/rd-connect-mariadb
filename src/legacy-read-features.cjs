@@ -56,8 +56,10 @@ async function legacyAdminUsers(db,u){
  let items;
  try{
   items=await D.rows(db,`SELECT a.id,a.username,a.display_name,a.role,a.active,
-   p.source_role AS work_level,p.position_code
+   COALESCE(p.source_role,q.source_role) AS work_level,
+   COALESCE(p.position_code,q.position_code) AS position_code
    FROM accounts a LEFT JOIN personnel_profiles p ON p.account_id=a.id
+   LEFT JOIN personnel_profiles q ON q.username=a.username AND q.account_id IS NULL
    WHERE a.role IN ('admin','teacher','affairs')
    ORDER BY a.role,a.display_name,a.id LIMIT 500`);
  }catch(error){
