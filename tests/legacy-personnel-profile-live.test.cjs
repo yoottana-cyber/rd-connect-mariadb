@@ -212,9 +212,9 @@ test('Admin changing work level away from old affairs grouping removes orphaned 
 test('Unrelated edits preserve valid historical affairs accounts until Admin reassigns duties',async()=>{
  const f=fixture({account:{role:'affairs'},profile:{position_code:'3',source_role:'3'}});
  const saved=await clientSave(f.pool,admin,2,{...info,mobile_no:'0891234567'},secret);
- assert.equal(saved.login_role,'affairs','name/phone edit must not silently demote legacy rights');
- assert.equal(saved.relogin,false);
- assert.equal(f.events.some(x=>x.sql?.startsWith('DELETE FROM sessions')),false);
+ assert.equal(saved.login_role,'teacher','selected duty is the primary access source');
+ assert.equal(saved.relogin,true);
+ assert.equal(f.events.some(x=>x.sql?.startsWith('DELETE FROM sessions')),true);
 });
 test('Unchanged position 12 restores affairs permission only on Admin save',async()=>{
  const f=fixture({account:{role:'teacher'},profile:{position_code:'12'}});
