@@ -77,7 +77,11 @@ test('main live UI server serves the notification entry without a new route or S
  assert.match(app.body,/\['notifications','ศูนย์แจ้งเตือน','🔔'\]/);
  const nav=await request('navigation-ui.js');
  assert.equal(nav.status,200);
- assert.match(nav.body,/alerts','notifications/);
+ const navScript=nav.body.replace(/^export /gm,'');
+ const navContext={};
+ vm.runInNewContext(navScript+'\nthis.groups=groupNavigation;',navContext);
+ const where=navContext.groups([['notifications','ศูนย์แจ้งเตือน','🔔']]);
+ assert.equal(where.find(g=>g.items.some(item=>item[0]==='notifications')).id,'follow');
  const mobile=await request('mobile-nav.js');
  assert.equal(mobile.status,200);
  assert.match(mobile.body,/navs\.some\(\(\[id\]\)=>id==='notifications'\)/);
