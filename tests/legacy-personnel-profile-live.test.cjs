@@ -264,11 +264,50 @@ test('live login page loads a valid optional profile editor script, disabled in 
  assert.doesNotThrow(()=>new Function(addon.body));
  assert.equal(request('personnel-profile-addon.js','lab').status,404);
 });
-test('staff source role validation prevents self promotion to executive metadata',async()=>{
- const f=fixture();
- await assert.rejects(()=>clientSave(f.pool,teacher,null,{...info,role:'5'},secret),
-  {code:'personnel_account_requires_teacher_or_staff'});
- assert.equal(f.state.commits,0);assert.equal(f.state.rollbacks,1);
+test('only Admin may change a staff member to executive or general work level',async()=>{
+ for(const code of ['5','0']){
+  const f=fixture();
+  await assert.rejects(()=>clientSave(f.pool,teacher,null,{...info,role:code},secret),
+   {code:'personnel_source_role_admin_required'});
+  assert.equal(f.state.commits,0);assert.equal(f.state.rollbacks,1);
+  assert.equal(f.events.some(x=>x.sql?.startsWith('UPDATE accounts')),false);
+ }
+});
+test('staff may retain Admin-assigned executive/general work level while editing phone',async()=>{
+ for(const code of ['5','0']){
+  const f=fixture({profile:{source_role:code}});
+  const saved=await clientSave(f.pool,teacher,null,{...info,role:code,mobile_no:'0888888888'},secret);
+  assert.equal(saved.login_role,'teacher');
+  assert.equal(saved.relogin,false);
+  assert.equal(f.state.commits,1);
+  const p=f.events.find(x=>x.sql?.startsWith('UPDATE personnel_profiles SET'));
+  assert.equal(p.args[5],code);
+ }
+});
+test('Admin may assign every work level without altering login role or school affairs privileges',async()=>{
+ for(const code of ['0','3','4','5']){
+  const f=fixture();
+  const res=await clientSave(f.pool,admin,2,{...info,role:code},secret);
+  assert.equal(res.ok,true);
+  assert.equal(res.login_role,'teacher');
+  assert.equal(res.relogin,false);
+  const p=f.events.find(x=>x.sql?.startsWith('UPDATE personnel_profiles SET'));
+  assert.equal(p.args[5],code);
+ }
+});
+test('self-service cannot remove an Admin-assigned executive classification',async()=>{
+ const f=fixture({profile:{source_role:'5'}});
+ await assert.rejects(()=>clientSave(f.pool,teacher,null,{...info,role:'3'},secret),
+  {code:'personnel_source_role_admin_required'});
+ assert.equal(f.state.commits,0);
+});
+test('Admin editing their own personnel classification does not change Admin login role',async()=>{
+ const f=fixture({account:{role:'admin'}});
+ const selfAdmin={id:2,role:'admin'};
+ const result=await clientSave(f.pool,selfAdmin,null,{...info,role:'5'},secret);
+ assert.equal(result.login_role,'admin');
+ assert.equal(result.relogin,false);
+ assert.ok(f.events.some(x=>x.sql?.startsWith('UPDATE personnel_profiles SET')));
 });
 test('staff UI exposes own profile and Admin full edit without modifying original form sources',()=>{
  const preview=fs.readFileSync(path.resolve(__dirname,'../src/legacy-preview.cjs'),'utf8');
