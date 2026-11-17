@@ -114,16 +114,6 @@
  .rd-shell .rd-sidebar .rd-sidebar-group[data-nav-group] .rd-sidebar-group-heading :is(span,svg){
  color:var(--rd-menu-group-ink,#ffffff)!important;
 }
-/* Even if Admin chooses pure white for a category, its outline stays visible. */
-:root[data-rd-school-theme="white"]:not([data-theme="dark"])
- .rd-shell .rd-sidebar .rd-sidebar-group[data-nav-group]
- :is(.rd-sidebar-group-heading,.rd-sidebar-symbol){
- border-color:#64748b!important;
-}
-:root[data-rd-school-theme="white"]:not([data-theme="dark"])
- .rd-mobile-sheet .rd-mobile-sheet-section[data-nav-group]>h3{
- border-color:#64748b!important;
-}
 /* Keep the page hierarchy white and outlined rather than brand-filled. */
 :root[data-rd-school-theme="white"]:not([data-theme="dark"])
  .rd-shell.rd-tw-polished .rd-workspace :is(
