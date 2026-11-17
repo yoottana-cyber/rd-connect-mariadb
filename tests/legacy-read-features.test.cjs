@@ -123,3 +123,21 @@ test('admin user account projection is non-secret, protected by admin role',asyn
   await assert.rejects(()=>F.legacyAdminUsers({},teacher),{code:'forbidden'});
  }finally{D.rows=original}
 });
+
+test('Admin roster stays available if an older personnel table lacks a metadata column',async()=>{
+ const original=D.rows;
+ let calls=0;
+ D.rows=async(_db,sql)=>{
+  calls++;
+  if(sql.includes('LEFT JOIN personnel_profiles'))
+   throw Object.assign(Error('optional column absent'),{code:'ER_BAD_FIELD_ERROR'});
+  return [{id:9,role:'teacher',username:'t09',display_name:'Teacher 09',active:1}];
+ };
+ try{
+  const out=await F.legacyAdminUsers({},admin);
+  assert.equal(calls,2);
+  assert.equal(out.items[0].username,'t09');
+  assert.equal(out.items[0].work_level,null);
+  assert.equal(out.items[0].position_code,null);
+ }finally{D.rows=original}
+});
