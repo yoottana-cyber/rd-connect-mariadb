@@ -307,7 +307,7 @@ test('existing import center is enhanced by an optional LIVE script, without tou
  const html=request('index.html');
  assert.equal(html.status,200);
  assert.match(html.body,/script type="module" src="\.\/app\.js(?:\?[^"]*)?"/);
- assert.match(html.body,/personnel-import-addon\.js\?rd_personnel=20261117_position_v1/);
+ assert.match(html.body,/personnel-import-addon\.js\?rd_personnel=20261117_admin_levels_v2/);
  const addon=request('personnel-import-addon.js');
  assert.equal(addon.status,200);
  assert.equal(addon.headers['Cache-Control'],'no-store');
