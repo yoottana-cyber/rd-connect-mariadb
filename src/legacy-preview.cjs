@@ -960,6 +960,10 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // status classes, draft protection, teachers' saved data and all handlers.
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
   data=Buffer.from(require('./rd-care-tailwind-attendance.cjs').patch(name,data.toString('utf8')));
+ // Visual-only Tailwind refresh for the existing role-filtered staff shell.
+ // Keep all menu, header and mobile navigation events intact.
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
+  data=Buffer.from(require('./rd-care-tailwind-shell.cjs').patch(name,data.toString('utf8')));
  // Restore the viewport only when staff navigation really changes tabs.
  // This runs after attendance/nav guards are patched; never affects LAB.
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
