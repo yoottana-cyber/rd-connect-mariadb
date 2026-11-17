@@ -881,7 +881,7 @@
 .rd-shell.rd-tw-polished .rd-workspace .dashboard-hero .button,
 .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-hero .button{
  background:#fff!important;
- color:#064b39!important;
+ color:var(--rdr-green)!important;
  border-color:#fff!important;
 }
 .rd-shell.rd-tw-polished .rd-workspace :is(.button,button.button):disabled{
