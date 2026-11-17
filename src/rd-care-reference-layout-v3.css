@@ -24,7 +24,7 @@
  --rdr-soft:#f3faf6;
  --rdr-head:#eaf6ee;
  --rdr-panel-shadow:0 2px 5px rgba(17,62,48,.035),0 12px 27px rgba(12,65,50,.065);
- --rdr-hero:linear-gradient(108deg,#064b39 0%,#087854 66%,#19a27d 100%);
+ --rdr-hero:linear-gradient(108deg,#064b39 0%,#087854 66%,#0b7152 100%);
  --rdr-side:linear-gradient(180deg,#063b2d 0%,#07543f 55%,#086045 100%);
  --rdr-accent:#138767;
 }
@@ -42,7 +42,7 @@
  --rdr-soft:#f1f7fe;
  --rdr-head:#eaf2fb;
  --rdr-panel-shadow:0 3px 15px rgba(25,68,112,.065);
- --rdr-hero:linear-gradient(112deg,#0e3256 0%,#165b94 67%,#287bb4 100%);
+ --rdr-hero:linear-gradient(112deg,#0e3256 0%,#165b94 67%,#1e6398 100%);
  --rdr-side:linear-gradient(180deg,#112e50 0%,#164d7c 56%,#175f98 100%);
  --rdr-accent:#287cbe;
 }
@@ -60,7 +60,7 @@
  --rdr-soft:#fff7f6;
  --rdr-head:#f9eceb;
  --rdr-panel-shadow:0 3px 15px rgba(95,43,51,.06);
- --rdr-hero:linear-gradient(110deg,#651f23 0%,#9c2e35 70%,#d14b72 100%);
+ --rdr-hero:linear-gradient(110deg,#651f23 0%,#9c2e35 70%,#a72f4a 100%);
  --rdr-side:linear-gradient(180deg,#4d1c1e 0%,#79252b 58%,#9a3537 100%);
  --rdr-accent:#ab424e;
 }
@@ -643,4 +643,497 @@
  .rd-shell.rd-tw-polished .rd-workspace :is(
   .table,.rd-ar-table,.rd-affairs-attendance-table
  ) tbody tr{break-inside:avoid}
+}
+
+
+/* RD_CARE_DESIGN_SYSTEM_V4 — one cohesive component layer, no new stylesheet.
+ * Adopt the reference layout's calm rail, crisp header and premium data panels.
+ * Additional tokens stay inside this already-loaded design sheet rather than
+ * stacking more theme files or introducing a broad Tailwind reset.
+ * All color-sensitive attendance status buttons retain their original rules.
+ */
+:root {
+ --rdr-space-1:4px;
+ --rdr-space-2:8px;
+ --rdr-space-3:12px;
+ --rdr-space-4:16px;
+ --rdr-space-5:20px;
+ --rdr-space-6:24px;
+ --rdr-radius-sm:9px;
+ --rdr-radius-md:12px;
+ --rdr-radius-lg:16px;
+ --rdr-radius-xl:20px;
+ --rdr-focus:#875807;
+ --rdr-cta:#075c42;
+ --rdr-cta-hover:#064630;
+ --rdr-cta-text:#fff;
+ --rdr-table-hover:#ecf7f1;
+ --rdr-input-bg:#fff;
+ --rdr-disabled:#61786e;
+}
+:root[data-rd-school-theme="ocean"] {
+ --rdr-focus:#734d09;
+ --rdr-cta:#174d80;
+ --rdr-cta-hover:#10385f;
+ --rdr-table-hover:#edf5fe;
+ --rdr-input-bg:#fff;
+ --rdr-disabled:#5b7087;
+}
+:root[data-rd-school-theme="burgundy"] {
+ --rdr-focus:#7a540a;
+ --rdr-cta:#862c34;
+ --rdr-cta-hover:#682029;
+ --rdr-table-hover:#fff1f0;
+ --rdr-input-bg:#fff;
+ --rdr-disabled:#796769;
+}
+:root[data-theme="dark"] {
+ --rdr-focus:#f8d47c;
+ --rdr-cta:#b8ecd1;
+ --rdr-cta-hover:#d2fae3;
+ --rdr-cta-text:#123c2a;
+ --rdr-table-hover:#29493e;
+ --rdr-input-bg:#1b352f;
+ --rdr-disabled:#c1d4ca;
+}
+:root[data-rd-school-theme="ocean"][data-theme="dark"]{
+ --rdr-cta:#b9dcfb;
+ --rdr-cta-hover:#d3e9ff;
+ --rdr-cta-text:#132d4b;
+ --rdr-table-hover:#233f58;
+}
+:root[data-rd-school-theme="burgundy"][data-theme="dark"]{
+ --rdr-cta:#f3c9d1;
+ --rdr-cta-hover:#ffe0e6;
+ --rdr-cta-text:#50232c;
+ --rdr-table-hover:#49333b;
+}
+/* Type system: readable Thai hierarchy with no modifications to icon fonts. */
+.rd-shell.rd-tw-polished,
+.rd-portal-mobile {
+ font-family:var(--rdr-font);
+ font-size:15px;
+ line-height:1.56;
+ -webkit-font-smoothing:antialiased;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(h1,h2,h3,h4),
+.rd-portal-mobile :is(h1,h2,h3,h4){
+ font-family:var(--rdr-font);
+ text-wrap:balance;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(p,.muted,small),
+.rd-portal-mobile :is(p,.muted,small){
+ line-height:1.62;
+}
+.rd-shell.rd-tw-polished .rd-workspace > .stack {gap:var(--rdr-space-5)}
+.rd-shell.rd-tw-polished .rd-workspace .grid {gap:var(--rdr-space-4)}
+.rd-shell.rd-tw-polished .rd-workspace :is(.rd-care-dash-metrics,.grid.four){
+ align-items:stretch;
+}
+/* Consistent navigation rail and a sticky, translucent top header. */
+@media(min-width:781px){
+ .rd-shell.rd-tw-polished > .top{
+  position:sticky;
+  top:0;
+  z-index:15;
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+ }
+ .rd-shell.rd-tw-polished > .rd-layout > .rd-sidebar{
+  scrollbar-width:thin;
+  scrollbar-color:rgba(255,255,255,.27) transparent;
+ }
+}
+.rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-link{
+ transition:background-color .16s ease,border-color .16s ease,color .16s ease;
+}
+.rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-symbol,
+.rd-shell.rd-tw-polished .rd-sidebar .rd-svg-icon-box{
+ flex-shrink:0;
+}
+.rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active{
+ font-weight:800;
+}
+.rd-shell.rd-tw-polished .rd-sidebar :is(#sidebarToggle,.rd-sidebar-search input):focus-visible,
+.rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-link:focus-visible{
+ outline:3px solid #f8d47c;
+ outline-offset:2px;
+}
+.rd-shell.rd-tw-polished > .top :is(button,a):focus-visible{
+ outline:3px solid var(--rdr-focus);
+ outline-offset:2px;
+}
+.rd-shell.rd-tw-polished > .top .rd-date-chip{
+ font-variant-numeric:tabular-nums;
+}
+/* Heading / card rhythm: match the reference's compact content title and
+ * colored panel rail without forcing different templates into a fixed grid. */
+.rd-shell.rd-tw-polished .rd-workspace .rd-content-head {
+ gap:var(--rdr-space-3);
+}
+.rd-shell.rd-tw-polished .rd-workspace .rd-content-head :is(.row,.between){
+ gap:var(--rdr-space-3);
+ flex-wrap:wrap;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .card,.rd-settings-panel,.smart-apps-card,.rd-dmc-section,
+ .rd-dmc-part,.rd-dmc-care-card,.rd-ar-page,.rd-photo-item
+){
+ border-radius:var(--rdr-radius-lg)!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .card,.rd-settings-panel,.smart-apps-card,.rd-dmc-section,.rd-ar-page
+){
+ box-shadow:var(--rdr-panel-shadow)!important;
+ border-color:var(--rdr-line)!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .card,.rd-settings-panel,.smart-apps-card,.rd-dmc-section,.rd-ar-page
+) > :is(h2,h3,.row.between:first-child,.rd-settings-panel-head:first-child){
+ margin-bottom:var(--rdr-space-3);
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .rd-care-dash-section-head,.rd-settings-panel-head,
+ .rd-ar-report-heading,.rd-photo-section-heading
+){
+ gap:var(--rdr-space-3);
+ padding-bottom:var(--rdr-space-3);
+}
+.rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat{
+ min-height:112px;
+ display:flex;
+ flex-direction:column;
+ justify-content:center;
+ gap:var(--rdr-space-2);
+}
+.rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat-info strong{
+ font-size:clamp(25px,2.5vw,33px);
+ letter-spacing:-.035em;
+ font-weight:850;
+}
+.rd-shell.rd-tw-polished .rd-workspace .quick-action{
+ min-width:0;
+ min-height:96px;
+ transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;
+}
+@media(hover:hover) and (pointer:fine){
+ .rd-shell.rd-tw-polished .rd-workspace .quick-action:hover{
+  transform:translateY(-2px);
+  box-shadow:0 10px 24px rgba(13,71,51,.10)!important;
+  border-color:var(--rdr-accent);
+ }
+}
+/* Shared form controls, focus, validation and primary action hierarchy. */
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .field input,.field select,.field textarea,.rd-settings input:not([type="checkbox"]):not([type="radio"]),
+ .rd-settings select,.rd-settings textarea
+){
+ background-color:var(--rdr-input-bg);
+ color:var(--rdr-ink);
+ border-color:var(--rdr-line);
+ border-radius:var(--rdr-radius-md);
+ padding-inline:var(--rdr-space-3);
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .field input,.field select,.field textarea,.rd-settings input:not([type="checkbox"]):not([type="radio"]),
+ .rd-settings select,.rd-settings textarea
+):focus-visible,
+.rd-portal-mobile :is(input,select,textarea):focus-visible{
+ border-color:var(--rdr-cta);
+ outline:3px solid var(--rdr-focus);
+ outline-offset:1px;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .field input,.field select,.field textarea
+):disabled{
+ opacity:.73;
+ cursor:not-allowed;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .field input,.field select,.field textarea
+)[aria-invalid="true"]{
+ border-color:#b63c4d;
+ box-shadow:0 0 0 1px #b63c4d;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ button.button,.button,.rd-ar-btn
+){
+ min-width:0;
+ min-height:44px;
+ border-radius:var(--rdr-radius-md);
+ font-weight:750;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(.button,button.button):not(
+ .secondary,.ghost,.danger,.outline,.warning
+){
+ background:var(--rdr-cta);
+ color:var(--rdr-cta-text);
+ border-color:var(--rdr-cta);
+}
+@media(hover:hover) and (pointer:fine){
+ .rd-shell.rd-tw-polished .rd-workspace :is(.button,button.button):not(
+  .secondary,.ghost,.danger,.outline,.warning
+ ):hover:not(:disabled){
+  background:var(--rdr-cta-hover);
+  border-color:var(--rdr-cta-hover);
+ }
+}
+.rd-shell.rd-tw-polished .rd-workspace .dashboard-hero .button,
+.rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-hero .button{
+ background:#fff!important;
+ color:#064b39!important;
+ border-color:#fff!important;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(.button,button.button):disabled{
+ box-shadow:none;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .rd-settings-tabs,.rd-affairs-tabs,.period-tabs,.rd-ar-tabs,.rd-photo-tabs
+){
+ display:flex;
+ flex-wrap:wrap;
+ gap:var(--rdr-space-2);
+ padding:var(--rdr-space-1);
+ background:var(--rdr-soft);
+ border:1px solid var(--rdr-line);
+ border-radius:var(--rdr-radius-md);
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .rd-settings-tabs,.rd-affairs-tabs,.period-tabs,.rd-ar-tabs,.rd-photo-tabs
+) :is(button,[role="tab"]){
+ min-height:42px;
+ border-radius:var(--rdr-radius-sm);
+ font-weight:750;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .rd-settings-tabs,.rd-affairs-tabs,.period-tabs,.rd-ar-tabs,.rd-photo-tabs
+) :is(button,[role="tab"]).active{
+ box-shadow:0 2px 7px rgba(11,67,45,.11);
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .rd-settings-tabs,.rd-affairs-tabs,.period-tabs,.rd-ar-tabs,.rd-photo-tabs
+) :is(button,[role="tab"]):focus-visible{
+ outline:3px solid var(--rdr-focus);
+ outline-offset:2px;
+}
+/* High-volume tables: dense enough for school office workflows, not tiny;
+ * sticky headings are scoped to the existing scroll regions only. */
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .table,.rd-ar-table,.rd-affairs-attendance-table,.rd-criteria-table,
+ .period-report-table
+){
+ font-size:14px;
+ font-variant-numeric:tabular-nums;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .table,.rd-ar-table,.rd-affairs-attendance-table,.rd-criteria-table,
+ .period-report-table
+) :is(td,th){
+ padding:11px 12px;
+ line-height:1.55;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(
+ .table,.rd-ar-table,.rd-affairs-attendance-table,.rd-criteria-table,
+ .period-report-table
+) thead th{
+ position:sticky;
+ top:0;
+ z-index:1;
+ box-shadow:inset 0 -1px var(--rdr-line);
+}
+:root:not([data-theme="dark"]) .rd-shell.rd-tw-polished .rd-workspace :is(
+ .table,.rd-ar-table,.rd-affairs-attendance-table,.rd-criteria-table,
+ .period-report-table
+) tbody tr:hover{
+ background:var(--rdr-table-hover);
+}
+:root[data-theme="dark"] .rd-shell.rd-tw-polished .rd-workspace :is(
+ .table,.rd-ar-table,.rd-affairs-attendance-table,.rd-criteria-table,
+ .period-report-table
+) tbody tr:hover{
+ background:var(--rdr-table-hover);
+}
+.rd-shell.rd-tw-polished .rd-workspace .table :is(.button,button){
+ min-height:38px;
+ padding:7px 10px;
+}
+.rd-shell.rd-tw-polished .rd-workspace .table td :is(a,button){
+ overflow-wrap:anywhere;
+}
+.rd-shell.rd-tw-polished .rd-workspace .table :is(a,button):focus-visible{
+ outline:3px solid var(--rdr-focus);
+ outline-offset:2px;
+}
+/* Toasts, empty states, loading placeholders — style without polling or API
+ * changes, and without masking any information while it arrives. */
+.rd-shell.rd-tw-polished .rd-workspace :is(.empty,.rd-empty-state){
+ padding:clamp(22px,3vw,36px);
+ background:var(--rdr-soft);
+ color:var(--rdr-muted);
+ border:1px dashed var(--rdr-line);
+ border-radius:var(--rdr-radius-lg);
+ line-height:1.6;
+}
+.rd-shell.rd-tw-polished .rd-workspace .loading{
+ padding:clamp(20px,2.5vw,32px);
+ background:var(--rdr-soft);
+ color:var(--rdr-ink);
+ border:1px solid var(--rdr-line);
+ border-radius:var(--rdr-radius-lg);
+ text-align:center;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(.summary,.ok,.warn,.rd-attendance-draft-notice){
+ border-radius:var(--rdr-radius-md);
+ font-size:13.5px;
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(.tag,.badge){
+ border-radius:999px;
+ line-height:1.35;
+ font-size:12px;
+ font-weight:750;
+}
+.rd-shell.rd-tw-polished .toast{
+ border-radius:var(--rdr-radius-md);
+ box-shadow:0 14px 35px rgba(5,47,36,.24);
+ max-width:min(520px,calc(100vw - 24px));
+}
+.rd-shell.rd-tw-polished .rd-workspace :is(dialog,[role="dialog"]){
+ max-width:min(96vw,760px);
+ border-radius:var(--rdr-radius-xl);
+ border-color:var(--rdr-line);
+}
+/* Student and guardian share the same visual rhythm without changing their
+ * route, subject, attendance or family account controls. */
+.rd-portal-mobile .rd-portal-content{gap:var(--rdr-space-4)}
+.rd-portal-mobile .rd-portal-card{
+ border-radius:var(--rdr-radius-lg);
+ box-shadow:var(--rdr-panel-shadow);
+}
+.rd-portal-mobile :is(
+ .rd-portal-record,.rd-portal-metric,.rd-portal-quick
+){
+ border:1px solid var(--rdr-line);
+ border-radius:var(--rdr-radius-md);
+}
+.rd-portal-mobile .rd-portal-record{
+ padding:var(--rdr-space-4);
+ background:var(--rdr-panel);
+}
+.rd-portal-mobile .rd-portal-page-title :is(h1,h2){
+ font-weight:800;
+ letter-spacing:-.018em;
+ color:var(--rdr-ink);
+}
+.rd-portal-mobile :is(
+ .rd-portal-primary,.rd-portal-outline,.rd-portal-text-action
+){
+ min-height:44px;
+ border-radius:var(--rdr-radius-md);
+ font-weight:750;
+}
+.rd-portal-mobile .rd-portal-primary{
+ background:var(--rdr-cta);
+ color:var(--rdr-cta-text);
+ border-color:var(--rdr-cta);
+}
+.rd-portal-mobile .rd-portal-primary:focus-visible,
+.rd-portal-mobile .rd-portal-bottom button:focus-visible{
+ outline:3px solid var(--rdr-focus);
+ outline-offset:2px;
+}
+.rd-portal-mobile .rd-portal-bottom button{
+ min-height:56px;
+}
+.rd-portal-mobile :is(.rd-portal-empty,.rd-portal-notice){
+ border-radius:var(--rdr-radius-lg);
+ line-height:1.6;
+}
+/* Dark-mode ink and surfaces must be readable even with older !important
+ * background layers. Avoid changing semantic attendance/status colors. */
+:root[data-theme="dark"] .rd-shell.rd-tw-polished .rd-workspace :is(
+ .card,.rd-settings-panel,.smart-apps-card,.rd-dmc-section,.rd-ar-page
+){
+ background:var(--rdr-panel)!important;
+ color:var(--rdr-ink);
+ border-color:var(--rdr-line)!important;
+}
+:root[data-theme="dark"] .rd-shell.rd-tw-polished .rd-workspace :is(
+ .card,.rd-settings-panel,.smart-apps-card,.rd-dmc-section,.rd-ar-page
+) :is(p,.muted,small){
+ color:var(--rdr-muted);
+}
+:root[data-theme="dark"] .rd-portal-mobile :is(
+ .rd-portal-card,.rd-portal-record,.rd-portal-metric
+){
+ background:var(--rdr-panel);
+ color:var(--rdr-ink);
+ border-color:var(--rdr-line);
+}
+@media(max-width:780px){
+ .rd-shell.rd-tw-polished .rd-workspace .grid{
+  gap:var(--rdr-space-3);
+ }
+ .rd-shell.rd-tw-polished .rd-workspace :is(.card,.rd-settings-panel,.rd-ar-page){
+  padding:var(--rdr-space-4);
+ }
+ .rd-shell.rd-tw-polished .rd-workspace :is(
+  .table,.rd-ar-table,.rd-affairs-attendance-table,.rd-criteria-table,
+  .period-report-table
+ ) :is(th,td){
+  padding:10px 11px;
+  font-size:13.5px;
+ }
+ .rd-shell.rd-tw-polished .rd-workspace :is(
+  .table,.rd-ar-table,.rd-affairs-attendance-table,.rd-criteria-table,
+  .period-report-table
+ ) :is(button,.button){
+  min-height:44px;
+ }
+ .rd-shell.rd-tw-polished .rd-workspace :is(
+  .rd-settings-tabs,.rd-affairs-tabs,.period-tabs,.rd-ar-tabs,.rd-photo-tabs
+ ) :is(button,[role="tab"]){
+  flex:1 1 auto;
+ }
+ .rd-portal-mobile .rd-portal-content{
+  gap:var(--rdr-space-3);
+ }
+}
+@media(max-width:390px){
+ .rd-shell.rd-tw-polished .rd-workspace :is(
+  .card,.rd-settings-panel,.rd-ar-page
+ ){
+  padding:var(--rdr-space-3);
+ }
+ .rd-shell.rd-tw-polished .rd-workspace .grid.four,
+ .rd-shell.rd-tw-polished .rd-workspace .grid.three{
+  gap:var(--rdr-space-2);
+ }
+ .rd-portal-mobile .rd-portal-record{
+  padding:var(--rdr-space-3);
+ }
+}
+@media(prefers-contrast:more){
+ .rd-shell.rd-tw-polished .rd-workspace :is(
+  .card,.rd-settings-panel,.table-wrap
+ ),.rd-portal-mobile .rd-portal-card{
+  border-width:2px;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .rd-shell.rd-tw-polished .rd-workspace .quick-action,
+ .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-link{
+  transition:none;
+ }
+}
+@media print{
+ .rd-shell.rd-tw-polished .rd-workspace :is(
+  .table,.rd-ar-table,.period-report-table
+ ) thead th{
+  position:static;
+  box-shadow:none;
+ }
+ .rd-shell.rd-tw-polished .rd-workspace .quick-action{
+  transform:none;
+  box-shadow:none;
+ }
 }
