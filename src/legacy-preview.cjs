@@ -521,14 +521,24 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // Modern Thai V7 visual layer. No remote fonts, database changes or UI script.
  // Sarabun reference skin: self-hosted CSS, Google Fonts Sarabun only.
  // Global theme switch assets. Additional files never block core login.
- if(['school-theme.js','school-theme.css','tailwind-ui.css'].includes(name)){
+ if(['school-theme.js','school-theme.css'].includes(name)){
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
    return answer(res,404,{ok:false,error:'not_found'});
-  const filename=name==='school-theme.js'?'rd-care-school-theme-live.js':
-   name==='tailwind-ui.css'?'rd-care-tailwind-live.css':'rd-care-school-theme-live.css';
+  const filename=name==='school-theme.js'?'rd-care-school-theme-live.js':'rd-care-school-theme-live.css';
   let data;try{data=fs.readFileSync(path.resolve(__dirname,filename))}
   catch{return answer(res,404,{ok:false,error:'not_found'})}
   res.writeHead(200,{...baseHeaders(),'Content-Type':types[path.extname(filename)],
+   'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
+ // Tailwind pilot is a separate, compiled CSS asset; never change existing
+ // theme routing or role-specific login paths. No browser-side CDN.
+ if(name==='tailwind-ui.css'){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
+   return answer(res,404,{ok:false,error:'not_found'});
+  let data;try{data=fs.readFileSync(path.resolve(__dirname,'rd-care-tailwind-live.css'))}
+  catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types['.css'],
    'Cache-Control':'no-store','Content-Length':data.length});
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
