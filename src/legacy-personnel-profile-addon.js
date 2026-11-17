@@ -186,10 +186,24 @@
    working=true;if(submit)submit.disabled=true;
    const feedback=form.querySelector('[data-rd-profile-feedback]');
    if(feedback)feedback.textContent='กำลังบันทึกการเปลี่ยนแปลง...';
-   void api(endpoints.admin(editingId),body).then(x=>{
-    if(feedback)feedback.textContent='บันทึกสำเร็จ';
+   void api(endpoints.admin(editingId),body).then(async x=>{
+    if(feedback)feedback.textContent='บันทึกสำเร็จ • กำลังปรับปรุงรายชื่อบนหน้านี้...';
     if(x.relogin)window.alert('บันทึกสำเร็จ • สิทธิ์/รหัสผ่าน/สถานะเปลี่ยนแล้ว ผู้ใช้นี้ต้องเข้าสู่ระบบใหม่');
-    window.location.reload();
+    // The Admin People module owns its current subtab/editor. Ask it to
+    // refetch accounts without refreshing the whole web app.
+    const event=new CustomEvent('rd:personnel-profile-saved',{
+     cancelable:true,detail:{accountId:editingId}
+    });
+    const handled=!document.dispatchEvent(event);
+    if(!handled){
+     // Compatible with a server that has not installed the view adapter yet:
+     // keep this form open and refresh its optimistic revision in place.
+     try{
+      const current=await api(endpoints.admin(editingId));
+      if(form.isConnected)form.dataset.rdPersonnelRevision=current.revision;
+     }catch{}
+     if(feedback)feedback.textContent='บันทึกสำเร็จ • เปิดหน้าเดิมไว้แล้ว กรุณากดเปิดรายชื่อใหม่เพื่อดูสิทธิ์ล่าสุด';
+    }
    }).catch(e=>{if(feedback)feedback.textContent='บันทึกไม่ได้: '+e.message})
     .finally(()=>{working=false;if(submit?.isConnected)submit.disabled=false});
   },true);
@@ -257,16 +271,22 @@
     if(working||!form.reportValidity())return;
     const body=payload(form);
     working=true;save.disabled=true;feedback.textContent='กำลังบันทึกข้อมูลส่วนตัว...';
-    void api(endpoints.me,body).then(reply=>{
+    void api(endpoints.me,body).then(async reply=>{
      if(reply.relogin){
       feedback.textContent='บันทึกสำเร็จ กรุณาเข้าสู่ระบบใหม่';
       window.location.assign('./?login=staff');
      }else{
-      feedback.textContent='บันทึกข้อมูลส่วนตัวสำเร็จ';
-      window.location.reload();
+      feedback.textContent='บันทึกข้อมูลส่วนตัวสำเร็จ • คุณยังอยู่หน้าเดิม';
+      try{
+       const current=await api(endpoints.me);
+       if(form.isConnected)form.dataset.rdPersonnelRevision=current.revision;
+      }catch{
+       feedback.textContent='บันทึกสำเร็จ แต่ยังโหลดข้อมูลล่าสุดไม่ได้ • ปิดและเปิดหน้าข้อมูลส่วนตัวใหม่ก่อนบันทึกอีกครั้ง';
+       form.dataset.rdPersonnelRevision='';
+      }
      }
     }).catch(error=>{feedback.textContent='บันทึกไม่ได้: '+error.message})
-     .finally(()=>{working=false;if(save.isConnected)save.disabled=false});
+     .finally(()=>{working=false;if(save.isConnected)save.disabled=!form.dataset.rdPersonnelRevision});
    });
   }catch(error){feedback.textContent='โหลดข้อมูลส่วนตัวไม่ได้: '+error.message;}
  }
