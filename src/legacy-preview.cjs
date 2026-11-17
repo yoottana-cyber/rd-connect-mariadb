@@ -522,6 +522,16 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // Sarabun reference skin: self-hosted CSS, Google Fonts Sarabun only.
  // Global theme switch assets. Additional files never block core login.
  // Optional category palettes; never interrupt login or Admin if missing.
+ // Optional white theme skin, loaded only in live compatibility UI.
+ if(name==='white-theme.css'){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
+   return answer(res,404,{ok:false,error:'not_found'});
+  let data;try{data=fs.readFileSync(path.resolve(__dirname,'rd-care-white-theme.css'))}
+  catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types['.css'],
+   'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
  if(['menu-colors.js','menu-colors.css'].includes(name)){
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
    return answer(res,404,{ok:false,error:'not_found'});
@@ -796,6 +806,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live&&!staffSafe?'<link rel="stylesheet" href="./reference-layout.css?rd_visual=20261117_reference_v6_executive">':'')+
    (live&&!portalRoute&&!staffSafe?'<link rel="stylesheet" href="./executive-dashboard.css?rd_exec=20261117_v1">':'')+
    (live&&!portalRoute&&!staffSafe?'<link rel="stylesheet" href="./menu-colors.css?rd_menu=20261117_v1">':'')+
+   (live?'<link rel="stylesheet" href="./white-theme.css?rd_white=20261117_v1">':'')+
    (live&&!portalRoute&&!staffSafe?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9"></script>':'')+
    (live&&!portalRoute&&!staffSafe?'<script defer src="./menu-colors.js?rd_menu=20261117_v1"></script>':'')+'\n<meta name="mobile-web-app-capable" content="yes">'+
