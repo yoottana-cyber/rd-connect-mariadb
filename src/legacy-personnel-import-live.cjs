@@ -252,14 +252,16 @@ async function commit(pool,u,body,secret){
  });
 }
 
-// Individual account form: explicitly selected RD CONNECT permissions are
-// separate from the old school personnel role, position or subject codes.
-// Only teacher/affairs roles can be created here; admin cannot be imported.
+// Individual account form: Admin selects the existing "position / primary duty".
+// Position 12 (student affairs officer) maps to the existing affairs LOGIN role.
+// Other positions create standard teacher/staff accounts. The legacy login_role
+// field is accepted for old clients but never used to grant permissions.
 function validateNewAccount(body){
  if(!body||typeof body!=='object'||Array.isArray(body)||
     Object.keys(body).some(k=>![
      ...HEADER_FORM,'login_role'
-    ].includes(k))||!['teacher','affairs'].includes(body.login_role))
+    ].includes(k))||
+    (body.login_role!==undefined&&!['teacher','affairs'].includes(body.login_role)))
   throw C.err(400,'invalid_personnel_account_request');
  const item=normalize(body);
  if(!['3','4'].includes(item.source_role))
@@ -268,10 +270,11 @@ function validateNewAccount(body){
   throw C.err(400,'personnel_name_required');
  if(!item.national_id||!/^\d{13}$/.test(item.national_id))
   throw C.err(400,'personnel_national_id_required');
- const minimum=body.login_role==='teacher'?10:12;
+ const account_role=item.position_code==='12'?'affairs':'teacher';
+ const minimum=account_role==='affairs'?12:10;
  if(item.password.length<minimum)
   throw C.err(400,'personnel_password_minimum');
- return {...item,account_role:body.login_role,profile_only:false};
+ return {...item,account_role,profile_only:false};
 }
 async function checkUsername(db,u,raw){
  S.admin(u);
