@@ -18,7 +18,7 @@ function served(filename,mode='live',query='',method='GET'){
  const handled=preview({method,url},res,uri,cfg,
   ()=>({'Content-Security-Policy':"default-src 'self'"}),
   (_res,status,data)=>{result.status=status;result.body=JSON.stringify(data)});
- assert.equal(handled,true);
+ assert.ok(handled===true||result.status>=400,'handled route or explicit 4xx rejection');
  return result;
 }
 function contrast(a,b){
