@@ -3,6 +3,7 @@
 // sanitizers as the existing manual Add Account form. No new schema.
 const C=require('./core.cjs'),D=require('./database.cjs'),Personnel=require('./legacy-personnel-import-live.cjs');
 const crypto=require('node:crypto');
+const Duty=require('./rd-care-personnel-duty-policy.cjs');
 const {POSITION,PERSON_TYPE,SUBJECT}=Personnel;
 const STAFF=new Set(['teacher','affairs','admin']);
 const WRITABLE=new Set(['title','firstname','lastname','username2','role','position',
@@ -80,7 +81,10 @@ async function profile(db,u,accountId=null){
   title:detail?.title||'',firstname:detail?.firstname||'',
   lastname:detail?.lastname||'',role:detail?.source_role||
    (account.role==='admin'?'5':account.role==='teacher'?'3':'4'),
-  position:detail?.position_code||'',person_type:detail?.person_type_code||'',
+  position:detail?.position_code||'',
+  display_role:Duty.title(detail?.source_role,detail?.position_code,account.role),
+  executive_position:Duty.executive(detail?.source_role,detail?.position_code),
+  person_type:detail?.person_type_code||'',
   subject:detail?.subject_code||'',mobile_no:detail?.mobile_no||'',
   national_id_last4:detail?.national_id_last4||'',national_id_saved:Boolean(detail?.national_id_last4)};
 }
@@ -125,31 +129,18 @@ async function save(pool,u,accountId,body,secret){
    throw C.err(400,'personnel_revision_required');
   if(revision(old,original)!==body.revision)
    throw C.err(409,'personnel_profile_changed_reload');
-  // Owners may keep their Admin-assigned executive/general classification,
-  // but cannot independently acquire or drop those classifications.
+  // Admin owns BOTH authoritative fields. Otherwise someone could edit their
+  // own duty to deputy director and acquire schoolwide reporting access.
   const originalSourceRole=String(original?.source_role||'');
-  if(self&&u.role!=='admin'&&data.source_role!==originalSourceRole&&
-   (['0','5'].includes(data.source_role)||['0','5'].includes(originalSourceRole)))
-   throw C.err(403,'personnel_source_role_admin_required');
-  // Personnel may correct their own public profile, but may never award or
-  // revoke schoolwide student-affairs access by editing position code 12.
-  // Admin is the only actor who can assign or remove this sensitive duty.
   const originalPosition=String(original?.position_code||'');
-  if(self&&u.role!=='admin'&&data.position_code!==originalPosition&&
-   (data.position_code==='12'||originalPosition==='12'))
+  if(self&&u.role!=='admin'&&data.source_role!==originalSourceRole)
+   throw C.err(403,'personnel_source_role_admin_required');
+  if(self&&u.role!=='admin'&&data.position_code!==originalPosition)
    throw C.err(403,'personnel_position_admin_required');
-  // A legacy affairs account may have a different saved position. An Admin
-  // reassignment of EITHER duty or work level must re-evaluate that stale role:
-  // position 12 grants affairs, every other position means ordinary staff.
-  // Unrelated name/phone edits do not unexpectedly demote legacy accounts.
-  // Owners never acquire permissions through self-service profile edits.
-  const adminReassigned=!self&&(
-   data.position_code!==originalPosition||
-   data.source_role!==originalSourceRole);
+  // These two fields now control the business role. Admin's system role
+  // remains distinct. An Admin save also reconciles old, stale affairs roles.
   const role=old.role==='admin'?'admin':
-   self?old.role:
-   data.position_code==='12'?'affairs':
-   adminReassigned?'teacher':old.role;
+   self?old.role:(Duty.affairs(data.position_code)?'affairs':'teacher');
   if(!['teacher','affairs','admin'].includes(role)||
    (!self&&role==='admin'))throw C.err(403,'personnel_self_permission_denied');
   if(data.password&&data.password.length<(role==='affairs'?12:10))
