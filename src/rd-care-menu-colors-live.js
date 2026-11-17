@@ -46,22 +46,25 @@
    root.style.setProperty('--rd-menu-'+key+'-fg',ink(value));
   }
  };
- let saved={...defaults},draft={...defaults},ready=false,busy=false,checking=false;
+ let saved={...defaults},draft={...defaults},ready=false,busy=false,checking=false,loadIssue='';
  apply(saved);
  const get=async endpoint=>{
   const response=await fetch(endpoint,{method:'GET',credentials:'same-origin',
    cache:'no-store',headers:{Accept:'application/json'}});
-  if(!response.ok)throw Error('request_failed');
+  if(!response.ok)throw Error('HTTP '+response.status);
   return response.json();
  };
  const read=async()=>{
   try{
    const result=await get(url);
    if(!result||result.ok!==true||!result.menu_colors)throw Error('invalid_response');
-   saved=clean(result.menu_colors);draft={...saved};ready=true;apply(saved);sync();
-  }catch{
+   saved=clean(result.menu_colors);draft={...saved};ready=true;loadIssue='';apply(saved);sync();
+  }catch(error){
    // Do not allow saving defaults while the real database is unavailable.
-   ready=false;sync();
+   ready=false;
+   const reason=String(error?.message||'network_error');
+   loadIssue=/^HTTP [0-9]{3}$/.test(reason)?reason:'ไม่สามารถเชื่อมต่อได้';
+   sync();
   }
  };
  const different=()=>keys.some(key=>draft[key]!==saved[key]);
@@ -73,7 +76,7 @@
   });
   const status=panel.querySelector('[data-menu-color-status]');
   if(status){
-   status.textContent=!ready?'ยังโหลดสีจากระบบไม่ได้ กรุณาเปิดหน้านี้ใหม่':
+   status.textContent=!ready?'ยังโหลดสีจากระบบไม่ได้ ('+loadIssue+') กรุณากดลองโหลดใหม่':
     different()?'กำลังทดลองสี ยังไม่ได้บันทึกให้โรงเรียน':'ใช้ชุดสีที่บันทึกไว้แล้ว';
   }
   const save=panel.querySelector('.rd-menu-color-save');
@@ -82,6 +85,8 @@
   if(reset)reset.disabled=busy||!ready;
   const preset=panel.querySelector('.rd-menu-color-defaults');
   if(preset)preset.disabled=busy||!ready;
+  const retry=panel.querySelector('.rd-menu-color-retry');
+  if(retry)retry.disabled=busy;
  }
  const html=()=>'<section class="rd-menu-color-panel" id="rdMenuColorPanel" aria-label="สีหมวดเมนู">'+
   '<div class="rd-menu-color-head"><div><h3>🎨 สีแยกหมวดเมนู</h3>'+
@@ -93,7 +98,8 @@
   ).join('')+'</div><div class="rd-menu-color-actions">'+
   '<button type="button" class="rd-menu-color-save">บันทึกสีเมนูให้ทั้งโรงเรียน</button>'+
   '<button type="button" class="rd-menu-color-reset">ยกเลิกการทดลอง</button>'+
-  '<button type="button" class="rd-menu-color-defaults">ใช้ชุดสีแนะนำ</button>'+
+  '<button type="button" class="rd-menu-color-defaults">ใช้ชุดสีแนะนำ</button>'+ 
+  '<button type="button" class="rd-menu-color-retry">ลองโหลดสีใหม่</button>'+ 
   '<span role="status" aria-live="polite" data-menu-color-status></span></div>'+
   '<p class="rd-menu-color-note">เฉพาะ Admin เปลี่ยนสีที่ใช้ร่วมกันได้ • ไม่เปลี่ยนสีสถานะ มา / สาย / ขาด / ลา</p></section>';
  function mount(){
@@ -119,6 +125,7 @@
    if(busy||!ready)return;
    draft={...defaults};apply(draft);sync();
   });
+  panel.querySelector('.rd-menu-color-retry').addEventListener('click',()=>{if(!busy)void read()});
   panel.querySelector('.rd-menu-color-save').addEventListener('click',async()=>{
    if(busy||!ready||!different())return;
    busy=true;sync();
