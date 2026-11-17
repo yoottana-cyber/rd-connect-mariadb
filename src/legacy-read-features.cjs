@@ -49,17 +49,16 @@ async function monitoringSummary(db,u){
 }
 async function legacyAdminUsers(db,u){
  S.admin(u);
- // The personnel work level is a descriptive classification, NOT the login
- // permission. The old listing exposed only accounts.role, causing a principal
- // with source_role=5 to appear incorrectly as a teacher.
+ // Work level is descriptive metadata; account roles still guard access.
+ // Only show personnel metadata explicitly linked to this account ID.
+ // Username equality joins can fail with mixed MariaDB collations in real
+ // school databases, and orphaned profiles must not affect role displays.
  const base="SELECT id,username,display_name,role,active FROM accounts WHERE role IN ('admin','teacher','affairs') ORDER BY role,display_name,id LIMIT 500";
  let items;
  try{
   items=await D.rows(db,`SELECT a.id,a.username,a.display_name,a.role,a.active,
-   COALESCE(p.source_role,q.source_role) AS work_level,
-   COALESCE(p.position_code,q.position_code) AS position_code
+   p.source_role AS work_level,p.position_code AS position_code
    FROM accounts a LEFT JOIN personnel_profiles p ON p.account_id=a.id
-   LEFT JOIN personnel_profiles q ON q.username=a.username AND q.account_id IS NULL
    WHERE a.role IN ('admin','teacher','affairs')
    ORDER BY a.role,a.display_name,a.id LIMIT 500`);
  }catch(error){
