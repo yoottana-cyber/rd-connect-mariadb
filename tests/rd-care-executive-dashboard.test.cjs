@@ -16,6 +16,15 @@ function rig({granted=false,personnel=true,failedTransaction=false}={}){
  const db={
   async execute(sql,args=[]){
    calls.push({sql,args});
+   if(sql.includes('FROM personnel_profiles WHERE account_id=? LIMIT 1')){
+    if(!personnel)throw Object.assign(Error('missing'),{code:'ER_NO_SUCH_TABLE'});
+    const positions={
+     3:{source_role:'5',position_code:'1'},
+     4:{source_role:'5',position_code:'2'},
+     5:{source_role:'3',position_code:'3'}
+    };
+    return [positions[Number(args[0])]?[positions[Number(args[0])]]:[]];
+   }
    if(sql.includes('FROM app_settings WHERE setting_key=?'))
     return [[...(granted?[{setting_value:'1'}]:[])]];
    if(sql.includes('FROM personnel_profiles p')&&false)return [[]];
@@ -64,16 +73,16 @@ function served(name,mode='live'){
   (_r,code,data)=>{out.status=code;out.body=JSON.stringify(data)});
  return out;
 }
-test('principal/deputy metadata is NOT authorization: self-edited profiles cannot escalate',async()=>{
- const no=rig(),yes=rig({granted:true});
+test('Admin-set work level and principal/deputy duty determine report access',async()=>{
+ const no=rig({personnel:false}),yes=rig();
  assert.equal((await Exec.access(no.db,principal)).allowed,false);
- assert.equal((await Exec.access(no.db,deputy)).allowed,false);
- await assert.rejects(()=>Exec.overview(no.db,principal),{code:'executive_view_forbidden'});
  assert.equal((await Exec.access(yes.db,principal)).allowed,true);
- assert.equal((await Exec.access(yes.db,ordinary)).allowed,true);
- assert.equal((await Exec.access(no.db,admin)).allowed,true);
- assert.equal((await Exec.access(no.db,guardian)).allowed,false);
- assert.equal(no.calls.filter(x=>x.sql.includes('FROM classrooms')).length,0);
+ assert.equal((await Exec.access(yes.db,deputy)).allowed,true);
+ assert.equal((await Exec.access(yes.db,ordinary)).allowed,false);
+ await assert.rejects(()=>Exec.overview(no.db,principal),{code:'executive_view_forbidden'});
+ assert.equal((await Exec.access(yes.db,admin)).allowed,true);
+ assert.equal((await Exec.access(yes.db,guardian)).allowed,false);
+ assert.ok(!yes.calls.some(x=>x.sql.includes('FROM app_settings')));
 });
 test('principal/deputy are surfaced from existing personnel_profiles, without new account roles',async()=>{
  const r=rig();
