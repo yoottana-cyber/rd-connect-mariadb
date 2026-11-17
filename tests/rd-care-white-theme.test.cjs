@@ -5,7 +5,6 @@ const root=path.resolve(__dirname,'../src');
 const css=fs.readFileSync(path.join(root,'rd-care-white-theme.css'),'utf8');
 const chooser=fs.readFileSync(path.join(root,'rd-care-school-theme-live.js'),'utf8');
 const themeCss=fs.readFileSync(path.join(root,'rd-care-school-theme-live.css'),'utf8');
-const menuClient=fs.readFileSync(path.join(root,'rd-care-menu-colors-live.js'),'utf8');
 const server=fs.readFileSync(path.join(root,'server.cjs'),'utf8');
 const Legacy=require('../src/legacy-preview.cjs');
 const source=fs.readFileSync(path.join(root,'rd-care-theme-preferences.cjs'),'utf8');
@@ -67,9 +66,9 @@ test('white selector is opt-in and excluded from manual dark mode',()=>{
  assert.doesNotMatch(css,/body\s*\{\s*display\s*:\s*none|pointer-events:\s*none/);
  assert.doesNotMatch(css,/\.pill\[data-status|\.attendance-list\s+\.pill|\/api\//);
  assert.match(css,/background:#ffffff!important;color:#172b43!important/);
- assert.match(css,/\.rd-sidebar-group\[data-nav-group\]/);
- assert.match(css,/var\(--rd-menu-group-color/);
- assert.match(css,/var\(--rd-menu-group-ink/);
+ assert.doesNotMatch(css,/--rd-menu-group-(?:color|ink)/);
+ assert.match(css,/\.rd-sidebar-group-heading/);
+ assert.match(css,/background:transparent!important;color:#334155!important/);
  assert.match(css,/\.rd-mobile-sheet/);
  assert.match(css,/\.rd-portal-mobile/);
  assert.ok(ratio('#172b43','#ffffff')>10);
@@ -85,10 +84,9 @@ test('white choice appears in existing color selector without a second settings 
  assert.match(chooser,/rdThemeAdminPanel/);
  assert.equal((chooser.match(/id="rdThemeAdminPanel"/g)||[]).length,1);
 });
-test('white CSS is LIVE only, loaded after all other theme / menu layers',()=>{
+test('white CSS is LIVE only, loaded after the standard theme and layout layers',()=>{
  const html=page('index.html').body;
  assert.ok(html.includes('white-theme.css?rd_white=20261117_v1'));
- assert.ok(html.indexOf('white-theme.css?')>html.indexOf('menu-colors.css?'));
  assert.ok(html.indexOf('white-theme.css?')>html.indexOf('reference-layout.css?'));
  assert.ok(html.includes('school-theme.js?rd_theme=20261116_v9&white=1'));
  assert.ok(html.includes('school-theme.css?rd_theme=20261116_v13_responsive&white=1'));
@@ -97,11 +95,13 @@ test('white CSS is LIVE only, loaded after all other theme / menu layers',()=>{
  assert.equal(page('white-theme.css','lab').status,404);
  assert.equal(page('index.html','lab').body.includes('white-theme.css'),false);
 });
-test('menu colors failure exposes HTTP status, supports reload, and never silently enables saving',()=>{
- assert.match(menuClient,/HTTP '\+response\.status/);
- assert.match(menuClient,/rd-menu-color-retry/);
- assert.match(menuClient,/if\(save\)save\.disabled=!ready\|\|busy\|\|!different\(\)/);
- assert.match(menuClient,/if\(!busy\)void read\(\)/);
- assert.match(server,/uri\.pathname==='\/api\/ui\/menu-colors'&&req\.method==='GET'/);
- assert.match(server,/uri\.pathname==='\/api\/ui\/menu-colors'&&req\.method==='POST'/);
+test('custom category colors are disabled while all four global themes remain available',()=>{
+ const html=page('index.html').body;
+ assert.doesNotMatch(html,/menu-colors\.(?:js|css)/);
+ assert.doesNotMatch(server,/api\/ui\/menu-colors/);
+ assert.doesNotMatch(source,/MENU_DEFAULTS|saveMenuColors|readMenuColors/);
+ assert.equal(page('menu-colors.js').status,404);
+ assert.equal(page('menu-colors.css').status,404);
+ assert.match(html,/white-theme\.css/);
+ assert.match(html,/school-theme\.js/);
 });
