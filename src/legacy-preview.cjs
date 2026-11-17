@@ -521,6 +521,17 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // Modern Thai V7 visual layer. No remote fonts, database changes or UI script.
  // Sarabun reference skin: self-hosted CSS, Google Fonts Sarabun only.
  // Global theme switch assets. Additional files never block core login.
+ // Optional category palettes; never interrupt login or Admin if missing.
+ if(['menu-colors.js','menu-colors.css'].includes(name)){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
+   return answer(res,404,{ok:false,error:'not_found'});
+  const filename=name==='menu-colors.js'?'rd-care-menu-colors-live.js':'rd-care-menu-colors.css';
+  let data;try{data=fs.readFileSync(path.resolve(__dirname,filename))}
+  catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types[path.extname(filename)],
+   'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
  if(['school-theme.js','school-theme.css'].includes(name)){
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
    return answer(res,404,{ok:false,error:'not_found'});
@@ -784,8 +795,10 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live&&!portalRoute&&!staffSafe?'<link rel="stylesheet" href="./tailwind-ui.css?rd_tw=20261117_dashboard_v1">':'')+
    (live&&!staffSafe?'<link rel="stylesheet" href="./reference-layout.css?rd_visual=20261117_reference_v6_executive">':'')+
    (live&&!portalRoute&&!staffSafe?'<link rel="stylesheet" href="./executive-dashboard.css?rd_exec=20261117_v1">':'')+
+   (live&&!portalRoute&&!staffSafe?'<link rel="stylesheet" href="./menu-colors.css?rd_menu=20261117_v1">':'')+
    (live&&!portalRoute&&!staffSafe?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3"></script>':'')+
-   (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9"></script>':'')+'\n<meta name="mobile-web-app-capable" content="yes">'+
+   (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9"></script>':'')+
+   (live&&!portalRoute&&!staffSafe?'<script defer src="./menu-colors.js?rd_menu=20261117_v1"></script>':'')+'\n<meta name="mobile-web-app-capable" content="yes">'+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
    .replace(entry,shim+'\n'+entry+(live?"\n<script defer src=\"./account-password-addon.js?rd_pwd=20261106_iso1\"></script>\n<script defer src=\"./portal-profile-addon.js?rd_portal_profile=20261109_v1\"></script>\n<script defer src=\"./account-push-recovery.js?rd_push=20261107_iso2\"></script>"+(portalRoute?'':"\n<script defer src=\"./advisor-coverage-addon.js?rd_advisors=20261107_v63\"></script>\n<script defer src=\"./personnel-import-addon.js?rd_personnel=20261117_admin_levels_v2\"></script>\n<script defer src=\"./personnel-profile-addon.js?rd_profile=20261117_stay_editor_v3\"></script>"):''));
   // A PWA may retain a previously loaded ES module across launches. Force a
