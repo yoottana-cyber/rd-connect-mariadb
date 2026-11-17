@@ -131,13 +131,15 @@ async function save(pool,u,accountId,body,secret){
    throw C.err(409,'personnel_profile_changed_reload');
   // Admin owns BOTH authoritative fields. Otherwise someone could edit their
   // own duty to deputy director and acquire schoolwide reporting access.
-  const originalSourceRole=String(original?.source_role||'');
+  // When a legacy account has no personnel row yet, self-service may only
+  // initialize it with the server-derived default level and an empty duty.
+  // Never let the client pick an arbitrary level/duty on first save.
+  const originalSourceRole=String(original?.source_role||
+   (old.role==='affairs'?'4':'3'));
   const originalPosition=String(original?.position_code||'');
-  if(self&&u.role!=='admin'&&data.source_role!==originalSourceRole&&
-   (original!==null||!['3','4'].includes(data.source_role)))
+  if(self&&u.role!=='admin'&&data.source_role!==originalSourceRole)
    throw C.err(403,'personnel_source_role_admin_required');
-  if(self&&u.role!=='admin'&&data.position_code!==originalPosition&&
-   (original!==null||['1','2','4','12'].includes(data.position_code)))
+  if(self&&u.role!=='admin'&&data.position_code!==originalPosition)
    throw C.err(403,'personnel_position_admin_required');
   // These two fields now control the business role. Admin's system role
   // remains distinct. An Admin save also reconciles old, stale affairs roles.
