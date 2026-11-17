@@ -9,8 +9,8 @@
  const scriptDir=new URL('.',script.src);
  const base=scriptDir.pathname.endsWith('/original-ui/')?
   new URL('../',scriptDir):scriptDir;
- const allowed=['green','burgundy','ocean'];
- const labels={green:'เขียวมรกต',burgundy:'แดงเลือดหมู',ocean:'น้ำเงิน'};
+ const allowed=['green','burgundy','ocean','white'];
+ const labels={green:'เขียวมรกต',burgundy:'แดงเลือดหมู',ocean:'น้ำเงิน',white:'ขาวสะอาด'};
  const redLink=document.querySelector('link[data-rd-theme="burgundy"]');
  const apiUrl=new URL('api/ui/theme',base);
  const meUrl=new URL('api/me',base);
