@@ -11,7 +11,7 @@ function served(filename,mode='live',query='',method='GET'){
   end(data){result.body=data?String(data):''}
  };
  const url='/web/rd-care/original-ui/'+filename+query;
- const uri=new URL(url,'https://school.invalid');
+ const uri=new URL('/original-ui/'+filename+query,'https://school.invalid');
  const cfg={mount:'/web/rd-care',env:{
   RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1',RD_OPERATION_MODE:mode
  }};
