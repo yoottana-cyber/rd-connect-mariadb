@@ -13,11 +13,31 @@ function patch(name,source){
    " getUser:()=>state.user,dateToday});"],
   ["state.user=me.user;state.rooms=rooms.items;",
    "state.user=me.user;state.rooms=rooms.items;\n"+
-   " // A revoked capability disappears at the next staff login/refresh.\n"+
+   " // Work level is UI metadata only; accounts.role still enforces APIs.\n"+
    " state.executiveAllowed=false;\n"+
-   " try{const access=await api('/api/executive/access',{timeoutMs:5000});\n"+
-   "  state.executiveAllowed=access.allowed===true;\n"+
-   " }catch(error){console.warn('RD_EXECUTIVE_ACCESS_UNAVAILABLE',error?.errorCode||'unavailable')}"],
+   " const rdProfiles=await Promise.allSettled([\n"+
+   "  api('/api/executive/access',{timeoutMs:5000}),\n"+
+   "  api('/api/personnel/profile/me',{timeoutMs:5000})\n"+
+   " ]);\n"+
+   " if(rdProfiles[0].status==='fulfilled')state.executiveAllowed=rdProfiles[0].value.allowed===true;\n"+
+   " if(rdProfiles[1].status==='fulfilled'){\n"+
+   "  const p=rdProfiles[1].value;\n"+
+   "  if(['0','3','4','5'].includes(String(p.role)))state.user.work_level=String(p.role);\n"+
+   "  state.user.position_code=String(p.position||'');\n"+
+   " }"],
+  ["function roleName(){return roles[state.user?.role]||state.user?.role;}",
+   "function roleName(){\n"+
+   " if(state.user?.role==='admin')return 'ผู้ดูแลระบบ';\n"+
+   " if(state.user?.work_level==='5'){\n"+
+   "  if(state.user.position_code==='1')return 'ผู้อำนวยการ';\n"+
+   "  if(state.user.position_code==='2')return 'รองผู้อำนวยการ';\n"+
+   "  if(state.user.position_code==='4')return 'ปฏิบัติหน้าที่รองผู้อำนวยการ';\n"+
+   "  return 'ผู้บริหาร';\n"+
+   " }\n"+
+   " if(state.user?.work_level==='0')return 'บุคคลทั่วไป';\n"+
+   " if(state.user?.role==='teacher'&&state.user?.work_level==='4')return 'เจ้าหน้าที่';\n"+
+   " return roles[state.user?.role]||state.user?.role;\n"+
+   "}"],
   ["const navs=[['dashboard','หน้าหลัก','🏠'],",
    "const navs=[['dashboard','หน้าหลัก','🏠'],...(state.executiveAllowed?[['executive','ศูนย์ข้อมูลผู้บริหาร','📊']]:[]),"],
   ["if(tab==='dashboard')return loadDashboard();",
