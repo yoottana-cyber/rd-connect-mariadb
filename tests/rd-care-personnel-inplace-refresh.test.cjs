@@ -43,6 +43,22 @@ test('Admin People subtab refresh event is injected only in LIVE, not archived o
  assert.equal(lab.status,200);
  assert.doesNotMatch(lab.body,/RD_CARE_PERSONNEL_INPLACE_REFRESH_V1/);
 });
+test('Admin personnel list labels management by saved work level, not underlying teacher permission',()=>{
+ const live=served('admin-settings.js');
+ assert.equal(live.status,200);
+ assert.match(live.body,/const personnelLevelLabel=u=>/);
+ assert.match(live.body,/if\(u.work_level==='5'\)/);
+ assert.match(live.body,/return 'ผู้บริหาร'/);
+ assert.match(live.body,/return 'ผู้อำนวยการ'/);
+ assert.match(live.body,/return 'รองผู้อำนวยการ'/);
+ assert.match(live.body,/return 'ปฏิบัติหน้าที่รองผู้อำนวยการ'/);
+ assert.match(live.body,/data-work-level=/);
+ assert.match(live.body,/personnelLevelLabel\(u\)/);
+ assert.match(live.body,/settingsRoleFilter/);
+ assert.match(live.body,/value="executive"/);
+ assert.match(live.body,/row.dataset.workLevel==='5'/);
+ assert.doesNotMatch(live.body,/\$\{safe\(roleText\[u.role\]\|\|u.role\)\}<\/td>/);
+});
 test('Admin editor stays on original page and refreshes server role rather than reloading browser',()=>{
  const addon=read('src/legacy-personnel-profile-addon.js');
  assert.match(addon,/CustomEvent\('rd:personnel-profile-saved'/);
