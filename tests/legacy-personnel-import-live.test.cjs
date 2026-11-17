@@ -212,13 +212,39 @@ test('individual Add Account uses position 12, not the retired RD CONNECT permis
  const modern=P.validateNewAccount({...accountForm('affairs3'),national_id:'1234567890123',
   position:'12',password:'StrongAffairsPassword2026'});
  assert.equal(modern.account_role,'affairs','no login_role field required');
+ for(const classification of ['0','3','4','5']){
+  const a=P.validateNewAccount({...accountForm('works'+classification),
+   role:classification,position:'3',national_id:'1234567890123'});
+  assert.equal(a.source_role,classification);
+  assert.equal(a.account_role,'teacher','work level alone cannot grant special privileges');
+ }
+ for(const classification of ['0','5']){
+  const a=P.validateNewAccount({...accountForm('worksaff'+classification),
+   role:classification,position:'12',national_id:'1234567890123',
+   password:'AffairsSecurePassword2026'});
+  assert.equal(a.account_role,'affairs','only Admin-assigned position 12 grants affairs access');
+ }
  for(const value of [
   {...accountForm('t001'),login_role:'admin',national_id:'1234567890123'},
   {...accountForm('t001'),login_role:'guardian',national_id:'1234567890123'},
   {...accountForm('t001'),national_id:''},
-  {...accountForm('t001'),role:'5',national_id:'1234567890123'},
   {...accountForm('t001'),password:'short',national_id:'1234567890123'}
  ])assert.throws(()=>P.validateNewAccount(value));
+});
+test('Admin can create executive and general work-level accounts without Admin privileges',async()=>{
+ const db=fixture();
+ for(const [code,username,national] of [
+  ['5','directoraccount','1234567890123'],['0','generalaccount','1234567890124']
+ ]){
+  const saved=await P.createAccount(db.pool,admin,{
+   ...accountForm(username),role:code,position:code==='5'?'1':'6',
+   national_id:national,password:'ApprovedStaffPassword2026'
+  },secret);
+  assert.equal(saved.created,true);
+  assert.equal(saved.role,'teacher');
+  assert.equal(db.accounts.get(username).role,'teacher');
+ }
+ assert.equal(db.commits,2);
 });
 test('real MariaDB Add Account creates account and full personnel profile atomically and checks usernames',async()=>{
  const db=fixture();
