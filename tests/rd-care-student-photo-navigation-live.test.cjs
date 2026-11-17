@@ -76,5 +76,14 @@ test('served LIVE app.js and navigation-ui.js carry native menu, without editing
  assert.equal(denied('studentHistory'),false);
  const nav=await get('/navigation-ui.js');
  assert.equal(nav.status,200);
- assert.match(String(nav.body),/pages:\['dashboard','studentPhotos','studentHistory','attendanceReports'\]/);
+ const navScript=String(nav.body).replace(/^export /gm,'');
+ const navContext={};
+ require('node:vm').runInNewContext(navScript+'\nthis.groups=groupNavigation;',navContext);
+ const groups=navContext.groups([
+  ['studentPhotos','รูปนักเรียน','📷'],
+  ['studentHistory','ประวัตินักเรียน','📚'],
+  ['attendanceReports','สถิติและรายงานการมาเรียน','📊']
+ ]);
+ assert.equal(groups.find(g=>g.id==='roster').items.length,2);
+ assert.equal(groups.find(g=>g.id==='report').items.length,1);
 });
