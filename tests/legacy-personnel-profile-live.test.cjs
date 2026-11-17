@@ -256,7 +256,7 @@ test('live login page loads a valid optional profile editor script, disabled in 
  };
  const html=request('index.html');
  assert.equal(html.status,200);
- assert.match(html.body,/<script defer src="\.\/personnel-profile-addon\.js\?rd_profile=20261112_v2"><\/script>/);
+ assert.match(html.body,/<script defer src="\.\/personnel-profile-addon\.js\?rd_profile=20261117_position_v1"><\/script>/);
  assert.doesNotMatch(html.body,/src=\\\\\"\.\/personnel-profile-addon/);
  const addon=request('personnel-profile-addon.js');
  assert.equal(addon.status,200);
@@ -274,7 +274,7 @@ test('staff UI exposes own profile and Admin full edit without modifying origina
  const preview=fs.readFileSync(path.resolve(__dirname,'../src/legacy-preview.cjs'),'utf8');
  const addon=fs.readFileSync(path.resolve(__dirname,'../src/legacy-personnel-profile-addon.js'),'utf8');
  const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/admin-settings.js'),'utf8');
- assert.match(preview,/personnel-profile-addon\.js\?rd_profile=20261112_v2/);
+ assert.match(preview,/personnel-profile-addon\.js\?rd_profile=20261117_position_v1/);
  assert.match(addon,/ข้อมูลส่วนตัว/);
  assert.match(addon,/adminPersonnelEdit/);
  assert.match(addon,/current_password/);
