@@ -981,8 +981,17 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(LiveUI.cleanLiveUi(name,data.toString('utf8')));
  // Keep the native People editor open after saving, with fresh row/role data.
  // Opt-in LIVE module patch only; never modify archived original files.
- if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='admin-settings.js')
-  data=Buffer.from(require('./rd-care-personnel-inplace-refresh.cjs').patch(name,data.toString('utf8')));
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='admin-settings.js'){
+  // This is an optional visual adapter. A partial FTP/WinSCP deployment
+  // must never cause HTTP 500 for the school's core Admin/People menu.
+  try{
+   data=Buffer.from(require('./rd-care-personnel-inplace-refresh.cjs')
+    .patch(name,data.toString('utf8')));
+  }catch(error){
+   console.warn('RD_CARE_OPTIONAL_PERSONNEL_UI_SKIPPED',
+    String(error?.code||'patch_failed'));
+  }
+ }
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
   data=Buffer.from(patchStaffMenuDelegation(data.toString('utf8')));
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
