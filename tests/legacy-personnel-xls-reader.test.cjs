@@ -120,7 +120,7 @@ test('XLS parsing fails closed on untrusted file signatures, truncation and exce
 test('one LIVE-only original .xls importer and two-sheet template route, never loaded by Login',()=>{
  const html=response('index.html');
  assert.equal(html.code,200);
- assert.match(html.body,/personnel-import-addon\.js\?rd_personnel=20261117_position_v1/);
+ assert.match(html.body,/personnel-import-addon\.js\?rd_personnel=20261117_admin_levels_v2/);
  const template=response('personnel-template-xls.js');
  assert.equal(template.code,200);
  assert.equal(template.headers['Content-Type'],'application/javascript; charset=utf-8');
