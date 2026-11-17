@@ -521,10 +521,11 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // Modern Thai V7 visual layer. No remote fonts, database changes or UI script.
  // Sarabun reference skin: self-hosted CSS, Google Fonts Sarabun only.
  // Global theme switch assets. Additional files never block core login.
- if(['school-theme.js','school-theme.css'].includes(name)){
+ if(['school-theme.js','school-theme.css','tailwind-ui.css'].includes(name)){
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
    return answer(res,404,{ok:false,error:'not_found'});
-  const filename=name==='school-theme.js'?'rd-care-school-theme-live.js':'rd-care-school-theme-live.css';
+  const filename=name==='school-theme.js'?'rd-care-school-theme-live.js':
+   name==='tailwind-ui.css'?'rd-care-tailwind-live.css':'rd-care-school-theme-live.css';
   let data;try{data=fs.readFileSync(path.resolve(__dirname,filename))}
   catch{return answer(res,404,{ok:false,error:'not_found'})}
   res.writeHead(200,{...baseHeaders(),'Content-Type':types[path.extname(filename)],
@@ -739,6 +740,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live?'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&amp;display=swap">':'')+
    (live?'<link rel="stylesheet" data-rd-theme="burgundy" media="not all" href="./reference-sarabun-v8.css?rd_visual=20261116_sarabun_ref_v8">':'')+
    (live?'<link rel="stylesheet" href="./school-theme.css?rd_theme=20261116_v13_responsive">':'')+
+   (live&&!portalRoute&&!staffSafe?'<link rel="stylesheet" href="./tailwind-ui.css?rd_tw=20261117_dashboard_v1">':'')+
    (live&&!portalRoute&&!staffSafe?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9"></script>':'')+'\n<meta name="mobile-web-app-capable" content="yes">'+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
