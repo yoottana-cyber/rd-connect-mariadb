@@ -126,7 +126,7 @@ test('V4 does not remove attendance or table cells or define new auth/permission
  ])assert.match(app.body,pattern);
  const guardian=served('index.html','?login=guardian');
  assert.equal(guardian.status,200);
- assert.match(guardian.body,/reference-layout\.css\?rd_visual=20261117_reference_v4/);
+ assert.match(guardian.body,/reference-layout\.css\?rd_visual=20261117_reference_v5/);
  assert.doesNotMatch(guardian.body,/tailwind-ui\.css\?rd_tw=/);
  const safe=served('index.html','?rd_safe=1');
  assert.doesNotMatch(safe.body,/reference-layout\.css\?rd_visual=/);
