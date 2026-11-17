@@ -87,7 +87,7 @@ test('category foreground is selected using WCAG contrast for every possible bac
  const changed=[];
  const document={
   currentScript:{src:'https://ratsada.ac.th/web/rd-care/original-ui/menu-colors.js'},
-  readyState:'loading',addEventListener(){},
+  readyState:'loading',addEventListener(){},querySelector(){return null},
   documentElement:{style:{setProperty:(key,value)=>changed.push({key,value})}}
  };
  const mockFetch=async()=>({ok:true,json:async()=>({ok:true,menu_colors:chosen})});
