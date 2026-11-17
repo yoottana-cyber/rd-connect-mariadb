@@ -62,15 +62,17 @@ test('new photo slots are excluded from SVG conversion from their first mutation
  assert.equal(span.textContent,'👤');
  assert.equal(span.dataset.rdPhotoId,'456');
 });
-test('staff loads fresh anti-loop icon/photo files, while portal routes remain isolated',()=>{
+test('staff and linked student/guardian dashboards load a private photo viewer without portal SVG observer',()=>{
  const staff=serve('index.html','staff');
  assert.ok(staff.includes('ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3'));
  assert.ok(staff.includes('student-photo-display.js?rd_photo_display=20261116_no_svg_loop_v2'));
  for(const role of ['student','guardian']){
   const page=serve('index.html',role);
   assert.ok(page.includes('portal-entry.js?rd_build='));
-  assert.ok(!page.includes('student-photo-display.js'));
+  assert.ok(page.includes('student-photo-display.js?rd_photo_display=20261117_portal_v1'));
+  assert.equal((page.match(/student-photo-display\.js/g)||[]).length,1);
   assert.ok(!page.includes('ui-svg-icons.js'));
+  assert.ok(!page.includes('student-photo-addon.js'));
  }
  assert.match(serve('ui-svg-icons.js'),/\.rd-photo-shared/);
  assert.match(serve('student-photo-display.js'),/data-rd-no-svg/);
