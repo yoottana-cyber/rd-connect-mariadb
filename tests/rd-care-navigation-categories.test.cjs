@@ -80,7 +80,7 @@ test('menu categorization does not alter API, authentication or navigation handl
  const changed=Categories.patch('app.js',input);
  for(const token of ["['admin','ครูและระบบ','⚙️']", "['late','มาสาย','⏰']"])
   assert.ok(input.includes(token));
- assert.match(changed,/\['admin','ครูและบุคลากร \/ ระบบ','⚙️'\]/);
+ assert.match(changed,/\['admin','ศูนย์บริหารระบบ','⚙️'\]/);
  assert.match(changed,/async function showTab\(tab/);
  assert.match(changed,/if\(!confirmAttendanceExit\(\)\)return/);
  assert.match(changed,/const sidebar=renderSidebarNavigation\(navs,state.tab\)/);
