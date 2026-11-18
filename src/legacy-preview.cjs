@@ -774,13 +774,6 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   // stay unchanged; only optional DOM observers and visual add-ons are skipped.
   const staffSafe=live&&!portalRoute&&
    new URL(req.url,'https://local.invalid').searchParams.get('rd_safe')==='1';
-  const dailyWrite=live||cfg.env.RD_LEGACY_DAILY_WRITE_LAB==='1';
-  const periodWrite=live||cfg.env.RD_LEGACY_PERIOD_WRITE_LAB==='1';
-  const label=live?
-   'RD CONNECT • จัดเก็บข้อมูลจริงใน MariaDB • ฟังก์ชัน Push บางส่วนยังไม่พร้อม':
-   periodWrite?'LAB • รายวัน/รายคาบบันทึกลงฐานทดสอบได้ • รายคาบยังไม่ส่ง Push':
-   dailyWrite?'LAB • เช็กชื่อรายวันบันทึกลงฐานทดสอบได้ • เมนูอื่นยังไม่ครบ':
-   'LAB • UI ต้นฉบับ • อ่านข้อมูลเท่านั้น • ฟังก์ชันยังไม่ครบ';
   const professionalCss=live&&fs.existsSync(path.resolve(__dirname,'legacy-professional-ui.css'))?
    '<link rel="stylesheet" href="./professional-ui.css?rd_visual=20261109_dashboard_v3">':'';
   let output=html.replace('</head>',overlay+'\n'+professionalCss+'\n'+(live?'<link rel="stylesheet" href="./student-photo-addon.css?rd_photo=20261115_page80">':'')+
@@ -835,8 +828,14 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    output=output.replace('</body>','<small class="rd-care-version-label" aria-label="เวอร์ชัน RD Care">'+
     'RD Care · '+WebRelease.version.slice(0,12)+(staffSafe?' · Safe UI':'')+'</small></body>');
   }
-  // No development banner or synthetic readiness label in the live app.
-  if(!live)output=output.replace('<body>','<body><aside class="rd-compat-banner" role="status">'+label+'</aside>');
+  if(!live){
+   const label=cfg.env.RD_LEGACY_PERIOD_WRITE_LAB==='1'?
+    'LAB • รายวัน/รายคาบบันทึกลงฐานทดสอบได้ • รายคาบยังไม่ส่ง Push':
+    cfg.env.RD_LEGACY_DAILY_WRITE_LAB==='1'?
+    'LAB • เช็กชื่อรายวันบันทึกลงฐานทดสอบได้ • เมนูอื่นยังไม่ครบ':
+    'LAB • UI ต้นฉบับ • อ่านข้อมูลเท่านั้น • ฟังก์ชันยังไม่ครบ';
+   output=output.replace('<body>','<body><aside class="rd-compat-banner" role="status">'+label+'</aside>');
+  }
   data=Buffer.from(output);
  }
  // The school's original XLSX/CSV import page is kept intact on disk.
@@ -875,8 +874,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  let appAdjustmentLoaderStatus='not_applicable';
  let appPolicyStatus='not_applicable';
  if(compat&&name==='app.js'){
-  // Only the LAB-served copy changes. Keep original-web/app.js immutable.
-  // Period reading is available, but legacy save has not passed behavior/push parity.
+  // Adapt the served module without changing the archived app.js.
   let js=data.toString('utf8');
   const adjustmentLoader=patchAdjustmentLoaderApp(js);
   js=adjustmentLoader.text;
@@ -897,11 +895,12 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   js=js.replace(controlsSource,()=>controlsFixed); // Literal double-dollar must not be interpreted as JS replace token.
   const attach=" $('#saveAttendance')?.addEventListener('click',()=>safeRun(saveAttendance));";
   if(!js.includes(attach))throw Error('legacy_period_save_anchor_changed');
-  const periodWriteEnabled=cfg.env.RD_OPERATION_MODE==='live'||cfg.env.RD_LEGACY_PERIOD_WRITE_LAB==='1';
+  const live=cfg.env.RD_OPERATION_MODE==='live';
+  const periodWriteEnabled=live||cfg.env.RD_LEGACY_PERIOD_WRITE_LAB==='1';
   if(!periodWriteEnabled)js=js.replace(attach,
    " if(state.kind==='period'){const btn=$('#saveAttendance');if(btn){btn.disabled=true;btn.textContent='LAB • รายคาบดูข้อมูลอย่างเดียว';}}else $('#saveAttendance')?.addEventListener('click',()=>safeRun(saveAttendance));");
-  else{
-   // Keep original click behavior only for today's validated and opt-in LAB API.
+  else if(!live){
+   // Apply the delivery restrictions shown by the opted-in LAB UI only.
    js=js.replace('และระบบจะตรวจอุปกรณ์ของครูที่ปรึกษาและผู้ปกครองที่เปิดรับ Push แล้ว และแสดงผลตรวจสอบหลังบันทึก',
     'ยังไม่ส่ง Push ไปยังผู้ปกครองหรือครูที่ปรึกษา');
    js=js.replace('พร้อมแจ้ง Push ไปยังอุปกรณ์ที่เปิดรับ',

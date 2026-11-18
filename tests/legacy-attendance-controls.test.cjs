@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),
  fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {preview}=require('../src/legacy-preview.cjs');
 const original=path.resolve(__dirname,'../legacy-original-web/app.js');
-function serve(write){
+function serve(write,mode='lab'){
  const output={};
  const res={
   writeHead(status,headers){output.status=status;output.headers=headers},
@@ -12,7 +12,7 @@ function serve(write){
  preview({method:'GET'},res,{pathname:'/original-ui/app.js'},
   {mount:'/web/rd-connect-rebuild-lab',env:{
    RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1',
-   RD_LEGACY_PERIOD_WRITE_LAB:write?'1':'0'
+   RD_LEGACY_PERIOD_WRITE_LAB:write?'1':'0',RD_OPERATION_MODE:mode
   }},
   ()=>({'Content-Security-Policy':"default-src 'self'; img-src 'self' data:"}),
   ()=>{throw Error('unexpected response')});
@@ -32,6 +32,7 @@ test('served LAB attendance UI uses an iterable querySelectorAll collection, for
   assert.ok(served.includes("for(const input of controls)if(input.isConnected)input.disabled=false;"));
   assert.ok(served.includes('function $$(sel){return [...document.querySelectorAll(sel)]}'));
  }
+ assert.match(serve(true),/ยังไม่ส่ง Push ไปยังผู้ปกครองหรือครูที่ปรึกษา/);
  assert.equal(fs.readFileSync(original,'utf8'),raw,'serving LAB patches never modifies original app.js');
 });
 test('clicking save disables every control, submits once, then restores even on network error',async()=>{
@@ -78,4 +79,45 @@ test('clicking save disables every control, submits once, then restores even on 
  assert.equal(state.attendanceSaving,false);
  assert.equal(savedButton.disabled,false);
  assert.ok(controls.every(item=>!item.disabled));
+});
+
+test('LIVE period save reports attendance and adds a delivery warning only for changed truancy',async()=>{
+ const source=serve(false,'live');
+ const start=source.indexOf('async function saveAttendance(){');
+ const end=source.indexOf('\nasync function loadLate()',start);
+ assert.ok(start>0&&end>start);
+ const state={
+  kind:'period',date:'2026-11-18',roomId:3,slotId:55,
+  students:[{id:11}],statuses:{11:'truancy'},teachingNote:''
+ };
+ const notices=[];
+ let result;
+ const context={
+  state,$:()=>null,$$:()=>[],confirm(message){
+   assert.match(message,/คำนวณคะแนนพฤติกรรมตามเกณฑ์ของโรงเรียน/);
+   assert.doesNotMatch(message,/หักคะแนนพฤติกรรม -10|ยังไม่ส่ง Push/);
+   return true;
+  },
+  async api(route,{method}){
+   assert.equal(route,'/api/attendance');
+   assert.equal(method,'POST');
+   return result;
+  },
+  toast:message=>notices.push(message),
+  loadAttendance:async()=>{},
+  takeAttendanceSnapshot:()=>({})
+ };
+ const save=vm.runInNewContext('('+source.slice(start,end)+')',context);
+ for(const [reason,created,reversed,showWarning] of [
+  ['queued_for_dispatch',1,0,false],
+  ['push_not_ready',0,0,false],
+  ['push_not_ready',1,0,true],
+  ['push_not_ready',0,1,true]
+ ]){
+  result={saved:1,push:{reason},truancy_new:created,truancy_reversed:reversed};
+  await save();
+  assert.equal(notices.pop(),'บันทึกเช็กชื่อสำเร็จ 1 คน'+
+   (showWarning?' • ยังไม่สามารถส่งการแจ้งเตือนเหตุหนีเรียนได้':''));
+ }
+ assert.equal(Object.hasOwn(state,'pushFeedback'),false);
 });

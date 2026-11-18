@@ -4,6 +4,7 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs'),A=require('./admin.cjs'),O=require('./operations.cjs');
 const V=require('./advisor-center.cjs');
 const LegacyPreview=require('./legacy-preview.cjs');
+const LiveUI=require('./legacy-live-ui.cjs');
 const LegacyPeriod=require('./legacy-period-lab.cjs');
 const LegacyPeriodAttendance=require('./legacy-period-attendance.cjs');
 const LegacyRead=require('./legacy-read-features.cjs');
@@ -86,7 +87,12 @@ async function staticFile(req,res,uri,cfg){
  if(!['GET','HEAD'].includes(req.method))return answer(res,405,{ok:false,error:'method_not_allowed'});
  const names={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/style.css':'style.css','/font.css':'font.css','/rd-care-thsarabun.css':'rd-care-thsarabun.css','/fonts/THSarabunPSK-regular.ttf':'fonts/THSarabunPSK-regular.ttf','/fonts/THSarabunPSK-bold.ttf':'fonts/THSarabunPSK-bold.ttf','/fonts/THSarabunPSK-italic.ttf':'fonts/THSarabunPSK-italic.ttf','/fonts/THSarabunPSK-bold-italic.ttf':'fonts/THSarabunPSK-bold-italic.ttf','/parity.js':'parity.js','/advisor-center.js':'advisor-center.js','/manifest.webmanifest':'manifest.webmanifest','/sw.js':'sw.js','/brand.png':'brand.png'};
  const name=names[uri.pathname];if(!name)return answer(res,404,{ok:false,error:'not_found'});
- const filename=path.join(ROOT,name);const data=fs.readFileSync(filename);res.writeHead(200,{...baseHeaders(),'Content-Type':MIMES[path.extname(filename)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);
+ const filename=path.join(ROOT,name);
+ let data=fs.readFileSync(filename);
+ if(operationMode(cfg.env)==='live'&&['app.js','parity.js'].includes(name))
+  data=Buffer.from(LiveUI.cleanFallbackUi(name,data.toString('utf8')));
+ res.writeHead(200,{...baseHeaders(),'Content-Type':MIMES[path.extname(filename)],'Content-Length':data.length});
+ res.end(req.method==='HEAD'?undefined:data);
 }
 async function activeAccount(db,req){const raw=cookie(req);if(!raw||!/^[0-9a-f]{64}$/.test(raw))throw C.err(401,'login_required');const current=await D.one(db,`SELECT a.id,a.username,a.display_name,a.role,s.csrf_hash FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP() AND a.active=1`,[C.sha(raw)]);if(!current)throw C.err(401,'session_expired');return current}
 async function signIn(p,req,res,cfg,body,requiredRole=null){

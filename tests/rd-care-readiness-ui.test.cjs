@@ -229,7 +229,7 @@ test('menu/API audit panel is visible only to Admin and runs only on click',asyn
  assert.equal(list.children.length,2);
  assert.equal(list.children[1].textContent,'<script>window.evil()</script> — report.js');
  assert.equal(list.children.some(x=>Object.hasOwn(x,'innerHTML')),false);
- assert.match(target.children.at(-1).textContent,/ไม่ได้บันทึกข้อมูลจริง/);
+ assert.match(target.children.at(-1).textContent,/โดยไม่บันทึกข้อมูล/);
  assert.equal(button.disabled,false);
 });
 test('menu/API audit error is shown without leaking backend messages or secrets',async()=>{
@@ -277,14 +277,14 @@ test('Admin menu/API panel lists all simulated writes in an expandable safe-text
  fn(id=>id==='#rdCareMenuApiRun'?button:id==='#rdCareMenuApiResult'?target:null,
   job=>job(),async()=>response,{tab:'dashboard'},{createElement:node});
  await button.events.click();
- assert.match(target.textContent,/จำลองเส้นทางบันทึก 3 รายการ/);
- assert.match(target.children[1].textContent,/ส่งต่อได้แต่ยังไม่ยืนยัน Backend 1/);
+ assert.match(target.textContent,/พบเส้นทางบันทึก 3 รายการ/);
+ assert.match(target.children[1].textContent,/รอยืนยันระบบปลายทาง 1/);
  const drawer=target.children.find(x=>x.tag==='details');
  assert.ok(drawer);
  assert.match(drawer.children[0].textContent,/ทั้ง 3 เส้นทาง/);
  const rows=drawer.children[1].children;
  assert.equal(rows.length,3);
- assert.match(rows[0].textContent,/ไม่ได้ทดสอบ Backend จริง/);
+ assert.match(rows[0].textContent,/รอยืนยันระบบปลายทาง/);
  assert.match(rows[1].textContent,/ข้อมูล สิทธิ์ หรือการยืนยันที่ถูกต้อง/);
  assert.equal(rows[2].textContent.includes('<img src=x onerror=alert(1)>'),true);
  assert.ok(rows.every(x=>!Object.hasOwn(x,'innerHTML')));

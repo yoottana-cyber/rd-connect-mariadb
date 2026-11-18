@@ -168,7 +168,7 @@ test('iPhone student recovery explicitly enrolls account-owned device and tests 
  testButton.events.click();
  await x.flush();
  assert.ok(x.called.some(c=>c.endsWith('/portal/student-push/test')));
- assert.match(status.textContent,/ผู้ให้บริการรับ Push ทดสอบแล้ว/);
+ assert.match(status.textContent,/ผู้ให้บริการรับคำขอแล้ว กรุณาดูข้อความแจ้งเตือนบนอุปกรณ์นี้/);
  assert.equal(verify.disabled,false);
 });
 test('guardian portal uses guardian routes and remains hidden on mismatched or staff sessions',async()=>{

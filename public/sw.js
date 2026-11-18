@@ -18,9 +18,9 @@ self.addEventListener('push',event=>{
  const role=['student','guardian','teacher','affairs','admin'].includes(data.audience)
   ?data.audience:'';
  // Never display unrecognized sender-defined text on a locked phone.
- const title=test?'RD Care • ทดสอบการแจ้งเตือน':
+ const title=test?'RD Care • ตรวจการรับแจ้งเตือน':
   safe?'RD Care • '+TITLES[data.event_key]:'RD Care • มีข้อมูลใหม่';
- const body=test?'นี่คือ Push ทดสอบสำหรับอุปกรณ์ของคุณ ไม่ใช่เหตุการณ์ของนักเรียน':
+ const body=test?'ข้อความตรวจการรับแจ้งเตือนสำหรับอุปกรณ์นี้':
   'มีข้อมูลใหม่ในระบบการดูแลช่วยเหลือนักเรียน กรุณาเข้าสู่ระบบเพื่อตรวจสอบ';
  // Only an event category and account role reach this worker; never a student
  // ID. The authenticated app loads its own list before showing details.

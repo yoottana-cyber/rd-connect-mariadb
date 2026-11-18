@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),
  fs=require('node:fs'),path=require('node:path'),
  {preview}=require('../src/legacy-preview.cjs'),
  {cleanLiveUi,liveCss}=require('../src/legacy-live-ui.cjs'),
- {config}=require('../src/server.cjs');
+ {config,handle}=require('../src/server.cjs');
 const root=path.resolve(__dirname,'../legacy-original-web');
 function serve(name,mode='live'){
  const result={};
@@ -33,8 +33,11 @@ test('live staff app eliminates pilot-only school import and keeps real function
  assert.equal(source.status,200);
  assert.doesNotMatch(source.content,/createPilotImportPreflight|pilotImportHolder|pilotImportPreflight/);
  assert.doesNotMatch(source.content,/API จัดการนักเรียนยังไม่พร้อมใน Worker/);
+ assert.doesNotMatch(source.content,/เมื่อบันทึก “หนีเรียน”|ผลการแจ้งเตือนหนีเรียนล่าสุด|pushFeedback|ยังไม่ส่ง Push ไปยังผู้ปกครอง/);
  assert.match(source.content,/loadScorePolicyLab/);
  assert.match(source.content,/saveAttendance/);
+ assert.match(source.content,/ยืนยันบันทึกสถานะหนีเรียนหรือไม่\?/);
+ assert.match(source.content,/บันทึกเช็กชื่อสำเร็จ/);
  assert.match(source.content,/async function logout/);
  assert.equal(source.headers['X-RD-Legacy-Recovery'],undefined);
  assert.equal(source.headers['X-RD-App-Policy'],undefined);
@@ -62,18 +65,48 @@ test('live criteria management is a normal school tool without SQL installation 
  assert.match(js.content,/การระงับเกณฑ์ไม่มีผลต่อประวัติคะแนน/);
  assert.doesNotThrow(()=>new Function(js.content.replace(/^export /gm,'')));
 });
-test('live site shows Push diagnostics and allows genuine self-device test controls',()=>{
+test('live site describes account-owned device checks as notification controls',()=>{
  const css=serve('compat-preview.css');
  assert.equal(css.status,200);
  assert.doesNotMatch(css.content,/#rdPushDiagnostics/);
  const center=serve('notification-settings.js');
  assert.match(center.content,/id="rdPushDiagnostics"/);
+ assert.match(center.content,/id="rdTestPush"/);
+ assert.match(center.content,/ตรวจการรับแจ้งเตือนบนอุปกรณ์นี้/);
  assert.doesNotMatch(css.content,/#studentPushTest[^\\n]*display:none/);
  const portal=serve('portal-ui.js');
  assert.match(portal.content,/ตั้งค่าการแจ้งเตือน/);
- assert.doesNotMatch(portal.content,/เปิดใช้งานและส่ง Push ทดสอบได้ในแท็บบัญชี/);
+ assert.match(portal.content,/ตรวจการรับแจ้งเตือน<\/button>/);
  const original=fs.readFileSync(path.join(root,'portal-ui.js'),'utf8');
  assert.match(original,/ส่ง Push ทดสอบ/);
+});
+test('served LIVE pages and scripts omit test wording',()=>{
+ for(const name of [
+  'index.html','app.js','compat-preview.js','notification-settings.js',
+  'account-push-recovery.js','portal-ui.js','guardian-push.js','student-affairs.js','sw.js'
+ ]){
+  const output=serve(name);
+  assert.equal(output.status,200,name);
+  assert.doesNotMatch(output.content,/ทดสอบ|จำลองเส้นทางบันทึก|ยังไม่เปิดใช้งานจริง/,name);
+ }
+});
+test('the standalone shell uses normal copy in LIVE and keeps the LAB labels in LAB',async()=>{
+ for(const name of ['app.js','parity.js']){
+  for(const mode of ['live','lab']){
+   const cfg={mount:'/',env:{RD_OPERATION_MODE:mode}};
+   const output={};
+   await handle({method:'GET',url:'/'+name,headers:{}},{
+    writeHead(status,headers){output.status=status;output.headers=headers},
+    end(bytes){output.content=String(bytes)}
+   },{cfg});
+   assert.equal(output.status,200,name);
+   assert.equal(Number(output.headers['Content-Length']),Buffer.byteLength(output.content));
+   if(mode==='live'){
+    assert.doesNotMatch(output.content,/ทดสอบ|ข้อมูลทดลองบนฐาน LAB|LAB •/,name);
+    assert.match(output.content,/ยืนยันนำเข้า|นำเข้า \$\{items.length\} รายการหรือไม่/);
+   }else assert.match(output.content,/ทดสอบ/,name);
+  }
+ }
 });
 test('live import copy uses MariaDB, no Worker/D1 diagnostics; original modules remain unchanged',()=>{
  const live=serve('unified-import.js');

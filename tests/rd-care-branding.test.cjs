@@ -60,11 +60,12 @@ test('role-specific PWA manifests keep IDs, scope, start_url and icon paths',()=
 test('push notification titles use RD Care, privacy-safe event routing remains unchanged',()=>{
  const sw=served('sw.js');
  assert.match(sw,/RD Care • แจ้งเรื่องหนีเรียน/);
+ assert.match(sw,/RD Care • ตรวจการรับแจ้งเตือน/);
  assert.doesNotMatch(sw,/RD CONNECT • แจ้งเรื่องหนีเรียน/);
  assert.match(sw,/rd-care-shell-v131/,'do not touch offline cache identity in rename');
  assert.match(sw,/notificationclick/);
  const fallback=fs.readFileSync(path.resolve(__dirname,'../public/sw.js'),'utf8');
- assert.match(fallback,/RD Care • ทดสอบการแจ้งเตือน/);
+ assert.match(fallback,/RD Care • ตรวจการรับแจ้งเตือน/);
  assert.match(fallback,/rd-connect-/,'technical notification tag remains stable');
 });
 test('does not rebrand backend routes, keys or arbitrary data, and only modifies allowlisted assets',()=>{

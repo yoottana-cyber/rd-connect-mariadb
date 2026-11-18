@@ -366,6 +366,61 @@ function replaceAll(source,pairs){
  for(const [before,after] of pairs)output=output.split(before).join(after);
  return output;
 }
+function patchAttendanceCopy(source){
+ if(!source.includes('state.pushFeedback'))return source;
+ const caution=source.indexOf(' ${!daily?\'<p class="warn">🚨 เมื่อบันทึก “หนีเรียน”');
+ const roster=source.indexOf(' <div class="row between"><div><h3>รายชื่อนักเรียน',caution);
+ const confirmText=/^  'ยืนยันบันทึกสถานะหนีเรียนและหักคะแนนพฤติกรรม [^'\n]+'$/m;
+ const feedback=/^  state\.pushFeedback=state\.kind==='period'[^\n]*;\n/m;
+ const toast="  toast('บันทึกสำเร็จ '+result.saved+' คน'+(result.push?.reason==='no_subscribers'?' • ยังไม่มีอุปกรณ์รับ Push':''));";
+ if(caution<0||roster<=caution||!confirmText.test(source)||!feedback.test(source)||!source.includes(toast)){
+  console.warn('RD_CARE_ATTENDANCE_COPY_LAYOUT_VARIANT');
+  return source;
+ }
+ const saved=[
+  '  const truancyChanged=Number(result.truancy_new)>0||Number(result.truancy_reversed)>0;',
+  "  const notificationNote=state.kind==='period'&&truancyChanged&&result.push?.reason==='push_not_ready'?",
+  "   ' • ยังไม่สามารถส่งการแจ้งเตือนเหตุหนีเรียนได้':",
+  "   result.push?.reason==='no_subscribers'?' • ยังไม่มีอุปกรณ์รับการแจ้งเตือน':'';",
+  "  toast('บันทึกเช็กชื่อสำเร็จ '+result.saved+' คน'+notificationNote);"
+ ].join('\n');
+ return (source.slice(0,caution)+source.slice(roster))
+  .replace('pushFeedback:null,','')
+  .replace(feedback,'')
+  .replace(confirmText,"  'ยืนยันบันทึกสถานะหนีเรียนหรือไม่? ระบบจะคำนวณคะแนนพฤติกรรมตามเกณฑ์ของโรงเรียน'")
+  .replace(toast,saved);
+}
+
+const notificationCheckMessages=[
+ ['ส่ง Push ทดสอบถึงอุปกรณ์นี้','ตรวจการรับแจ้งเตือนบนอุปกรณ์นี้'],
+ ['ทดสอบด้วยข้อความทั่วไป ไม่ส่งข้อมูลนักเรียน และไม่สร้างเหตุหนีเรียน',
+  'ระบบใช้ข้อความทั่วไปเพื่อตรวจการรับแจ้งเตือนบนอุปกรณ์นี้'],
+ ['กำลังทดสอบการส่ง Push...','กำลังส่งข้อความตรวจการรับแจ้งเตือน…'],
+ ['ยังไม่สามารถส่ง Push ทดสอบได้','ส่งข้อความตรวจการรับแจ้งเตือนไม่สำเร็จ'],
+ ['ส่ง Push ทดสอบไม่ตอบกลับภายในเวลาที่กำหนด','ส่งข้อความตรวจการรับแจ้งเตือนหมดเวลา'],
+ ['ทดสอบได้อีกครั้งหลัง 1 นาที','ตรวจการรับแจ้งเตือนได้อีกครั้งใน 1 นาที'],
+ ['ผู้ให้บริการตอบรับ Push ทดสอบแล้ว โปรดตรวจสอบการแจ้งเตือนบนมือถือ',
+  'ผู้ให้บริการรับคำขอแล้ว กรุณาดูข้อความแจ้งเตือนบนอุปกรณ์นี้'],
+ ['ส่ง Push ทดสอบไม่สำเร็จ','ส่งข้อความตรวจการรับแจ้งเตือนไม่สำเร็จ'],
+ ['Cloudflare Worker ยังตั้งค่ากุญแจ VAPID ไม่ครบ','ระบบแจ้งเตือนยังไม่พร้อมใช้งาน']
+];
+
+function cleanFallbackUi(name,source){
+ if(name==='app.js')return replaceAll(source,[
+  ['<span class="lab-badge">เวอร์ชันทดสอบ MariaDB • ยังไม่เปิดใช้งานจริง</span>',''],
+  [' · ระบบทดสอบแยกจากระบบเดิม',''],
+  ['<span class="lab-badge">LAB • MariaDB</span>',''],
+  ['<span class="hint">ระบบทดสอบ MariaDB • ยังไม่อนุมัติให้ใช้งานจริง</span>',''],
+  ["${metric('สถานะระบบ','ทดสอบ')}",''],
+  [' รายการ ลงฐานทดสอบ?',' รายการหรือไม่?']
+ ]);
+ if(name==='parity.js')return replaceAll(source,[
+  ['<p class="hint">ขั้นตอนนี้ใช้ข้อมูลทดลองบนฐาน LAB เท่านั้น ห้ามนำข้อมูลนักเรียนจริงเข้าระบบก่อนผ่านการทดสอบด้านความปลอดภัยและกู้คืนข้อมูล</p>',''],
+  [' รายการ ในฐาน LAB?',' รายการหรือไม่?']
+ ]);
+ return source;
+}
+
 const apiMessages=[
  ["เมนูนี้อยู่ระหว่างเชื่อมต่อกับ MariaDB ในระบบทดสอบ จึงยังไม่สามารถบันทึกหรือโหลดข้อมูลส่วนนี้ได้",
   "เมนูนี้ยังไม่เปิดให้ใช้งาน กรุณาติดต่อผู้ดูแลระบบ"],
@@ -393,9 +448,9 @@ const apiMessages=[
  ["ระบบปรับพฤติกรรมยังไม่ติดตั้งตาราง 004_adjustment_lab.sql ใน MariaDB LAB",
   "ยังไม่มีตารางคะแนนหรือปรับพฤติกรรมที่จำเป็นใน MariaDB กรุณาตรวจโครงสร้างฐานข้อมูลก่อนบันทึก"],
  ["ยังไม่ได้เปิดการบันทึกปรับพฤติกรรมใน LAB กรุณาตั้ง RD_LEGACY_ADJUST_WRITE_LAB=1 หลังสำรองข้อมูล",
-  "ยังไม่เปิดสิทธิ์บันทึกปรับพฤติกรรมในโหมดทดสอบ กรุณาตรวจการตั้งค่า Backend"],
+  "ยังไม่เปิดให้บันทึกการปรับพฤติกรรม กรุณาติดต่อผู้ดูแลระบบ"],
  ["การบันทึกปรับพฤติกรรมยังถูกปิดในโหมดทดสอบ กรุณาตั้งค่า RD_LEGACY_ADJUST_WRITE_LAB=1 แล้ว Restart Node.js",
-  "ยังไม่เปิดสิทธิ์บันทึกปรับพฤติกรรม กรุณาให้ผู้ดูแลตรวจการตั้งค่า Backend"],
+  "ยังไม่เปิดให้บันทึกการปรับพฤติกรรม กรุณาติดต่อผู้ดูแลระบบ"],
  ["การจัดการเกณฑ์คะแนนส่วนนี้ยังปิดอยู่ กรุณาเปิดสวิตช์ LAB ที่เกี่ยวข้องหลังสำรองข้อมูล",
   "ยังไม่สามารถจัดการเกณฑ์คะแนนได้ กรุณาติดต่อผู้ดูแลระบบ"],
  ["ยกเลิกการบันทึกปรับพฤติกรรม LAB","ยกเลิกการบันทึกปรับพฤติกรรม"],
@@ -954,6 +1009,11 @@ function cleanLiveUi(name,source){
  }
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
  if(name==='score-policy-lab.js')return replaceAll(text,policyMessages);
+ if(name==='sw.js')return replaceAll(text,[
+  ['ทดสอบการแจ้งเตือน','ตรวจการรับแจ้งเตือน'],
+  ['การแจ้งเตือนทดสอบจาก RD CONNECT (ไม่มีเหตุการณ์นักเรียน)',
+   'ข้อความตรวจการรับแจ้งเตือนสำหรับอุปกรณ์นี้']
+ ]);
  if(name==='score-history.js')return text.replace(
   'aria-label="ลบรายการคะแนนที่ตนเองบันทึก">ลบ</button>',
   'aria-label="ยกเลิกรายการคะแนนที่ได้รับอนุญาต">ยกเลิก</button>');
@@ -987,6 +1047,7 @@ function cleanLiveUi(name,source){
  if(name==='score-recording.js')return require('./rd-care-score-retry-guard.cjs').patchScoreRecording(patchScoreRecorderClassrooms(text));
  if(name==='behavior-adjustment.js')return require('./rd-care-score-retry-guard.cjs').patchBehaviorAdjustment(text);
  if(name==='app.js'){
+  text=patchAttendanceCopy(text);
   text=require('./rd-care-late-followups-ui.cjs').patchApp(
    require('./rd-care-late-statistics-ui.cjs').patchApp(text));
   // The notification panel receives a current-tab guard: a slow diagnostics
@@ -1050,11 +1111,13 @@ function cleanLiveUi(name,source){
  }
  if(name==='mobile-nav.js')return require('./rd-care-navigation-guard.cjs').patchMobileNavigation(text);
  if(name==='advisor-import.js')return patchAdvisorImportMultipleRooms(text);
- if(name==='notification-settings.js')return require('./rd-care-push-diagnostics-ui.cjs').patch(
-  require('./legacy-push-review-ui.cjs').patch(patchNotificationSettingsTimeout(patchPushDispatcherStatus(patchPushStaffSettings(patchAdvisorInboxUi(text))))));
+ if(name==='notification-settings.js')return replaceAll(require('./rd-care-push-diagnostics-ui.cjs').patch(
+  require('./legacy-push-review-ui.cjs').patch(patchNotificationSettingsTimeout(patchPushDispatcherStatus(patchPushStaffSettings(patchAdvisorInboxUi(text)))))),
+  notificationCheckMessages);
  if(name==='pwa-client.js')return patchPushClientUi(text);
  if(name==='pwa-updates.js')return patchPwaUpdateNotifier(text);
- if(name==='guardian-push.js')return patchPortalPushStatusRecovery(patchPortalPushEnrollment(patchPushPortalUi(text)));
+ if(name==='guardian-push.js')return replaceAll(
+  patchPortalPushStatusRecovery(patchPortalPushEnrollment(patchPushPortalUi(text))),notificationCheckMessages);
  if(name==='student-affairs.js'){
   text=patchAffairsRecipientStatusUi(text);
   // Idempotent per-submit UUID prevents accidental duplicate private messages.
@@ -1083,7 +1146,7 @@ function cleanLiveUi(name,source){
    ["const settings=result.setting,days=String(settings.weekdays||'1,2,3,4,5').split(',').map(Number);",
     "const settings=result.setting||{auto_enabled:false,reminder_time:'08:15',weekdays:'1,2,3,4,5'},days=String((result.setting||{}).weekdays||'1,2,3,4,5').split(',').map(Number);"]
   ]);
-  const base=replaceAll(text,[["${criteria.markup(kind)}",""],["api('/api/affairs/behavior/rules'),","api('/api/affairs/behavior/conduct-policy'),"],["<h3>${title}</h3>","<h3>${title}</h3>${isAdjustment&&adjustments.available===false?'<p class=\"warn\" role=\"alert\">ยังเพิ่มเกณฑ์ปรับพฤติกรรมไม่ได้: ตารางที่จำเป็นยังไม่ครบ '+esc((adjustments.missing_tables||[]).join(', '))+' กรุณาให้ผู้ดูแลตรวจสอบฐานข้อมูลก่อนบันทึก</p>':isGood&&data.merit_available===false?'<p class=\"warn\" role=\"alert\">ยังเพิ่มเกณฑ์ความดีไม่ได้: ตารางระบบคะแนนความดีในฐานข้อมูลยังไม่ครบ กรุณาให้ผู้ดูแลตรวจสอบก่อนบันทึก</p>':isAdjustment&&adjustments.write_enabled===false?'<p class=\"warn\" role=\"alert\">ระบบยังไม่เปิดให้บันทึกเกณฑ์ปรับพฤติกรรมในโหมดทดสอบ กรุณาให้ผู้ดูแลตรวจการตั้งค่า Backend</p>':isGood&&data.merit_write_enabled===false?'<p class=\"warn\" role=\"alert\">ระบบยังไม่เปิดให้บันทึกเกณฑ์คะแนนความดีในโหมดทดสอบ กรุณาให้ผู้ดูแลตรวจการตั้งค่า Backend</p>':isGood||isAdjustment?'<p class=\"muted\">เพิ่มหรือแก้ไขเกณฑ์ได้ที่แบบฟอร์มด้านล่าง โดยไม่เปลี่ยนประวัติคะแนนนักเรียน</p>':'<p class=\"muted\">กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง ปานกลางเตือน 1 ครั้ง ร้ายแรงและร้ายแรงมากหักตั้งแต่ครั้งแรก</p>'}"],["await api(isAdjustment?'/api/affairs/behavior/adjustment-rules':'/api/affairs/behavior/rules',","await api(isAdjustment?'/api/affairs/behavior/adjustment-rules':isGood?'/api/affairs/behavior/merit-rules':'/api/affairs/behavior/rules',"],["await api(kind==='adjustment'?'/api/affairs/behavior/adjustment-rules/delete':","await api(kind==='adjustment'?'/api/affairs/behavior/adjustment-rules/delete':kind==='good'?'/api/affairs/behavior/merit-rules/delete':"],["<button type=\"submit\" class=\"button\">${selected?'บันทึกแก้ไขเกณฑ์':'เพิ่มเกณฑ์คะแนน'}</button>","<button type=\"submit\" class=\"button\" ${isAdjustment&&(adjustments.available===false||adjustments.write_enabled===false)||isGood&&(data.merit_available===false||data.merit_write_enabled===false)?'disabled title=\"ระบบเกณฑ์คะแนนยังไม่พร้อม\"':''}>${selected?'บันทึกแก้ไขเกณฑ์':'เพิ่มเกณฑ์คะแนน'}</button>"]]);
+  const base=replaceAll(text,[["${criteria.markup(kind)}",""],["api('/api/affairs/behavior/rules'),","api('/api/affairs/behavior/conduct-policy'),"],["<h3>${title}</h3>","<h3>${title}</h3>${isAdjustment&&adjustments.available===false?'<p class=\"warn\" role=\"alert\">ยังเพิ่มเกณฑ์ปรับพฤติกรรมไม่ได้: ตารางที่จำเป็นยังไม่ครบ '+esc((adjustments.missing_tables||[]).join(', '))+' กรุณาให้ผู้ดูแลตรวจสอบฐานข้อมูลก่อนบันทึก</p>':isGood&&data.merit_available===false?'<p class=\"warn\" role=\"alert\">ยังเพิ่มเกณฑ์ความดีไม่ได้: ตารางระบบคะแนนความดีในฐานข้อมูลยังไม่ครบ กรุณาให้ผู้ดูแลตรวจสอบก่อนบันทึก</p>':isAdjustment&&adjustments.write_enabled===false?'<p class=\"warn\" role=\"alert\">ยังไม่สามารถบันทึกเกณฑ์ปรับพฤติกรรมได้ กรุณาติดต่อผู้ดูแลระบบ</p>':isGood&&data.merit_write_enabled===false?'<p class=\"warn\" role=\"alert\">ยังไม่สามารถบันทึกเกณฑ์คะแนนความดีได้ กรุณาติดต่อผู้ดูแลระบบ</p>':isGood||isAdjustment?'<p class=\"muted\">เพิ่มหรือแก้ไขเกณฑ์ได้ที่แบบฟอร์มด้านล่าง โดยไม่เปลี่ยนประวัติคะแนนนักเรียน</p>':'<p class=\"muted\">กติกาการตักเตือน: เล็กน้อยเตือน 2 ครั้ง ปานกลางเตือน 1 ครั้ง ร้ายแรงและร้ายแรงมากหักตั้งแต่ครั้งแรก</p>'}"],["await api(isAdjustment?'/api/affairs/behavior/adjustment-rules':'/api/affairs/behavior/rules',","await api(isAdjustment?'/api/affairs/behavior/adjustment-rules':isGood?'/api/affairs/behavior/merit-rules':'/api/affairs/behavior/rules',"],["await api(kind==='adjustment'?'/api/affairs/behavior/adjustment-rules/delete':","await api(kind==='adjustment'?'/api/affairs/behavior/adjustment-rules/delete':kind==='good'?'/api/affairs/behavior/merit-rules/delete':"],["<button type=\"submit\" class=\"button\">${selected?'บันทึกแก้ไขเกณฑ์':'เพิ่มเกณฑ์คะแนน'}</button>","<button type=\"submit\" class=\"button\" ${isAdjustment&&(adjustments.available===false||adjustments.write_enabled===false)||isGood&&(data.merit_available===false||data.merit_write_enabled===false)?'disabled title=\"ระบบเกณฑ์คะแนนยังไม่พร้อม\"':''}>${selected?'บันทึกแก้ไขเกณฑ์':'เพิ่มเกณฑ์คะแนน'}</button>"]]);
   return patchAffairsReportUi(patchAffairsCaseAdvisorNotice(patchAffairsCasesUi(ensureAffairsMonitorRoomDropdown(stabilizeAffairsDetailHistory(patchAffairsDetailClickUi(patchAffairsAdjustmentsUi(patchAffairsMonitorUi(base))))))));
  }
  if(name==='affairs-attendance-table.js'){
@@ -1210,6 +1273,7 @@ function cleanLiveUi(name,source){
     "หากข้อมูลผิดพลาด ให้ติดต่อผู้ดูแลระบบเพื่อตรวจสอบและแก้ไขตามหลักฐาน"],
    ["เปิดใช้งานและส่ง Push ทดสอบได้ในแท็บบัญชี หากมีเหตุการณ์ ระบบจะแจ้งประเภทและเปิดรายละเอียดที่เกี่ยวข้องหลังเข้าสู่ระบบ",
     "การตั้งค่าการแจ้งเตือนสามารถจัดการได้ในแท็บบัญชี"],
+   ["ส่ง Push ทดสอบ</button>","ตรวจการรับแจ้งเตือน</button>"],
    ["การทดสอบไม่สร้างประวัติการเข้าเรียน",""],
    ["Push ทดสอบไม่สร้างรายการนักเรียน",""]
   ]))));
@@ -1310,10 +1374,6 @@ function cleanLiveUi(name,source){
    ["D1","ฐานข้อมูล"]
   ]);
  }
- if(name==='guardian-push.js'){
-  return replaceAll(text,[["Cloudflare Worker ยังตั้งค่ากุญแจ VAPID ไม่ครบ",
-   "ระบบแจ้งเตือนยังไม่พร้อมใช้งาน"]]);
- }
  return text;
 }
 const liveCss=css=>css+"\n/* Hide obsolete import diagnostics only; allow real, self-owned Push tests. */\n"+
@@ -1323,4 +1383,4 @@ const liveCss=css=>css+"\n/* Hide obsolete import diagnostics only; allow real, 
  "padding:3px 9px;border-radius:20px;font:12px/1.5 system-ui,sans-serif;"+
  "color:var(--muted,#64748b);background:var(--surface,#f1f5f9);text-align:center;"+
  "pointer-events:none}\n";
-module.exports={cleanLiveUi,addNotificationsNavigation,patchNotificationOpenInStaffApp,patchNotificationSettingsTimeout,liveCss};
+module.exports={cleanLiveUi,cleanFallbackUi,addNotificationsNavigation,patchNotificationOpenInStaffApp,patchNotificationSettingsTimeout,liveCss};

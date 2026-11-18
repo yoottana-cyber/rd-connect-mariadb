@@ -13,7 +13,7 @@
  const errNames={
   device_not_registered:'บัญชีนี้ยังไม่ได้บันทึกอุปกรณ์รับ Push',
   push_vapid_not_ready:'เซิร์ฟเวอร์ยังไม่ได้ตั้งค่ากุญแจ Push',
-  push_test_rate_limited:'ส่งทดสอบได้อีกครั้งหลังผ่านไป 1 นาที',
+  push_test_rate_limited:'ตรวจการรับแจ้งเตือนได้อีกครั้งใน 1 นาที',
   dispatcher_not_active:'ตัวส่ง Push ยังไม่ทำงาน',
   provider_rejected:'ผู้ให้บริการ Push ปฏิเสธคำขอ',
   network_or_crypto_error:'การเชื่อมต่อผู้ให้บริการ Push มีปัญหา',
@@ -95,7 +95,7 @@
   enable.textContent='สมัครรับ Push อุปกรณ์นี้';
   const test=doc.createElement('button');
   test.type='button';test.className='rd-portal-outline';
-  test.textContent='ส่ง Push ทดสอบ';
+  test.textContent='ตรวจการรับแจ้งเตือน';
   test.disabled=true;
   controls.append(verify,enable,test);
   details.append(status,controls);
@@ -138,7 +138,7 @@
     setStatus('ต้องอนุญาตการแจ้งเตือนในการตั้งค่าอุปกรณ์');
    else if(isOwned)
     setStatus(config.delivery_ready?
-     'สมัครรับ Push สำหรับบัญชีนี้แล้ว • พร้อมส่งทดสอบ':
+     'อุปกรณ์นี้สมัครรับการแจ้งเตือนสำหรับบัญชีนี้แล้ว':
      'สมัครรับ Push แล้ว • กำลังรอตัวส่งแจ้งเตือน');
    else if(Notification.permission==='granted')
     setStatus('อนุญาตการแจ้งเตือนแล้ว แต่ยังไม่ได้สมัครรับ Push กับบัญชีนี้');
@@ -199,7 +199,7 @@
     if(ownership.subscribed!==true)
      throw Error('ยังตรวจไม่พบอุปกรณ์ที่บันทึกกับบัญชีนี้');
     setStatus('สมัครรับ Push กับบัญชีนี้สำเร็จ'+
-     (config.delivery_ready?' • พร้อมส่งทดสอบ':' • รอตัวส่งแจ้งเตือน'));
+     (config.delivery_ready?'':' • รอตัวส่งแจ้งเตือน'));
     enrolled=true;deliveryReady=config.delivery_ready===true;
     test.disabled=!deliveryReady;enable.disabled=true;
    })().catch(error=>{
@@ -211,7 +211,7 @@
    if(busy)return;
    busy=true;stateButtons(true);
    void (async()=>{
-    setStatus('กำลังส่ง Push ทดสอบถึงอุปกรณ์นี้...');
+    setStatus('กำลังส่งข้อความตรวจการรับแจ้งเตือน…');
     const reg=await workerRegistration(false,setStatus);
     const subscription=reg?.pushManager?
      await bounded(reg.pushManager.getSubscription(),8000,
@@ -221,14 +221,14 @@
      method:'POST',body:{endpoint:subscription.endpoint},ms:16000
     });
     if(result.accepted){
-     setStatus('ผู้ให้บริการรับ Push ทดสอบแล้ว • ตรวจสอบการแจ้งเตือนบนมือถือ');
+     setStatus('ผู้ให้บริการรับคำขอแล้ว กรุณาดูข้อความแจ้งเตือนบนอุปกรณ์นี้');
     }else{
-     setStatus('ส่งทดสอบไม่สำเร็จ: '+
+     setStatus('ส่งข้อความตรวจการรับแจ้งเตือนไม่สำเร็จ: '+
       (errNames[result.code]||result.code||'ไม่ทราบสาเหตุ')+
       (result.providerStatus?' (HTTP '+result.providerStatus+')':''));
     }
    })().catch(error=>{
-    setStatus('ทดสอบ Push ไม่สำเร็จ: '+String(error?.message||error));
+    setStatus('ส่งข้อความตรวจการรับแจ้งเตือนไม่สำเร็จ: '+String(error?.message||error));
    }).finally(()=>{busy=false;verify.disabled=false;
     // Fetch the account-scoped ownership/dispatch state again on demand.
     enable.disabled=enrolled;test.disabled=!enrolled||!deliveryReady;
