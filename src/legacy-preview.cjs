@@ -1048,6 +1048,16 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    console.warn('RD_CARE_MENU_CATEGORIES_SKIPPED',String(error?.code||'patch_failed'));
   }
  }
+ // Admin Center reorganizes the existing five tabs into four task categories.
+ // UI-only, after personnel in-place and navigation label patches.
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&
+    ['admin-settings.js','admin-settings.css'].includes(name)){
+  try{
+   data=Buffer.from(require('./rd-care-admin-center.cjs').patch(name,data.toString('utf8')));
+  }catch(error){
+   console.warn('RD_CARE_ADMIN_CENTER_SKIPPED',String(error?.code||'patch_failed'));
+  }
+ }
  if(cfg.env.RD_OPERATION_MODE==='live'&&name==='portal-mobile.css')
   data=Buffer.from(require('./rd-care-student-dashboard-v3-ui.cjs').patchCss(require('./rd-care-portal-dashboard-ui.cjs').patchPortalMobileCss(data.toString('utf8'))));
  // Adapt the original Excel criteria UI in memory, without changing archived sources.
