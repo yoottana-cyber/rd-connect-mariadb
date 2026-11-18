@@ -2,7 +2,7 @@
 // Clean-room RD CONNECT Node.js + MariaDB, independent of legacy Worker/SQLite.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const C=require('./core.cjs'),D=require('./database.cjs'),S=require('./service.cjs'),A=require('./admin.cjs'),O=require('./operations.cjs');
-const V=require('./advisor-center.cjs'),R=require('./staff-duties.cjs'),M=require('./attendance-monitor.cjs'),Push=require('./push-delivery.cjs'),PushLab=require('./push-test-lab.cjs');
+const V=require('./advisor-center.cjs'),R=require('./staff-duties.cjs'),M=require('./attendance-monitor.cjs'),Push=require('./push-delivery.cjs'),PushLab=require('./push-test-lab.cjs'),PushAuto=require('./push-auto-pilot.cjs');
 const ROOT=path.resolve(__dirname,'../public');
 const MIMES={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 function config(env=process.env){
@@ -105,6 +105,7 @@ async function api(req,uri,p,res,cfg){
  }
  if(uri.pathname==='/api/push/devices'&&req.method==='GET')return Push.devices(db,u);
  if(uri.pathname==='/api/admin/push/overview'&&req.method==='GET')return Push.pushOverview(db,u);
+ if(uri.pathname==='/api/admin/push/auto-pilot'&&req.method==='GET')return PushAuto.preview(db,u,cfg.env);
  m=uri.pathname.match(/^\/api\/push\/devices\/(\d+)\/disable$/);
  if(m&&req.method==='POST')return Push.disableDevice(db,u,m[1]);
  if(uri.pathname==='/api/push/subscribe'&&req.method==='POST')return Push.subscribe(p,u,await reqBody(req));

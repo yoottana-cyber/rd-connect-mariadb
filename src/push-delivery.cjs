@@ -3,6 +3,20 @@
 const C=require('./core.cjs'),D=require('./database.cjs');
 const {one,rows,tx}=D;
 const EVENTS=['attendance_daily','attendance_reminder','truancy','late','behavior','score'];
+// Auto pilot has an immutable event allowlist and never includes synthetic test events.
+const AUTO_EVENTS=Object.freeze([...EVENTS]);
+const AUTO_MAX_AGE_MINUTES=120;
+const AUTO_ROLES=Object.freeze({
+ attendance_daily:['student','guardian'],
+ attendance_reminder:['teacher','affairs','admin'],
+ truancy:['teacher','affairs','admin','student','guardian'],
+ late:['teacher','affairs','admin','student','guardian'],
+ behavior:['student','guardian'],
+ score:['student','guardian']
+});
+function autoRecipientAuthorized(eventKey,role,linkActive){
+ return Object.hasOwn(AUTO_ROLES,eventKey)&&AUTO_ROLES[eventKey].includes(role)&&Number(linkActive)===1;
+}
 const MAX_ATTEMPTS=5;
 const ALLOWED_HOSTS=['fcm.googleapis.com','updates.push.services.mozilla.com','web.push.apple.com'];
 function validateEndpoint(value){
@@ -67,15 +81,18 @@ async function pushOverview(db,u){
  return {window_days:7,queue:counts.map(x=>({...x,total:Number(x.total)})),receipts:receipts.map(x=>({...x,total:Number(x.total)})),active_devices:Number(device?.total||0)};
 }
 async function dispatchClaim(p,allowedIds,options={}){
+ const auto=options.scope==='phase2e_auto_pilot';
+ if(options.scope!==undefined&&!auto)throw C.err(400,'unknown_push_scope');
  if(options.eventKey!==undefined&&options.eventKey!=='test_push')throw C.err(400,'invalid_test_event_filter');
+ if(auto&&options.eventKey!==undefined)throw C.err(400,'ambiguous_push_scope');
  if(!Array.isArray(allowedIds)||allowedIds.length<1||allowedIds.length>10)throw C.err(400,'test_recipient_allowlist_required');
  const ids=allowedIds.map(C.id);
  return tx(p,async db=>{
   const n=await one(db,`SELECT n.id,n.recipient_id,n.event_key,n.title,n.body,n.url,n.state
- FROM notification_outbox n WHERE n.recipient_id IN (${ids.map(()=>'?').join(',')}) AND ${options.eventKey?'n.event_key=? AND ':''}(n.state='queued' OR
+ FROM notification_outbox n WHERE n.recipient_id IN (${ids.map(()=>'?').join(',')}) AND ${options.eventKey?'n.event_key=? AND ':''}${auto?`n.event_key IN (${AUTO_EVENTS.map(()=>'?').join(',')}) AND n.created_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL ${AUTO_MAX_AGE_MINUTES} MINUTE) AND `:''}(n.state='queued' OR
  (n.state='processing' AND EXISTS(SELECT 1 FROM push_delivery_receipts r
  WHERE r.outbox_id=n.id AND r.state IN ('pending','retry') AND r.next_attempt_at<=UTC_TIMESTAMP())))
- ORDER BY CASE WHEN n.state='processing' THEN 0 ELSE 1 END,n.id LIMIT 1 FOR UPDATE`,options.eventKey?[...ids,options.eventKey]:ids);
+ ORDER BY CASE WHEN n.state='processing' THEN 0 ELSE 1 END,n.id LIMIT 1 FOR UPDATE`,auto?[...ids,...AUTO_EVENTS]:options.eventKey?[...ids,options.eventKey]:ids);
   if(!n)return null;
   if(n.state==='queued'){
    const eligible=await rows(db,`SELECT s.id FROM push_subscriptions s JOIN accounts a ON a.id=s.account_id AND a.active=1
@@ -91,7 +108,13 @@ async function dispatchClaim(p,allowedIds,options={}){
 }
 async function dueReceipts(db,job){
  return rows(db,`SELECT r.id,r.subscription_id,r.attempts,s.account_id,s.active,s.endpoint,s.p256dh,s.auth,
- a.active AS recipient_active,COALESCE(pref.enabled,1) AS permission
+ a.active AS recipient_active,a.role AS recipient_role,
+ CASE
+ WHEN a.role='student' THEN EXISTS(SELECT 1 FROM student_account_links sl JOIN students st ON st.id=sl.student_id AND st.active=1 WHERE sl.account_id=s.account_id)
+ WHEN a.role='guardian' THEN EXISTS(SELECT 1 FROM guardian_student_links gl JOIN students st ON st.id=gl.student_id AND st.active=1 WHERE gl.guardian_id=s.account_id)
+ WHEN a.role IN ('admin','teacher','affairs') THEN EXISTS(SELECT 1 FROM classroom_advisors ca WHERE ca.teacher_id=s.account_id)
+ ELSE 0 END AS current_link_active,
+ COALESCE(pref.enabled,1) AS permission
  FROM push_delivery_receipts r
  LEFT JOIN push_subscriptions s ON s.id=r.subscription_id
  LEFT JOIN accounts a ON a.id=s.account_id
@@ -114,9 +137,9 @@ async function completeReceipt(db,id,state,attempts,code=null,http=null,wait=0){
  else await db.execute(`UPDATE push_delivery_receipts SET state=?,attempts=?,error_code=?,http_status=?,
  last_attempt_at=UTC_TIMESTAMP() WHERE id=?`,[state,attempts,code,http,id]);
 }
-async function dispatchOne(db,job,receipt,push){
+async function dispatchOne(db,job,receipt,push,options={}){
  const attempts=Math.min(MAX_ATTEMPTS,Number(receipt.attempts)+1);
- if(!receipt.endpoint||String(receipt.account_id)!==String(job.recipient_id)||Number(receipt.active)!==1||Number(receipt.recipient_active)!==1||Number(receipt.permission)!==1){
+ if(!receipt.endpoint||String(receipt.account_id)!==String(job.recipient_id)||Number(receipt.active)!==1||Number(receipt.recipient_active)!==1||Number(receipt.permission)!==1||(options.strictAuto===true&&!autoRecipientAuthorized(job.event_key,receipt.recipient_role,receipt.current_link_active))){
   await completeReceipt(db,receipt.id,'skipped',Number(receipt.attempts),'no_longer_authorized');
   return 'skipped';
  }
@@ -140,4 +163,4 @@ async function finalize(db,id){
  await db.execute('UPDATE notification_outbox SET state=? WHERE id=?',[state,id]);
  return state;
 }
-module.exports={EVENTS,MAX_ATTEMPTS,validateEndpoint,validateKeys,subscribe,unsubscribe,devices,disableDevice,inbox,pushOverview,dispatchClaim,dueReceipts,classify,dispatchOne,finalize};
+module.exports={EVENTS,AUTO_EVENTS,AUTO_MAX_AGE_MINUTES,AUTO_ROLES,autoRecipientAuthorized,MAX_ATTEMPTS,validateEndpoint,validateKeys,subscribe,unsubscribe,devices,disableDevice,inbox,pushOverview,dispatchClaim,dueReceipts,classify,dispatchOne,finalize};

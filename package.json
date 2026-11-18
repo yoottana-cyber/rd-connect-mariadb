@@ -30,7 +30,9 @@
     "phase2d:verify": "node scripts/phase2d-migrate.cjs --verify",
     "phase2d:push-check": "node scripts/phase2d-push-check.cjs",
     "update:check": "node scripts/rd-update-check.cjs",
-    "push:test-send": "node scripts/push-test-send.cjs"
+    "push:test-send": "node scripts/push-test-send.cjs",
+    "push:auto:preview": "node scripts/push-auto-preview.cjs",
+    "push:auto:run": "node scripts/push-auto-run.cjs"
   },
   "dependencies": {
     "mysql2": "^3.15.3",
