@@ -1257,25 +1257,28 @@
 /* Keep existing stat hues and their meaningful present/absent/late labels.
  * Only accent the top edge in the same hue, never repaint status content. */
 .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat.stat-violet{
- border-top-color:var(--rdr-vivid-violet)!important;
+ --rdr-stat-accent:var(--rdr-vivid-violet);
 }
 .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat.stat-cyan{
- border-top-color:var(--rdr-vivid-cyan)!important;
+ --rdr-stat-accent:var(--rdr-vivid-cyan);
 }
 .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat.stat-blue{
- border-top-color:var(--rdr-vivid-blue)!important;
+ --rdr-stat-accent:var(--rdr-vivid-blue);
 }
 .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat.stat-indigo{
- border-top-color:var(--rdr-vivid-indigo)!important;
+ --rdr-stat-accent:var(--rdr-vivid-indigo);
 }
 .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat.stat-rose{
- border-top-color:var(--rdr-vivid-coral)!important;
+ --rdr-stat-accent:var(--rdr-vivid-coral);
 }
 .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat.stat-amber{
- border-top-color:var(--rdr-vivid-amber)!important;
+ --rdr-stat-accent:var(--rdr-vivid-amber);
 }
 .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat.stat-green{
- border-top-color:var(--rdr-vivid-teal)!important;
+ --rdr-stat-accent:var(--rdr-vivid-teal);
+}
+.rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat[class*="stat-"]{
+ border-top-color:var(--rdr-stat-accent,var(--rdr-accent))!important;
 }
 /* Bright accents on headings are safer than changing data table colors:
  * the cards remain white, headings retain dark readable text. */
@@ -1358,4 +1361,110 @@
  }
 }
 
-
+/* Shared screen surfaces and the staff dashboard. */
+@media screen {
+ .rd-shell.rd-tw-polished > .top,
+ .rd-portal-mobile .rd-portal-bar {
+  border-radius: 16px;
+  box-shadow: 0 2px 12px rgb(15 45 37 / .06);
+ }
+ .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-link {
+  gap: 9px;
+  border-radius: 10px;
+ }
+ .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active {
+  box-shadow: inset 3px 0 var(--rdr-accent);
+ }
+ .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-group-heading {
+  margin-block: 8px 4px;
+ }
+ .rd-shell.rd-tw-polished .rd-workspace .rd-care-dashboard {
+  gap: clamp(16px, 1.65vw, 24px);
+ }
+ .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-hero {
+  min-block-size: 152px;
+  padding: clamp(18px, 2.8vw, 36px);
+  border-radius: 20px!important;
+ }
+ :root:not([data-theme="dark"],[data-rd-school-theme="white"]) .rd-shell.rd-tw-polished
+ .rd-workspace .rd-care-dash-hero {
+  background:
+   radial-gradient(ellipse at 95% 0%, rgb(255 255 255 / .08), transparent 45%),
+   var(--rdr-hero)!important;
+ }
+ .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-hero h2 {
+  font-size: clamp(1.375rem, 1.1rem + 1.45vw, 2.35rem);
+  line-height: 1.35;
+ }
+ .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-hero p {
+  font-size: .9rem;
+ }
+ .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-section-head {
+  border-block-end: 1px solid var(--rdr-line);
+ }
+ .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-shortcuts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+ }
+ .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-shortcuts .quick-action {
+  min-block-size: 76px;
+ }
+ .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-shortcuts .quick-action:focus-visible {
+  outline: 3px solid var(--rdr-focus);
+  outline-offset: 2px;
+ }
+ :root:not([data-theme="dark"]) body .rd-shell.rd-tw-polished .rd-workspace
+ .rd-care-dashboard .rd-care-dash-stat {
+  --rdr-metric-accent: var(--rdr-stat-accent,var(--rdr-accent));
+  background: var(--rdr-panel)!important;
+  border: 1px solid var(--rdr-line)!important;
+  border-inline-start: 3px solid var(--rdr-metric-accent)!important;
+  border-radius: 14px!important;
+  box-shadow: 0 2px 12px rgb(15 45 37 / .06)!important;
+ }
+ :root:not([data-theme="dark"]) body .rd-shell.rd-tw-polished .rd-workspace
+ .rd-care-dashboard .rd-care-dash-stat .rd-care-dash-stat-info strong {
+  color: var(--rdr-ink)!important;
+  text-shadow: none;
+ }
+ :root:not([data-theme="dark"]) body .rd-shell.rd-tw-polished .rd-workspace
+ .rd-care-dashboard .rd-care-dash-stat :is(.rd-care-dash-stat-info small,.rd-care-dash-stat-note) {
+  color: var(--rdr-muted)!important;
+ }
+ :root:not([data-theme="dark"]) body .rd-shell.rd-tw-polished .rd-workspace
+ .rd-care-dashboard .rd-care-dash-stat .stat-icon {
+  background: var(--rdr-soft)!important;
+  background: color-mix(in srgb, var(--rdr-metric-accent) 10%, white)!important;
+  color: var(--rdr-metric-accent)!important;
+ }
+ :root:not([data-theme="dark"]) body .rd-shell.rd-tw-polished .rd-workspace
+ .rd-care-dashboard .rd-care-dash-stat .stat-icon .rd-svg-icon-box {
+  color: inherit!important;
+ }
+ .rd-portal-mobile :is(.rd-portal-card,.rd-portal-hero) {
+  border-radius: 18px;
+ }
+ .rd-portal-mobile .rd-portal-bottom button.active {
+  background: var(--rdr-green-light);
+  color: var(--rdr-green-ink);
+ }
+}
+@media screen and (max-width: 780px) {
+ .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-hero {
+  min-block-size: 0;
+ }
+ .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-hero .button {
+  min-block-size: 44px;
+ }
+ .rd-shell.rd-tw-polished .rd-mobile-bar button:not(.rd-mobile-primary) {
+  border-radius: 12px;
+ }
+}
+@media screen and (max-width: 420px) {
+ .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 8px;
+  padding: 12px!important;
+ }
+}

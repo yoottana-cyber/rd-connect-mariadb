@@ -5,7 +5,9 @@ const {preview}=require('../src/legacy-preview.cjs');
 const source=fs.readFileSync(path.resolve(__dirname,'../src/rd-care-reference-layout-v3.css'),'utf8');
 const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8');
 const mark='/* RD_CARE_VIVID_ACCENTS_V5';
-const index=source.indexOf(mark),vivid=source.slice(index);
+const index=source.indexOf(mark);
+const nextSection=source.indexOf('/* Shared screen surfaces and the staff dashboard. */',index);
+const vivid=source.slice(index,nextSection>index?nextSection:undefined);
 function serve(filename,query='',mode='live'){
  const result={status:0,headers:{},body:''};
  const res={writeHead(code,headers){result.status=code;result.headers=headers},
