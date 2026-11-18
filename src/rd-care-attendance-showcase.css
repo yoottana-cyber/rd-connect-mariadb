@@ -205,3 +205,48 @@
  .rd-ar-kpi{padding:12px}
 }
 @media(prefers-reduced-motion:reduce){.rd-ar-page *{transition:none!important}}
+
+@media (max-width: 780px) {
+ .rd-shell .rd-workspace .attendance-list .student[data-id] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+ }
+ .rd-shell .rd-workspace .attendance-list .student[data-id] .student-name {
+  overflow-wrap: anywhere;
+ }
+ .rd-shell .rd-workspace .attendance-list .student[data-id] .pills {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 76px), 1fr));
+  width: 100%;
+  gap: 6px;
+  overflow: visible;
+ }
+ .rd-shell .rd-workspace .attendance-list .student[data-id] .pill[data-status] {
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+ }
+ .rd-shell .rd-workspace .attendance-list .student[data-id] .pill[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+ }
+ .rd-shell .rd-workspace .attendance-list .student[data-id] .pill:focus-visible {
+  outline: 3px solid #54a2c0;
+  outline-offset: 2px;
+ }
+ .rd-shell .rd-workspace:has(#saveAttendance) .card:has(#room, #periodDay) .field {
+  flex: 1 1 100%;
+  min-width: 0;
+ }
+ .rd-shell .rd-workspace:has(#saveAttendance) :is(#room, #day, #periodDay, #slot, #teachingNote) {
+  min-height: 44px;
+  font-size: max(16px, 1em);
+ }
+ .rd-shell .rd-workspace :is(#markAll, #refreshAttendanceRoster, #saveAttendance) {
+  min-height: 48px;
+ }
+}
