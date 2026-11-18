@@ -1,0 +1,2 @@
+# Preserve LF for text fixtures and source used by the legacy UI patches.
+* text=auto eol=lf

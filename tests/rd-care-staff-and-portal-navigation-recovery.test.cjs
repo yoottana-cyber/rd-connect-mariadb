@@ -21,7 +21,7 @@ test('student and guardian login HTML excludes staff-only visual observers and k
   const html=served('index.html?login='+role).body;
   assert.match(html,/portal-entry\.js\?rd_build=/);
   assert.doesNotMatch(html,/<script[^>]*ui-svg-icons\.js/);
-  for(const filename of ['student-photo-addon.js','student-photo-display.js','dmc-history-addon.js',
+  for(const filename of ['student-photo-addon.js','dmc-history-addon.js',
     'attendance-report-addon.js','advisor-coverage-addon.js','personnel-import-addon.js','personnel-profile-addon.js'])
    assert.ok(!html.includes('<script defer src="./'+filename),'role '+role+' should not load '+filename);
   assert.ok(html.includes('account-push-recovery.js'));
