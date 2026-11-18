@@ -55,7 +55,7 @@ test('Admin Center layout renders the 4 groups, search and original editor tabs'
   getRooms:()=>[{id:1,label:'ม.1/1',advisor_user_id:2}],
   reload:async()=>{},refreshRooms:async()=>{},clearStudentCache:()=>{},
   advisorImporter:{render(){}},personnelImporter:{render(){}},
-  parseCsv:()=>[],periodChoices:()=>[],navigate:id=>route.push(id)
+  parseCsv:()=>[],periodChoices:[],navigate:id=>route.push(id)
  });
  editor.render();
  assert.equal((markup.match(/data-admin-center-group="/g)||[]).length,4);
