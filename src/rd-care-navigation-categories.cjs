@@ -108,9 +108,9 @@ function navigation(source){
  return out;
 }
 function staff(source){
- let out=source;
+ // The original layout and the LIVE navigation adapter both define this label.
+ let out=source.replaceAll("['admin','ครูและระบบ','⚙️']","['admin','ศูนย์บริหารระบบ','⚙️']");
  const names=[
-  ["['admin','ครูและระบบ','⚙️']","['admin','ศูนย์บริหารระบบ','⚙️']"],
   ["['late','มาสาย','⏰']","['late','รายการมาสาย','⏰']"],
   ["['lateGate','QR มาสาย','📷']","['lateGate','จุดสแกน QR มาสาย','📷']"],
   ["['alerts','ตรวจสอบขาด','🔎']","['alerts','ติดตามการขาดเรียน','🔎']"],

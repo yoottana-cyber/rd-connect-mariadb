@@ -62,6 +62,9 @@ test('Admin Center layout renders the 4 groups, search and original editor tabs'
  assert.equal((markup.match(/data-admin-center-route="/g)||[]).length,4);
  assert.equal((markup.match(/data-admin-center-focus="/g)||[]).length,1);
  assert.match(markup,/rdAdminCenterSearch/);
+ assert.match(markup,/aria-controls="rdAdminCenterGroups"/);
+ assert.match(markup,/rd-admin-center-summary/);
+ assert.match(markup,/ห้องที่ยังไม่มีครูที่ปรึกษา/);
  assert.match(markup,/data-settings-go="people"/);
  assert.match(markup,/data-settings-go="teaching"/);
  assert.match(markup,/data-settings-go="import"/);
@@ -70,6 +73,8 @@ test('Admin Center layout renders the 4 groups, search and original editor tabs'
  for(const id of ['people','teaching','import','notifications']){
   editor.open(id);
   assert.match(markup,/rd-admin-center-subnav/);
+  assert.match(markup,/rd-admin-center-nav--subpage/);
+  assert.doesNotMatch(markup,/rd-admin-center-summary|rdAdminCenterSearch/);
   assert.match(markup,/data-settings-go="overview"/);
  }
  editor.open('overview');

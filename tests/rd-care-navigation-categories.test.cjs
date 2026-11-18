@@ -86,3 +86,17 @@ test('menu categorization does not alter API, authentication or navigation handl
  assert.match(changed,/const sidebar=renderSidebarNavigation\(navs,state.tab\)/);
  assert.equal(Categories.patch('app.js',changed),changed);
 });
+test('the served LIVE app uses the same Admin Center title in both navigation lists',()=>{
+ const uri=new URL('/original-ui/app.js','https://school.invalid');
+ const cfg={mount:'/web/rd-care',env:{
+  RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1',RD_OPERATION_MODE:'live'
+ }};
+ let body='';
+ const response={writeHead(){},end(data){body=String(data)}};
+ const handled=Preview.preview({method:'GET',url:'/web/rd-care/original-ui/app.js'},response,uri,cfg,
+  ()=>({'Content-Security-Policy':"default-src 'self'"}),
+  ()=>assert.fail('expected the served staff module'));
+ assert.equal(handled,true);
+ assert.doesNotMatch(body,/\['admin','ครูและระบบ','⚙️'\]/);
+ assert.equal((body.match(/\['admin','ศูนย์บริหารระบบ','⚙️'\]/g)||[]).length,2);
+});

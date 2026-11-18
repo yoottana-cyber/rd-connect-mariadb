@@ -161,16 +161,16 @@
 }
 .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-link{
  padding:9px 10px;
- min-height:43px;
+ min-height:44px;
  border:1px solid transparent;
- border-radius:10px;
+ border-radius:12px;
  color:#ecfaf1;
- font-size:13.5px;
+ font-size:14px;
  font-weight:650;
  line-height:1.4;
 }
 .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-label{
- font-size:13.5px;
+ font-size:inherit;
  font-weight:650;
  line-height:1.45;
 }
@@ -188,9 +188,9 @@
 }
 :root:not([data-theme="dark"]) .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active{
  background:var(--rdr-green-light)!important;
- border-color:rgba(0,0,0,.05)!important;
+ border-color:var(--rdr-line)!important;
  color:var(--rdr-green-ink)!important;
- box-shadow:inset 3px 0 var(--rdr-accent),0 4px 10px rgba(0,0,0,.08);
+ box-shadow:inset 3px 0 var(--rdr-accent),0 2px 8px rgba(0,0,0,.12);
 }
 :root:not([data-theme="dark"]) .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-link.active :is(
  .rd-sidebar-symbol,.rd-sidebar-label,.rd-svg-icon-box
@@ -198,9 +198,10 @@
  color:var(--rdr-green-ink)!important;
 }
 .rd-shell.rd-tw-polished>.top{
- background:var(--rdr-panel);
- border-bottom:1px solid var(--rdr-line);
- box-shadow:0 2px 10px rgba(9,56,40,.04);
+ background:linear-gradient(110deg,var(--rdr-panel) 58%,var(--rdr-soft));
+ border:1px solid var(--rdr-line);
+ border-radius:16px;
+ box-shadow:var(--rdr-panel-shadow);
 }
 .rd-shell.rd-tw-polished>.top .brand h1{
  font-size:19px;
@@ -211,6 +212,7 @@
 .rd-shell.rd-tw-polished>.top .brand p{
  color:var(--rdr-muted);
  font-size:12px;
+ line-height:1.5;
 }
 .rd-shell.rd-tw-polished>.top .rd-date-chip{
  border:1px solid var(--rdr-line);
@@ -234,17 +236,24 @@
  font-size:12px;
 }
 .rd-shell.rd-tw-polished .rd-workspace .rd-content-head{
- background:var(--rdr-panel)!important;
+ background:linear-gradient(115deg,var(--rdr-panel) 64%,var(--rdr-soft))!important;
  color:var(--rdr-ink);
- padding:14px 18px;
+ padding:clamp(14px,1.8vw,22px);
  border:1px solid var(--rdr-line)!important;
- border-radius:13px!important;
- box-shadow:0 3px 12px rgba(14,55,42,.035)!important;
+ border-radius:var(--rdr-radius-lg)!important;
+ box-shadow:var(--rdr-panel-shadow)!important;
  gap:12px;
  margin-bottom:17px;
 }
+.rd-shell.rd-tw-polished .rd-workspace .rd-content-head .rd-page-mark{
+ background:var(--rdr-head);
+ border-radius:var(--rdr-radius-md);
+ box-shadow:inset 0 0 0 1px var(--rdr-line);
+ color:var(--rdr-green-ink);
+ flex-shrink:0;
+}
 .rd-shell.rd-tw-polished .rd-workspace .rd-content-head h2{
- font-size:clamp(19px,2vw,25px)!important;
+ font-size:clamp(20px,2vw,27px)!important;
  line-height:1.35;
  font-weight:800;
  color:var(--rdr-green-ink)!important;
@@ -616,8 +625,24 @@
   text-align:center;
  }
  .rd-shell.rd-tw-polished .rd-mobile-bar{
+  background:var(--rdr-panel);
   border-top:1px solid var(--rdr-line);
   box-shadow:0 -5px 18px rgba(8,61,43,.10);
+ }
+ .rd-shell.rd-tw-polished .rd-mobile-bar button:not(.rd-mobile-primary){
+  color:var(--rdr-ink);
+ }
+ .rd-shell.rd-tw-polished .rd-mobile-bar button.active:not(.rd-mobile-primary){
+  background:var(--rdr-head);
+  color:var(--rdr-green-ink);
+  box-shadow:inset 0 2px var(--rdr-accent);
+ }
+ .rd-shell.rd-tw-polished .rd-mobile-bar button:focus-visible{
+  outline:3px solid var(--rdr-focus);
+  outline-offset:2px;
+ }
+ .rd-shell.rd-tw-polished .rd-mobile-bar button:not(.rd-mobile-primary):focus-visible{
+  outline-offset:-3px;
  }
  .rd-portal-mobile .rd-portal-card{border-radius:12px}
 }
@@ -758,6 +783,21 @@
 .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-link:focus-visible{
  outline:3px solid #f8d47c;
  outline-offset:2px;
+}
+:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+ .rd-shell.rd-tw-polished .rd-sidebar :is(#sidebarToggle,.rd-sidebar-search input,.rd-sidebar-link):focus-visible{
+ outline-color:var(--rdr-focus);
+}
+:root[data-theme="dark"] .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active{
+ background:var(--rdr-green-light)!important;
+ border-color:var(--rdr-line);
+ color:var(--rdr-green-ink)!important;
+ box-shadow:inset 3px 0 var(--rdr-cta);
+}
+:root[data-theme="dark"] .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-link.active :is(
+ .rd-sidebar-symbol,.rd-sidebar-label,.rd-svg-icon-box
+){
+ color:var(--rdr-green-ink)!important;
 }
 .rd-shell.rd-tw-polished > .top :is(button,a):focus-visible{
  outline:3px solid var(--rdr-focus);
