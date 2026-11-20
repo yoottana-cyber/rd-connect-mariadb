@@ -24,7 +24,7 @@ test('live RD Care Dashboard includes admin-only on-demand health panel without 
  assert.doesNotMatch(archived,/RD_CARE_ADMIN_READINESS_PANEL_V1/);
 });
 function dashboard(role){
- const start=served.indexOf('function renderDashboard(){');
+ const start=served.indexOf('function dashboardCount(');
  const end=served.indexOf('let attendanceRequestId=0;',start);
  assert.ok(start>=0&&end>start);
  let html='';
@@ -33,11 +33,11 @@ function dashboard(role){
  const $=()=>null,$$=()=>[],safeRun=fn=>fn();
  const create=new Function('state','mount','$','$$','safeRun','api',
   'bindFilters','loadDashboard','canTeach','dateToday','roleName','esc',
-  'formatThaiDate','teacherDailyWorkMarkup','renderAttendanceCharts','filters','toast','showTab','allowedStaffTab',
+  'formatThaiDate','teacherDailyWorkMarkup','filters','toast','showTab','allowedStaffTab',
   served.slice(start,end)+'\nreturn renderDashboard;');
  const render=create(state,x=>{html=x},$,$$,safeRun,async()=>({}),
   ()=>{},()=>{},()=>role==='teacher',()=> '2026-11-10',
-  ()=>role==='admin'?'ผู้ดูแลระบบ':'ครู',String,x=>x,()=>'',()=>'',()=>'',()=>{},()=>{},()=>true);
+  ()=>role==='admin'?'ผู้ดูแลระบบ':'ครู',String,x=>x,()=>'',()=>'',()=>{},()=>{},()=>true);
  render();
  return html;
 }

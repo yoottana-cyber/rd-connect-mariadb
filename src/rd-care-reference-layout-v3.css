@@ -198,7 +198,7 @@
  color:var(--rdr-green-ink)!important;
 }
 .rd-shell.rd-tw-polished>.top{
- background:linear-gradient(110deg,var(--rdr-panel) 58%,var(--rdr-soft));
+ background:var(--rdr-panel);
  border:1px solid var(--rdr-line);
  border-radius:16px;
  box-shadow:var(--rdr-panel-shadow);
@@ -784,7 +784,7 @@
  outline:3px solid #f8d47c;
  outline-offset:2px;
 }
-:root[data-rd-school-theme="white"]:not([data-theme="dark"])
+:root:not([data-theme="dark"])
  .rd-shell.rd-tw-polished .rd-sidebar :is(#sidebarToggle,.rd-sidebar-search input,.rd-sidebar-link):focus-visible{
  outline-color:var(--rdr-focus);
 }
@@ -1363,6 +1363,49 @@
 
 /* Shared screen surfaces and the staff dashboard. */
 @media screen {
+ :root:not([data-theme="dark"]):not([data-rd-school-theme="white"]) body .rd-shell.rd-tw-polished .rd-sidebar {
+  --rd-access-nav-ink:var(--rdr-ink);
+  --rd-access-ink:var(--rdr-cta-text);
+  background:var(--rdr-panel)!important;
+  color:var(--rdr-ink)!important;
+  box-shadow:inset -1px 0 var(--rdr-line)!important;
+  scrollbar-color:var(--rdr-line) transparent;
+ }
+ :root:not([data-theme="dark"]):not([data-rd-school-theme="white"]) body .rd-shell.rd-tw-polished .rd-sidebar
+ :is(.rd-sidebar-title,.rd-sidebar-search input,#sidebarToggle,.rd-nav-empty,.rd-sidebar-link:not(.active) .rd-sidebar-symbol) {
+  background:var(--rdr-soft)!important;
+  color:var(--rdr-ink)!important;
+  border-color:var(--rdr-line)!important;
+ }
+ :root:not([data-theme="dark"]):not([data-rd-school-theme="white"]) body .rd-shell.rd-tw-polished .rd-sidebar
+ :is(.rd-side-brand strong,.rd-sidebar-group-heading,.rd-sidebar-link:not(.active)) {
+  color:var(--rdr-ink)!important;
+ }
+ :root:not([data-theme="dark"]):not([data-rd-school-theme="white"]) body .rd-shell.rd-tw-polished .rd-sidebar
+ :is(.rd-side-brand small,.rd-nav-caption),
+ :root:not([data-theme="dark"]):not([data-rd-school-theme="white"]) body .rd-shell.rd-tw-polished .rd-sidebar
+ .rd-sidebar-search input::placeholder {
+  color:var(--rdr-muted)!important;
+ }
+ :root:not([data-theme="dark"]):not([data-rd-school-theme="white"]) body .rd-shell.rd-tw-polished .rd-sidebar
+ .rd-sidebar-nav .rd-sidebar-link:not(.active):is(:hover,:focus-visible) {
+  background:var(--rdr-soft)!important;
+  border-color:var(--rdr-line)!important;
+ }
+ :root:not([data-theme="dark"]):not([data-rd-school-theme="white"]) body .rd-shell.rd-tw-polished .rd-sidebar
+ .rd-sidebar-nav .rd-sidebar-link.active {
+  background:var(--rdr-cta)!important;
+  border-color:var(--rdr-cta)!important;
+  color:var(--rdr-cta-text)!important;
+  box-shadow:none!important;
+ }
+ :root:not([data-theme="dark"]):not([data-rd-school-theme="white"]) body .rd-shell.rd-tw-polished .rd-sidebar
+ .rd-sidebar-nav .rd-sidebar-link.active :is(.rd-sidebar-label,.rd-sidebar-symbol,.rd-svg-icon-box,svg.rd-svg-icon) {
+  color:var(--rdr-cta-text)!important;
+ }
+ .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active .rd-sidebar-symbol {
+  background:rgb(127 127 127 / .16)!important;
+ }
  .rd-shell.rd-tw-polished > .top,
  .rd-portal-mobile .rd-portal-bar {
   border-radius: 16px;
@@ -1383,14 +1426,18 @@
  }
  .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-hero {
   min-block-size: 152px;
-  padding: clamp(18px, 2.8vw, 36px);
+  padding: clamp(16px, 2vw, 27px);
   border-radius: 20px!important;
  }
- :root:not([data-theme="dark"],[data-rd-school-theme="white"]) .rd-shell.rd-tw-polished
+ :root:not([data-theme="dark"]):not([data-rd-school-theme="white"]) .rd-shell.rd-tw-polished
  .rd-workspace .rd-care-dash-hero {
-  background:
-   radial-gradient(ellipse at 95% 0%, rgb(255 255 255 / .08), transparent 45%),
-   var(--rdr-hero)!important;
+  background:linear-gradient(114deg,var(--rdr-panel) -18%,var(--rdr-head) 80%)!important;
+  border-color:var(--rdr-line)!important;
+ }
+ :root:not([data-theme="dark"]):not([data-rd-school-theme="white"]) .rd-shell.rd-tw-polished
+ .rd-workspace .rd-care-dash-hero :is(h2,p) {
+  color:var(--rdr-ink)!important;
+  text-shadow:none;
  }
  .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-hero h2 {
   font-size: clamp(1.375rem, 1.1rem + 1.45vw, 2.35rem);
@@ -1399,8 +1446,12 @@
  .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-hero p {
   font-size: .9rem;
  }
+ .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-hero .rd-care-dash-date-link {
+  border-color:var(--rdr-line)!important;
+ }
  .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-section-head {
   border-block-end: 1px solid var(--rdr-line);
+  padding-block-end: 7px;
  }
  .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-shortcuts {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
@@ -1454,12 +1505,18 @@
  }
  .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-hero .button {
   min-block-size: 44px;
+  width: auto;
+  margin: 0!important;
+  font-size: 13px;
  }
  .rd-shell.rd-tw-polished .rd-mobile-bar button:not(.rd-mobile-primary) {
   border-radius: 12px;
  }
 }
 @media screen and (max-width: 420px) {
+ .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-hero h2 {
+  font-size: clamp(19px, 5.6vw, 23px);
+ }
  .rd-shell.rd-tw-polished .rd-workspace .rd-care-dash-stat {
   display: grid;
   align-content: start;

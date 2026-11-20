@@ -19,13 +19,13 @@ function render(role,stats=available,opts={}){
  const patched=Dashboard.patchDashboard(original);
  assert.match(patched,/RD_CARE_DASHBOARD_V1/);
  assert.equal(Dashboard.patchDashboard(patched),patched);
- const begin=patched.indexOf('function renderDashboard(){');
+ const begin=patched.indexOf('function dashboardCount(');
  const end=patched.indexOf('let attendanceRequestId=0;',begin);
  assert.ok(begin>0&&end>begin);
  let mounted='',filters=0;
  const nav=[],buttons=[];
  const state={
-  tab:'dashboard',date:'2026-11-09',
+  tab:'dashboard',date:opts.date||'2026-11-09',
   stats,
   user:{id:role==='admin'?1:7,role,display_name:'ผู้ใช้งาน <ตัวอย่าง>',
    student_affairs:opts.studentAffairs?1:0},
@@ -42,7 +42,6 @@ function render(role,stats=available,opts={}){
   teacherDailyWorkMarkup:(_summary,{unavailable})=>
    unavailable?'<section data-test="work-unavailable">โหลดงานไม่สำเร็จ</section>':
     '<section data-test="work">ห้องที่ปรึกษา</section>',
-  renderAttendanceCharts:()=>'<div id="realChart">ข้อมูลจาก API</div>',
   filters:()=>'<form id="dashboardFilters"><input type="date"></form>',
   mount:value=>mounted=value,
   bindFilters:()=>{filters++},
@@ -81,10 +80,12 @@ test('daily statuses, review queue and schoolwide totals render exact verified A
  assert.ok(x.html.includes('>6<'));
  assert.match(x.html,/ทั้งโรงเรียน/);
  assert.match(x.html,/ไม่ใช่ข้อสรุปว่านักเรียนหนีเรียน/);
- assert.match(x.html,/id="realChart"/);
+ assert.match(x.html,/class="rd-care-dash-trend"/);
+ assert.match(x.html,/id="rdCareAttendanceShare"/);
+ assert.match(x.html,/rd-care-dash-ring[\s\S]*?<strong>1,500<\/strong>/);
  assert.match(x.html,/id="dashboardFilters"/);
  assert.match(x.html,/src="\.\/media\/ratsada-campus\.webp"/);
- assert.match(x.html,/<aside class="rd-care-dash-column" aria-label="งานและทางลัด">/);
+ assert.match(x.html,/<aside class="rd-care-dash-column" aria-label="งานติดตามและตัวกรอง">/);
  assert.ok(x.html.indexOf('rdCareOverviewTitle')<x.html.indexOf('rdCareTrendsTitle'));
  assert.equal(x.filters,1);
  assert.doesNotMatch(x.html,/ผู้ใช้งาน <ตัวอย่าง>/);
@@ -97,7 +98,16 @@ test('missing fields remain unknown, not fabricated as a count of zero',()=>{
  assert.match(x.html,/นักเรียนในทะเบียน[\s\S]*?—/);
  assert.match(x.html,/บันทึกรายวัน[\s\S]*?—/);
  assert.match(x.html,/มาเรียน[\s\S]*?>0</);
+ assert.match(x.html,/rd-care-dash-ring[\s\S]*?<strong>—<\/strong>/);
  assert.ok((x.html.match(/>—</g)||[]).length>=5);
+});
+test('dashboard calendar highlights the selected date, marks today and disables future dates',()=>{
+ const x=render('admin',available,{date:'2028-02-27',today:'2028-02-28'});
+ assert.match(x.html,/id="rdCareDashboardCalendar"[^>]*aria-label="กุมภาพันธ์ 2571"/);
+ assert.match(x.html,/data-dashboard-date="2028-02-27"[^>]*aria-pressed="true">27<\/button>/);
+ assert.match(x.html,/data-dashboard-date="2028-02-28"[^>]*aria-pressed="false" aria-current="date">28<\/button>/);
+ assert.match(x.html,/data-dashboard-date="2028-02-29"[^>]*aria-pressed="false" disabled>29<\/button>/);
+ assert.doesNotMatch(x.html,/data-dashboard-date="2028-02-30"/);
 });
 test('teacher and Student Affairs receive assigned-room work before schoolwide indicators',()=>{
  const t=render('teacher');

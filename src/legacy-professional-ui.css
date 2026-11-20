@@ -988,37 +988,42 @@ body{
  --rd-dash-focus: var(--rdr-focus, #875807);
  --rd-dash-accent: var(--rdr-cta, #087258);
  --rd-dash-shadow: var(--rdr-panel-shadow, 0 5px 18px rgb(20 59 44 / .07));
+ --rd-dash-present: #128365;
+ --rd-dash-late: #a56710;
+ --rd-dash-leave: #3a69aa;
+ --rd-dash-absent: #b14362;
  container-type: inline-size;
  min-width: 0;
 }
 .rd-shell .rd-workspace .rd-care-dash-hero {
  display: grid;
- grid-template-columns: minmax(0, 1fr) minmax(0, 39%);
+ grid-template-columns: minmax(0, 1fr) minmax(0, 41%);
  align-items: center;
- gap: 16px;
+ gap: 10px 16px;
 }
 .rd-care-dash-hero-content {
  grid-area: 1 / 1;
+ align-self: end;
+ min-width: 0;
+}
+.rd-care-dash-hero-actions {
+ grid-area: 2 / 1;
+ align-self: start;
  display: flex;
- align-items: center;
- justify-content: space-between;
  flex-wrap: wrap;
- gap: 12px 20px;
+ align-items: center;
+ gap: 6px;
 }
 .rd-care-dash-campus {
- grid-area: 1 / 2;
+ grid-area: 1 / 2 / 3;
  justify-self: end;
  align-self: center;
  width: 100%;
- height: clamp(86px, 8vw, 112px);
+ height: clamp(93px, 10vw, 145px);
  border-radius: 13px;
  object-fit: cover;
  object-position: center 54%;
- opacity: .68;
- mask-image: linear-gradient(90deg, rgb(0 0 0 / .32), black 45%);
-}
-:root[data-rd-school-theme="white"]:not([data-theme="dark"]) .rd-care-dash-campus {
- opacity: .48;
+ box-shadow: 0 5px 18px rgb(17 62 48 / .12);
 }
 .rd-shell .rd-workspace .rd-care-dash-hero .rd-hero-greeting {
  flex: 1 1 240px;
@@ -1028,20 +1033,28 @@ body{
  overflow-wrap: anywhere;
 }
 .rd-shell .rd-workspace .rd-care-dash-hero .button {
- flex: 0 0 auto;
+ display: inline-flex;
+ align-items: center;
  min-height: 44px;
+ padding: 7px 11px;
+ text-decoration: none;
 }
 .rd-shell .rd-workspace .rd-care-dash-section,
 .rd-care-dash-board,
-.rd-care-dash-column {
+.rd-care-dash-column,
+.rd-care-dash-analysis {
  display: grid;
  align-content: start;
  min-width: 0;
  gap: 14px;
 }
 .rd-care-dash-board,
-.rd-care-dash-column {
+.rd-care-dash-column,
+.rd-care-dash-analysis {
  gap: 16px;
+}
+.rd-care-dash-main {
+ container: rd-care-dash-main / inline-size;
 }
 .rd-care-dash-panel {
  padding: clamp(14px, 2vw, 20px);
@@ -1049,6 +1062,9 @@ body{
  border-radius: 17px;
  background: var(--rd-dash-panel);
  box-shadow: var(--rd-dash-shadow);
+}
+.rd-care-dash-trend-panel .rd-care-dash-trend {
+ align-self: center;
 }
 .rd-shell .rd-workspace .rd-care-dash-section-head {
  display: flex;
@@ -1073,16 +1089,69 @@ body{
 }
 .rd-care-dash-date-filter {
  min-width: 0;
- flex: 0 1 auto;
 }
 .rd-care-dash-date-filter .row {
  display: grid;
- grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+ grid-template-columns: minmax(0, 1fr);
  gap: 8px;
 }
 .rd-care-dash-date-filter .field.smallbox {
  width: auto;
  min-width: 0;
+}
+#rdCareDashboardDates {
+ scroll-margin-top: 92px;
+}
+.rd-care-dash-calendar {
+ display: grid;
+ gap: 8px;
+ min-width: 0;
+}
+.rd-care-dash-calendar > strong {
+ color: var(--rd-dash-ink);
+ font-size: 15px;
+}
+.rd-care-dash-calendar-grid {
+ display: grid;
+ grid-template-columns: repeat(7, minmax(0, 1fr));
+ gap: 2px;
+ align-items: center;
+ text-align: center;
+ color: var(--rd-dash-muted);
+ font-size: 12px;
+}
+.rd-care-dash-calendar-grid button {
+ min-width: 0;
+ min-height: 33px;
+ padding: 0;
+ border: 1px solid transparent;
+ border-radius: 8px;
+ background: var(--rd-dash-soft);
+ color: var(--rd-dash-ink);
+ font: inherit;
+ font-variant-numeric: tabular-nums;
+ cursor: pointer;
+}
+.rd-care-dash-calendar-grid button[aria-current="date"] {
+ border-color: var(--rd-dash-accent);
+ font-weight: 800;
+}
+.rd-care-dash-calendar-grid button[aria-pressed="true"] {
+ background: var(--rd-dash-accent);
+ color: var(--rdr-cta-text, #fff);
+ font-weight: 800;
+}
+.rd-care-dash-calendar-grid button:disabled {
+ background: transparent;
+ opacity: .55;
+ cursor: default;
+}
+.rd-care-dash-calendar-grid button:not(:disabled):hover {
+ border-color: var(--rd-dash-accent);
+}
+.rd-care-dash-calendar-grid button:focus-visible {
+ outline: 2px solid var(--rd-dash-focus);
+ outline-offset: 1px;
 }
 .rd-care-dash-date-filter .field :is(input, select) {
  min-height: 42px;
@@ -1149,11 +1218,11 @@ body{
  padding: 8px 2px;
  border-bottom: 1px solid var(--rd-dash-line);
 }
-.rd-care-dash-item.stat-green {--rd-dash-item-accent: #128365}
-.rd-care-dash-item.stat-amber {--rd-dash-item-accent: #a56710}
-.rd-care-dash-item.stat-blue {--rd-dash-item-accent: #3a69aa}
-.rd-care-dash-item.stat-rose {--rd-dash-item-accent: #b14362}
-.rd-care-dash-item.stat-indigo {--rd-dash-item-accent: #5258a8}
+.rd-care-dash-item[data-tone="green"] {--rd-dash-item-accent: var(--rd-dash-present)}
+.rd-care-dash-item[data-tone="amber"] {--rd-dash-item-accent: var(--rd-dash-late)}
+.rd-care-dash-item[data-tone="blue"] {--rd-dash-item-accent: var(--rd-dash-leave)}
+.rd-care-dash-item[data-tone="rose"] {--rd-dash-item-accent: var(--rd-dash-absent)}
+.rd-care-dash-item[data-tone="indigo"] {--rd-dash-item-accent: #5258a8}
 .rd-care-dash-item-icon {
  display: grid;
  place-items: center;
@@ -1180,6 +1249,57 @@ body{
 .rd-care-dash-review-link {
  justify-self: start;
  min-height: 44px;
+}
+.rd-care-dash-share {
+ display: grid;
+ grid-template-columns: minmax(94px, 40%) minmax(0, 1fr);
+ align-items: center;
+ gap: 8px 15px;
+ min-width: 0;
+}
+.rd-care-dash-ring {
+ display: grid;
+ place-items: center;
+ margin-inline: auto;
+ width: min(100%, 138px);
+ color: var(--rd-dash-ink);
+ font-variant-numeric: tabular-nums;
+ text-align: center;
+}
+.rd-care-dash-ring > * {
+ grid-area: 1 / 1;
+}
+.rd-care-dash-ring canvas {
+ display: block;
+ width: 100%;
+ height: auto;
+}
+.rd-care-dash-ring strong,
+.rd-care-dash-ring small {
+ display: block;
+}
+.rd-care-dash-ring strong {
+ font-size: clamp(16px, 1.5vw, 23px);
+ font-weight: 800;
+}
+.rd-care-dash-ring small {
+ color: var(--rd-dash-muted);
+ font-size: 11px;
+}
+.rd-care-dash-daily .rd-care-dash-item {
+ grid-template-columns: 9px minmax(0, 1fr) max-content;
+ gap: 5px;
+ padding-block: 7px;
+}
+.rd-care-dash-daily .rd-care-dash-item-icon {
+ width: 8px;
+ height: 8px;
+ border-radius: 50%;
+ background: var(--rd-dash-item-accent);
+ font-size: 0;
+}
+.rd-care-dash-daily .rd-care-dash-item > strong {
+ font-size: 15px;
 }
 .rd-care-dash-trend {
  margin: 0;
@@ -1290,12 +1410,22 @@ body{
  line-height: 1.6;
 }
 @container (min-width: 810px) {
- .rd-care-dash-board {grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr)}
+ .rd-care-dash-board {grid-template-columns: minmax(0, 1fr) minmax(244px, 25%)}
+}
+@container rd-care-dash-main (min-width: 680px) {
  .rd-shell .rd-workspace .rd-care-dash-metrics {grid-template-columns: repeat(4, minmax(0, 1fr))}
- .rd-care-dash-daily {grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px}
+}
+@container rd-care-dash-main (min-width: 710px) {
+ .rd-care-dash-analysis {grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr)}
  .rd-shell .rd-workspace .rd-care-dashboard .rd-care-dash-shortcuts {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
  }
+}
+:root[data-theme="dark"] .rd-workspace:has(> .rd-care-dashboard) .rd-global-search label {
+ color: var(--rdr-ink);
+}
+:root[data-theme="dark"] .rd-workspace:has(> .rd-care-dashboard) .rd-global-search input::placeholder {
+ color: var(--rdr-muted);
 }
 @media (min-width: 1100px) {
  .rd-workspace:has(> .rd-care-dashboard) .rd-global-search {
@@ -1319,12 +1449,10 @@ body{
 }
 @media(max-width:780px){
  .rd-shell .rd-workspace .rd-care-dash-hero {grid-template-columns: minmax(0, 1fr) minmax(0, 34%); gap: 10px}
- .rd-care-dash-campus {opacity: .54}
- .rd-shell .rd-workspace .rd-care-dash-hero .rd-hero-greeting {flex: 0 1 auto}
+ .rd-care-dash-calendar-grid button {min-height: 38px}
  .rd-care-dash-stat-info strong{
   font-size:26px;
  }
- .rd-care-dash-date-filter {flex-basis: 100%}
  .rd-workspace:has(> .rd-care-dashboard) .rd-global-search {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1344,6 +1472,9 @@ body{
  }
 }
 @media(max-width:420px){
+ .rd-care-dash-campus {grid-area: 1 / 2}
+ .rd-care-dash-hero-actions {grid-area: 2 / 1 / 3 / -1}
+ .rd-shell .rd-workspace .rd-care-dash-hero .button {padding-inline: 8px; font-size: 12px}
  .rd-shell .rd-workspace .rd-care-dashboard .rd-care-dash-overview .rd-care-dash-stat {
   justify-items: start;
   gap: 6px;
