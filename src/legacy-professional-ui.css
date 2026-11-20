@@ -996,37 +996,20 @@ body{
  min-width: 0;
 }
 .rd-shell .rd-workspace .rd-care-dash-hero {
- display: grid;
- grid-template-columns: minmax(0, 1fr) minmax(0, 41%);
+ display: flex;
+ flex-flow: row wrap;
  align-items: center;
+ justify-content: space-between;
  gap: 10px 16px;
 }
-.rd-care-dash-hero-content {
- grid-area: 1 / 1;
- align-self: end;
- min-width: 0;
-}
 .rd-care-dash-hero-actions {
- grid-area: 2 / 1;
- align-self: start;
  display: flex;
  flex-wrap: wrap;
  align-items: center;
  gap: 6px;
 }
-.rd-care-dash-campus {
- grid-area: 1 / 2 / 3;
- justify-self: end;
- align-self: center;
- width: 100%;
- height: clamp(93px, 10vw, 145px);
- border-radius: 13px;
- object-fit: cover;
- object-position: center 54%;
- box-shadow: 0 5px 18px rgb(17 62 48 / .12);
-}
 .rd-shell .rd-workspace .rd-care-dash-hero .rd-hero-greeting {
- flex: 1 1 240px;
+ flex: 1 1 16rem;
  min-width: 0;
 }
 .rd-shell .rd-workspace .rd-care-dash-hero h2 {
@@ -1448,7 +1431,6 @@ body{
  .rd-workspace:has(> .rd-care-dashboard) .rd-global-search .rd-photo-top-shortcut {grid-column: 4}
 }
 @media(max-width:780px){
- .rd-shell .rd-workspace .rd-care-dash-hero {grid-template-columns: minmax(0, 1fr) minmax(0, 34%); gap: 10px}
  .rd-care-dash-calendar-grid button {min-height: 38px}
  .rd-care-dash-stat-info strong{
   font-size:26px;
@@ -1472,8 +1454,6 @@ body{
  }
 }
 @media(max-width:420px){
- .rd-care-dash-campus {grid-area: 1 / 2}
- .rd-care-dash-hero-actions {grid-area: 2 / 1 / 3 / -1}
  .rd-shell .rd-workspace .rd-care-dash-hero .button {padding-inline: 8px; font-size: 12px}
  .rd-shell .rd-workspace .rd-care-dashboard .rd-care-dash-overview .rd-care-dash-stat {
   justify-items: start;

@@ -159,12 +159,9 @@ function renderDashboard(){
   <div class="rd-care-dash-board">
    <div class="rd-care-dash-column rd-care-dash-main">
     <header class="dashboard-hero rd-care-dash-hero tw:!rounded-3xl">
-     <img class="rd-care-dash-campus" src="./media/ratsada-campus.webp" width="360" height="203" alt="">
-     <div class="rd-care-dash-hero-content">
-      <div class="rd-hero-greeting">
-       <div><h2>สวัสดี ${esc(state.user.display_name)}</h2>
-        <p>ภาพรวมวันที่ ${esc(formatThaiDate(state.date))}</p></div>
-      </div>
+     <div class="rd-hero-greeting">
+      <div><h2>สวัสดี ${esc(state.user.display_name)}</h2>
+       <p>ภาพรวมวันที่ ${esc(formatThaiDate(state.date))}</p></div>
      </div>
      <div class="rd-care-dash-hero-actions">
       <button type="button" class="button" id="refreshDashboard"

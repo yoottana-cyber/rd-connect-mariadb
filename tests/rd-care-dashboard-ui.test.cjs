@@ -84,7 +84,9 @@ test('daily statuses, review queue and schoolwide totals render exact verified A
  assert.match(x.html,/id="rdCareAttendanceShare"/);
  assert.match(x.html,/rd-care-dash-ring[\s\S]*?<strong>1,500<\/strong>/);
  assert.match(x.html,/id="dashboardFilters"/);
- assert.match(x.html,/src="\.\/media\/ratsada-campus\.webp"/);
+ assert.doesNotMatch(x.html,/ratsada-campus\.webp/);
+ assert.match(x.html,/id="refreshDashboard"/);
+ assert.match(x.html,/href="#rdCareDashboardDates"/);
  assert.match(x.html,/<aside class="rd-care-dash-column" aria-label="งานติดตามและตัวกรอง">/);
  assert.ok(x.html.indexOf('rdCareOverviewTitle')<x.html.indexOf('rdCareTrendsTitle'));
  assert.equal(x.filters,1);
