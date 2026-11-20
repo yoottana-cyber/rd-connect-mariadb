@@ -1,28 +1,171 @@
 'use strict';
-const DASHBOARD_RENDER = "function renderDashboard(){\n const s=state.stats||{},role=state.user?.role;\n const admin=role==='admin',teaches=canTeach();\n const affairs=admin||Number(state.user?.student_affairs)===1;\n const selectedDay=state.date===dateToday();\n // A missing or malformed API field is NOT a verified count of zero.\n const count=value=>{\n  if(value===null||value===undefined||value===''||!Number.isFinite(Number(value))||\n     Number(value)<0)return '—';\n  return Number(value).toLocaleString('th-TH');\n };\n const day=s.daily_statuses||{};\n const statuses=[\n  ['มาเรียน',day.present,'✓','stat-green','บันทึกมาเรียนรายวัน'],\n  ['มาสาย',day.late,'⏰','stat-amber','สถานะสายจากเช็กชื่อรายวัน'],\n  ['ลา',day.leave,'✉','stat-blue','สถานะลาจากเช็กชื่อรายวัน'],\n  ['ขาด',day.absent,'!','stat-rose','ขาดจากเช็กชื่อรายวัน']\n ];\n const overview=[\n  ['ห้องเรียน',s.rooms,'🏫','stat-violet','ทั้งโรงเรียน'],\n  ['นักเรียนในทะเบียน',s.students,'🎓','stat-cyan','ทั้งโรงเรียน'],\n  ['บันทึกรายวัน',s.daily,'📝','stat-blue','จำนวนรายการที่บันทึก'],\n  ['บันทึกรายคาบ',s.period,'📚','stat-green','จำนวนรายการที่บันทึก']\n ];\n const focus=[\n  ['รายการรอตรวจสอบ',s.alerts,'📌','stat-amber','เฉพาะรายการรายคาบที่ยังรอตรวจสอบ'],\n  ['พบขาดรายคาบ',s.absent_period,'🔎','stat-rose','ยังไม่ใช่ข้อสรุปว่าหนีเรียน'],\n  ['QR มาสายที่อนุมัติ',s.late,'⏱','stat-indigo','รายการสแกน QR ที่ได้รับอนุมัติ']\n ];\n const first=[\n  ['attendance','📅','เช็กชื่อรายวัน','สำหรับครูที่ปรึกษา','quick-purple'],\n  ['periodAttendance','✅','เช็กชื่อรายคาบ','บันทึกตามตารางสอน','quick-teal'],\n  ...(teaches?[['myTimetable','📚','ตารางสอนของฉัน','ตรวจสอบคาบเรียน','quick-blue']]:[]),\n  ['advisorCenter','🧑‍🏫','ศูนย์ครูที่ปรึกษา','ติดตามห้องที่รับผิดชอบ','quick-purple'],\n  ...(affairs?[['studentAffairs','🏫','ฝ่ายกิจการนักเรียน','ติดตามงานพฤติกรรมและการมาเรียน','quick-teal']]:[]),\n  ['alerts','🔔','รายการรอตรวจสอบ','ตรวจสอบก่อนสรุปหนีเรียน','quick-pink']\n ];\n const other=[\n  ['late','⏰','ประวัติมาสาย','ดูรายการมาสาย','quick-teal'],\n  ['lateGate','📷','QR มาสาย','จุดรับลงชื่อมาสาย','quick-blue'],\n  ['behavior','⚖️','คะแนนพฤติกรรม','บันทึกตามเกณฑ์โรงเรียน','quick-orange'],\n  ['good','⭐','คะแนนความดี','บันทึกความดี','quick-blue'],\n  ['adjustment','🌱','ปรับพฤติกรรม','ตามเกณฑ์ที่อนุมัติ','quick-teal'],\n  ...(['teacher','staff','admin'].includes(role)?\n   [['scoreMonitor','📊','ติดตามคะแนน','ตรวจสอบคะแนนแบบอ่านอย่างเดียว','quick-blue']]:[]),\n  ...(admin?[\n   ['adminStudents','🎓','จัดการนักเรียน','ทะเบียนและการนำเข้า','quick-blue'],\n   ['studentStatistics','📊','สถิตินักเรียน','ภาพรวมจำนวนและห้องเรียน','quick-teal'],\n   ['portalGuardianAccounts','👥','บัญชีผู้ปกครอง','จัดการบัญชีและข้อมูลเชื่อมโยง','quick-purple'],\n   ['schoolSettings','⚙️','ตั้งค่าโรงเรียน','ตั้งค่าที่ได้รับอนุญาต','quick-teal']\n  ]:[])\n ];\n const card=([label,value,icon,tone,detail])=>\n  `<article class=\"card stats rd-care-dash-stat ${tone}\">\n   <span class=\"stat-icon\" aria-hidden=\"true\">${icon}</span>\n   <div class=\"rd-care-dash-stat-info\"><small>${esc(label)}</small><strong>${count(value)}</strong>\n    <span class=\"rd-care-dash-stat-note\">${esc(detail)}</span></div></article>`;\n const shortcuts=items=>items.map(([tab,icon,title,desc,tone])=>\n  `<button type=\"button\" class=\"quick-action ${tone}\" data-quick-tab=\"${tab}\"\n   aria-label=\"${esc(title)}: ${esc(desc)}\" title=\"${esc(desc)}\">\n   <span class=\"quick-symbol\" aria-hidden=\"true\">${icon}</span>\n   <span class=\"quick-text\"><strong>${esc(title)}</strong><small>${esc(desc)}</small></span>\n  </button>`).join('');\n const advisory=!admin?\n  teacherDailyWorkMarkup(state.advisorToday,{\n   date:state.date,unavailable:state.advisorTodayUnavailable}):'';\n mount(`<section class=\"stack rd-care-dashboard\" aria-label=\"Dashboard RD Care\">\n  <header class=\"dashboard-hero rd-care-dash-hero\">\n   <div class=\"rd-hero-greeting\">\n    <span class=\"rd-hero-avatar\" aria-hidden=\"true\">👤</span>\n    <div>\n     <span class=\"hero-chip\">RD Care • ${esc(roleName())}</span>\n     <h2>สวัสดี ${esc(state.user.display_name)}</h2>\n     <p>ข้อมูลการดูแลนักเรียน • วันที่ ${esc(formatThaiDate(state.date))}</p>\n    </div>\n   </div>\n   <button type=\"button\" class=\"button\" id=\"refreshDashboard\"\n    aria-label=\"กลับไปดูข้อมูลของวันนี้\">↻ ดูข้อมูลวันนี้</button>\n  </header>\n  ${advisory}\n  <section class=\"rd-care-dash-section\" aria-labelledby=\"rdCareAttendanceTitle\">\n   <div class=\"rd-care-dash-section-head\">\n    <div><span class=\"rd-care-dash-eyebrow\">DAILY ATTENDANCE</span>\n     <h3 id=\"rdCareAttendanceTitle\">📅 สถานะการมาเรียน${selectedDay?'วันนี้':'วันที่เลือก'}</h3>\n     <p>นับเฉพาะรายการที่โรงเรียนบันทึกเช็กชื่อรายวันแล้ว • ไม่ใช่จำนวนนักเรียนทั้งหมด</p>\n    </div>\n   </div>\n   <div class=\"rd-care-dash-metrics rd-care-dash-daily\">${statuses.map(card).join('')}</div>\n  </section>\n  <section class=\"rd-care-dash-section\" aria-labelledby=\"rdCareFocusTitle\">\n   <div class=\"rd-care-dash-section-head\">\n    <div><span class=\"rd-care-dash-eyebrow\">REVIEW QUEUE</span>\n     <h3 id=\"rdCareFocusTitle\">📌 รายการที่ควรติดตาม</h3>\n     <p>ตัวเลขภาพรวมทั้งโรงเรียน ไม่ใช่งานค้างของครูคนเดียว</p></div>\n    <button type=\"button\" class=\"button secondary\" data-quick-tab=\"alerts\">เปิดรายการตรวจสอบ</button>\n   </div>\n   <div class=\"rd-care-dash-metrics rd-care-dash-focus\">${focus.map(card).join('')}</div>\n  </section>\n  <section class=\"rd-care-dash-section\" aria-labelledby=\"rdCareShortcutsTitle\">\n   <div class=\"rd-care-dash-section-head\">\n    <div><span class=\"rd-care-dash-eyebrow\">QUICK ACCESS</span>\n     <h3 id=\"rdCareShortcutsTitle\">⚡ งานที่ใช้บ่อย</h3>\n     <p>เลือกเมนูตามหน้าที่ที่ได้รับอนุญาต</p></div>\n   </div>\n   <div class=\"card smart-apps-card\"><div class=\"grid quick-actions rd-care-dash-shortcuts\">${shortcuts(first)}</div></div>\n   <details class=\"rd-care-dash-more\">\n    <summary>เมนูอื่น ๆ ที่ใช้งานได้</summary>\n    <div class=\"card smart-apps-card\"><div class=\"grid quick-actions rd-care-dash-shortcuts\">${shortcuts(other)}</div></div>\n   </details>\n  </section>\n  <section class=\"rd-care-dash-section\" aria-labelledby=\"rdCareOverviewTitle\">\n   <div class=\"rd-care-dash-section-head\">\n    <div><span class=\"rd-care-dash-eyebrow\">SCHOOL OVERVIEW</span>\n     <h3 id=\"rdCareOverviewTitle\">📊 ข้อมูลภาพรวมทั้งโรงเรียน</h3>\n     <p>จำนวนทะเบียนเป็นยอดทั้งโรงเรียน ส่วนจำนวนบันทึกเป็นรายการที่เกิดในวันที่เลือก</p></div>\n   </div>\n   <div class=\"card rd-care-dash-date-filter\">${filters()}</div>\n   <div class=\"rd-care-dash-metrics rd-care-dash-overview\">${overview.map(card).join('')}</div>\n  </section>\n  <section class=\"rd-care-dash-section\" aria-labelledby=\"rdCareTrendsTitle\">\n   <div class=\"rd-care-dash-section-head\">\n    <div><span class=\"rd-care-dash-eyebrow\">RECENT HISTORY</span>\n     <h3 id=\"rdCareTrendsTitle\">📈 แนวโน้มการมาเรียน</h3>\n     <p>กราฟอ้างอิงข้อมูลเช็กชื่อจริง ไม่ใช่การประมาณจากนักเรียนทั้งหมด</p></div>\n   </div>\n   ${renderAttendanceCharts(s)}\n  </section>\n  <p class=\"rd-care-dash-note\" role=\"note\">การขาดรายคาบหมายถึง “ไม่พบการเข้าชั้นเรียน”\n   ยังไม่ใช่ข้อสรุปว่านักเรียนหนีเรียน ต้องตรวจสอบข้อมูลรายคนก่อนดำเนินการ</p>\n </section>`);\n";
-// Tailwind v4 utility pilot for the live staff Dashboard. Keep every
-// original class and data attribute for existing rendering, status colors,
-// theme switching, navigation and attendance tests. The live stylesheet is
-// compiled ahead of time and deliberately excludes Tailwind Preflight.
-const DASHBOARD_RENDER_TAILWIND=DASHBOARD_RENDER
- .replace('class="stack rd-care-dashboard"',
-  'class="stack rd-care-dashboard tw:font-sarabun tw:min-w-0 tw:space-y-6"')
- .replace('class="dashboard-hero rd-care-dash-hero"',
-  'class="dashboard-hero rd-care-dash-hero tw:!rounded-3xl tw:!p-6 tw:lg:!p-8 tw:!shadow-lg"')
- .replace('class="hero-chip"',
-  'class="hero-chip tw:inline-flex tw:items-center tw:gap-2 tw:!rounded-full tw:bg-white/15 tw:px-3 tw:py-1 tw:text-xs tw:font-bold"')
- .replaceAll('class="rd-care-dash-section-head"',
-  'class="rd-care-dash-section-head tw:min-w-0 tw:!gap-4"')
- .replace('class="card stats rd-care-dash-stat ${tone}"',
-  'class="card stats rd-care-dash-stat ${tone} tw:!rounded-2xl tw:!p-5 tw:!shadow-sm tw:transition-shadow tw:duration-200"')
- .replace('class="quick-action ${tone}"',
-  'class="quick-action ${tone} tw:!rounded-2xl tw:!p-4 tw:!min-h-12 tw:focus-visible:!outline-2 tw:focus-visible:!outline-offset-2"')
- .replace('class="quick-symbol"',
-  'class="quick-symbol tw:!rounded-xl"')
- .replaceAll('class="rd-care-dash-metrics ',
-  'class="rd-care-dash-metrics tw:!gap-4 ')
- .replace('class="rd-care-dash-note"',
-  'class="rd-care-dash-note tw:!rounded-2xl tw:!p-4 tw:!leading-relaxed"');
+
+// The browser renders the same authenticated counts as the dashboard API.
+function renderAttendanceCharts(stats){
+ const recent=Array.isArray(stats?.daily_trend)?stats.daily_trend.slice(-7):[];
+ const days=[];
+ for(const day of recent){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day?.date||''))continue;
+  const counts=[day.present,day.absent,day.late,day.leave];
+  if(counts.some(value=>(typeof value!=='number'&&!(typeof value==='string'&&value.trim()))||
+   !Number.isSafeInteger(Number(value))||Number(value)<0))continue;
+  const values=counts.map(Number);
+  const total=values.reduce((sum,value)=>sum+value,0);
+  if(!Number.isSafeInteger(total))continue;
+  const [present,absent,late,leave]=values.map(value=>value.toLocaleString('th-TH'));
+  const breakdown=`มาเรียน ${present} · ขาด ${absent} · มาสาย ${late} · ลา ${leave}`;
+  days.push({date:day.date,total,breakdown});
+ }
+ if(!days.length)return '<p class="empty" role="status">ยังไม่มีข้อมูลแนวโน้มการเช็กชื่อ</p>';
+ const maximum=Math.max(1,...days.map(day=>day.total));
+ return `<figure class="rd-care-dash-trend" aria-label="จำนวนรายการเช็กชื่อรายวัน">
+  <ol class="rd-care-dash-trend-bars">
+   ${days.map(({date,total,breakdown})=>`
+    <li class="rd-care-dash-trend-day" title="${breakdown}">
+     <strong>${total.toLocaleString('th-TH')}</strong>
+     <meter min="0" max="${maximum}" value="${total}" aria-hidden="true"></meter>
+     <time datetime="${date}" aria-description="${breakdown}">${date.slice(8,10)}/${date.slice(5,7)}</time>
+    </li>`).join('')}
+  </ol>
+ </figure>`;
+}
+
+// This function is inserted in the served staff module, with its existing
+// state, navigation and mount helpers. The archived UI stays byte-exact.
+function renderDashboard(){
+ const s=state.stats||{},role=state.user?.role;
+ const admin=role==='admin',teaches=canTeach();
+ const affairs=admin||Number(state.user?.student_affairs)===1;
+ const selectedDay=state.date===dateToday();
+ const count=value=>{
+  if((typeof value!=='number'&&!(typeof value==='string'&&value.trim()))||!Number.isSafeInteger(Number(value))||
+     Number(value)<0)return '—';
+  return Number(value).toLocaleString('th-TH');
+ };
+ const day=s.daily_statuses||{};
+ const statuses=[
+  ['มาเรียน',day.present,'✓','stat-green'],
+  ['มาสาย',day.late,'⏰','stat-amber'],
+  ['ลา',day.leave,'✉','stat-blue'],
+  ['ขาด',day.absent,'!','stat-rose']
+ ];
+ const overview=[
+  ['นักเรียนในทะเบียน',s.students,'🎓','stat-cyan','คน'],
+  ['ห้องเรียน',s.rooms,'🏫','stat-violet','ห้อง'],
+  ['บันทึกรายวัน',s.daily,'📝','stat-blue','รายการ'],
+  ['บันทึกรายคาบ',s.period,'📚','stat-green','รายการ']
+ ];
+ const focus=[
+  ['รายการรอตรวจสอบ',s.alerts,'📌','stat-amber'],
+  ['พบขาดรายคาบ',s.absent_period,'🔎','stat-rose'],
+  ['QR มาสายที่อนุมัติ',s.late,'⏱','stat-indigo']
+ ];
+ const first=[
+  ['attendance','📅','เช็กชื่อรายวัน','สำหรับครูที่ปรึกษา','quick-purple'],
+  ['periodAttendance','✅','เช็กชื่อรายคาบ','บันทึกตามตารางสอน','quick-teal'],
+  ...(teaches?[['myTimetable','📚','ตารางสอนของฉัน','ตรวจสอบคาบเรียน','quick-blue']]:[]),
+  ['advisorCenter','🧑‍🏫','ศูนย์ครูที่ปรึกษา','ติดตามห้องที่รับผิดชอบ','quick-purple'],
+  ...(affairs?[['studentAffairs','🏫','ฝ่ายกิจการนักเรียน','ติดตามงานพฤติกรรมและการมาเรียน','quick-teal']]:[]),
+  ['alerts','🔔','รายการรอตรวจสอบ','ตรวจสอบก่อนสรุปหนีเรียน','quick-pink']
+ ];
+ const other=[
+  ['late','⏰','ประวัติมาสาย','ดูรายการมาสาย','quick-teal'],
+  ['lateGate','📷','QR มาสาย','จุดรับลงชื่อมาสาย','quick-blue'],
+  ['behavior','⚖️','คะแนนพฤติกรรม','บันทึกตามเกณฑ์โรงเรียน','quick-orange'],
+  ['good','⭐','คะแนนความดี','บันทึกความดี','quick-blue'],
+  ['adjustment','🌱','ปรับพฤติกรรม','ตามเกณฑ์ที่อนุมัติ','quick-teal'],
+  ...(['teacher','staff','admin'].includes(role)?
+   [['scoreMonitor','📊','ติดตามคะแนน','ดูประวัติคะแนน','quick-blue']]:[]),
+  ...(admin?[
+   ['adminStudents','🎓','ทะเบียนนักเรียน','ทะเบียนและการนำเข้า','quick-blue'],
+   ['studentStatistics','📊','สถิตินักเรียน','ภาพรวมจำนวนและห้องเรียน','quick-teal'],
+   ['portalGuardianAccounts','👥','บัญชีผู้ปกครอง','จัดการบัญชีและข้อมูลเชื่อมโยง','quick-purple'],
+   ['schoolSettings','⚙️','ตั้งค่าโรงเรียน','ตั้งค่าข้อมูลโรงเรียน','quick-teal']
+  ]:[])
+ ];
+ const card=([label,value,icon,tone,unit])=>
+  `<article class="card stats rd-care-dash-stat ${tone}">
+   <span class="stat-icon" aria-hidden="true">${icon}</span>
+   <div class="rd-care-dash-stat-info"><small>${esc(label)}</small>
+    <div class="rd-care-dash-stat-value"><strong>${count(value)}</strong>
+     <span class="rd-care-dash-stat-note">${esc(unit)}</span></div>
+   </div></article>`;
+ const row=([label,value,icon,tone])=>
+  `<li class="rd-care-dash-item ${tone}">
+   <span class="rd-care-dash-item-icon" aria-hidden="true">${icon}</span>
+   <span class="rd-care-dash-item-label">${esc(label)}</span><strong>${count(value)}</strong>
+  </li>`;
+ const shortcuts=items=>items.map(([tab,icon,title,desc,tone])=>
+  `<button type="button" class="quick-action ${tone} tw:!rounded-2xl" data-quick-tab="${tab}"
+   aria-label="${esc(title)}: ${esc(desc)}" title="${esc(desc)}">
+   <span class="quick-symbol" aria-hidden="true">${icon}</span>
+   <span class="quick-text"><strong>${esc(title)}</strong><small>${esc(desc)}</small></span>
+  </button>`).join('');
+ const advisory=!admin?teacherDailyWorkMarkup(state.advisorToday,{
+  date:state.date,unavailable:state.advisorTodayUnavailable}):'';
+ const dashboardFilters=filters().replace('<label for="room">ห้องเรียน</label>',
+  '<label for="room">ห้องสำหรับเช็กชื่อ</label>');
+
+ mount(`<section class="stack rd-care-dashboard tw:font-sarabun tw:min-w-0" aria-label="หน้าหลัก RD Care">
+  <header class="dashboard-hero rd-care-dash-hero tw:!rounded-3xl">
+   <img class="rd-care-dash-campus" src="./media/ratsada-campus.webp" width="360" height="203" alt="">
+   <div class="rd-care-dash-hero-content">
+    <div class="rd-hero-greeting">
+     <div><h2>สวัสดี ${esc(state.user.display_name)}</h2>
+      <p>ภาพรวมวันที่ ${esc(formatThaiDate(state.date))}</p></div>
+    </div>
+    <button type="button" class="button" id="refreshDashboard"
+     aria-label="กลับไปดูข้อมูลของวันนี้">↻ ดูข้อมูลวันนี้</button>
+   </div>
+  </header>
+  ${advisory}
+  <section class="rd-care-dash-section rd-care-dash-summary" aria-labelledby="rdCareOverviewTitle">
+   <div class="rd-care-dash-section-head">
+    <div><h3 id="rdCareOverviewTitle">ข้อมูลภาพรวมทั้งโรงเรียน</h3>
+     <p>ทะเบียนและการเช็กชื่อตามวันที่เลือก</p></div>
+    <div class="rd-care-dash-date-filter">${dashboardFilters}</div>
+   </div>
+   <div class="rd-care-dash-metrics rd-care-dash-overview">${overview.map(card).join('')}</div>
+  </section>
+  <div class="rd-care-dash-board">
+   <div class="rd-care-dash-column">
+    <section class="rd-care-dash-section rd-care-dash-panel" aria-labelledby="rdCareTrendsTitle">
+     <div class="rd-care-dash-section-head">
+      <div><h3 id="rdCareTrendsTitle">แนวโน้มการเช็กชื่อรายวัน</h3>
+       <p>จำนวนรายการที่บันทึกใน 7 วันถึงวันที่เลือก</p></div>
+     </div>
+     ${renderAttendanceCharts(s)}
+    </section>
+    <section class="rd-care-dash-section rd-care-dash-panel" aria-labelledby="rdCareAttendanceTitle">
+     <div class="rd-care-dash-section-head">
+      <div><h3 id="rdCareAttendanceTitle">สถานะการมาเรียน${selectedDay?'วันนี้':'วันที่เลือก'}</h3>
+       <p>จากรายการเช็กชื่อรายวันที่บันทึกแล้ว</p></div>
+     </div>
+     <ul class="rd-care-dash-items rd-care-dash-daily">${statuses.map(row).join('')}</ul>
+    </section>
+   </div>
+   <aside class="rd-care-dash-column" aria-label="งานและทางลัด">
+    <section class="rd-care-dash-section rd-care-dash-panel" aria-labelledby="rdCareFocusTitle">
+     <div class="rd-care-dash-section-head">
+      <div><h3 id="rdCareFocusTitle">รายการที่ควรติดตาม</h3><p>ทั้งโรงเรียนในวันที่เลือก</p></div>
+     </div>
+     <ul class="rd-care-dash-items rd-care-dash-focus">${focus.map(row).join('')}</ul>
+     <button type="button" class="button secondary rd-care-dash-review-link" data-quick-tab="alerts">เปิดรายการตรวจสอบ</button>
+    </section>
+    <section class="rd-care-dash-section rd-care-dash-panel" aria-labelledby="rdCareShortcutsTitle">
+     <div class="rd-care-dash-section-head"><div><h3 id="rdCareShortcutsTitle">งานที่ใช้บ่อย</h3></div></div>
+     <div class="grid quick-actions rd-care-dash-shortcuts">${shortcuts(first)}</div>
+     <details class="rd-care-dash-more">
+      <summary>ดูเมนูเพิ่มเติม</summary>
+      <div class="grid quick-actions rd-care-dash-shortcuts">${shortcuts(other)}</div>
+     </details>
+    </section>
+   </aside>
+  </div>
+  <p class="rd-care-dash-note" role="note">รายการขาดรายคาบยังไม่ใช่ข้อสรุปว่านักเรียนหนีเรียน
+   กรุณาตรวจสอบข้อมูลรายคนก่อนดำเนินการ</p>
+ </section>`);
+}
 
 const SIGNATURE='RD_CARE_DASHBOARD_V1';
 function patchDashboard(source){
@@ -31,14 +174,17 @@ function patchDashboard(source){
  const begin=text.indexOf('function renderDashboard(){');
  const binding=text.indexOf(' bindFilters(loadDashboard);',begin);
  const end=text.indexOf('let attendanceRequestId=0;',binding);
- const render=begin>=0&&binding>begin?text.slice(begin,binding):'';
- if(begin<0||binding<0||end<0||!render.includes('teacherDailyWorkMarkup(')||
-   !render.includes('renderAttendanceCharts(s)')||!render.includes('data-quick-tab=')||
+ const chartImport="import {renderAttendanceCharts} from './dashboard-charts.js';";
+ const original=begin>=0&&binding>begin?text.slice(begin,binding):'';
+ if(begin<0||binding<0||end<0||!original.includes('teacherDailyWorkMarkup(')||
+   !original.includes('renderAttendanceCharts(s)')||!original.includes('data-quick-tab=')||
+   text.split(chartImport).length!==2||
    !text.includes("api('/api/dashboard?date='+encodeURIComponent(date))")){
   console.warn('RD_CARE_DASHBOARD_ANCHOR_MISMATCH');
   return text;
  }
- return text.slice(0,begin)+DASHBOARD_RENDER_TAILWIND+text.slice(binding)+
-  '\n/* '+SIGNATURE+' */\n';
+ const render=renderDashboard.toString();
+ return text.slice(0,begin).replace(chartImport,'')+renderAttendanceCharts.toString()+'\n'+
+  render.slice(0,render.lastIndexOf('}'))+text.slice(binding)+'\n/* '+SIGNATURE+' */\n';
 }
-module.exports={patchDashboard,SIGNATURE};
+module.exports={patchDashboard,renderAttendanceCharts,SIGNATURE};

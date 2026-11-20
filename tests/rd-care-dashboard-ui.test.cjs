@@ -83,6 +83,9 @@ test('daily statuses, review queue and schoolwide totals render exact verified A
  assert.match(x.html,/ไม่ใช่ข้อสรุปว่านักเรียนหนีเรียน/);
  assert.match(x.html,/id="realChart"/);
  assert.match(x.html,/id="dashboardFilters"/);
+ assert.match(x.html,/src="\.\/media\/ratsada-campus\.webp"/);
+ assert.match(x.html,/<aside class="rd-care-dash-column" aria-label="งานและทางลัด">/);
+ assert.ok(x.html.indexOf('rdCareOverviewTitle')<x.html.indexOf('rdCareTrendsTitle'));
  assert.equal(x.filters,1);
  assert.doesNotMatch(x.html,/ผู้ใช้งาน <ตัวอย่าง>/);
  assert.match(x.html,/ผู้ใช้งาน &lt;ตัวอย่าง&gt;/);
@@ -127,15 +130,31 @@ test('failed adviser room summary is explicit, and dashboard never presents miss
 test('Dashboard CSS supports touch devices, large desktops, dark mode and keyboard controls',()=>{
  assert.match(css,/RD Care Dashboard v1/);
  for(const word of ['.rd-care-dashboard','.rd-care-dash-daily',
-  '.rd-care-dash-focus','.rd-care-dash-shortcuts','.rd-care-dash-stat',
+  '.rd-care-dash-board','.rd-care-dash-trend-bars','.rd-care-dash-shortcuts','.rd-care-dash-stat',
   '.rd-care-dash-date-filter','.rd-care-dash-note',
   '.rd-care-dash-more>summary:focus-visible','[data-theme="dark"]']){
   assert.ok(css.includes(word),'style missing: '+word);
  }
- assert.match(css,/@media\(max-width:1100px\)/);
+ assert.match(css,/@container \(min-width: 810px\)/);
+ assert.match(css,/writing-mode:\s*vertical-lr/);
  assert.match(css,/@media\(max-width:780px\)/);
  assert.match(css,/@media\(max-width:420px\)/);
- assert.match(css,/@media\(max-width:350px\)/);
  assert.doesNotMatch(css.split('/* RD Care Dashboard v1')[1],
   /\b(?:display\s*:\s*none|pointer-events\s*:\s*none)\b/);
+});
+test('attendance trend exposes exact daily counts under strict style CSP',()=>{
+ const chart=Dashboard.renderAttendanceCharts({daily_trend:[
+  {date:'2026-11-07',present:0,late:0,leave:0,absent:0},
+  {date:'2026-11-08',present:1,late:null,leave:0,absent:0},
+  ...available.daily_trend
+ ]});
+ assert.match(chart,/<time datetime="2026-11-07"[^>]*>07\/11<\/time>/);
+ assert.match(chart,/มาเรียน 1,392 · ขาด 41 · มาสาย 22 · ลา 45/);
+ assert.match(chart,/<strong>1,500<\/strong>\s*<meter min="0" max="1500" value="1500"/);
+ assert.match(chart,/<meter min="0" max="1500" value="0"/);
+ assert.doesNotMatch(chart,/2026-11-08|\sstyle=|<script/i);
+ assert.match(Dashboard.renderAttendanceCharts({}),/ยังไม่มีข้อมูลแนวโน้มการเช็กชื่อ/);
+ const adapted=Dashboard.patchDashboard(original);
+ assert.doesNotMatch(adapted,/from '\.\/dashboard-charts\.js'/);
+ assert.match(adapted,/function renderAttendanceCharts\(stats\)/);
 });

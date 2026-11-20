@@ -6,7 +6,7 @@ const SHARE_FORMATTER=require('./rd-care-readiness-share.cjs').format.toString()
 function patch(source){
  const original=String(source);
  if(original.includes(MARK))return original;
- const anchor='  ${advisory}\n  <section class="rd-care-dash-section" aria-labelledby="rdCareAttendanceTitle">';
+ const anchor='  <p class="rd-care-dash-note"';
  const handler=" bindFilters(loadDashboard);\n $('#refreshDashboard')?.addEventListener";
  if(!original.includes('RD_CARE_DASHBOARD_V1')||
     original.split(anchor).length!==2||original.split(handler).length!==2){
