@@ -449,6 +449,56 @@ body :is(button,input,select,textarea,option){font-family:var(--rd-care-font)!im
 ) .rd-svg-icon-box{opacity:1!important}
 
 
+/* Staff navigation headings use the same group accents on desktop and mobile. */
+.rd-shell :is(.rd-sidebar-group,.rd-mobile-sheet-section)[data-nav-group]{
+ --rd-nav-group-accent:#64748b;
+}
+.rd-shell :is(.rd-sidebar-group,.rd-mobile-sheet-section)[data-nav-group="overview"]{
+ --rd-nav-group-accent:#3975cf;
+}
+.rd-shell :is(.rd-sidebar-group,.rd-mobile-sheet-section)[data-nav-group="attendance"]{
+ --rd-nav-group-accent:#16846a;
+}
+.rd-shell :is(.rd-sidebar-group,.rd-mobile-sheet-section)[data-nav-group="lateness"]{
+ --rd-nav-group-accent:#b16b19;
+}
+.rd-shell :is(.rd-sidebar-group,.rd-mobile-sheet-section)[data-nav-group="care"]{
+ --rd-nav-group-accent:#8b53c0;
+}
+.rd-shell :is(.rd-sidebar-group,.rd-mobile-sheet-section)[data-nav-group="roster"]{
+ --rd-nav-group-accent:#247e9c;
+}
+.rd-shell :is(.rd-sidebar-group,.rd-mobile-sheet-section)[data-nav-group="report"]{
+ --rd-nav-group-accent:#5e61b7;
+}
+.rd-shell :is(.rd-sidebar-group,.rd-mobile-sheet-section)[data-nav-group="follow"]{
+ --rd-nav-group-accent:#bf476e;
+}
+.rd-shell :is(.rd-sidebar-group,.rd-mobile-sheet-section)[data-nav-group="management"]{
+ --rd-nav-group-accent:#536375;
+}
+:root body .rd-shell :is(
+ .rd-sidebar-group[data-nav-group] :is(.rd-sidebar-group-heading,.rd-sidebar-link,.rd-sidebar-label),
+ .rd-mobile-sheet-section[data-nav-group] :is(h3,.rd-mobile-sheet-grid button)
+){
+ font-size:.875rem!important;
+ line-height:1.45;
+}
+:root body .rd-shell :is(
+ .rd-sidebar-group[data-nav-group]>.rd-sidebar-group-heading,
+ .rd-mobile-sheet-section[data-nav-group]>h3
+){
+ padding:6px 9px 6px 12px;
+ border-radius:8px;
+ background-color:color-mix(in srgb,var(--rd-nav-group-accent) 11%,transparent);
+ box-shadow:inset 4px 0 var(--rd-nav-group-accent);
+ font-weight:750;
+ letter-spacing:normal;
+ white-space:normal;
+ overflow-wrap:anywhere;
+}
+
+
 /* RD_CARE_TRITHEME_CONTRAST_V11
  * Burgundy V8 used a translucent active menu background while the shared
  * contrast layer supplied dark ink. That pairing can be only ~2.8:1 on the
