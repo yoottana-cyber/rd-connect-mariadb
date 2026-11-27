@@ -205,11 +205,10 @@ function installPortalPushWelcome(){
     accept.disabled=false;
    },45000);
    Promise.resolve(operation).then(result=>{
-    if(settled)return;
-    settled=true;clearTimeout(timer);
-    if(!dialog.isConnected)return;
+    if(settled||!dialog.isConnected)return;
     if(result?.subscribed!==true)
      throw Error('เซิร์ฟเวอร์ยังไม่ยืนยันการสมัคร Push กับบัญชีนี้');
+    settled=true;clearTimeout(timer);
     close();
    }).catch(error=>{
     if(settled)return;
