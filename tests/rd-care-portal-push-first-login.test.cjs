@@ -154,7 +154,7 @@ test('Macintosh user agent on an iPad is identified as iPad and guided to Home S
 });
 test('portal boot refreshes dynamic student/guardian import and iPad installation guidance',()=>{
  const code=fs.readFileSync(path.resolve(__dirname,'../src/rd-care-portal-entry.js'),'utf8');
- assert.match(code,/rd_portal_direct','20261127_push_login_v10'/);
+ assert.match(code,/rd_portal_direct','20261127_push_login_v11'/);
  assert.match(code,/navigator\.platform==='MacIntel'&&navigator\.maxTouchPoints>1/);
  const live=fs.readFileSync(path.resolve(__dirname,'../src/legacy-live-ui.cjs'),'utf8');
  assert.match(live,/navigator\.platform==='MacIntel'&&navigator\.maxTouchPoints>1/);
