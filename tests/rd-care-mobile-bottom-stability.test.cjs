@@ -1,149 +1,143 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const base=path.resolve(__dirname,'../src');
-const read=name=>fs.readFileSync(path.join(base,name),'utf8');
-const css=read('rd-care-mobile-bottom-stability.css');
-const js=read('rd-care-mobile-bottom-stability.js');
-const preview=read('legacy-preview.cjs');
+const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const Legacy=require('../src/legacy-preview.cjs');
-function serve(name,login='staff',mode='live',safe=false){
- const cfg={mount:'/web/rd-care',env:{
-  RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1',RD_OPERATION_MODE:mode
- }};
- const url='/web/rd-care/original-ui/'+name+
-  (name==='index.html'?'?login='+login+(safe?'&rd_safe=1':''):'');
- const out={status:0,body:'',headers:{}};
+const Mobile=require('../src/rd-care-mobile-nav-mount.cjs');
+const src=path.resolve(__dirname,'../src');
+const read=name=>fs.readFileSync(path.join(src,name),'utf8');
+const css=read('rd-care-mobile-bottom-stability.css');
+const inert=read('rd-care-mobile-bottom-stability.js');
+const adapter=read('legacy-preview.cjs');
+const app=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8');
+const portal=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
+const patched=Mobile.patch('app.js',app);
+function serve(name,role='staff',mode='live',safe=false){
+ const url='/web/rd-care/original-ui/'+name+(name==='index.html'?'?login='+role+(safe?'&rd_safe=1':''):'');
+ const cfg={mount:'/web/rd-care',env:{RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1',RD_OPERATION_MODE:mode}};
+ const out={status:0,headers:{},body:''};
  const res={writeHead(status,headers){out.status=status;out.headers=headers},
   end(data){out.body=Buffer.isBuffer(data)?data.toString('utf8'):String(data||'')}};
- Legacy.preview({method:'GET',url},res,
-  {pathname:'/original-ui/'+name},cfg,
+ assert.equal(Legacy.preview({method:'GET',url},res,{pathname:'/original-ui/'+name},cfg,
   ()=>({'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'"}),
-  (_,status,obj)=>{out.status=status;out.body=JSON.stringify(obj);return true});
+  (_,code,data)=>{out.status=code;out.body=JSON.stringify(data);return true}),true);
  return out;
 }
-test('staff bar stays fixed at bottom zero: no cumulative visual viewport offset',()=>{
- assert.match(css,/body > \.rd-mobile-bar/);
- assert.match(css,/position:fixed!important;top:auto!important;bottom:0!important/);
- assert.match(css,/inset-block-end:0!important/);
- assert.match(css,/z-index:60!important/);
- assert.match(css,/padding-bottom:calc\(10px \+ env\(safe-area-inset-bottom,0px\)\)/);
- assert.match(css,/\.rd-shell\{\s*padding-bottom:calc\(122px/);
- assert.doesNotMatch(css,/--rd-mobile-fixed-offset/);
- assert.doesNotMatch(js,/--rd-mobile-fixed-offset|visualViewport|getBoundingClientRect|window\.scrollY/);
- assert.doesNotMatch(js,/\.addEventListener\(['"]scroll['"]/);
- assert.match(css,/@supports \(overflow:clip\)/);
- assert.doesNotMatch(css,/overflow-y:\s*hidden|touch-action:\s*none/);
+test('V3 mounts original staff mobile controls synchronously after binding, not by observer',()=>{
+ assert.match(patched,/RD_CARE_MOBILE_NAV_MOUNT_V3/);
+ assert.match(patched,/bindMobileMenu\(\{install:\(\)=>pwaTools\.install\(\),logout,safeRun\}\);\n rdCareAttachMobileFloatingV3\(\);/);
+ assert.match(patched,/function mount\(content\)\{\n rdCareRemoveMobileFloatingV3\(\);/);
+ assert.match(patched,/function renderLogin\(\)\{\n rdCareRemoveMobileFloatingV3\(\);/);
+ assert.match(patched,/function renderStudentLate\(\)\{\n rdCareRemoveMobileFloatingV3\(\);/);
+ assert.equal(Mobile.patch('app.js',patched),patched);
+ assert.equal(Mobile.patch('portal-ui.js',portal),portal);
+ const compile=cp.spawnSync(process.execPath,['--input-type=module','--check'],
+  {input:patched,encoding:'utf8'});
+ assert.equal(compile.status,0,compile.stderr||'app.js syntax invalid');
 });
-test('menu sheet keeps its stacking order and portal keeps active-tab root',()=>{
- assert.match(css,/body > \.rd-mobile-shade:not\(\[hidden\]\)/);
- assert.match(css,/body > \.rd-mobile-sheet:not\(\[hidden\]\)/);
+test('stale V2 mover is inert and current HTML never loads it again',()=>{
+ assert.doesNotMatch(inert,/MutationObserver|appendChild\(|visualViewport|addEventListener/);
+ assert.doesNotThrow(()=>new Function(inert));
+ assert.doesNotMatch(adapter,/<script defer src="\.\x2fmobile-bottom-stability\.js/);
+ assert.match(adapter,/require\('\.\/rd-care-mobile-nav-mount\.cjs'\)\.patch/);
+ for(const role of ['staff','student','guardian']){
+  const html=serve('index.html',role).body;
+  assert.equal(serve('index.html',role).status,200);
+  assert.match(html,/mobile-bottom-stability\.css\?rd_mobile_bottom=20261127_v3_sync/);
+  assert.doesNotMatch(html,/src="\.\/mobile-bottom-stability\.js/);
+  assert.equal((html.match(/mobile-bottom-stability\.css\?/g)||[]).length,1);
+ }
+ const safe=serve('index.html','staff','live',true).body;
+ assert.doesNotMatch(safe,/mobile-bottom-stability\.(?:js|css)/);
+ const lab=serve('index.html','staff','lab').body;
+ assert.doesNotMatch(lab,/mobile-bottom-stability\.(?:js|css)/);
+});
+function fixture(){
+ const selectors=['.rd-mobile-bar','.rd-mobile-shade','.rd-mobile-sheet'];
+ const body={nodes:[],appendChild(node){
+  if(node.parentElement?.nodes){
+   const old=node.parentElement.nodes.indexOf(node);
+   if(old>=0)node.parentElement.nodes.splice(old,1);
+  }
+  node.parentElement=this;this.nodes.push(node);
+ }};
+ const shell={nodes:[],querySelector(q){return this.nodes.find(n=>n.selector===q)||null}};
+ const doc={body,querySelector(q){
+  if(q==='#app .rd-shell')return shell;
+  if(q.startsWith('body > ')){
+   return body.nodes.find(n=>n.selector===q.slice('body > '.length))||null;
+  }
+  return null;
+ }};
+ const helpers=patched.slice(patched.indexOf('function rdCareRemoveMobileFloatingV3()'));
+ const controllers=new Function('document',helpers+'\n return {remove:rdCareRemoveMobileFloatingV3,attach:rdCareAttachMobileFloatingV3};')(doc);
+ const add=(tag='A')=>{
+  const nodes=selectors.map(selector=>{
+   const node={selector,tag,dataset:{},parentElement:shell,events:[],
+    addEventListener(kind,cb){this.events.push({kind,cb})},
+    remove(){
+     const index=this.parentElement?.nodes?.indexOf(this)??-1;
+     if(index>=0)this.parentElement.nodes.splice(index,1);
+     this.parentElement=null;
+    }};
+   shell.nodes.push(node);
+   return node;
+  });
+  return nodes;
+ };
+ return {doc,body,shell,controllers,add};
+}
+test('mobile bar, shade and sheet preserve button handlers after adopting the same DOM nodes',()=>{
+ const f=fixture(),nodes=f.add();
+ nodes[0].addEventListener('click',()=>{nodes[0].clicked=true});
+ f.controllers.attach();
+ assert.equal(f.body.nodes.length,3);
+ assert.deepEqual(f.body.nodes,nodes);
+ assert.ok(nodes.every(x=>x.parentElement===f.body&&x.dataset.rdCareFloating==='v3'));
+ nodes[0].events[0].cb();
+ assert.equal(nodes[0].clicked,true);
+ f.controllers.attach();
+ assert.equal(f.body.nodes.length,3,'no duplicate when attach is called twice');
+});
+test('tab re-render replaces the 3 previous controls, and logout removes them',()=>{
+ const f=fixture(),old=f.add('old');
+ f.controllers.attach();
+ f.controllers.remove();
+ assert.equal(f.body.nodes.length,0,'old controls removed before re-render');
+ const fresh=f.add('fresh');
+ f.controllers.attach();
+ assert.equal(f.body.nodes.length,3);
+ assert.ok(f.body.nodes.every(x=>x.tag==='fresh'));
+ assert.ok(old.every(x=>x.parentElement===null));
+ f.controllers.remove();
+ assert.equal(f.body.nodes.length,0,'logout removes footer');
+});
+test('guard protects unrelated DOM controls, and student/guardian portal remains untouched',()=>{
+ const f=fixture();
+ f.add();f.controllers.attach();
+ const other={selector:'.rd-mobile-bar',dataset:{rdCareFloating:'other'},parentElement:f.body,
+  remove(){throw Error('unrelated navbar must not be removed')}};
+ f.body.nodes.push(other);
+ f.controllers.remove();
+ assert.deepEqual(f.body.nodes,[other]);
+ assert.match(portal,/root\.querySelectorAll\('\[data-portal-view\]'\)/);
+ assert.equal(Mobile.patch('portal-ui.js',portal),portal);
+});
+test('fixed bottom CSS preserves safe area, modal precedence and mobile scroll',()=>{
+ assert.match(css,/:root body > \.rd-mobile-bar/);
+ assert.match(css,/position:fixed!important;top:auto!important;bottom:0!important/);
+ assert.match(css,/padding-bottom:calc\(10px \+ env\(safe-area-inset-bottom,0px\)\)/);
+ assert.match(css,/z-index:60!important/);
  assert.match(css,/z-index:65!important/);
  assert.match(css,/z-index:66!important/);
  assert.match(css,/\.rd-portal-mobile \.rd-portal-bottom/);
- assert.match(css,/width:min\(100%,980px\)/);
- assert.match(css,/bottom:0!important/);
- assert.match(js,/Keep portal navigation INSIDE its original #app root/);
- assert.match(css,/@media print/);
- assert.doesNotMatch(js,/fetch\(|localStorage|sessionStorage|preventDefault\(|stopPropagation\(/);
- assert.doesNotMatch(js,/innerHTML\s*=|replaceChildren|cloneNode/);
+ assert.match(css,/@supports \(overflow:clip\)/);
+ assert.doesNotMatch(css,/--rd-mobile-fixed-offset|overflow-y:\s*hidden|touch-action:\s*none/);
 });
-test('LIVE staff/student/guardian load V2 footer assets after themes and safe UI can bypass',()=>{
- for(const role of ['staff','student','guardian']){
-  const page=serve('index.html',role);
-  assert.equal(page.status,200);
-  const html=page.body;
-  assert.match(html,/mobile-bottom-stability\.css\?rd_mobile_bottom=20261127_v2_fixed_body/);
-  assert.match(html,/mobile-bottom-stability\.js\?rd_mobile_bottom=20261127_v2_fixed_body/);
-  assert.ok(html.indexOf('mobile-bottom-stability.css?')>html.indexOf('white-theme.css?'));
-  assert.ok(html.indexOf('mobile-bottom-stability.js?')>html.indexOf('school-theme.js?'));
-  assert.equal((html.match(/mobile-bottom-stability\.css\?/g)||[]).length,1);
-  assert.equal((html.match(/mobile-bottom-stability\.js\?/g)||[]).length,1);
- }
- for(const name of ['mobile-bottom-stability.css','mobile-bottom-stability.js']){
-  const result=serve(name);
-  assert.equal(result.status,200);
-  assert.match(result.headers['Content-Type'],name.endsWith('.css')?/text\/css/:/javascript/);
-  assert.equal(serve(name,'staff','lab').status,404);
- }
- assert.equal(serve('index.html','staff','lab').body.includes('mobile-bottom-stability'),false);
- assert.equal(serve('index.html','staff','live',true).body.includes('mobile-bottom-stability'),false);
- assert.match(preview,/RD_CARE/);
-});
-function simulate(){
- const queue=[],state={page:'staff'},elements={},removed=[],seen=[],clicks=[];
- const app={isConnected:true,querySelector(sel){return sel==='.rd-shell'&&state.page==='staff'?shell:null}};
- const body={children:[],appendChild(node){
-  if(node.parentNode===shell)node.parentNode=null;
-  if(node.parentNode===body)body.children.splice(body.children.indexOf(node),1);
-  node.parentNode=body;body.children.push(node);return node;
- }};
- const shell={querySelector(selector){
-  return Object.values(elements).find(n=>n.selector===selector&&n.parentNode===shell)||null;
- }};
- const create=(name,selector)=>({
-  name,selector,parentNode:shell,onclick(){clicks.push(name)},
-  remove(){removed.push(name);const i=body.children.indexOf(this);if(i>=0)body.children.splice(i,1);this.parentNode=null}
- });
- const names={bar:'.rd-mobile-bar',shade:'.rd-mobile-shade',sheet:'.rd-mobile-sheet'};
- for(const [key,selector] of Object.entries(names))elements[key]=create(key,selector);
- const document={readyState:'complete',body,getElementById:id=>id==='app'?app:null};
- let observer;
- class MutationObserver{
-  constructor(fn){this.fn=fn;observer=this}
-  observe(target,options){seen.push({target,options})}
- }
- const promise={resolve(){return{then(fn){queue.push(fn)}}}};
- vm.runInNewContext(js,{document,MutationObserver,Promise:promise});
- const flush=()=>{while(queue.length)queue.shift()()};
- return {app,body,doc:document,state,elements,removed,clicks,seen,
-  create,flush,mutation(){observer.fn()},shell,names};
-}
-test('moves existing staff navbar/sheet/shade into body and keeps listeners',()=>{
- const sim=simulate();
- assert.equal(sim.seen.length,1);
- assert.equal(sim.seen[0].target,sim.app);
- sim.flush();
- assert.deepEqual(Array.from(sim.body.children,el=>el.name),['bar','shade','sheet']);
- for(const el of Object.values(sim.elements)){
-  assert.equal(el.parentNode,sim.body);
-  el.onclick();
- }
- assert.deepEqual(sim.clicks,['bar','shade','sheet']);
- sim.mutation();sim.flush();
- assert.equal(sim.body.children.length,3,'no duplicate bars on own DOM moves');
-});
-test('re-render replaces old staff navbar and logout removes the fixed controls',()=>{
- const sim=simulate();sim.flush();
- const replacement=sim.create('new-bar','.rd-mobile-bar');
- sim.elements.newBar=replacement;
- sim.mutation();sim.flush();
- assert.ok(sim.removed.includes('bar'));
- assert.equal(replacement.parentNode,sim.body);
- assert.equal(sim.body.children.length,3);
- sim.state.page='login';
- sim.mutation();sim.flush();
- assert.equal(sim.body.children.length,0);
- assert.ok(sim.removed.includes('new-bar'));
- assert.ok(sim.removed.includes('shade'));
- assert.ok(sim.removed.includes('sheet'));
-});
-test('portal navigation is never moved out of #app (portal-ui.js depends on root queries)',()=>{
- const sim=simulate();sim.flush();
- sim.state.page='guardian';
- const portal={name:'portal-nav',parentNode:sim.app};
- sim.app.portal=portal;
- sim.mutation();sim.flush();
- assert.equal(sim.body.children.length,0,'remove old staff controls when changing role');
- assert.equal(portal.parentNode,sim.app);
- const portalJs=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
- assert.match(portalJs,/root\.querySelectorAll\('\[data-portal-view\]'\)/);
-});
-test('original navigation handlers and auth routes stay unchanged',()=>{
- const staff=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8');
- const portal=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
- assert.match(staff,/\$\$\('\[data-tab\]'\)\.forEach/);
- assert.match(portal,/data-portal-view/);
- assert.match(js,/body\.appendChild\(current\)/);
- assert.doesNotMatch(js,/\.click\(|\.focus\(/);
+test('old UI remains untouched and changed JS contains no new API or storage operations',()=>{
+ assert.equal(app.includes(Mobile.MARK),false);
+ assert.match(adapter,/patchStaffMenuDelegation/);
+ assert.match(adapter,/require\('\.\/rd-care-mobile-nav-mount\.cjs'\)\.patch/);
+ const v3=read('rd-care-mobile-nav-mount.cjs');
+ assert.doesNotMatch(v3,/fetch\(|localStorage|sessionStorage|api\(|\.execute\(|db\.|CREATE TABLE/);
+ assert.doesNotMatch(v3,/innerHTML\s*=|addEventListener/);
 });
