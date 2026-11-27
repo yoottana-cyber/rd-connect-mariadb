@@ -1208,6 +1208,17 @@ function cleanLiveUi(name,source){
   return text;
  }
  if(name==='portal-ui.js'){
+  // The installed portal's welcome button can call the existing Push API
+  // synchronously from the original trusted user click (important on iOS).
+  // The closure checks the authenticated account role on each invocation.
+  const pushFactory=" const studentPush=createPortalPush({call,select,message,role:'student'});";
+  if(text.includes(pushFactory))text=text.replace(pushFactory,pushFactory+"\n"+
+   " root.__rdCarePortalEnablePush=role=>{\n"+
+   "  if(!state.account||!state.account.id||state.account.role!==role)\n"+
+   "   throw Error('กรุณาเข้าสู่ระบบก่อนเปิด Push');\n"+
+   "  return (role==='student'?studentPush:guardianPush).enable();\n"+
+   " };");
+  else console.warn('RD_PORTAL_PUSH_DIRECT_GESTURE_ANCHOR_MISSING');
   // The staff app offers its Push invitation directly after login. Mirror
   // this for student/guardian BEFORE the dashboard's network requests; a
   // stalled attendance request must never hide the first-use invitation.
