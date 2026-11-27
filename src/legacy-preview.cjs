@@ -818,12 +818,11 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live&&!staffSafe?'<link rel="stylesheet" href="./reference-layout.css?rd_visual=20261117_reference_v6_executive">':'')+
    (live&&!portalRoute&&!staffSafe?'<link rel="stylesheet" href="./executive-dashboard.css?rd_exec=20261117_v1">':'')+
    (live?'<link rel="stylesheet" href="./white-theme.css?rd_white=20261117_v1">':'')+
-   (live&&!staffSafe?'<link rel="stylesheet" href="./mobile-bottom-stability.css?rd_mobile_bottom=20261127_v2_fixed_body">':'')+
+   (live&&!staffSafe?'<link rel="stylesheet" href="./mobile-bottom-stability.css?rd_mobile_bottom=20261127_v3_sync">':'')+
    (live?'<link rel="stylesheet" href="./launch-screen.css?rd_launch=20261127_v1">':'')+
    (live&&!portalRoute&&!staffSafe?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9&white=1"></script>':'')+
    (live?'<script defer src="./launch-screen.js?rd_launch=20261127_v1"></script>':'')+
-   (live&&!staffSafe?'<script defer src="./mobile-bottom-stability.js?rd_mobile_bottom=20261127_v2_fixed_body"></script>':'')+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
    .replace(entry,shim+'\n'+entry+(live?"\n<script defer src=\"./account-password-addon.js?rd_pwd=20261106_iso1\"></script>\n<script defer src=\"./portal-profile-addon.js?rd_portal_profile=20261109_v1\"></script>\n<script defer src=\"./account-push-recovery.js?rd_push=20261107_iso2\"></script>"+(portalRoute?'':"\n<script defer src=\"./advisor-coverage-addon.js?rd_advisors=20261107_v63\"></script>\n<script defer src=\"./personnel-import-addon.js?rd_personnel=20261117_admin_levels_v2\"></script>\n<script defer src=\"./personnel-profile-addon.js?rd_profile=20261117_stay_editor_v3\"></script>"):''));
   // Only replace the initial placeholder while app.js/portal-entry.js loads.
@@ -1112,6 +1111,10 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // Adapt the original Excel criteria UI in memory, without changing archived sources.
  if(compat&&['student-affairs.js','criteria-excel-import.js','template-xlsx.js'].includes(name))
   data=Buffer.from(require('./rd-care-criteria-import-ui.cjs').patch(name,data.toString('utf8')));
+ // Mount the LIVE staff bottom nav synchronously after its buttons bind.
+ // This supersedes the earlier observer-based footer moving script.
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
+  data=Buffer.from(require('./rd-care-mobile-nav-mount.cjs').patch(name,data.toString('utf8')));
  // Apply display branding AFTER the original UI compatibility patches.
  // Internal IDs/cookies/manifest scopes remain unchanged.
  if(compat){
