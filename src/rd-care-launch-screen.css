@@ -5,14 +5,16 @@
 #app > .rd-launch{
  --rd-launch-accent:var(--rdr-accent,#087f61);
  --rd-launch-deep:var(--rdr-green-strong,#07583f);
+ --rd-launch-halo:#d6f4e4;--rd-launch-halo-2:#dcecf8;
+ --rd-launch-emblem:#e0f5e9;
  min-height:100vh;
  min-height:100svh;
  min-height:100dvh;
  padding:clamp(28px,6vh,64px) 22px calc(26px + env(safe-area-inset-bottom,0px));
  display:grid;grid-template-rows:1fr auto 1fr;place-items:center;
  position:relative;isolation:isolate;overflow:hidden;
- background:radial-gradient(ellipse at 16% 18%,#d6f4e4 0,transparent 38%),
-            radial-gradient(ellipse at 90% 84%,#dcecf8 0,transparent 42%),
+ background:radial-gradient(ellipse at 16% 18%,var(--rd-launch-halo) 0,transparent 38%),
+            radial-gradient(ellipse at 90% 84%,var(--rd-launch-halo-2) 0,transparent 42%),
             linear-gradient(153deg,#fbfefd 0%,#f2f9f5 53%,#edf4f5 100%);
  font-family:"Sarabun","TH Sarabun PSK","Noto Sans Thai",Tahoma,sans-serif;
  color:#173d33;text-align:center;
@@ -33,7 +35,7 @@
 .rd-launch .rd-launch-emblem{
  width:104px;height:104px;margin:0 auto 20px;border-radius:30px;
  display:grid;place-items:center;position:relative;
- background:linear-gradient(144deg,#f9fffb,#e0f5e9);
+ background:linear-gradient(144deg,#f9fffb,var(--rd-launch-emblem));
  box-shadow:0 13px 31px rgba(10,106,72,.14),inset 0 0 0 1px #b9e2d0;
 }
 .rd-launch .rd-launch-emblem::before,
@@ -47,16 +49,16 @@
  border-radius:23px;background-color:#fff;
  background-image:url("./icons/icon-192.png");background-size:contain;
  background-repeat:no-repeat;background-position:center;
- color:#076e51;font-size:25px;font-weight:800;letter-spacing:-1px;
+ color:var(--rd-launch-deep);font-size:25px;font-weight:800;letter-spacing:-1px;
 }
 .rd-launch .rd-launch-school{
  margin:0 0 8px;font-size:13px;line-height:1.5;font-weight:750;
- letter-spacing:.055em;color:#32735e;
+ letter-spacing:.055em;color:var(--rd-launch-deep);
 }
 .rd-launch .rd-launch-title{
  font-size:clamp(39px,7vw,53px)!important;line-height:1.1!important;
  margin:0 0 9px!important;letter-spacing:-1.1px;
- font-weight:850!important;color:#075b46!important;
+ font-weight:850!important;color:var(--rd-launch-deep)!important;
 }
 .rd-launch .rd-launch-desc{
  margin:0 auto 30px;max-width:310px;font-size:15px;line-height:1.7;
@@ -68,7 +70,7 @@
 }
 .rd-launch .rd-launch-progress::before{
  content:"";position:absolute;inset:0;width:38%;
- border-radius:inherit;background:linear-gradient(90deg,#0c906d,#22bf95);
+ border-radius:inherit;background:linear-gradient(90deg,var(--rd-launch-deep),var(--rd-launch-accent));
  animation:rd-launch-flow 1.55s ease-in-out infinite;
 }
 .rd-launch .rd-launch-status{
@@ -77,12 +79,12 @@
 }
 .rd-launch .rd-launch-status-dot{
  display:inline-block;width:7px;height:7px;flex:none;border-radius:50%;
- background:#12a97d;box-shadow:0 0 0 4px #e0f4eb;
+ background:var(--rd-launch-accent);box-shadow:0 0 0 4px var(--rd-launch-emblem);
  animation:rd-launch-pulse 1.65s ease-in-out infinite;
 }
 .rd-launch .rd-launch-retry{
  display:none;min-height:44px;margin:18px auto 0;padding:9px 20px;
- border-radius:12px;border:1px solid #087e60;background:#087e60;
+ border-radius:12px;border:1px solid var(--rd-launch-accent);background:var(--rd-launch-deep);
  color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;
 }
 .rd-launch .rd-launch-retry:not([hidden]){display:inline-flex;align-items:center;justify-content:center}
@@ -106,6 +108,22 @@
  .rd-launch .rd-launch-progress::before,.rd-launch .rd-launch-status-dot{animation:none}
  .rd-launch .rd-launch-emblem::before,.rd-launch .rd-launch-emblem::after{opacity:.25}
  .rd-launch .rd-launch-progress::before{width:55%}
+}
+/* School-wide color preference also applies to the first painted screen. */
+:root[data-rd-school-theme="ocean"] #app > .rd-launch{
+ --rd-launch-deep:#164b79;--rd-launch-accent:#2576b6;
+ --rd-launch-halo:#d8eaff;--rd-launch-halo-2:#e7efff;
+ --rd-launch-emblem:#e7f2fd;
+}
+:root[data-rd-school-theme="burgundy"] #app > .rd-launch{
+ --rd-launch-deep:#752e3b;--rd-launch-accent:#b3425f;
+ --rd-launch-halo:#fae6e9;--rd-launch-halo-2:#fff0f0;
+ --rd-launch-emblem:#fce6ec;
+}
+:root[data-rd-school-theme="white"] #app > .rd-launch{
+ --rd-launch-deep:#193c6c;--rd-launch-accent:#245f9c;
+ --rd-launch-halo:#edf2f8;--rd-launch-halo-2:#e6eff9;
+ --rd-launch-emblem:#edf3fa;
 }
 :root[data-theme="dark"] #app > .rd-launch{
  background:radial-gradient(ellipse at 22% 12%,#244d40 0,transparent 40%),
