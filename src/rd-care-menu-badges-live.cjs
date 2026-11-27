@@ -12,6 +12,7 @@ const CSS=String.raw`
 `;
 function patch(name,source){
  let s=String(source);
+ if(!['app.js','portal-ui.js','navigation-ui.js','mobile-nav.js'].includes(name))return s;
  if(s.includes(MARK))return s;
  const swap=(a,b)=>{if(s.split(a).length!==2){console.warn('RD_CARE_BADGE_LAYOUT_VARIANT_'+name);return false}s=s.replace(a,b);return true};
  if(name==='portal-ui.js'){
