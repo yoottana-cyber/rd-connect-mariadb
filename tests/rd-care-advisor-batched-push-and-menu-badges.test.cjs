@@ -120,3 +120,14 @@ test('only authenticated adviser-grouped truancy carries anonymous count to iPho
  const check=cp.spawnSync(process.execPath,['--check'],{input:worker,encoding:'utf8'});
  assert.equal(check.status,0,check.stderr);
 });
+
+test('actual LIVE staff/portal/worker adaptations retain badges and parse as browser scripts',()=>{
+ for(const name of ['app.js','navigation-ui.js','mobile-nav.js','portal-ui.js','sw.js']){
+  const compiled=Live.cleanLiveUi(name,read('legacy-original-web/'+name));
+  const needed=name==='sw.js'?'RD_CARE_ADVISOR_TRUANCY_BATCH_PUSH_V1':'RD_CARE_MENU_COUNTERS_V1';
+  assert.match(compiled,new RegExp(needed),name+' must include the active adapter');
+  const check=cp.spawnSync(process.execPath,['--input-type=module','--check'],{
+   input:compiled,encoding:'utf8',timeout:15000});
+  assert.equal(check.status,0,check.stderr?.slice(0,800)||name);
+ }
+});
