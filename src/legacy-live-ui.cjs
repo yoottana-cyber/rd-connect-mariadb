@@ -1029,8 +1029,9 @@ function cleanLiveUi(name,source){
  if(name==='affairs-report-xlsx.js')return require('./legacy-executive-report-ui.cjs').patchXlsx(text);
  if(name==='student-statistics.js')return require('./rd-care-student-statistics-ui.cjs').patch(text);
  if(name==='timetable-audit.js')return require('./rd-care-timetable-audit-ui.cjs').patch(text);
- if(name==='navigation-ui.js')return require('./rd-care-late-followups-ui.cjs').patchNavigation(
-  require('./rd-care-late-statistics-ui.cjs').patchNavigation(text));
+ if(name==='navigation-ui.js')return require('./rd-care-menu-badges-live.cjs').patch(name,
+  require('./rd-care-late-followups-ui.cjs').patchNavigation(
+   require('./rd-care-late-statistics-ui.cjs').patchNavigation(text)));
  if(name==='portal-table.js')return require('./rd-care-portal-list-filter.cjs').patch(text);
  if(name==='teacher-score-monitor.js'){
   // Warn about schoolwide ledger inconsistencies without changing scores.
@@ -1103,13 +1104,15 @@ function cleanLiveUi(name,source){
    "from './student-affairs.js?rd_daily_roster=20261111_v1';");
   text=text.replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
    "from './notification-settings.js?rd_notify_review=20261108_v55';");
-  return require('./rd-care-readiness-ui.cjs').patch(
-   require('./rd-care-attendance-draft-guard.cjs').patchAttendanceDraftGuard(
-   require('./rd-care-navigation-guard.cjs').patchStaffNavigation(
-    require('./rd-care-dashboard-ui.cjs').patchDashboard(
-     patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(patchStudentTransferCancelUi(patchStudentEnrollmentHistoryUi(text))))))));
+  return require('./rd-care-menu-badges-live.cjs').patch(name,
+   require('./rd-care-readiness-ui.cjs').patch(
+    require('./rd-care-attendance-draft-guard.cjs').patchAttendanceDraftGuard(
+    require('./rd-care-navigation-guard.cjs').patchStaffNavigation(
+     require('./rd-care-dashboard-ui.cjs').patchDashboard(
+      patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(patchStudentTransferCancelUi(patchStudentEnrollmentHistoryUi(text)))))))));
  }
- if(name==='mobile-nav.js')return require('./rd-care-navigation-guard.cjs').patchMobileNavigation(text);
+ if(name==='mobile-nav.js')return require('./rd-care-menu-badges-live.cjs').patch(name,
+  require('./rd-care-navigation-guard.cjs').patchMobileNavigation(text));
  if(name==='advisor-import.js')return patchAdvisorImportMultipleRooms(text);
  if(name==='notification-settings.js')return replaceAll(require('./rd-care-push-diagnostics-ui.cjs').patch(
   require('./legacy-push-review-ui.cjs').patch(patchNotificationSettingsTimeout(patchPushDispatcherStatus(patchPushStaffSettings(patchAdvisorInboxUi(text)))))),
@@ -1329,7 +1332,8 @@ function cleanLiveUi(name,source){
   }
   text=require('./rd-care-portal-dashboard-ui.cjs').patchPortalDashboard(text);
   text=text.replace("from './guardian-push.js';","from './guardian-push.js?rd_push=20261106_v49';");
-  return require('./rd-care-student-dashboard-v3-ui.cjs').patch(require('./rd-care-portal-term-scores-ui.cjs').patch(require('./rd-care-portal-alerts-ui.cjs').patch(replaceAll(text,[
+  return require('./rd-care-menu-badges-live.cjs').patch(name,
+   require('./rd-care-student-dashboard-v3-ui.cjs').patch(require('./rd-care-portal-term-scores-ui.cjs').patch(require('./rd-care-portal-alerts-ui.cjs').patch(replaceAll(text,[
    ['ใช้บัญชีที่โรงเรียนออกให้และต้องเปลี่ยนรหัสผ่านชั่วคราวในการเข้าใช้ครั้งแรก',
     'ใช้บัญชีที่โรงเรียนออกให้ สามารถเปลี่ยนรหัสผ่านภายหลังได้ในเมนูบัญชี'],
    ["<div class=\"field\"><label for=\"lateQrReason\">สาเหตุที่มาสาย (ไม่บังคับ)</label>",
@@ -1342,7 +1346,7 @@ function cleanLiveUi(name,source){
    ["ส่ง Push ทดสอบ</button>","ตรวจการรับแจ้งเตือน</button>"],
    ["การทดสอบไม่สร้างประวัติการเข้าเรียน",""],
    ["Push ทดสอบไม่สร้างรายการนักเรียน",""]
-  ]))));
+  ])))));
  }
  if(name==='admin-notification-policy.js'){
   return require('./rd-care-push-bulk-ui.cjs').patch(replaceAll(text,[
@@ -1448,5 +1452,5 @@ const liveCss=css=>css+"\n/* Hide obsolete import diagnostics only; allow real, 
  ".rd-care-version-label{display:block;width:fit-content;margin:12px auto 8px;"+
  "padding:3px 9px;border-radius:20px;font:12px/1.5 system-ui,sans-serif;"+
  "color:var(--muted,#64748b);background:var(--surface,#f1f5f9);text-align:center;"+
- "pointer-events:none}\n";
+ "pointer-events:none}\n"+require('./rd-care-menu-badges-live.cjs').CSS;
 module.exports={cleanLiveUi,cleanFallbackUi,addNotificationsNavigation,patchNotificationOpenInStaffApp,patchNotificationSettingsTimeout,liveCss};
