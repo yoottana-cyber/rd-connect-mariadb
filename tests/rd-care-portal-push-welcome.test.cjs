@@ -1,0 +1,104 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+
+const entry=fs.readFileSync(path.resolve(__dirname,'../src/rd-care-portal-entry.js'),'utf8');
+const from=entry.indexOf('function installPortalPushWelcome(){');
+const stop=entry.indexOf('installPortalPushWelcome();',from);
+if(from<0||stop<0)throw Error('portal_welcome_install_missing');
+const source=entry.slice(from,stop+'installPortalPushWelcome();'.length);
+
+function run({role='student',os='Android',installed=true,subscribed=false,oldPrompt=false}={}){
+ const elements=new Map(),scheduled=[],saved=new Map(),state={enableClick:0};
+ const status={textContent:subscribed?'อุปกรณ์นี้เปิดรับ Push นักเรียนแล้ว':'ยังไม่ได้เปิดรับ Push'};
+ const enable={disabled:false,click(){state.enableClick++}};
+ const profile={dataset:{role}},controls=new Map();
+ let current=null,callback=null;
+ const root={querySelector(sel){
+  if(sel==='.rd-portal-mobile[data-role]'||sel==='.rd-portal-mobile[data-role="'+role+'"]')return profile;
+  if(sel==='#'+role+'PushStatus')return status;
+  if(sel==='#'+role+'PushEnable')return enable;
+  return null;
+ }};
+ function button(sel){
+  if(!controls.has(sel))controls.set(sel,{hidden:true,textContent:'',listeners:{},
+   addEventListener(type,listener){this.listeners[type]=listener}});
+  return controls.get(sel);
+ }
+ const document={body:{append(dialog){current=dialog;dialog.isConnected=true}},
+  querySelector(sel){
+   if(sel==="[data-rd-push-intro]")return oldPrompt?{dataset:{}}:current;
+   if(sel==="[data-rd-push-intro]:not([data-rd-push-fallback])")
+    return oldPrompt?{dataset:{}}:null;
+   return null;
+  },
+  createElement(){
+   return {dataset:{},innerHTML:'',setAttribute(){},isConnected:false,
+    querySelector:button,remove(){current=null;this.isConnected=false}};
+  }};
+ const storage={getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value)};
+ const context={root,document,localStorage:storage,Notification:{permission:'default'},
+  navigator:{userAgent:os==='iPad'?'Mozilla/5.0 (Macintosh; Intel Mac OS X)':'Android',
+   platform:os==='iPad'?'MacIntel':'Linux',maxTouchPoints:os==='iPad'?5:0,
+   standalone:installed},
+  window:{matchMedia:()=>({matches:installed})},
+  MutationObserver:class{constructor(cb){callback=cb}observe(){}},
+  setTimeout(fn){scheduled.push(fn);return scheduled.length},
+  clearTimeout(){},Date,console};
+ vm.runInNewContext(source,context,{timeout:2000});
+ return {state,controls,saved,status,enable,root,document,
+  get current(){return current},
+  rerender(){callback()},
+  flush(){while(scheduled.length)scheduled.shift()()}};
+}
+
+test('first authenticated student/guardian dashboard gets a Push CTA without network status call',()=>{
+ for(const role of ['student','guardian']){
+  const device=run({role});
+  assert.equal(device.current,null);
+  device.flush();
+  assert.ok(device.current,'show invitation for '+role);
+  assert.match(device.current.innerHTML,/อนุญาตการแจ้งเตือน/);
+  assert.equal(device.state.enableClick,0,'do not ask permission without user tap');
+  device.controls.get('[data-rd-push-accept]').listeners.click();
+  assert.equal(device.state.enableClick,1,'tap calls existing role-scoped handler');
+  device.status.textContent='อุปกรณ์นี้เปิดรับ Push '+role+'แล้ว';
+  device.rerender();
+  assert.equal(device.current,null,'close after account-specific enrollment confirmed');
+ }
+});
+test('never invite an already registered account or duplicate the original popup',()=>{
+ const subscribed=run({subscribed:true});subscribed.flush();
+ assert.equal(subscribed.current,null);
+ const original=run({oldPrompt:true});original.flush();
+ assert.equal(original.current,null);
+});
+test('snooze does not permanently opt-in and never alters staff app',()=>{
+ const device=run();
+ device.flush();
+ device.controls.get('[data-rd-push-later]').listeners.click();
+ assert.equal(device.current,null);
+ device.rerender();
+ device.flush();
+ assert.equal(device.current,null,'snoozed for 24 hours');
+ assert.equal(device.state.enableClick,0);
+ assert.match(source,/rd-care-portal-push-welcome-v1/);
+ assert.doesNotMatch(source,/\/api\/auth\/|\/api\/portal\/push\/subscribe/);
+});
+test('iPad Safari shows Home Screen guidance and never simulates notification consent',()=>{
+ const ipad=run({os:'iPad',installed:false,role:'guardian'});
+ ipad.flush();
+ assert.match(ipad.current.innerHTML,/วิธีติดตั้งบน iPad\/iPhone/);
+ ipad.controls.get('[data-rd-push-accept]').listeners.click();
+ assert.equal(ipad.state.enableClick,0);
+ assert.match(ipad.controls.get('[data-rd-push-error]').textContent,/Safari/);
+});
+test('fallback is portal-only and is versioned independently from cached portal UI',()=>{
+ assert.match(entry,/installPortalPushWelcome\(\);/);
+ assert.match(entry,/rd_portal_direct','20261127_push_login_v6'/);
+ assert.match(source,/document\.querySelector\('\[data-rd-push-intro\]'\)/);
+ assert.match(source,/MutationObserver/);
+});
