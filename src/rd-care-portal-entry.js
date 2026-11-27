@@ -92,6 +92,110 @@ function showLegacyLateForm(portal){
   }finally{button.disabled=false}
  });
 }
+
+// Stable, portal-only fallback for first-use Push onboarding. This observes
+// authenticated portal DOM and reuses the ACCOUNT tab's existing, role-scoped
+// button. It does not fetch private data or request OS permission on its own.
+// Important: this remains useful if a cached portal-ui.js skipped offerPushIntro.
+function installPortalPushWelcome(){
+ if(!root||typeof MutationObserver!=='function')return;
+ let pending=null,shown=null,primarySeen=false,activeRole=null;
+ const apple=()=>/iPad|iPhone|iPod/i.test(navigator.userAgent)||
+  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const installed=()=>{
+  try{return window.matchMedia('(display-mode: standalone)').matches||
+   navigator.standalone===true}catch{return navigator.standalone===true}
+ };
+ const key=role=>'rd-care-portal-push-welcome-v1:'+role+':'+(installed()?'app':'web');
+ const snoozed=role=>{
+  try{return Number(localStorage.getItem(key(role))||0)>Date.now()}catch{return false}
+ };
+ const delay=role=>{
+  try{localStorage.setItem(key(role),String(Date.now()+24*60*60*1000))}catch{}
+ };
+ const ref=role=>role==='guardian'?'guardianPush':'studentPush';
+ const owned=status=>/อุปกรณ์นี้เปิดรับ Push.*แล้ว/.test(status?.textContent||'');
+ const close=()=>{
+  if(pending!==null){clearTimeout(pending);pending=null}
+  if(shown){shown.remove();shown=null}
+ };
+ function inspect(){
+  const shell=root.querySelector('.rd-portal-mobile[data-role]');
+  const role=shell?.dataset?.role;
+  if(!['student','guardian'].includes(role)){
+   activeRole=null;primarySeen=false;close();return;
+  }
+  if(activeRole!==role){activeRole=role;primarySeen=false;close()}
+  const status=root.querySelector('#'+ref(role)+'Status');
+  const enable=root.querySelector('#'+ref(role)+'Enable');
+  if(!enable){close();return}
+  if(owned(status)){close();return}
+  const original=document.querySelector('[data-rd-push-intro]:not([data-rd-push-fallback])');
+  if(original){primarySeen=true;close();return}
+  if(primarySeen||snoozed(role)||shown||pending!==null)return;
+  pending=setTimeout(()=>{pending=null;present(role)},700);
+ }
+ function present(role){
+  const shell=root.querySelector('.rd-portal-mobile[data-role="'+role+'"]');
+  const enable=root.querySelector('#'+ref(role)+'Enable');
+  const status=root.querySelector('#'+ref(role)+'Status');
+  if(!shell||!enable||owned(status)||primarySeen||snoozed(role)||
+   document.querySelector('[data-rd-push-intro]'))return;
+  const needsInstall=apple()&&!installed();
+  const permission=typeof Notification==='undefined'?'unsupported':Notification.permission;
+  const dialog=document.createElement('section');
+  dialog.className='rd-push-intro';
+  dialog.dataset.rdPushIntro=role;
+  dialog.dataset.rdPushFallback='1';
+  dialog.setAttribute('role','dialog');
+  dialog.setAttribute('aria-label','เปิดการแจ้งเตือน RD Care');
+  const type=role==='student'?'นักเรียน':'ผู้ปกครอง';
+  dialog.innerHTML=
+   '<div class="rd-push-intro-icon" aria-hidden="true">🔔</div>'+
+   '<div class="rd-push-intro-body"><strong>เปิดรับแจ้งเตือน RD Care</strong>'+
+   '<p>'+(needsInstall?'บน iPad/iPhone ให้เพิ่ม RD Care ลงหน้าจอโฮมผ่าน Safari แล้วเปิดแอปจากไอคอน':
+    permission==='denied'?'อุปกรณ์นี้ปิดสิทธิ์แจ้งเตือนไว้ ให้เปิดจากการตั้งค่าอุปกรณ์':
+    'เปิดรับการแจ้งเตือนสำหรับ'+type+' เพื่อไม่พลาดข้อมูลสำคัญจากโรงเรียน')+'</p>'+
+   '<div class="rd-push-intro-actions">'+
+   '<button type="button" data-rd-push-accept>'+
+   (needsInstall?'วิธีติดตั้งบน iPad/iPhone':
+    permission==='denied'?'วิธีเปิดสิทธิ์แจ้งเตือน':'อนุญาตการแจ้งเตือน')+
+   '</button><button type="button" data-rd-push-later>ไว้ภายหลัง</button></div>'+
+   '<p data-rd-push-error role="status" aria-live="polite" hidden></p></div>'+
+   '<button type="button" class="rd-push-intro-close" data-rd-push-close aria-label="ปิด">✕</button>';
+  shown=dialog;
+  document.body.append(dialog);
+  const help=dialog.querySelector('[data-rd-push-error]');
+  const later=()=>{delay(role);close()};
+  dialog.querySelector('[data-rd-push-later]').addEventListener('click',later);
+  dialog.querySelector('[data-rd-push-close]').addEventListener('click',later);
+  dialog.querySelector('[data-rd-push-accept]').addEventListener('click',()=>{
+   help.hidden=false;
+   if(needsInstall){
+    help.textContent='Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิด RD Care จากไอคอน';
+    return;
+   }
+   if(permission==='denied'){
+    help.textContent='เปิดสิทธิ์การแจ้งเตือนของ RD Care ในการตั้งค่าอุปกรณ์หรือเบราว์เซอร์';
+    return;
+   }
+   const button=root.querySelector('#'+ref(role)+'Enable');
+   if(!button||button.disabled){
+    help.textContent='ระบบ Push ยังไม่พร้อมสมัครอุปกรณ์ กรุณาตรวจสอบสถานะในเมนูบัญชี';
+    return;
+   }
+   // Trigger the EXISTING enrollment handler synchronously inside a real click.
+   // This preserves browser user activation for Notification.requestPermission().
+   button.click();
+   help.textContent='ส่งคำขอเปิดรับแจ้งเตือนแล้ว โปรดตรวจสอบหน้าต่างขออนุญาตและสถานะในเมนูบัญชี';
+  });
+ }
+ const observer=new MutationObserver(inspect);
+ observer.observe(root,{childList:true,subtree:true,characterData:true});
+ inspect();
+}
+installPortalPushWelcome();
+
 const bootGuard=setTimeout(()=>{
  if(!ready)recovery('โหลดหน้าเข้าสู่ระบบนานเกินไป หรือไฟล์ JavaScript โหลดไม่ครบ');
 },10000);
@@ -99,7 +203,7 @@ try{
  // Import only portal modules. A rejected import becomes an accessible error,
  // instead of leaving the original app-shell splash indefinitely.
  const moduleUrl=new URL('./portal-ui.js',import.meta.url);
- moduleUrl.searchParams.set('rd_portal_direct','20261127_push_login_v5');
+ moduleUrl.searchParams.set('rd_portal_direct','20261127_push_login_v6');
  moduleUrl.searchParams.set('rd_build',new URL(import.meta.url).searchParams.get('rd_build')||'v1');
  const {createPortalUi}=await import(moduleUrl.href);
  try{
