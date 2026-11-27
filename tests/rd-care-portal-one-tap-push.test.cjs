@@ -48,9 +48,9 @@ function scenario({role='student',permission='default',failFirst=false,deliveryR
  return {portal,notification,elements,messages,updates,getters};
 }
 test('student and guardian: one trusted tap asks OS permission, subscribes and verifies ownership',async()=>{
- assert.match(served,/RD_CARE_PORTAL_ONE_TAP_PUSH_V1/);
+ assert.match(served,/RD_CARE_PORTAL_ONE_TAP_PUSH_V2/);
  assert.equal(adapter.patch(served),served,'served adapter must be idempotent');
- assert.doesNotMatch(original,/RD_CARE_PORTAL_ONE_TAP_PUSH_V1/);
+ assert.doesNotMatch(original,/RD_CARE_PORTAL_ONE_TAP_PUSH_V2/);
  for(const role of ['student','guardian']){
   const f=scenario({role});
   const job=f.portal.enable();
@@ -92,11 +92,11 @@ test('no false success when subscription cannot be confirmed',async()=>{
 });
 test('portal used a versioned guardian module; advanced recovery remains optional',()=>{
  const live=fs.readFileSync(path.resolve(__dirname,'../src/legacy-live-ui.cjs'),'utf8');
- assert.match(live,/guardian-push\.js\?rd_care_onetap=20261127_v1/);
+ assert.match(live,/guardian-push\.js\?rd_care_onetap=20261127_v2/);
  assert.match(live,/rd-care-portal-one-tap-push-live\.cjs/);
  const diagnostics=fs.readFileSync(path.resolve(__dirname,'../src/legacy-account-push-recovery.js'),'utf8');
  assert.match(diagnostics,/มีปัญหาการแจ้งเตือน\? ตรวจสอบเพิ่มเติม/);
  const entry=fs.readFileSync(path.resolve(__dirname,'../src/rd-care-portal-entry.js'),'utf8');
  assert.match(entry,/result\?\.subscribed!==true/);
- assert.match(entry,/20261127_push_login_v8/);
+ assert.match(entry,/20261127_push_login_v9/);
 });
