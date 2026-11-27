@@ -100,7 +100,7 @@ test('no false success when subscription cannot be confirmed',async()=>{
 });
 test('portal used a versioned guardian module; advanced recovery remains optional',()=>{
  const live=fs.readFileSync(path.resolve(__dirname,'../src/legacy-live-ui.cjs'),'utf8');
- assert.match(live,/guardian-push\.js\?rd_care_onetap=20261127_v2/);
+ assert.match(live,/guardian-push\.js\?rd_care_onetap=20261127_v3/);
  assert.match(live,/rd-care-portal-one-tap-push-live\.cjs/);
  const diagnostics=fs.readFileSync(path.resolve(__dirname,'../src/legacy-account-push-recovery.js'),'utf8');
  assert.match(diagnostics,/มีปัญหาการแจ้งเตือน\? ตรวจสอบเพิ่มเติม/);
