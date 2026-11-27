@@ -1248,7 +1248,7 @@ function cleanLiveUi(name,source){
   else console.warn('RD_PORTAL_PUSH_LOGIN_ENTRY_LAYOUT_VARIANT');
   // First-login consent prompt remains fresh after each LIVE deployment.
   text=text.replace("from './push-intro.js';",
-   "from './push-intro.js?rd_care_intro=20261127_v5';");
+   "from './push-intro.js?rd_care_intro=20261127_v6';");
   text=text.replace("from './guardian-push.js';",
    "from './guardian-push.js?rd_care_onetap=20261127_v2';");
   // A prompt from a signed-out account must not remain on screen.
