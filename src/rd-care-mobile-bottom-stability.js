@@ -1,6 +1,6 @@
 'use strict';
 /* RD Care MOBILE_BOTTOM_VIEWPORT_V2
- * No visualViewport correction and no cumulative offsets. On some iPhones
+ * No viewport-height arithmetic and no cumulative offsets. On iPhones
  * browser toolbar/scroll changes made that approach lift the bar mid-page.
  *
  * The staff shell may contain transforms/paint containment from optional
