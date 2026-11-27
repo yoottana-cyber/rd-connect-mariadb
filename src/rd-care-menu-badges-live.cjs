@@ -45,7 +45,7 @@ function patch(name,source){
  }else if(name==='app.js'){
   // A count is a pending advisor-review count, never a "new notification" total.
   if(!swap(" const sidebar=renderSidebarNavigation(navs,state.tab);",
-   " const badgeCounts={advisorCenter:Math.max(0,Number(state.menuPending||0)),alerts:Math.max(0,Number(state.menuPending||0))};\n const sidebar=renderSidebarNavigation(navs,state.tab,badgeCounts);"))return source;
+   " if(state.menuBadgeUser!==state.user?.id)state.menuPending=0;\n const badgeCounts={advisorCenter:Math.max(0,Number(state.menuPending||0)),alerts:Math.max(0,Number(state.menuPending||0))};\n const sidebar=renderSidebarNavigation(navs,state.tab,badgeCounts);"))return source;
   if(!swap("pending:Number(state.stats?.alerts||0)})","pending:0,counts:badgeCounts})"))return source;
   if(!swap(" state.stats=overview;"," state.stats=overview;void rdRefreshMenuPending();"))return source;
   if(!swap("const referenceCache=createRequestCache();",
@@ -65,6 +65,11 @@ function patch(name,source){
    "}"))return source;
   if(!swap(" scorePopup.close();if(tab!=='lateGate')lateGate.destroy();portalAdminUI?.cancel();state.tab=tab;",
    " scorePopup.close();if(tab!=='lateGate')lateGate.destroy();portalAdminUI?.cancel();state.tab=tab;\n if(tab!=='dashboard')void rdRefreshMenuPending();"))return source;
+  // Update the badge after a successful adviser review without changing tabs.
+  if(!swap("toast('บันทึกผลการตรวจสอบแล้ว');await loadAdvisorCenter();",
+   "toast('บันทึกผลการตรวจสอบแล้ว');await loadAdvisorCenter();void rdRefreshMenuPending();"))return source;
+  if(!swap("toast('บันทึกผลการตรวจสอบแล้ว');await loadAlerts()}",
+   "toast('บันทึกผลการตรวจสอบแล้ว');await loadAlerts();void rdRefreshMenuPending()}"))return source;
  }
  return s+'\n/* '+MARK+' */\n';
 }
