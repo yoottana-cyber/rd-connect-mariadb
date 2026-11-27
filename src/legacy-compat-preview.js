@@ -665,6 +665,8 @@
    });
   }
   // Original adviser and ordinary-absence review pages now use live rows.
+  if(method==='GET'&&route==='alerts/count')
+   return upstream('legacy-preview/advisor/alerts/count');
   if(method==='GET'&&route==='alerts')
    return upstream('legacy-preview/advisor/alerts'+url.search);
   if(method==='GET'&&route==='truancy/advisor')
