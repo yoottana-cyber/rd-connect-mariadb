@@ -86,6 +86,11 @@ test('staff Safe UI mode leaves login and attendance module active but bypasses 
   'dmc-history-addon.js','attendance-report-addon.js']){
   assert.ok(!html.includes('<script defer src="./'+optional),optional+' should be omitted in Safe UI');
  }
- assert.ok(html.includes('Safe UI'));
- assert.ok(!serve('index.html','student&rd_safe=1').includes('Safe UI'));
+ // The visible build/Safe UI caption was intentionally removed from
+ // the redesigned launch and login screens. Safe mode is proved by omitted
+ // optional scripts while the pinned diagnostic build meta remains available.
+ assert.match(html,/<meta name="rd-connect-release" content="[a-f0-9]{20}">/);
+ assert.doesNotMatch(html,/rd-care-version-label|aria-label="เวอร์ชัน RD Care"/);
+ assert.equal(serve('index.html','student&rd_safe=1'),serve('index.html','student'),
+  'staff-only Safe UI flag must not change the student portal');
 });
