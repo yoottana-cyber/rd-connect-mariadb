@@ -21,28 +21,28 @@ function fixture({userAgent='Android',platform='',touch=0,installed=false,permis
  const storage={getItem:key=>bag.get(key)||null,setItem:(key,value)=>bag.set(key,value)};
  const ctx={document:doc,localStorage:storage,navigator:{userAgent,platform,maxTouchPoints:touch,standalone:installed},
   Notification:{permission},matchMedia:query=>({matches:(query.includes('max-width')&&mobile)||installed}),
-  Promise,console:{warn(){},log(){}}};
+  Promise,setTimeout,clearTimeout,console:{warn(){},log(){}}};
  vm.runInNewContext(served.replace(/^export /gm,'')+
   '\nthis.__public={shouldOfferPushIntro,offerPushIntro}',ctx,{timeout:2000});
  return {doc,storage,controls,api:ctx.__public};
 }
 test('LIVE-only intro patches safely, keeps original immutable and portal import cache-busted',()=>{
- assert.match(served,/RD_CARE_PORTAL_PUSH_INTRO_V5/);
+ assert.match(served,/RD_CARE_PORTAL_PUSH_INTRO_V6/);
  assert.equal(Patch.patch(served),served);
- assert.doesNotMatch(archived,/RD_CARE_PORTAL_PUSH_INTRO_V5/);
+ assert.doesNotMatch(archived,/RD_CARE_PORTAL_PUSH_INTRO_V6/);
  assert.equal(Live.cleanLiveUi('push-intro.js',archived),served);
  const portal=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
  const livePortal=Live.cleanLiveUi('portal-ui.js',portal);
- assert.match(livePortal,/push-intro\.js\?rd_care_intro=20261127_v5/);
+ assert.match(livePortal,/push-intro\.js\?rd_care_intro=20261127_v6/);
  assert.match(livePortal,/document\.querySelector\('\[data-rd-push-intro\]'\)\?\.remove\(\)/);
- assert.doesNotMatch(portal,/rd_care_intro=20261127_v5/);
+ assert.doesNotMatch(portal,/rd_care_intro=20261127_v6/);
 });
 test('student and guardian first login show consent CTA even if status request never finishes',async()=>{
  for(const role of ['student','guardian']){
   const f=fixture();let enabled=0,checked=0;
   const result=await f.api.offerPushIntro({role,id:17,
    check:()=>{checked++;return new Promise(()=>{})},
-   enable:()=>{enabled++;return Promise.resolve(true)}});
+   enable:()=>{enabled++;return Promise.resolve({subscribed:true,delivery_ready:true})}});
   assert.equal(result,true);
   assert.equal(f.doc.active?.dataset.rdPushIntro,role);
   assert.match(f.doc.active.innerHTML,/เปิดรับแจ้งเตือน RD Care/);
@@ -58,7 +58,7 @@ test('student and guardian first login show consent CTA even if status request n
 test('later dismissal is account-specific; failed status check never suppresses invitation',async()=>{
  const f=fixture();
  assert.equal(await f.api.offerPushIntro({role:'student',id:12,
-  check:()=>Promise.reject(Error('network offline')),enable:()=>Promise.resolve(true)}),true);
+  check:()=>Promise.reject(Error('network offline')),enable:()=>Promise.resolve({subscribed:true,delivery_ready:true})}),true);
  assert.equal(f.doc.active?.dataset.rdPushIntro,'student');
  f.controls.get('[data-rd-push-later]').handlers.click();
  assert.equal(f.doc.active,null);
@@ -81,7 +81,7 @@ test('iPhone Safari gives Home Screen instructions, but installed PWA click can 
  const installed=fixture({userAgent:'iPhone',installed:true});
  let appEnroll=0;
  assert.equal(await installed.api.offerPushIntro({role:'guardian',id:9,
-  check:()=>new Promise(()=>{}),enable:()=>{appEnroll++;return Promise.resolve(true)}}),true);
+  check:()=>new Promise(()=>{}),enable:()=>{appEnroll++;return Promise.resolve({subscribed:true,delivery_ready:true})}}),true);
  installed.controls.get('[data-rd-push-accept]').handlers.click();
  assert.equal(appEnroll,1);
 });
@@ -108,7 +108,7 @@ test('staff retains the original readiness gate and wide-screen portal users sti
  assert.equal(wide.api.shouldOfferPushIntro({role:'guardian',id:4}),true);
  assert.equal(wide.api.shouldOfferPushIntro({role:'staff',id:4}),false);
  assert.equal(await wide.api.offerPushIntro({role:'guardian',id:4,
-  check:()=>new Promise(()=>{}),enable:()=>Promise.resolve(true)}),true);
+  check:()=>new Promise(()=>{}),enable:()=>Promise.resolve({subscribed:true,delivery_ready:true})}),true);
  assert.equal(wide.doc.active.dataset.rdPushIntro,'guardian');
 });
 
@@ -139,7 +139,7 @@ test('Macintosh user agent on an iPad is identified as iPad and guided to Home S
   platform:'MacIntel',touch:5,installed:false,mobile:false});
  let tries=0;
  const visible=await ipad.api.offerPushIntro({role:'guardian',id:21,
-  check:()=>new Promise(()=>{}),enable:()=>{tries++;return Promise.resolve(true)}});
+  check:()=>new Promise(()=>{}),enable:()=>{tries++;return Promise.resolve({subscribed:true,delivery_ready:true})}});
  assert.equal(visible,true);
  assert.match(ipad.doc.active.innerHTML,/วิธีติดตั้งบน iPad\/iPhone/);
  ipad.controls.get('[data-rd-push-accept]').handlers.click();
@@ -147,15 +147,26 @@ test('Macintosh user agent on an iPad is identified as iPad and guided to Home S
  const installed=fixture({userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
   platform:'MacIntel',touch:5,installed:true});
  const enabled=await installed.api.offerPushIntro({role:'student',id:22,
-  check:()=>new Promise(()=>{}),enable:()=>{tries++;return Promise.resolve(true)}});
+  check:()=>new Promise(()=>{}),enable:()=>{tries++;return Promise.resolve({subscribed:true,delivery_ready:true})}});
  assert.equal(enabled,true);
  installed.controls.get('[data-rd-push-accept]').handlers.click();
  assert.equal(tries,1,'installed iPad web app can request consent after direct click');
 });
 test('portal boot refreshes dynamic student/guardian import and iPad installation guidance',()=>{
  const code=fs.readFileSync(path.resolve(__dirname,'../src/rd-care-portal-entry.js'),'utf8');
- assert.match(code,/rd_portal_direct','20261127_push_login_v5'/);
+ assert.match(code,/rd_portal_direct','20261127_push_login_v10'/);
  assert.match(code,/navigator\.platform==='MacIntel'&&navigator\.maxTouchPoints>1/);
  const live=fs.readFileSync(path.resolve(__dirname,'../src/legacy-live-ui.cjs'),'utf8');
  assert.match(live,/navigator\.platform==='MacIntel'&&navigator\.maxTouchPoints>1/);
+});
+
+test('student/guardian consent never closes as successful for an unverified legacy result',async()=>{
+ const f=fixture({installed:true});
+ assert.equal(await f.api.offerPushIntro({role:'student',id:300,
+  check:()=>Promise.resolve({subscribed:false}),enable:()=>Promise.resolve(true)}),true);
+ f.controls.get('[data-rd-push-accept]').handlers.click();
+ await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ assert.ok(f.doc.active,'not verified, so the consent sheet remains on screen');
+ assert.match(f.controls.get('[data-rd-push-error]').textContent,/ยังไม่ยืนยัน/);
+ assert.equal(f.controls.get('[data-rd-push-accept]').disabled,false);
 });
