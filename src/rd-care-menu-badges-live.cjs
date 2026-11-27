@@ -47,15 +47,16 @@ function patch(name,source){
   if(!swap(" const sidebar=renderSidebarNavigation(navs,state.tab);",
    " const badgeCounts={advisorCenter:Math.max(0,Number(state.menuPending||0)),alerts:Math.max(0,Number(state.menuPending||0))};\n const sidebar=renderSidebarNavigation(navs,state.tab,badgeCounts);"))return source;
   if(!swap("pending:Number(state.stats?.alerts||0)})","pending:0,counts:badgeCounts})"))return source;
-  if(!swap(" state.stats=overview;"," state.stats=overview;state.menuPending=Math.max(0,Number(overview?.alerts)||0);"))return source;
+  if(!swap(" state.stats=overview;"," state.stats=overview;void rdRefreshMenuPending();"))return source;
   if(!swap("const referenceCache=createRequestCache();",
    "const referenceCache=createRequestCache();\n"+
    "let rdMenuLoadSerial=0;\n"+
    "async function rdRefreshMenuPending(){\n"+
    " if(!state.user)return;const serial=++rdMenuLoadSerial;\n"+
-   " try{const latest=await api('/api/dashboard?date='+encodeURIComponent(state.date));\n"+
+   " if(state.menuBadgeUser!==state.user.id){state.menuPending=0;state.menuBadgeUser=state.user.id;}\n"+
+   " try{const latest=await api('/api/alerts/count');\n"+
    " if(serial!==rdMenuLoadSerial||!state.user)return;\n"+
-   " state.menuPending=Math.max(0,Number(latest?.alerts)||0);\n"+
+   " state.menuPending=Number.isSafeInteger(Number(latest?.pending))&&Number(latest.pending)>0?Number(latest.pending):0;\n"+
    " document.querySelectorAll('[data-rd-menu-count]').forEach(el=>{\n"+
    "  const n=state.menuPending;el.hidden=!n;el.textContent=n>99?'99+':String(Math.floor(n));\n"+
    "  el.setAttribute('aria-label','รอตรวจสอบ '+Math.floor(n)+' รายการ');\n"+
