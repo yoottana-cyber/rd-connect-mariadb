@@ -30,6 +30,9 @@ test('V3 mounts original staff mobile controls synchronously after binding, not 
  assert.match(patched,/function renderStudentLate\(\)\{\n rdCareRemoveMobileFloatingV3\(\);/);
  assert.equal(Mobile.patch('app.js',patched),patched);
  assert.equal(Mobile.patch('portal-ui.js',portal),portal);
+ const actual=serve('app.js').body;
+ assert.match(actual,/RD_CARE_MOBILE_NAV_MOUNT_V3/);
+ assert.match(actual,/onBodyMobileNav/);
  const compile=cp.spawnSync(process.execPath,['--input-type=module','--check'],
   {input:patched,encoding:'utf8'});
  assert.equal(compile.status,0,compile.stderr||'app.js syntax invalid');
@@ -143,4 +146,38 @@ test('old UI remains untouched and changed JS contains no new API or storage ope
  const v3=read('rd-care-mobile-nav-mount.cjs');
  assert.doesNotMatch(v3,/fetch\(|localStorage|sessionStorage|api\(|\.execute\(|db\.|CREATE TABLE/);
  assert.doesNotMatch(v3,/innerHTML\s*=|addEventListener/);
+});
+
+
+test('menu button, backdrop, theme and logout handlers survive the synchronous body move',()=>{
+ const source=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/mobile-nav.js'),'utf8');
+ const fn=source.slice(source.indexOf('export function bindMobileMenu('))
+  .replace('export function bindMobileMenu','function bindMobileMenu');
+ const nodes={},log=[];
+ for(const id of ['open','header','close','sheet','shade','install','logout','theme','themeToggle']){
+  nodes[id]={id,hidden:id==='sheet'||id==='shade',events:{},attrs:{},isConnected:true,
+   addEventListener(type,fn){this.events[type]=fn},
+   setAttribute(name,val){this.attrs[name]=val},focus(){log.push('focus:'+id)}};
+ }
+ nodes.themeToggle.click=()=>log.push('theme');
+ const byId={'#rdMobileSheet':'sheet','#rdMobileShade':'shade','#rdOpenMobileMenu':'open',
+  '#rdHeaderMenu':'header','#rdCloseMobileMenu':'close','#rdMenuInstall':'install',
+  '#rdMenuLogout':'logout','#rdMenuTheme':'theme',
+  '.top [data-theme-toggle]':'themeToggle'};
+ const document={activeElement:nodes.open,querySelector:s=>nodes[byId[s]]||null};
+ const bind=new Function('document',fn+'\nreturn bindMobileMenu;')(document);
+ bind({install:()=>log.push('install'),logout:()=>log.push('logout'),safeRun:fn=>fn()});
+ const f=fixture();f.add();f.controllers.attach();
+ nodes.open.events.click();
+ assert.equal(nodes.sheet.hidden,false);
+ assert.equal(nodes.shade.hidden,false);
+ assert.equal(nodes.open.attrs['aria-expanded'],'true');
+ nodes.close.events.click();
+ assert.equal(nodes.sheet.hidden,true);
+ assert.equal(nodes.shade.hidden,true);
+ nodes.install.events.click();nodes.logout.events.click();nodes.theme.events.click();
+ assert.ok(log.includes('install'));
+ assert.ok(log.includes('logout'));
+ assert.ok(log.includes('theme'));
+ assert.equal(f.body.nodes.length,3,'floating controls survive menu actions');
 });
