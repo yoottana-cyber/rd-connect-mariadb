@@ -1,60 +1,62 @@
 'use strict';
-/* RD Care MOBILE_BOTTOM_VIEWPORT_V1
- * Browser toolbar and virtual keyboard can move the visual viewport independently
- * from the CSS viewport. Correct only measured footer drift; no scroll lock,
- * event interception, rerender or change to mobile navigation event handlers.
+/* RD Care MOBILE_BOTTOM_VIEWPORT_V2
+ * No visualViewport correction and no cumulative offsets. On some iPhones
+ * browser toolbar/scroll changes made that approach lift the bar mid-page.
+ *
+ * The staff shell may contain transforms/paint containment from optional
+ * skins. Move the EXISTING mobile controls to body so position:fixed has a
+ * stable containing block, while preserving all already attached listeners.
+ *
+ * Keep portal navigation INSIDE its original #app root: portal-ui.js queries
+ * that root to toggle active items. It is stabilized by CSS bottom:0 only.
  */
 (()=>{
- const root=document.documentElement;
- const vv=window.visualViewport;
- if(!root||!vv||typeof window.requestAnimationFrame!=='function')return;
- let frame=0,offset=0,active=null;
- function bar(){
-  const staff=document.querySelector('#app .rd-shell .rd-mobile-bar');
-  if(staff&&window.innerWidth<=780)return staff;
-  const portal=document.querySelector('#app .rd-portal-mobile .rd-portal-bottom');
-  return portal&&window.innerWidth<=980?portal:null;
+ let started=false,pending=false;
+ const floating={bar:null,shade:null,sheet:null};
+ const selectors={
+  bar:'.rd-mobile-bar',
+  shade:'.rd-mobile-shade',
+  sheet:'.rd-mobile-sheet'
+ };
+ function clear(){
+  for(const key of Object.keys(floating)){
+   const old=floating[key];
+   if(old&&old.parentNode===document.body)old.remove();
+   floating[key]=null;
+  }
  }
- function inputFocused(){
-  const element=document.activeElement;
-  return !!element&&/^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName||'');
- }
- function reset(){
-  if(offset!==0){offset=0;root.style.setProperty('--rd-mobile-fixed-offset','0px')}
- }
- function update(){
-  frame=0;
-  const node=bar();
-  if(!node||!node.isConnected){active=null;reset();return}
-  if(node!==active){active=node;reset()}
-  const rect=node.getBoundingClientRect();
-  if(rect.height<1||rect.width<1||vv.height<100)return;
-  // Do not raise the bottom bar over form fields when the keyboard is open.
-  if(inputFocused()&&vv.height<window.innerHeight*.78){reset();return}
-  const visibleBottom=vv.offsetTop+vv.height;
-  const drift=rect.bottom-visibleBottom;
-  if(!Number.isFinite(drift)||Math.abs(drift)<=2)return;
-  // Updating bottom repositions the footer without changing its layout flow.
-  const next=Math.max(-10000,Math.min(10000,Math.round(offset+drift)));
-  if(next===offset)return;
-  offset=next;
-  root.style.setProperty('--rd-mobile-fixed-offset',offset+'px');
+ function arrange(){
+  pending=false;
+  const app=document.getElementById('app');
+  const body=document.body;
+  if(!app||!body){clear();return}
+  const shell=app.querySelector('.rd-shell');
+  if(!shell){clear();return}
+  for(const [key,selector] of Object.entries(selectors)){
+   const current=shell.querySelector(selector);
+   const old=floating[key];
+   if(!current)continue; // A moved node is no longer inside #app.
+   if(old&&old!==current&&old.parentNode===body)old.remove();
+   // Adopt rather than clone: all existing click/focus handlers survive.
+   body.appendChild(current);
+   floating[key]=current;
+  }
  }
  function schedule(){
-  if(frame)return;
-  frame=window.requestAnimationFrame(update);
+  if(pending)return;
+  pending=true;
+  // Observer fires after app.js has attached its button event handlers.
+  Promise.resolve().then(arrange);
  }
- const watch=()=>{
-  const container=document.getElementById('app')||document.body;
-  if(container&&typeof MutationObserver==='function')
-   new MutationObserver(schedule).observe(container,{subtree:true,childList:true});
+ function start(){
+  if(started)return;
+  started=true;
+  const app=document.getElementById('app');
+  if(!app||typeof MutationObserver!=='function')return;
+  new MutationObserver(schedule).observe(app,{childList:true,subtree:true});
   schedule();
- };
- for(const type of ['resize','scroll'])window.addEventListener(type,schedule,{passive:true});
- for(const type of ['resize','scroll'])vv.addEventListener(type,schedule,{passive:true});
- document.addEventListener('focusin',schedule,{passive:true});
- document.addEventListener('focusout',schedule,{passive:true});
+ }
  if(document.readyState==='loading')
-  document.addEventListener('DOMContentLoaded',watch,{once:true});
- else watch();
+  document.addEventListener('DOMContentLoaded',start,{once:true});
+ else start();
 })();
