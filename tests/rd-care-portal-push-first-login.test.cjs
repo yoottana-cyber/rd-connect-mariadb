@@ -1,0 +1,94 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const Patch=require('../src/rd-care-portal-push-intro-live.cjs');
+const Live=require('../src/legacy-live-ui.cjs');
+const archived=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/push-intro.js'),'utf8');
+const served=Patch.patch(archived);
+function fixture({userAgent='Android',installed=false,permission='default'}={}){
+ const bag=new Map(),controls=new Map();
+ const doc={active:null,createElement(){
+  const el={dataset:{},isConnected:false,innerHTML:'',setAttribute(){},
+   querySelector(sel){
+    if(!controls.has(sel))controls.set(sel,{hidden:true,disabled:false,textContent:'',
+     handlers:{},addEventListener(type,fn){this.handlers[type]=fn}});
+    return controls.get(sel);
+   },
+   remove(){this.isConnected=false;if(doc.active===this)doc.active=null}};
+  return el;
+ },querySelector(sel){return sel==='[data-rd-push-intro]'?doc.active:null}};
+ doc.body={append(el){el.isConnected=true;doc.active=el}};
+ const storage={getItem:key=>bag.get(key)||null,setItem:(key,value)=>bag.set(key,value)};
+ const ctx={document:doc,localStorage:storage,navigator:{userAgent,standalone:installed},
+  Notification:{permission},matchMedia:query=>({matches:query.includes('max-width')||installed}),
+  Promise,console:{warn(){},log(){}}};
+ vm.runInNewContext(served.replace(/^export /gm,'')+
+  '\nthis.__public={shouldOfferPushIntro,offerPushIntro}',ctx,{timeout:2000});
+ return {doc,storage,controls,api:ctx.__public};
+}
+test('LIVE-only intro patches safely, keeps original immutable and portal import cache-busted',()=>{
+ assert.match(served,/RD_CARE_PORTAL_PUSH_INTRO_V2/);
+ assert.equal(Patch.patch(served),served);
+ assert.doesNotMatch(archived,/RD_CARE_PORTAL_PUSH_INTRO_V2/);
+ assert.equal(Live.cleanLiveUi('push-intro.js',archived),served);
+ const portal=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
+ const livePortal=Live.cleanLiveUi('portal-ui.js',portal);
+ assert.match(livePortal,/push-intro\.js\?rd_care_intro=20261127_v2/);
+ assert.match(livePortal,/document\.querySelector\('\[data-rd-push-intro\]'\)\?\.remove\(\)/);
+ assert.doesNotMatch(portal,/rd_care_intro=20261127_v2/);
+});
+test('student and guardian first login show consent CTA even if status request never finishes',async()=>{
+ for(const role of ['student','guardian']){
+  const f=fixture();let enabled=0,checked=0;
+  const result=await f.api.offerPushIntro({role,id:17,
+   check:()=>{checked++;return new Promise(()=>{})},
+   enable:()=>{enabled++;return Promise.resolve(true)}});
+  assert.equal(result,true);
+  assert.equal(f.doc.active?.dataset.rdPushIntro,role);
+  assert.match(f.doc.active.innerHTML,/เปิดรับแจ้งเตือน RD Care/);
+  assert.equal(enabled,0,'no OS permission request before click');
+  assert.ok(checked<=1);
+  f.controls.get('[data-rd-push-accept]').handlers.click();
+  assert.equal(enabled,1,'user gesture immediately invokes permission/enrollment');
+  await Promise.resolve();await Promise.resolve();
+  assert.equal(f.doc.active,null);
+  assert.equal(f.api.shouldOfferPushIntro({role,id:17}),false,'do not nag after acceptance');
+ }
+});
+test('later dismissal is account-specific; failed status check never suppresses invitation',async()=>{
+ const f=fixture();
+ assert.equal(await f.api.offerPushIntro({role:'student',id:12,
+  check:()=>Promise.reject(Error('network offline')),enable:()=>Promise.resolve(true)}),true);
+ assert.equal(f.doc.active?.dataset.rdPushIntro,'student');
+ f.controls.get('[data-rd-push-later]').handlers.click();
+ assert.equal(f.doc.active,null);
+ assert.equal(f.api.shouldOfferPushIntro({role:'student',id:12}),false);
+ assert.equal(f.api.shouldOfferPushIntro({role:'student',id:13}),true);
+ assert.equal(f.api.shouldOfferPushIntro({role:'guardian',id:12}),true);
+});
+test('iPhone Safari gives Home Screen instructions, but installed PWA click can enroll',async()=>{
+ const web=fixture({userAgent:'iPhone',installed:false});
+ let webEnroll=0;
+ assert.equal(await web.api.offerPushIntro({role:'guardian',id:9,
+  check:()=>new Promise(()=>{}),enable:()=>{webEnroll++}}),true);
+ assert.match(web.doc.active.innerHTML,/วิธีติดตั้งบน iPhone/);
+ web.controls.get('[data-rd-push-accept]').handlers.click();
+ assert.equal(webEnroll,0,'Safari page cannot request iPhone web Push');
+ assert.match(web.controls.get('[data-rd-push-error]').textContent,/หน้าจอโฮม/);
+ const installed=fixture({userAgent:'iPhone',installed:true});
+ let appEnroll=0;
+ assert.equal(await installed.api.offerPushIntro({role:'guardian',id:9,
+  check:()=>new Promise(()=>{}),enable:()=>{appEnroll++;return Promise.resolve(true)}}),true);
+ installed.controls.get('[data-rd-push-accept]').handlers.click();
+ assert.equal(appEnroll,1);
+});
+test('blocked permission offers Settings help without asking OS again',async()=>{
+ const f=fixture({permission:'denied'});
+ let called=0;
+ assert.equal(await f.api.offerPushIntro({role:'student',id:5,
+  check:()=>new Promise(()=>{}),enable:()=>{called++}}),true);
+ assert.match(f.doc.active.innerHTML,/วิธีเปิดสิทธิ์แจ้งเตือน/);
+ f.controls.get('[data-rd-push-accept]').handlers.click();
+ assert.equal(called,0);
+ assert.match(f.controls.get('[data-rd-push-error]').textContent,/ตั้งค่า/);
+});
