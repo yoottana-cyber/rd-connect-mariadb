@@ -19,7 +19,7 @@ test('menu badges show actual unread pupil messages and advisor-scoped pending w
   const original=read('legacy-original-web/'+name);
   const updated=Badge.patch(name,original);
   assert.match(updated,/RD_CARE_MENU_COUNTERS_V1/);
-  assert.match(updated,/rd-care-menu-badge/);
+  assert.match(updated,name==='app.js'?/data-rd-menu-count/:/rd-care-menu-badge/);
   assert.equal(Badge.patch(name,updated),updated);
   assert.equal(original.includes('RD_CARE_MENU_COUNTERS_V1'),false);
   const syntax=cp.spawnSync(process.execPath,['--input-type=module','--check'],{
