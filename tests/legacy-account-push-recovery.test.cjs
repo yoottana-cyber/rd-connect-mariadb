@@ -24,7 +24,7 @@ test('isolated mobile Push recovery is an optional LIVE-only script, never a por
  assert.equal(html.status,200);
  assert.match(html.body,/script type="module" src="\.\/app\.js(?:\?[^"]*)?"/);
  assert.match(html.body,/account-password-addon\.js\?rd_pwd=20261106_iso1/);
- assert.match(html.body,/<script defer src="\.\/account-push-recovery\.js\?rd_push=20261107_iso2"><\/script>/);
+ assert.match(html.body,/<script defer src="\.\/account-push-recovery\.js\?rd_push=20261127_compact_v1"><\/script>/);
  const page=served('portal-ui.js');
  assert.equal(page.status,200);
  assert.doesNotMatch(page.body,/account-push-recovery/);
@@ -144,8 +144,9 @@ test('iPhone student recovery explicitly enrolls account-owned device and tests 
  const section=x.oldPush.inserted;
  assert.ok(section,'the authenticated student account receives the optional panel');
  const [heading,description,open,details]=section.children;
- assert.equal(heading.textContent,'ตรวจสอบและแก้ไข Push');
- assert.equal(open.textContent,'ตรวจสอบ Push อุปกรณ์นี้');
+ assert.equal(heading.textContent,'การตรวจสอบเพิ่มเติม');
+ assert.equal(heading.hidden,true);
+ assert.equal(open.textContent,'มีปัญหาการแจ้งเตือน? ตรวจสอบเพิ่มเติม');
  assert.equal(details.hidden,true);
  assert.equal(x.permissionCount,0,'opening the portal never requests push permission');
  open.events.click();
