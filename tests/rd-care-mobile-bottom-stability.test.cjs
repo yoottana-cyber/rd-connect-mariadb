@@ -22,113 +22,128 @@ function serve(name,login='staff',mode='live',safe=false){
   (_,status,obj)=>{out.status=status;out.body=JSON.stringify(obj);return true});
  return out;
 }
-test('mobile staff and student/guardian bars are fixed, theme-independent and leave safe bottom padding',()=>{
- for(const needle of [
-  '.rd-shell .rd-mobile-bar','.rd-portal-mobile .rd-portal-bottom',
-  'position:fixed!important','bottom:var(--rd-mobile-fixed-offset,0px)!important',
-  'env(safe-area-inset-bottom,0px)','padding-bottom:calc(122px',
-  'padding-bottom:calc(130px','z-index:60!important','z-index:90!important',
-  '.rd-mobile-sheet:not([hidden])','overscroll-behavior:contain'
- ])assert.ok(css.includes(needle),'missing '+needle);
- assert.doesNotMatch(css,/body\s*\{[^}]*overflow-y:\s*hidden|touch-action:\s*none|data-tab\s*=|behavior_adjustment|display:\s*none\s*!important.*rd-mobile-bar/);
- assert.match(css,/@media print/);
- assert.doesNotMatch(css,/--rd-menu-group-color|data-rd-school-theme="green"/);
- assert.match(css,/width:min\(100%,980px\)/);
+test('staff bar stays fixed at bottom zero: no cumulative visual viewport offset',()=>{
+ assert.match(css,/body > \.rd-mobile-bar/);
+ assert.match(css,/position:fixed!important;top:auto!important;bottom:0!important/);
+ assert.match(css,/inset-block-end:0!important/);
+ assert.match(css,/z-index:60!important/);
+ assert.match(css,/padding-bottom:calc\(10px \+ env\(safe-area-inset-bottom,0px\)\)/);
+ assert.match(css,/\.rd-shell\{\s*padding-bottom:calc\(122px/);
+ assert.doesNotMatch(css,/--rd-mobile-fixed-offset/);
+ assert.doesNotMatch(js,/--rd-mobile-fixed-offset|visualViewport|getBoundingClientRect|window\.scrollY/);
+ assert.doesNotMatch(js,/\.addEventListener\(['"]scroll['"]/);
+ assert.match(css,/@supports \(overflow:clip\)/);
+ assert.doesNotMatch(css,/overflow-y:\s*hidden|touch-action:\s*none/);
 });
-test('served LIVE pages load fixed-bar correction after theme CSS with no duplicate navigation',()=>{
+test('menu sheet keeps its stacking order and portal keeps active-tab root',()=>{
+ assert.match(css,/body > \.rd-mobile-shade:not\(\[hidden\]\)/);
+ assert.match(css,/body > \.rd-mobile-sheet:not\(\[hidden\]\)/);
+ assert.match(css,/z-index:65!important/);
+ assert.match(css,/z-index:66!important/);
+ assert.match(css,/\.rd-portal-mobile \.rd-portal-bottom/);
+ assert.match(css,/width:min\(100%,980px\)/);
+ assert.match(css,/bottom:0!important/);
+ assert.match(js,/Keep portal navigation INSIDE its original #app root/);
+ assert.match(css,/@media print/);
+ assert.doesNotMatch(js,/fetch\(|localStorage|sessionStorage|preventDefault\(|stopPropagation\(/);
+ assert.doesNotMatch(js,/innerHTML\s*=|replaceChildren|cloneNode/);
+});
+test('LIVE staff/student/guardian load V2 footer assets after themes and safe UI can bypass',()=>{
  for(const role of ['staff','student','guardian']){
   const page=serve('index.html',role);
   assert.equal(page.status,200);
   const html=page.body;
-  assert.match(html,/mobile-bottom-stability\.css\?rd_mobile_bottom=20261127_v1/);
-  assert.match(html,/mobile-bottom-stability\.js\?rd_mobile_bottom=20261127_v1/);
+  assert.match(html,/mobile-bottom-stability\.css\?rd_mobile_bottom=20261127_v2_fixed_body/);
+  assert.match(html,/mobile-bottom-stability\.js\?rd_mobile_bottom=20261127_v2_fixed_body/);
   assert.ok(html.indexOf('mobile-bottom-stability.css?')>html.indexOf('white-theme.css?'));
   assert.ok(html.indexOf('mobile-bottom-stability.js?')>html.indexOf('school-theme.js?'));
   assert.equal((html.match(/mobile-bottom-stability\.css\?/g)||[]).length,1);
   assert.equal((html.match(/mobile-bottom-stability\.js\?/g)||[]).length,1);
  }
  for(const name of ['mobile-bottom-stability.css','mobile-bottom-stability.js']){
-  assert.equal(serve(name).status,200);
-  assert.match(serve(name).headers['Content-Type'],name.endsWith('.css')?/text\/css/:/javascript/);
+  const result=serve(name);
+  assert.equal(result.status,200);
+  assert.match(result.headers['Content-Type'],name.endsWith('.css')?/text\/css/:/javascript/);
   assert.equal(serve(name,'staff','lab').status,404);
  }
  assert.equal(serve('index.html','staff','lab').body.includes('mobile-bottom-stability'),false);
  assert.equal(serve('index.html','staff','live',true).body.includes('mobile-bottom-stability'),false);
  assert.match(preview,/RD_CARE/);
- assert.match(js,/MutationObserver/);
- assert.doesNotMatch(js,/fetch\(|localStorage|sessionStorage|preventDefault\(|stopPropagation\(|removeChild\(|appendChild\(/);
 });
-function simulate(role='staff'){
- let cssOffset=0,updates=[],focused=null,started=false,observed=false,barBottom=740;
- const callbacks={},queue=[],vvCallbacks={}, vv={
-  offsetTop:0,height:700,addEventListener(type,fn){vvCallbacks[type]=fn}
- };
- const node={isConnected:true,getBoundingClientRect:()=>({
-  height:80,width:360,bottom:barBottom-cssOffset
- })};
- const document={
-  documentElement:{style:{setProperty(key,value){
-   assert.equal(key,'--rd-mobile-fixed-offset');
-   cssOffset=Number.parseInt(value,10);updates.push(cssOffset);
-  }}},
-  body:{},readyState:'complete',activeElement:null,
-  getElementById:id=>id==='app'?{}:null,
-  querySelector:query=>{
-   if(role==='staff'&&query.includes('.rd-shell .rd-mobile-bar'))return node;
-   if(role==='guardian'&&query.includes('.rd-portal-mobile .rd-portal-bottom'))return node;
-   return null;
-  },
-  addEventListener(type,fn){callbacks[type]=fn}
- };
- const window={
-  visualViewport:vv,innerWidth:360,innerHeight:800,
-  addEventListener(type,fn){callbacks['window:'+type]=fn},
-  requestAnimationFrame(fn){queue.push(fn);return queue.length+1}
- };
- class MutationObserver{constructor(fn){this.fn=fn}observe(){observed=true;callbacks.mutation=this.fn}}
- vm.runInNewContext(js,{document,window,MutationObserver});
- const flush=()=>{if(queue.length)queue.shift()()};
- flush();
- return {document,window,vv,node,callbacks,vvCallbacks,updates,flush,offset:()=>cssOffset,
-  moveBottom:v=>{barBottom=v},observer:()=>observed};
-}
-test('visible-viewport correction follows address bar without following content scroll',()=>{
- for(const role of ['staff','guardian']){
-  const sim=simulate(role);
-  assert.equal(sim.observer(),true);
-  assert.equal(sim.offset(),40,'correct initial 40px drift');
-  sim.vv.height=660;
-  sim.vvCallbacks.resize();
-  sim.flush();
-  assert.equal(sim.offset(),80,'correct browser toolbar change');
-  sim.moveBottom(820);
-  sim.vvCallbacks.scroll();
-  sim.flush();
-  assert.equal(sim.offset(),160,'correct if an ancestor moved with scroll');
-  sim.moveBottom(820);
-  sim.vvCallbacks.scroll();
-  sim.flush();
-  assert.equal(sim.offset(),160,'no oscillation when bar is aligned');
+function simulate(){
+ const queue=[],state={page:'staff'},elements={},removed=[],seen=[],clicks=[];
+ const app={isConnected:true,querySelector(sel){return sel==='.rd-shell'&&state.page==='staff'?shell:null}};
+ const body={children:[],appendChild(node){
+  if(node.parentNode===shell)node.parentNode=null;
+  if(node.parentNode===body)body.children.splice(body.children.indexOf(node),1);
+  node.parentNode=body;body.children.push(node);return node;
+ }};
+ const shell={querySelector(selector){
+  return Object.values(elements).find(n=>n.selector===selector&&n.parentNode===shell)||null;
+ }};
+ const create=(name,selector)=>({
+  name,selector,parentNode:shell,onclick(){clicks.push(name)},
+  remove(){removed.push(name);const i=body.children.indexOf(this);if(i>=0)body.children.splice(i,1);this.parentNode=null}
+ });
+ const names={bar:'.rd-mobile-bar',shade:'.rd-mobile-shade',sheet:'.rd-mobile-sheet'};
+ for(const [key,selector] of Object.entries(names))elements[key]=create(key,selector);
+ const document={readyState:'complete',body,getElementById:id=>id==='app'?app:null};
+ let observer;
+ class MutationObserver{
+  constructor(fn){this.fn=fn;observer=this}
+  observe(target,options){seen.push({target,options})}
  }
-});
-test('keyboard focus never raises the fixed menu above on-screen form fields',()=>{
- const sim=simulate('guardian');
- assert.equal(sim.offset(),40);
- sim.document.activeElement={tagName:'INPUT'};
- sim.vv.height=300;
- sim.callbacks.focusin();
+ const promise={resolve(){return{then(fn){queue.push(fn)}}}};
+ vm.runInNewContext(js,{document,MutationObserver,Promise:promise});
+ const flush=()=>{while(queue.length)queue.shift()()};
+ return {app,body,doc:document,state,elements,removed,clicks,seen,
+  create,flush,mutation(){observer.fn()},shell,names};
+}
+test('moves existing staff navbar/sheet/shade into body and keeps listeners',()=>{
+ const sim=simulate();
+ assert.equal(sim.seen.length,1);
+ assert.equal(sim.seen[0].target,sim.app);
  sim.flush();
- assert.equal(sim.offset(),0,'clear correction while keyboard visible');
- sim.document.activeElement=null;
- sim.vv.height=700;
- sim.callbacks.focusout();
- sim.flush();
- assert.equal(sim.offset(),40,'restore correction after keyboard closes');
+ assert.deepEqual(Array.from(sim.body.children,el=>el.name),['bar','shade','sheet']);
+ for(const el of Object.values(sim.elements)){
+  assert.equal(el.parentNode,sim.body);
+  el.onclick();
+ }
+ assert.deepEqual(sim.clicks,['bar','shade','sheet']);
+ sim.mutation();sim.flush();
+ assert.equal(sim.body.children.length,3,'no duplicate bars on own DOM moves');
 });
-test('mobile scripts preserve original data-tab and portal view selection handlers',()=>{
- const app=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8');
+test('re-render replaces old staff navbar and logout removes the fixed controls',()=>{
+ const sim=simulate();sim.flush();
+ const replacement=sim.create('new-bar','.rd-mobile-bar');
+ sim.elements.newBar=replacement;
+ sim.mutation();sim.flush();
+ assert.ok(sim.removed.includes('bar'));
+ assert.equal(replacement.parentNode,sim.body);
+ assert.equal(sim.body.children.length,3);
+ sim.state.page='login';
+ sim.mutation();sim.flush();
+ assert.equal(sim.body.children.length,0);
+ assert.ok(sim.removed.includes('new-bar'));
+ assert.ok(sim.removed.includes('shade'));
+ assert.ok(sim.removed.includes('sheet'));
+});
+test('portal navigation is never moved out of #app (portal-ui.js depends on root queries)',()=>{
+ const sim=simulate();sim.flush();
+ sim.state.page='guardian';
+ const portal={name:'portal-nav',parentNode:sim.app};
+ sim.app.portal=portal;
+ sim.mutation();sim.flush();
+ assert.equal(sim.body.children.length,0,'remove old staff controls when changing role');
+ assert.equal(portal.parentNode,sim.app);
+ const portalJs=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
+ assert.match(portalJs,/root\.querySelectorAll\('\[data-portal-view\]'\)/);
+});
+test('original navigation handlers and auth routes stay unchanged',()=>{
+ const staff=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/app.js'),'utf8');
  const portal=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
- assert.match(app,/\$\$\('\[data-tab\]'\)\.forEach/);
+ assert.match(staff,/\$\$\('\[data-tab\]'\)\.forEach/);
  assert.match(portal,/data-portal-view/);
- assert.doesNotMatch(js,/\.innerHTML\s*=|\.replaceChildren\(|\.click\(|\.focus\(/);
+ assert.match(js,/body\.appendChild\(current\)/);
+ assert.doesNotMatch(js,/\.click\(|\.focus\(/);
 });
