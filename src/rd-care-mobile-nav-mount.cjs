@@ -14,8 +14,9 @@ const SOURCE_LATE='function renderStudentLate(){';
 const FUNCTIONS=`
 function rdCareRemoveMobileFloatingV3(){
  for(const selector of ['body > .rd-mobile-bar','body > .rd-mobile-shade','body > .rd-mobile-sheet']){
-  const node=document.querySelector(selector);
-  if(node?.dataset.rdCareFloating==='v3')node.remove();
+  // These exact classes are owned by the legacy staff shell. Remove all
+  // stale instances, including an old V2 bar from a cached PWA release.
+  for(const node of document.querySelectorAll(selector))node.remove();
  }
 }
 function rdCareAttachMobileFloatingV3(){
