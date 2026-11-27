@@ -25,7 +25,8 @@ const CRITICAL=Object.freeze([
  '/api/auth/me','/api/dashboard','/api/my-timetable',
  '/api/my-timetable/report','/api/admin/users','/api/affairs/attendance',
  '/api/portal/children','/api/admin/rd-care/readiness',
- '/api/admin/rd-care/advisor-gaps','/api/admin/rd-care/menu-api-audit'
+ '/api/admin/rd-care/advisor-gaps','/api/admin/rd-care/integrity-details',
+ '/api/admin/rd-care/menu-api-audit'
 ]);
 function jsFiles(dir){
  return fs.readdirSync(dir,{withFileTypes:true}).flatMap(entry=>{
@@ -97,7 +98,8 @@ function sample(route){
   '/api/affairs/students':'?query=TEST',
   '/api/affairs/behavior/students':'?query=TEST',
   '/api/school/period-clock':'',
-  '/api/admin/transfer-plans':'?student_id=1'
+  '/api/admin/transfer-plans':'?student_id=1',
+   '/api/admin/rd-care/integrity-details':'?kind=late'
  };
  return route+(queries[route]||'');
 }
