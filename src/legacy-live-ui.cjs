@@ -1208,6 +1208,28 @@ function cleanLiveUi(name,source){
   return text;
  }
  if(name==='portal-ui.js'){
+  // The staff app offers its Push invitation directly after login. Mirror
+  // this for student/guardian BEFORE the dashboard's network requests; a
+  // stalled attendance request must never hide the first-use invitation.
+  const entry=" async function showDashboard(){\n  try{";
+  const welcome=[
+   " async function showDashboard(){",
+   "  if(state.token&&state.account?.id&&!portalPushIntroPending&&",
+   "   ['student','guardian'].includes(state.account.role)){",
+   "   const role=state.account.role,id=state.account.id;",
+   "   const push=role==='student'?studentPush:guardianPush;",
+   "   portalPushIntroPending=true;",
+   "   // This offers an in-app choice; it does NOT ask OS permission on login.",
+   "   void offerPushIntro({role,id,check:push.introStatus,enable:push.enable,",
+   "    isCurrent:()=>!!state.token&&state.account?.role===role&&state.account?.id===id",
+   "   }).catch(error=>console.warn('RD_PORTAL_PUSH_INTRO_UNAVAILABLE',",
+   "    String(error?.message||'unavailable')))",
+   "    .finally(()=>{portalPushIntroPending=false});",
+   "  }",
+   "  try{"
+  ].join('\n');
+  if(text.includes(entry))text=text.replace(entry,welcome);
+  else console.warn('RD_PORTAL_PUSH_LOGIN_ENTRY_LAYOUT_VARIANT');
   // First-login consent prompt remains fresh after each LIVE deployment.
   text=text.replace("from './push-intro.js';",
    "from './push-intro.js?rd_care_intro=20261127_v4';");
