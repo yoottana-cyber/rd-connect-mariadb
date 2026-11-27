@@ -106,5 +106,5 @@ test('portal used a versioned guardian module; advanced recovery remains optiona
  assert.match(diagnostics,/มีปัญหาการแจ้งเตือน\? ตรวจสอบเพิ่มเติม/);
  const entry=fs.readFileSync(path.resolve(__dirname,'../src/rd-care-portal-entry.js'),'utf8');
  assert.match(entry,/result\?\.subscribed!==true/);
- assert.match(entry,/20261127_push_login_v9/);
+ assert.match(entry,/20261127_push_login_v10/);
 });
