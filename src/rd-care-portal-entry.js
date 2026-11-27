@@ -256,7 +256,7 @@ function installPortalPushWelcome(){
     permission==='denied'?'วิธีเปิดสิทธิ์แจ้งเตือน':'อนุญาตการแจ้งเตือน')+
    '</button><button type="button" data-rd-push-later>ไว้ภายหลัง</button></div>'+
    '<p data-rd-push-error role="status" aria-live="polite" hidden></p>'+
-   '<small class="rd-push-intro-build">ระบบแจ้งเตือนรุ่น 20261127-12</small></div>'+
+   '</div>'+
    '<button type="button" class="rd-push-intro-close" data-rd-push-close aria-label="ปิด">✕</button>';
   shown=dialog;
   document.body.append(dialog);
