@@ -27,15 +27,15 @@ function fixture({userAgent='Android',platform='',touch=0,installed=false,permis
  return {doc,storage,controls,api:ctx.__public};
 }
 test('LIVE-only intro patches safely, keeps original immutable and portal import cache-busted',()=>{
- assert.match(served,/RD_CARE_PORTAL_PUSH_INTRO_V4/);
+ assert.match(served,/RD_CARE_PORTAL_PUSH_INTRO_V5/);
  assert.equal(Patch.patch(served),served);
- assert.doesNotMatch(archived,/RD_CARE_PORTAL_PUSH_INTRO_V4/);
+ assert.doesNotMatch(archived,/RD_CARE_PORTAL_PUSH_INTRO_V5/);
  assert.equal(Live.cleanLiveUi('push-intro.js',archived),served);
  const portal=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
  const livePortal=Live.cleanLiveUi('portal-ui.js',portal);
- assert.match(livePortal,/push-intro\.js\?rd_care_intro=20261127_v4/);
+ assert.match(livePortal,/push-intro\.js\?rd_care_intro=20261127_v5/);
  assert.match(livePortal,/document\.querySelector\('\[data-rd-push-intro\]'\)\?\.remove\(\)/);
- assert.doesNotMatch(portal,/rd_care_intro=20261127_v4/);
+ assert.doesNotMatch(portal,/rd_care_intro=20261127_v5/);
 });
 test('student and guardian first login show consent CTA even if status request never finishes',async()=>{
  for(const role of ['student','guardian']){
@@ -63,6 +63,9 @@ test('later dismissal is account-specific; failed status check never suppresses 
  f.controls.get('[data-rd-push-later]').handlers.click();
  assert.equal(f.doc.active,null);
  assert.equal(f.api.shouldOfferPushIntro({role:'student',id:12}),false);
+ f.storage.setItem('rd-care-push-intro-v5:student:12:web','later:'+(Date.now()-1));
+ assert.equal(f.api.shouldOfferPushIntro({role:'student',id:12}),true,
+  'a dismissed portal invitation must be eligible again after the 24-hour snooze');
  assert.equal(f.api.shouldOfferPushIntro({role:'student',id:13}),true);
  assert.equal(f.api.shouldOfferPushIntro({role:'guardian',id:12}),true);
 });
@@ -71,7 +74,7 @@ test('iPhone Safari gives Home Screen instructions, but installed PWA click can 
  let webEnroll=0;
  assert.equal(await web.api.offerPushIntro({role:'guardian',id:9,
   check:()=>new Promise(()=>{}),enable:()=>{webEnroll++}}),true);
- assert.match(web.doc.active.innerHTML,/วิธีติดตั้งบน iPhone/);
+ assert.match(web.doc.active.innerHTML,/วิธีติดตั้งบน iPad\/iPhone/);
  web.controls.get('[data-rd-push-accept]').handlers.click();
  assert.equal(webEnroll,0,'Safari page cannot request iPhone web Push');
  assert.match(web.controls.get('[data-rd-push-error]').textContent,/หน้าจอโฮม/);
@@ -151,7 +154,7 @@ test('Macintosh user agent on an iPad is identified as iPad and guided to Home S
 });
 test('portal boot refreshes dynamic student/guardian import and iPad installation guidance',()=>{
  const code=fs.readFileSync(path.resolve(__dirname,'../src/rd-care-portal-entry.js'),'utf8');
- assert.match(code,/rd_portal_direct','20261127_push_login_v4'/);
+ assert.match(code,/rd_portal_direct','20261127_push_login_v5'/);
  assert.match(code,/navigator\.platform==='MacIntel'&&navigator\.maxTouchPoints>1/);
  const live=fs.readFileSync(path.resolve(__dirname,'../src/legacy-live-ui.cjs'),'utf8');
  assert.match(live,/navigator\.platform==='MacIntel'&&navigator\.maxTouchPoints>1/);
