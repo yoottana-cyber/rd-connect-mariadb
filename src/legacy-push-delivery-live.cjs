@@ -9,6 +9,13 @@ const ALLOWED=Object.freeze(Policy.EVENTS.map(x=>x.key));
 const RECIPIENT_ROLES=Object.freeze(['admin','teacher','affairs','student','guardian']);
 const MAX_JOBS=5,MAX_DEVICES=10;
 const PAYLOAD=JSON.stringify({kind:'school_notice',audience:'school'});
+function isPriorityAdvisorTruancy(job){
+ const matched=/^แจ้งหนีเรียนรวม ([1-9][0-9]{0,2}) คน$/.exec(String(job?.title||''));
+ const count=matched?Number(matched[1]):0;
+ return job?.event_key==='truancy'&&
+  ['teacher','affairs','admin'].includes(job?.recipient_role)&&
+  count>=1&&count<=120&&Number.isSafeInteger(Number(job?.id))&&Number(job.id)>0;
+}
 function payloadFor(job){
  // No student names, attendance detail, message bodies or PII in Push payloads.
  if(!RECIPIENT_ROLES.includes(job?.recipient_role)||!ALLOWED.includes(job?.event_key))return PAYLOAD;
@@ -16,9 +23,7 @@ function payloadFor(job){
  // add a non-identifying count; never include student names, IDs or class data.
  const batch=/^แจ้งหนีเรียนรวม ([1-9][0-9]{0,2}) คน$/.exec(String(job.title||''));
  const number=batch?Number(batch[1]):0;
- const advisorBatch=job.event_key==='truancy'&&
-  ['teacher','affairs','admin'].includes(job.recipient_role)&&
-  number>=1&&number<=120&&Number.isSafeInteger(Number(job.id));
+ const advisorBatch=isPriorityAdvisorTruancy(job);
  return JSON.stringify({kind:'school_notice',audience:job.recipient_role,
   event_key:job.event_key,
   ...(advisorBatch?{batch_count:number,notice_id:Number(job.id)}:{})});
@@ -183,7 +188,7 @@ async function processJob(pool,job,sendNotification,{beforeSend}={}){
   try{
    response=await sendNotification(
     {endpoint:device.endpoint,keys:{p256dh:device.p256dh,auth:device.auth}},
-    payloadFor(job),{TTL:300,timeout:10000,urgency:'normal'});
+    payloadFor(job),{TTL:300,timeout:10000,urgency:isPriorityAdvisorTruancy(job)?'high':'normal'});
   }catch(e){providerError=e}
   const status=providerError?
    Number(providerError.statusCode):Number(response?.statusCode);
@@ -244,5 +249,5 @@ async function run({env=process.env,db=null,sendNotification=null,logger=console
   return summary;
  }finally{if(ownPool)await pool.end()}
 }
-module.exports={CONFIRM,PAYLOAD,payloadFor,MAX_JOBS,MAX_DEVICES,ALLOWED,RECIPIENT_ROLES,cutoverUtc,readiness,
+module.exports={CONFIRM,PAYLOAD,payloadFor,isPriorityAdvisorTruancy,MAX_JOBS,MAX_DEVICES,ALLOWED,RECIPIENT_ROLES,cutoverUtc,readiness,
  schemaReady,claim,recordState,updateReceipt,processJob,run};
