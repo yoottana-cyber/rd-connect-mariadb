@@ -103,7 +103,7 @@ test('iPad Safari shows Home Screen guidance and never simulates notification co
 });
 test('fallback is portal-only and is versioned independently from cached portal UI',()=>{
  assert.match(entry,/installPortalPushWelcome\(\);/);
- assert.match(entry,/rd_portal_direct','20261127_push_login_v8'/);
+ assert.match(entry,/rd_portal_direct','20261127_push_login_v9'/);
  assert.match(source,/document\.querySelector\('\[data-rd-push-intro\]'\)/);
  assert.match(source,/MutationObserver/);
 });
