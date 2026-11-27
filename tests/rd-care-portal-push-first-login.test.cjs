@@ -5,7 +5,7 @@ const Patch=require('../src/rd-care-portal-push-intro-live.cjs');
 const Live=require('../src/legacy-live-ui.cjs');
 const archived=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/push-intro.js'),'utf8');
 const served=Patch.patch(archived);
-function fixture({userAgent='Android',installed=false,permission='default'}={}){
+function fixture({userAgent='Android',installed=false,permission='default',mobile=true}={}){
  const bag=new Map(),controls=new Map();
  const doc={active:null,createElement(){
   const el={dataset:{},isConnected:false,innerHTML:'',setAttribute(){},
@@ -20,7 +20,7 @@ function fixture({userAgent='Android',installed=false,permission='default'}={}){
  doc.body={append(el){el.isConnected=true;doc.active=el}};
  const storage={getItem:key=>bag.get(key)||null,setItem:(key,value)=>bag.set(key,value)};
  const ctx={document:doc,localStorage:storage,navigator:{userAgent,standalone:installed},
-  Notification:{permission},matchMedia:query=>({matches:query.includes('max-width')||installed}),
+  Notification:{permission},matchMedia:query=>({matches:(query.includes('max-width')&&mobile)||installed}),
   Promise,console:{warn(){},log(){}}};
  vm.runInNewContext(served.replace(/^export /gm,'')+
   '\nthis.__public={shouldOfferPushIntro,offerPushIntro}',ctx,{timeout:2000});
@@ -91,4 +91,20 @@ test('blocked permission offers Settings help without asking OS again',async()=>
  f.controls.get('[data-rd-push-accept]').handlers.click();
  assert.equal(called,0);
  assert.match(f.controls.get('[data-rd-push-error]').textContent,/ตั้งค่า/);
+});
+
+test('staff retains the original readiness gate and wide-screen portal users still get one invitation',async()=>{
+ const mobile=fixture();
+ const staff=await mobile.api.offerPushIntro({role:'staff',id:4,
+  check:()=>Promise.resolve({canPush:true,enabled:false,permission:'default',subscribed:false}),
+  enable:()=>{throw Error('must not register')}});
+ assert.equal(staff,false,'do not change staff Push enrollment behavior');
+ assert.equal(mobile.doc.active,null);
+ const wide=fixture({mobile:false});
+ assert.equal(wide.api.shouldOfferPushIntro({role:'student',id:4}),true);
+ assert.equal(wide.api.shouldOfferPushIntro({role:'guardian',id:4}),true);
+ assert.equal(wide.api.shouldOfferPushIntro({role:'staff',id:4}),false);
+ assert.equal(await wide.api.offerPushIntro({role:'guardian',id:4,
+  check:()=>new Promise(()=>{}),enable:()=>Promise.resolve(true)}),true);
+ assert.equal(wide.doc.active.dataset.rdPushIntro,'guardian');
 });
