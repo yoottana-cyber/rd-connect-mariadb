@@ -131,7 +131,7 @@ test('stale cached portal cannot fake iOS permission using a synthetic button cl
  assert.equal(device.state.enableClick,0,'no synthetic button click on iOS');
  assert.match(help.textContent,/API Bridge/);
  assert.equal(accept.disabled,false,'no false loading state');
- assert.match(device.current.innerHTML,/20261127-12/,'version is visible for deployment diagnosis');
+ assert.doesNotMatch(device.current.innerHTML,/ระบบแจ้งเตือนรุ่น/,'technical build label is hidden from pupils');
 });
 test('a direct but stalled enrollment can be retried after the deadline',()=>{
  const device=run({role:'student',direct:true,pending:true});
