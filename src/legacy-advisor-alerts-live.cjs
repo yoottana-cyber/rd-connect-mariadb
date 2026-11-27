@@ -69,6 +69,32 @@ async function alerts(db,u,queryRoom){
  return {items:result.map(x=>({...x,id:Number(x.id),period:Number(x.period),
   classroom_id:Number(x.classroom_id)})),from,to:today};
 }
+// Fast counter for menu badges: identical unresolved-absence constraints as
+// alerts(), but strictly scoped to the authenticated adviser's rooms.
+async function pendingCount(db,u){
+ const restricted=advisorScope(u),{from,today}=lastThirtyDays();
+ const args=[from,today];
+ const where=[
+  "p.school_date BETWEEN ? AND ?","p.status='absent'",
+  's.active=1','c.active=1',
+  "(d.status IS NULL OR d.status<>'absent')",
+  'NOT '+isTruancy,'NOT '+wasReviewed
+ ];
+ if(restricted){where.push(advisorMatch);args.push(C.id(u.id))}
+ const sql=[
+  'SELECT COUNT(*) AS n FROM period_attendance p',
+  'JOIN students s ON s.id=p.student_id',
+  'JOIN timetables t ON t.id=p.timetable_id',
+  'JOIN classrooms c ON c.id=t.classroom_id',
+  'JOIN student_enrollments e ON e.student_id=s.id AND e.classroom_id=c.id',
+  'AND e.start_date<=p.school_date AND (e.end_date IS NULL OR e.end_date>p.school_date)',
+  'LEFT JOIN daily_attendance d ON d.student_id=p.student_id AND d.school_date=p.school_date',
+  'WHERE '+where.join(' AND ')
+ ].join(' ');
+ const result=await D.one(db,sql,args);
+ const n=Number(result?.n);
+ return {pending:Number.isSafeInteger(n)&&n>0?n:0,scope:restricted?'assigned_rooms':'schoolwide',from,to:today};
+}
 async function truancyAdvisor(db,u){
  const restricted=advisorScope(u);
  const {from,today}=lastThirtyDays(),args=[from,today];
@@ -129,4 +155,4 @@ async function review(pool,u,entryId,body){
   return {ok:true,id:Number(id),state:body.state};
  });
 }
-module.exports={lastThirtyDays,alerts,truancyAdvisor,review,assertAssigned};
+module.exports={lastThirtyDays,alerts,pendingCount,truancyAdvisor,review,assertAssigned};
