@@ -1,0 +1,62 @@
+/* RD Care MOBILE_BOTTOM_VIEWPORT_V1
+ * Loaded after every live theme and layout layer. Fixed bars must be attached
+ * to the visible viewport instead of participating in content-page scrolling.
+ * No palette, state, permissions or existing data-tab/data-portal-view changes.
+ */
+@media screen and (max-width:780px){
+ :root body #app .rd-shell .rd-mobile-bar{
+  position:fixed!important;
+  top:auto!important;
+  left:0!important;right:0!important;
+  bottom:var(--rd-mobile-fixed-offset,0px)!important;
+  inset-block-start:auto!important;
+  inset-block-end:var(--rd-mobile-fixed-offset,0px)!important;
+  width:100%!important;max-width:100vw!important;
+  margin:0!important;translate:none!important;transform:none!important;
+  transition:none!important;
+  box-sizing:border-box!important;
+  z-index:60!important;
+  padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;
+ }
+ :root body #app .rd-shell{
+  padding-bottom:calc(122px + env(safe-area-inset-bottom,0px))!important;
+ }
+ /* Preserve normal dialog precedence: shade/sheet above the navigation. */
+ :root body #app .rd-shell .rd-mobile-shade:not([hidden]){
+  position:fixed!important;inset:0!important;z-index:65!important;
+ }
+ :root body #app .rd-shell .rd-mobile-sheet:not([hidden]){
+  position:fixed!important;top:auto!important;
+  bottom:var(--rd-mobile-fixed-offset,0px)!important;
+  max-height:min(82dvh,710px)!important;
+  overscroll-behavior:contain;
+  z-index:66!important;
+ }
+}
+@media screen and (max-width:980px){
+ /* Portal's translateX(-50%) creates fractional compositor offsets on iOS.
+    Center with auto margins instead, while retaining its 980px width cap. */
+ :root body #app .rd-portal-mobile .rd-portal-bottom{
+  position:fixed!important;
+  top:auto!important;left:0!important;right:0!important;
+  bottom:var(--rd-mobile-fixed-offset,0px)!important;
+  inset-block-start:auto!important;
+  inset-block-end:var(--rd-mobile-fixed-offset,0px)!important;
+  width:min(100%,980px)!important;max-width:100vw!important;
+  margin-inline:auto!important;transform:none!important;translate:none!important;
+  transition:none!important;
+  box-sizing:border-box!important;z-index:90!important;
+  padding-bottom:calc(9px + env(safe-area-inset-bottom,0px))!important;
+ }
+ :root body #app .rd-portal-mobile{
+  padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))!important;
+ }
+}
+/* Stop horizontal bounce from nudging fixed footer; do not disable scroll. */
+@media(max-width:780px){
+ html,body{overscroll-behavior-x:none}
+}
+@media print{
+ #app .rd-mobile-bar,#app .rd-portal-bottom,
+ #app .rd-mobile-sheet,#app .rd-mobile-shade{display:none!important}
+}
