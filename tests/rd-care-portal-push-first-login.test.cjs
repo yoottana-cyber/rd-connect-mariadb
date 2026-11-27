@@ -5,7 +5,7 @@ const Patch=require('../src/rd-care-portal-push-intro-live.cjs');
 const Live=require('../src/legacy-live-ui.cjs');
 const archived=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/push-intro.js'),'utf8');
 const served=Patch.patch(archived);
-function fixture({userAgent='Android',installed=false,permission='default',mobile=true}={}){
+function fixture({userAgent='Android',platform='',touch=0,installed=false,permission='default',mobile=true}={}){
  const bag=new Map(),controls=new Map();
  const doc={active:null,createElement(){
   const el={dataset:{},isConnected:false,innerHTML:'',setAttribute(){},
@@ -19,7 +19,7 @@ function fixture({userAgent='Android',installed=false,permission='default',mobil
  },querySelector(sel){return sel==='[data-rd-push-intro]'?doc.active:null}};
  doc.body={append(el){el.isConnected=true;doc.active=el}};
  const storage={getItem:key=>bag.get(key)||null,setItem:(key,value)=>bag.set(key,value)};
- const ctx={document:doc,localStorage:storage,navigator:{userAgent,standalone:installed},
+ const ctx={document:doc,localStorage:storage,navigator:{userAgent,platform,maxTouchPoints:touch,standalone:installed},
   Notification:{permission},matchMedia:query=>({matches:(query.includes('max-width')&&mobile)||installed}),
   Promise,console:{warn(){},log(){}}};
  vm.runInNewContext(served.replace(/^export /gm,'')+
@@ -27,15 +27,15 @@ function fixture({userAgent='Android',installed=false,permission='default',mobil
  return {doc,storage,controls,api:ctx.__public};
 }
 test('LIVE-only intro patches safely, keeps original immutable and portal import cache-busted',()=>{
- assert.match(served,/RD_CARE_PORTAL_PUSH_INTRO_V3/);
+ assert.match(served,/RD_CARE_PORTAL_PUSH_INTRO_V4/);
  assert.equal(Patch.patch(served),served);
- assert.doesNotMatch(archived,/RD_CARE_PORTAL_PUSH_INTRO_V3/);
+ assert.doesNotMatch(archived,/RD_CARE_PORTAL_PUSH_INTRO_V4/);
  assert.equal(Live.cleanLiveUi('push-intro.js',archived),served);
  const portal=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
  const livePortal=Live.cleanLiveUi('portal-ui.js',portal);
- assert.match(livePortal,/push-intro\.js\?rd_care_intro=20261127_v3/);
+ assert.match(livePortal,/push-intro\.js\?rd_care_intro=20261127_v4/);
  assert.match(livePortal,/document\.querySelector\('\[data-rd-push-intro\]'\)\?\.remove\(\)/);
- assert.doesNotMatch(portal,/rd_care_intro=20261127_v3/);
+ assert.doesNotMatch(portal,/rd_care_intro=20261127_v4/);
 });
 test('student and guardian first login show consent CTA even if status request never finishes',async()=>{
  for(const role of ['student','guardian']){
@@ -117,4 +117,42 @@ test('LIVE static server never disables the Push invitation when dispatcher is o
  assert.match(router,/No push prompts in LAB preview/);
  assert.match(served,/if\(role==='staff'\)/);
  assert.match(served,/if\(role!=='staff'\)void Promise\.resolve\(\)\.then\(\(\)=>check\(\)\)/);
+});
+
+test('after portal login, Push invitation starts before student or guardian dashboard fetch',()=>{
+ const originalPortal=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
+ const livePortal=Live.cleanLiveUi('portal-ui.js',originalPortal);
+ const first=livePortal.indexOf(' async function showDashboard(){');
+ const invite=livePortal.indexOf("   void offerPushIntro({role,id,check:push.introStatus",first);
+ const fetchChildren=livePortal.indexOf("call('/api/portal/children')",first);
+ assert.ok(first>=0&&invite>first&&fetchChildren>invite,
+  'direct consent offer must run before data fetch, like staff welcomePush');
+ assert.match(livePortal,/RD_PORTAL_PUSH_INTRO_UNAVAILABLE/);
+ assert.match(livePortal,/\.finally\(\(\)=>\{portalPushIntroPending=false\}\)/);
+ assert.match(livePortal,/document\.querySelector\('\[data-rd-push-intro\]'\)\?\.remove\(\)/);
+});
+test('Macintosh user agent on an iPad is identified as iPad and guided to Home Screen',async()=>{
+ const ipad=fixture({userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+  platform:'MacIntel',touch:5,installed:false,mobile:false});
+ let tries=0;
+ const visible=await ipad.api.offerPushIntro({role:'guardian',id:21,
+  check:()=>new Promise(()=>{}),enable:()=>{tries++;return Promise.resolve(true)}});
+ assert.equal(visible,true);
+ assert.match(ipad.doc.active.innerHTML,/วิธีติดตั้งบน iPad\/iPhone/);
+ ipad.controls.get('[data-rd-push-accept]').handlers.click();
+ assert.equal(tries,0,'no permission request inside a Safari tab');
+ const installed=fixture({userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+  platform:'MacIntel',touch:5,installed:true});
+ const enabled=await installed.api.offerPushIntro({role:'student',id:22,
+  check:()=>new Promise(()=>{}),enable:()=>{tries++;return Promise.resolve(true)}});
+ assert.equal(enabled,true);
+ installed.controls.get('[data-rd-push-accept]').handlers.click();
+ assert.equal(tries,1,'installed iPad web app can request consent after direct click');
+});
+test('portal boot refreshes dynamic student/guardian import and iPad installation guidance',()=>{
+ const code=fs.readFileSync(path.resolve(__dirname,'../src/rd-care-portal-entry.js'),'utf8');
+ assert.match(code,/rd_portal_direct','20261127_push_login_v4'/);
+ assert.match(code,/navigator\.platform==='MacIntel'&&navigator\.maxTouchPoints>1/);
+ const live=fs.readFileSync(path.resolve(__dirname,'../src/legacy-live-ui.cjs'),'utf8');
+ assert.match(live,/navigator\.platform==='MacIntel'&&navigator\.maxTouchPoints>1/);
 });
