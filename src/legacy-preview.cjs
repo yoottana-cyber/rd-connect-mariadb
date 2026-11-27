@@ -1113,8 +1113,14 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(require('./rd-care-criteria-import-ui.cjs').patch(name,data.toString('utf8')));
  // Mount the LIVE staff bottom nav synchronously after its buttons bind.
  // This supersedes the earlier observer-based footer moving script.
- if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
-  data=Buffer.from(require('./rd-care-mobile-nav-mount.cjs').patch(name,data.toString('utf8')));
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js'){
+  try{
+   data=Buffer.from(require('./rd-care-mobile-nav-mount.cjs').patch(name,data.toString('utf8')));
+  }catch(error){
+   // A partial upload must not make login or existing attendance routes fail.
+   console.warn('RD_CARE_MOBILE_NAV_V3_SKIPPED',String(error?.code||'patch_failed'));
+  }
+ }
  // Apply display branding AFTER the original UI compatibility patches.
  // Internal IDs/cookies/manifest scopes remain unchanged.
  if(compat){
