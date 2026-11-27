@@ -534,3 +534,30 @@ test('diagnostics remain account-scoped and describe partial accepted and reject
   assert.deepEqual(q.args,['6',71]);
  }finally{D.one=original.one;D.rows=original.rows}
 });
+
+
+test('adviser truancy batches use high Web Push urgency without changing student or other notices',async()=>{
+ const batch={...job,title:'แจ้งหนีเรียนรวม 4 คน'};
+ assert.equal(Delivery.isPriorityAdvisorTruancy(batch),true);
+ assert.equal(Delivery.isPriorityAdvisorTruancy({...batch,recipient_role:'guardian'}),false);
+ assert.equal(Delivery.isPriorityAdvisorTruancy({...batch,event_key:'late'}),false);
+ assert.equal(Delivery.isPriorityAdvisorTruancy({...batch,title:'แก้ไขรายการหนีเรียนรวม 4 คน'}),false);
+ for(const [candidate,expected] of [
+  [batch,'high'],
+  [{...batch,recipient_role:'guardian'},'normal'],
+  [{...batch,event_key:'late'},'normal'],
+  [job,'normal']
+ ]){
+  const r=rig(),options=[];
+  try{
+   const result=await Delivery.processJob(r.pool,candidate,
+    async(_subscription,_payload,sendOptions)=>{
+     options.push(sendOptions);return {statusCode:201};
+    });
+   assert.equal(result.accepted,1);
+   assert.equal(options.length,1);
+   assert.equal(options[0].urgency,expected);
+   assert.equal(options[0].TTL,300);
+  }finally{r.restore()}
+ }
+});
