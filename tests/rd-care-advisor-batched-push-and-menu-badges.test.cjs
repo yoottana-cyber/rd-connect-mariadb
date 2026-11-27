@@ -131,3 +131,32 @@ test('actual LIVE staff/portal/worker adaptations retain badges and parse as bro
   assert.equal(check.status,0,check.stderr?.slice(0,800)||name);
  }
 });
+
+
+test('important truancy appears in advisor center and the actual LIVE worker, without student names in Push',()=>{
+ const app=Live.cleanLiveUi('app.js',read('legacy-original-web/app.js'));
+ assert.match(app,/RD_CARE_ADVISOR_TRUANCY_IMPORTANT_V1/);
+ assert.match(app,/todayTruancyPeople/);
+ assert.match(app,/rd-care-advisor-important/);
+ assert.match(app,/พบการหนีเรียน|มีรายการหนีเรียนวันนี้/);
+ const worker=Live.cleanLiveUi('sw.js',read('legacy-original-web/sw.js'));
+ assert.match(worker,/RD_CARE_ADVISOR_TRUANCY_PRIORITY_V2/);
+ assert.match(worker,/สำคัญ • แจ้งนักเรียนหนีเรียน/);
+ assert.match(worker,/requireInteraction:urgent\|\|advisorBatch/);
+ assert.match(worker,/metadata\.batch_count/);
+ const payload=JSON.parse(Delivery.payloadFor({
+  id:505,recipient_role:'teacher',event_key:'truancy',title:'แจ้งหนีเรียนรวม 5 คน'
+ }));
+ assert.equal(payload.batch_count,5);
+ assert.deepEqual(Object.keys(payload).sort(),
+  ['audience','batch_count','event_key','kind','notice_id'].sort());
+ assert.equal(Delivery.isPriorityAdvisorTruancy({
+  id:505,recipient_role:'teacher',event_key:'truancy',title:'แจ้งหนีเรียนรวม 5 คน'
+ }),true);
+ assert.equal(Delivery.isPriorityAdvisorTruancy({
+  id:505,recipient_role:'guardian',event_key:'truancy',title:'แจ้งหนีเรียนรวม 5 คน'
+ }),false);
+ const syntax=cp.spawnSync(process.execPath,['--input-type=module','--check'],{
+  input:app,encoding:'utf8',timeout:15000});
+ assert.equal(syntax.status,0,syntax.stderr?.slice(0,800)||'adapted staff script');
+});
