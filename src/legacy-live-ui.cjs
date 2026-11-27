@@ -1126,13 +1126,12 @@ function cleanLiveUi(name,source){
   const oldGuard="if(/iPad|iPhone|iPod/.test(navigator.userAgent)&&!standalone())";
   const newGuard="if((/iPad|iPhone|iPod/.test(navigator.userAgent)||"+
    "(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))&&!standalone())";
-  if(!output.includes(oldGuard)){
+  if(!output.includes(oldGuard))
    console.warn('RD_CARE_IPADOS_PUSH_GUARD_LAYOUT_VARIANT');
-   return output;
-  }
-  return output.replace(oldGuard,newGuard)
+  const ipadPatched=output.replace(oldGuard,newGuard)
    .replace('iPhone ต้องเพิ่ม RD CONNECT ไปหน้าจอโฮมใน Safari และเปิดจากไอคอนก่อน',
     'iPad/iPhone ต้องเพิ่ม RD Care ไปหน้าจอโฮมผ่าน Safari และเปิดจากไอคอนก่อน');
+  return require('./rd-care-portal-one-tap-push-live.cjs').patch(ipadPatched);
  }
  if(name==='student-affairs.js'){
   text=patchAffairsRecipientStatusUi(text);
@@ -1244,6 +1243,8 @@ function cleanLiveUi(name,source){
   // First-login consent prompt remains fresh after each LIVE deployment.
   text=text.replace("from './push-intro.js';",
    "from './push-intro.js?rd_care_intro=20261127_v5';");
+  text=text.replace("from './guardian-push.js';",
+   "from './guardian-push.js?rd_care_onetap=20261127_v1';");
   // A prompt from a signed-out account must not remain on screen.
   text=text.replace(" async function logout(){\n  requestVersion++;",
    " async function logout(){\n  document.querySelector('[data-rd-push-intro]')?.remove();\n  requestVersion++;");
