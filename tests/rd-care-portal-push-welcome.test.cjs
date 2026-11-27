@@ -11,7 +11,7 @@ const stop=entry.indexOf('installPortalPushWelcome();',from);
 if(from<0||stop<0)throw Error('portal_welcome_install_missing');
 const source=entry.slice(from,stop+'installPortalPushWelcome();'.length);
 
-function run({role='student',os='Android',installed=true,subscribed=false,oldPrompt=false,direct=false}={}){
+function run({role='student',os='Android',installed=true,subscribed=false,oldPrompt=false,direct=false,pending=false,unverified=false}={}){
  const elements=new Map(),scheduled=[],saved=new Map(),state={enableClick:0};
  const status={textContent:subscribed?'อุปกรณ์นี้เปิดรับ Push นักเรียนแล้ว':'ยังไม่ได้เปิดรับ Push'};
  const enable={disabled:false,click(){state.enableClick++}};
@@ -26,7 +26,7 @@ function run({role='student',os='Android',installed=true,subscribed=false,oldPro
  if(direct)root.__rdCarePortalEnablePush=(accountRole)=>{
   assert.equal(accountRole,role);
   state.directClick=(state.directClick||0)+1;
-  return Promise.resolve({subscribed:true,delivery_ready:true});
+  return pending?new Promise(()=>{}):Promise.resolve(unverified?true:{subscribed:true,delivery_ready:true});
  };
  function button(sel){
   if(!controls.has(sel))controls.set(sel,{hidden:true,textContent:'',listeners:{},
@@ -62,14 +62,14 @@ function run({role='student',os='Android',installed=true,subscribed=false,oldPro
 
 test('first authenticated student/guardian dashboard gets a Push CTA without network status call',()=>{
  for(const role of ['student','guardian']){
-  const device=run({role});
+  const device=run({role,direct:true});
   assert.equal(device.current,null);
   device.flush();
   assert.ok(device.current,'show invitation for '+role);
   assert.match(device.current.innerHTML,/อนุญาตการแจ้งเตือน/);
   assert.equal(device.state.enableClick,0,'do not ask permission without user tap');
   device.controls.get('[data-rd-push-accept]').listeners.click();
-  assert.equal(device.state.enableClick,1,'tap calls existing role-scoped handler');
+  assert.equal(device.state.directClick,1,'trusted tap calls the direct role-scoped registration');
   device.status.textContent='อุปกรณ์นี้เปิดรับ Push '+role+'แล้ว';
   device.rerender();
   assert.equal(device.current,null,'close after account-specific enrollment confirmed');
@@ -90,7 +90,7 @@ test('snooze does not permanently opt-in and never alters staff app',()=>{
  device.flush();
  assert.equal(device.current,null,'snoozed for 24 hours');
  assert.equal(device.state.enableClick,0);
- assert.match(source,/rd-care-portal-push-welcome-v4/);
+ assert.match(source,/rd-care-portal-push-welcome-v5/);
  assert.doesNotMatch(source,/\/api\/auth\/|\/api\/portal\/push\/subscribe/);
 });
 test('iPad Safari shows Home Screen guidance and never simulates notification consent',()=>{
@@ -103,7 +103,7 @@ test('iPad Safari shows Home Screen guidance and never simulates notification co
 });
 test('fallback is portal-only and is versioned independently from cached portal UI',()=>{
  assert.match(entry,/installPortalPushWelcome\(\);/);
- assert.match(entry,/rd_portal_direct','20261127_push_login_v10'/);
+ assert.match(entry,/rd_portal_direct','20261127_push_login_v11'/);
  assert.match(source,/document\.querySelector\('\[data-rd-push-intro\]'\)/);
  assert.match(source,/MutationObserver/);
 });
@@ -121,17 +121,35 @@ test('on installed iPad/Android the trusted tap invokes portal enable() directly
  assert.match(live,/state\.account\.role!==role/);
 });
 
-test('cached portal click never reports success without an account verification and recovers after a deadline',()=>{
+test('stale cached portal cannot fake iOS permission using a synthetic button click',()=>{
  const device=run({role:'guardian'});
  device.flush();
  const accept=device.controls.get('[data-rd-push-accept]');
  const help=device.controls.get('[data-rd-push-error]');
  accept.listeners.click();
- assert.equal(device.state.enableClick,1);
- assert.equal(accept.disabled,true,'the legacy click has no completion promise');
- assert.match(help.textContent,/กำลังเปิดรับ/);
+ assert.equal(device.state.enableClick,0,'no synthetic button click on iOS');
+ assert.match(help.textContent,/โหลดระบบ Push รุ่นเก่า/);
+ assert.equal(accept.disabled,false,'no false loading state');
+ assert.match(device.current.innerHTML,/20261127-11/,'version is visible for deployment diagnosis');
+});
+test('a direct but stalled enrollment can be retried after the deadline',()=>{
+ const device=run({role:'student',direct:true,pending:true});
  device.flush();
- assert.ok(device.current,'keep the dialog usable after timeout');
- assert.match(help.textContent,/ยังไม่ได้รับการยืนยัน/);
- assert.equal(accept.disabled,false,'allow another trusted tap');
+ const accept=device.controls.get('[data-rd-push-accept]');
+ accept.listeners.click();
+ assert.equal(accept.disabled,true);
+ device.flush();
+ assert.ok(device.current);
+ assert.match(device.controls.get('[data-rd-push-error]').textContent,/ยังไม่เสร็จ/);
+ assert.equal(accept.disabled,false);
+});
+test('unverified enrollment result does not dismiss consent and unlocks retry',async()=>{
+ const device=run({role:'student',direct:true,unverified:true});
+ device.flush();
+ const accept=device.controls.get('[data-rd-push-accept]');
+ accept.listeners.click();
+ for(let i=0;i<5;i++)await Promise.resolve();
+ assert.ok(device.current);
+ assert.equal(accept.disabled,false);
+ assert.match(device.controls.get('[data-rd-push-error]').textContent,/ยังไม่ยืนยัน/);
 });
