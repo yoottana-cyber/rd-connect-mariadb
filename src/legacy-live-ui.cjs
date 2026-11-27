@@ -1104,12 +1104,13 @@ function cleanLiveUi(name,source){
    "from './student-affairs.js?rd_daily_roster=20261111_v1';");
   text=text.replace(/from (['"])\.\/notification-settings\.js(?:\?[^'"]*)?\1;/,
    "from './notification-settings.js?rd_notify_review=20261108_v55';");
-  return require('./rd-care-menu-badges-live.cjs').patch(name,
+  const rendered=require('./rd-care-menu-badges-live.cjs').patch(name,
    require('./rd-care-readiness-ui.cjs').patch(
     require('./rd-care-attendance-draft-guard.cjs').patchAttendanceDraftGuard(
     require('./rd-care-navigation-guard.cjs').patchStaffNavigation(
      require('./rd-care-dashboard-ui.cjs').patchDashboard(
       patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(patchStudentTransferCancelUi(patchStudentEnrollmentHistoryUi(text)))))))));
+  return require('./rd-care-advisor-priority-ui.cjs').patch(rendered);
  }
  if(name==='mobile-nav.js')return require('./rd-care-menu-badges-live.cjs').patch(name,
   require('./rd-care-navigation-guard.cjs').patchMobileNavigation(text));
@@ -1452,5 +1453,5 @@ const liveCss=css=>css+"\n/* Hide obsolete import diagnostics only; allow real, 
  ".rd-care-version-label{display:block;width:fit-content;margin:12px auto 8px;"+
  "padding:3px 9px;border-radius:20px;font:12px/1.5 system-ui,sans-serif;"+
  "color:var(--muted,#64748b);background:var(--surface,#f1f5f9);text-align:center;"+
- "pointer-events:none}\n"+require('./rd-care-menu-badges-live.cjs').CSS;
+ "pointer-events:none}\n"+require('./rd-care-menu-badges-live.cjs').CSS+require('./rd-care-advisor-priority-ui.cjs').CSS;
 module.exports={cleanLiveUi,cleanFallbackUi,addNotificationsNavigation,patchNotificationOpenInStaffApp,patchNotificationSettingsTimeout,liveCss};
