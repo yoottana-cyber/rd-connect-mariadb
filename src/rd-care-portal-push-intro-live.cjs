@@ -1,7 +1,7 @@
 'use strict';
 // LIVE-only first-login Push invitation. Never edit the archived RAR source.
 // Browser permission is requested only inside the existing click handler.
-const MARK='/* RD_CARE_PORTAL_PUSH_INTRO_V5 */';
+const MARK='/* RD_CARE_PORTAL_PUSH_INTRO_V6 */';
 function patch(source){
  const original=String(source);
  if(original.includes(MARK))return original;
@@ -46,6 +46,39 @@ function patch(source){
   }
   s=s.replace(before,after);
  }
+ // In LIVE student/guardian Push, only confirmed server ownership ends
+ // onboarding successfully. A never-settling Promise must not lock the CTA.
+ const pending=[
+  "  Promise.resolve(operation).then(ok=>{",
+  "   if(ok===false){button.disabled=false;return}",
+  "   mark(true);",
+  "  }).catch(err=>{"
+ ].join('\n');
+ const guarded=[
+  "  const timeout=setTimeout(()=>{",
+  "   if(!el.isConnected)return;",
+  "   button.disabled=false;",
+  "   const output=el.querySelector('[data-rd-push-error]');",
+  "   output.hidden=false;",
+  "   output.textContent='ยังไม่ได้รับการยืนยัน Push จากโรงเรียน กรุณาลองอีกครั้งหรือปิดแล้วเปิด RD Care ใหม่';",
+  "  },45000);",
+  "  Promise.resolve(operation).then(ok=>{",
+  "   if(!el.isConnected)return;",
+  "   if(role!=='staff'&&ok?.subscribed!==true)",
+  "    throw Error('ยังไม่ยืนยันว่าอุปกรณ์สมัครรับ Push กับบัญชีนี้สำเร็จ');",
+  "   if(ok===false){button.disabled=false;return}",
+  "   mark(true);",
+  "  }).catch(err=>{"
+ ].join('\n');
+ if(s.split(pending).length!==2){
+  console.warn('RD_CARE_PORTAL_PUSH_CONFIRMATION_LAYOUT_VARIANT');
+  return original;
+ }
+ s=s.replace(pending,guarded);
+ s=s.replace(
+  "   output.hidden=false;output.textContent=String(err?.message||'ไม่สามารถเปิดแจ้งเตือนได้');\n  });",
+  "   output.hidden=false;output.textContent=String(err?.message||'ไม่สามารถเปิดแจ้งเตือนได้');\n  }).finally(()=>clearTimeout(timeout));"
+ );
  // Wording is kept in the LIVE output; archived copy remains byte-identical.
  s=s.replaceAll('บน iPhone','บน iPad/iPhone').replaceAll('วิธีติดตั้งบน iPhone','วิธีติดตั้งบน iPad/iPhone');
  return s+'\n'+MARK+'\n';
