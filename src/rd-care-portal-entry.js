@@ -93,6 +93,100 @@ function showLegacyLateForm(portal){
  });
 }
 
+
+// Enrollment is owned by this portal entry, not by a separately cached
+// guardian-push.js module. The authenticated portal supplies only the small
+// role-scoped API bridge; no token is copied to this entry script.
+const RD_PORTAL_PUSH_BUILD='20261127-12';
+let activePushEnrollment=null;
+function rdPortalPushEnroll(role){
+ if(!['student','guardian'].includes(role))throw Error('ประเภทบัญชี Push ไม่ถูกต้อง');
+ if(activePushEnrollment)return activePushEnrollment;
+ const api=root?.__rdCarePortalPushCall;
+ if(typeof api!=='function')
+  throw Error('ไฟล์ระบบ Push ยังเป็นคนละรุ่น กรุณาให้ผู้ดูแลอัปเดต legacy-live-ui.cjs และ Restart Node.js');
+ if(!window.isSecureContext||typeof Notification==='undefined'||
+  !('serviceWorker' in navigator)||!('PushManager' in window))
+  throw Error('อุปกรณ์นี้ยังไม่รองรับ Web Push หรือยังไม่ได้เปิดผ่าน HTTPS');
+ const ios=/iPad|iPhone|iPod/i.test(navigator.userAgent)||
+  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ if(ios&&!Boolean(navigator.standalone||window.matchMedia?.('(display-mode: standalone)').matches))
+  throw Error('บน iPhone/iPad กรุณาเปิด RD Care จากไอคอนหน้าจอโฮม');
+ // This MUST run before the first await, in the actual user's tap.
+ const permission=Notification.permission==='granted'?'granted':Notification.requestPermission();
+ let step='01/05 สิทธิ์แจ้งเตือน';
+ const stage=value=>{
+  step=value;
+  root.__rdCarePortalPushStage=value;
+  const info=document.querySelector('[data-rd-push-intro] [data-rd-push-error]');
+  if(info){info.hidden=false;info.textContent=value}
+  const accountStatus=root.querySelector('#'+(role==='student'?'studentPush':'guardianPush')+'Status');
+  if(accountStatus)accountStatus.textContent=value;
+ };
+ const bounded=(job,ms,label)=>new Promise((resolve,reject)=>{
+  const timeout=setTimeout(()=>reject(Error(label+' ไม่ตอบกลับภายในเวลาที่กำหนด')),ms);
+  Promise.resolve(job).then(value=>{clearTimeout(timeout);resolve(value)},
+   error=>{clearTimeout(timeout);reject(error)});
+ });
+ const work=(async()=>{
+  try{
+   stage('01/05 กำลังขอสิทธิ์การแจ้งเตือนจากอุปกรณ์...');
+   if(await bounded(permission,15000,'สิทธิ์แจ้งเตือน')!=='granted')
+    throw Error('iPhone ไม่ได้อนุญาตการแจ้งเตือน');
+   stage('02/05 กำลังตรวจการตั้งค่า Push ของโรงเรียน...');
+   const config=await bounded(api(role,'config'),10000,'การตั้งค่า Push');
+   if(!config?.enabled||!config?.publicKey)
+    throw Error('เซิร์ฟเวอร์ยังไม่พร้อมสมัคร Push (ตรวจ VAPID)');
+   stage('03/05 กำลังเตรียม Service Worker...');
+   const worker=navigator.serviceWorker;
+   let reg=await bounded(worker.getRegistration(),10000,'Service Worker');
+   if(!reg)reg=await bounded(worker.register('./sw.js',{updateViaCache:'none'}),
+    12000,'ลงทะเบียน Service Worker');
+   if(!reg?.active)reg=await bounded(worker.ready,12000,'รอ Service Worker ทำงาน');
+   if(!reg?.pushManager)throw Error('Service Worker ไม่มี PushManager');
+   stage('04/05 กำลังสมัครอุปกรณ์กับ iPhone...');
+   let sub=await bounded(reg.pushManager.getSubscription(),10000,'ตรวจอุปกรณ์ Push');
+   if(!sub){
+    const key=String(config.publicKey);
+    const bytes=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')
+     .padEnd(Math.ceil(key.length/4)*4,'=')),c=>c.charCodeAt(0));
+    sub=await bounded(reg.pushManager.subscribe({
+     userVisibleOnly:true,applicationServerKey:bytes
+    }),20000,'สมัคร Push กับ iPhone');
+   }
+   if(!sub?.endpoint||typeof sub.toJSON!=='function')
+    throw Error('ไม่พบข้อมูลสมัครรับ Push ของอุปกรณ์');
+   stage('05/05 กำลังบันทึกและยืนยันอุปกรณ์กับบัญชี...');
+   const save=()=>bounded(api(role,'subscribe',sub.toJSON()),12000,'บันทึกอุปกรณ์');
+   const verify=()=>bounded(api(role,'status',{endpoint:sub.endpoint}),10000,'ตรวจสอบบัญชี');
+   // When a write times out, it may already have committed. Check before
+   // retrying; never create a second OS permission request.
+   let saveError=null;
+   try{await save()}catch(error){saveError=error}
+   let owned=null;
+   try{owned=await verify()}catch(error){if(!saveError)saveError=error}
+   if(owned?.subscribed!==true){
+    stage('05/05 กำลังยืนยันกับเซิร์ฟเวอร์อีกครั้ง...');
+    try{await save()}catch(error){saveError=error}
+    owned=await verify();
+   }
+   if(owned?.subscribed!==true)
+    throw saveError||Error('เซิร์ฟเวอร์ไม่ยืนยันการผูกอุปกรณ์กับบัญชี');
+   stage(config.delivery_ready===true?
+    'สมัครรับ Push กับบัญชีนี้สำเร็จ (ยังต้องทดสอบการส่งจริง)':
+    'สมัครรับ Push กับบัญชีนี้สำเร็จ • รอเปิดบริการส่งแจ้งเตือน');
+   return {subscribed:true,delivery_ready:config.delivery_ready===true};
+  }catch(error){
+   stage(step+' — ไม่สำเร็จ: '+String(error?.message||error));
+   throw error;
+  }
+ })();
+ const result=work.finally(()=>{if(activePushEnrollment===result)activePushEnrollment=null});
+ activePushEnrollment=result;
+ return result;
+}
+if(root)root.__rdCarePortalPushEnroll=rdPortalPushEnroll;
+
 // Stable, portal-only fallback for first-use Push onboarding. This observes
 // authenticated portal DOM and reuses the ACCOUNT tab's existing, role-scoped
 // button. It does not fetch private data or request OS permission on its own.
@@ -106,7 +200,7 @@ function installPortalPushWelcome(){
   try{return window.matchMedia('(display-mode: standalone)').matches||
    navigator.standalone===true}catch{return navigator.standalone===true}
  };
- const key=role=>'rd-care-portal-push-welcome-v5:'+role+':'+(installed()?'app':'web');
+ const key=role=>'rd-care-portal-push-welcome-v6:'+role+':'+(installed()?'app':'web');
  const snoozed=role=>{
   try{return Number(localStorage.getItem(key(role))||0)>Date.now()}catch{return false}
  };
@@ -162,7 +256,7 @@ function installPortalPushWelcome(){
     permission==='denied'?'วิธีเปิดสิทธิ์แจ้งเตือน':'อนุญาตการแจ้งเตือน')+
    '</button><button type="button" data-rd-push-later>ไว้ภายหลัง</button></div>'+
    '<p data-rd-push-error role="status" aria-live="polite" hidden></p>'+
-   '<small class="rd-push-intro-build">ระบบแจ้งเตือนรุ่น 20261127-11</small></div>'+
+   '<small class="rd-push-intro-build">ระบบแจ้งเตือนรุ่น 20261127-12</small></div>'+
    '<button type="button" class="rd-push-intro-close" data-rd-push-close aria-label="ปิด">✕</button>';
   shown=dialog;
   document.body.append(dialog);
@@ -181,17 +275,17 @@ function installPortalPushWelcome(){
     return;
    }
    const button=root.querySelector('#'+ref(role)+'Enable');
-   const direct=root.__rdCarePortalEnablePush;
-   if(typeof direct!=='function'){
+   const direct=root.__rdCarePortalPushEnroll;
+   if(typeof root.__rdCarePortalPushCall!=='function'||typeof direct!=='function'){
     // A programmatic button.click() is NOT a trusted iOS user gesture.
     // An old cached portal module must be updated, not clicked indirectly.
     help.hidden=false;
-    help.textContent='แอปยังโหลดระบบ Push รุ่นเก่าอยู่ (ขาดตัวเชื่อมการสมัคร) กรุณาปิด RD Care แล้วเปิดจากไอคอนใหม่ หากยังขึ้นข้อความนี้ให้ผู้ดูแลอัปเดตไฟล์ portal-ui.js/legacy-live-ui.cjs';
+    help.textContent='ระบบ Push ใช้ไฟล์คนละรุ่น (ไม่พบ API Bridge) กรุณาอัปเดต legacy-live-ui.cjs พร้อม portal-entry.js แล้ว Restart Node.js';
     return;
    }
    const accept=dialog.querySelector('[data-rd-push-accept]');
    accept.disabled=true;
-   help.textContent='กำลังเปิดรับการแจ้งเตือนและสมัครอุปกรณ์อัตโนมัติ...';
+   help.textContent='01/05 กำลังเริ่มสมัครรับการแจ้งเตือน...';
    // Start enrollment in this exact trusted click. Never use a synthetic
    // click through a hidden account button on iOS.
    let operation;
@@ -203,7 +297,7 @@ function installPortalPushWelcome(){
     help.hidden=false;
     help.textContent='การสมัคร Push ยังไม่เสร็จ: iPhone หรือเซิร์ฟเวอร์ไม่ตอบกลับ กรุณากดลองใหม่เมื่อพร้อม';
     accept.disabled=false;
-   },45000);
+   },95000);
    Promise.resolve(operation).then(result=>{
     if(settled||!dialog.isConnected)return;
     if(result?.subscribed!==true)
@@ -234,7 +328,7 @@ try{
  // Import only portal modules. A rejected import becomes an accessible error,
  // instead of leaving the original app-shell splash indefinitely.
  const moduleUrl=new URL('./portal-ui.js',import.meta.url);
- moduleUrl.searchParams.set('rd_portal_direct','20261127_push_login_v11');
+ moduleUrl.searchParams.set('rd_portal_direct','20261127_push_login_v12');
  moduleUrl.searchParams.set('rd_build',new URL(import.meta.url).searchParams.get('rd_build')||'v1');
  const {createPortalUi}=await import(moduleUrl.href);
  try{
