@@ -523,6 +523,18 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // Global theme switch assets. Additional files never block core login.
  // Optional category palettes; never interrupt login or Admin if missing.
  // Optional white theme skin, loaded only in live compatibility UI.
+ // Optional lightweight LIVE launch screen. No authentication or app bootstrap changes.
+ if(['launch-screen.css','launch-screen.js'].includes(name)){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
+   return answer(res,404,{ok:false,error:'not_found'});
+  const filename=name==='launch-screen.css'?
+   'rd-care-launch-screen.css':'rd-care-launch-screen.js';
+  let data;try{data=fs.readFileSync(path.resolve(__dirname,filename))}
+  catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types[path.extname(filename)],
+   'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
  if(name==='white-theme.css'){
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
    return answer(res,404,{ok:false,error:'not_found'});
@@ -803,11 +815,33 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live&&!portalRoute&&!staffSafe?'<link rel="stylesheet" href="./executive-dashboard.css?rd_exec=20261117_v1">':'')+
    (live?'<link rel="stylesheet" href="./white-theme.css?rd_white=20261117_v1">':'')+
    (live&&!staffSafe?'<link rel="stylesheet" href="./mobile-bottom-stability.css?rd_mobile_bottom=20261127_v2_fixed_body">':'')+
+   (live?'<link rel="stylesheet" href="./launch-screen.css?rd_launch=20261127_v1">':'')+
    (live&&!portalRoute&&!staffSafe?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9&white=1"></script>':'')+
+   (live?'<script defer src="./launch-screen.js?rd_launch=20261127_v1"></script>':'')+
    (live&&!staffSafe?'<script defer src="./mobile-bottom-stability.js?rd_mobile_bottom=20261127_v2_fixed_body"></script>':'')+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
    .replace(entry,shim+'\n'+entry+(live?"\n<script defer src=\"./account-password-addon.js?rd_pwd=20261106_iso1\"></script>\n<script defer src=\"./portal-profile-addon.js?rd_portal_profile=20261109_v1\"></script>\n<script defer src=\"./account-push-recovery.js?rd_push=20261107_iso2\"></script>"+(portalRoute?'':"\n<script defer src=\"./advisor-coverage-addon.js?rd_advisors=20261107_v63\"></script>\n<script defer src=\"./personnel-import-addon.js?rd_personnel=20261117_admin_levels_v2\"></script>\n<script defer src=\"./personnel-profile-addon.js?rd_profile=20261117_stay_editor_v3\"></script>"):''));
+  // Only replace the initial placeholder while app.js/portal-entry.js loads.
+  // Both modules replace #app normally; no timed splash delay is added.
+  if(live){
+   const loading='<div id="app"><p class="loading">กำลังเตรียม RD CONNECT…</p></div>';
+   const splash='<div id="app"><section id="rdLaunchScreen" class="rd-launch" role="status" aria-live="polite" aria-label="กำลังเปิด RD Care">'+
+    '<div class="rd-launch-center">'+
+     '<div class="rd-launch-emblem" aria-hidden="true"><span class="rd-launch-mark">RD</span></div>'+
+     '<p class="rd-launch-school">โรงเรียนรัษฎา</p>'+
+     '<h1 class="rd-launch-title">RD Care</h1>'+
+     '<p class="rd-launch-desc">ระบบสารสนเทศเพื่อการติดตาม ดูแล และส่งเสริมนักเรียน</p>'+
+     '<div class="rd-launch-progress" aria-hidden="true"></div>'+
+     '<p class="rd-launch-status"><span class="rd-launch-status-dot" aria-hidden="true"></span>'+
+      '<span data-rd-launch-status>กำลังเปิดระบบ…</span></p>'+
+     '<button type="button" class="rd-launch-retry" hidden>ลองโหลดอีกครั้ง</button>'+
+    '</div>'+
+    '<p class="rd-launch-foot">เชื่อมทุกความห่วงใย ดูแลทุกก้าวของนักเรียน</p>'+
+   '</section></div>';
+   if(output.includes(loading))output=output.replace(loading,splash);
+   else console.warn('RD_CARE_LAUNCH_PLACEHOLDER_CHANGED');
+  }
   // A PWA may retain a previously loaded ES module across launches. Force a
   // fresh module graph per deployed code fingerprint, without changing PWA identity.
   if(live){
@@ -838,11 +872,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
     '<script defer src="./attendance-report-addon.js?rd_visual=20261115_print_v2"></script></body>');
 
   }
-  // Both portal and staff pages retain a visible deployment fingerprint.
-  if(live&&output.includes('</body>')){
-   output=output.replace('</body>','<small class="rd-care-version-label" aria-label="เวอร์ชัน RD Care">'+
-    'RD Care · '+WebRelease.version.slice(0,12)+(staffSafe?' · Safe UI':'')+'</small></body>');
-  }
+  // Build fingerprint remains in the nonvisual rd-connect-release meta tag.
+  // No version string is displayed to users on loading, login or dashboards.
   if(!live){
    const label=cfg.env.RD_LEGACY_PERIOD_WRITE_LAB==='1'?
     'LAB • รายวัน/รายคาบบันทึกลงฐานทดสอบได้ • รายคาบยังไม่ส่ง Push':
