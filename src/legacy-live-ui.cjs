@@ -1207,6 +1207,12 @@ function cleanLiveUi(name,source){
   return text;
  }
  if(name==='portal-ui.js'){
+  // Keep the student/guardian account screen simple until enrollment succeeds.
+  // Disable/Test remain available after the device is verified as subscribed.
+  for(const id of ['studentPushDisable','guardianPushDisable','studentPushTest','guardianPushTest']){
+   text=text.replace('id="'+id+'"','id="'+id+'" hidden');
+  }
+  text=text.replaceAll('>เปิดรับ Push</button>','>เปิดรับการแจ้งเตือน</button>');
   // The installed portal's welcome button can call the existing Push API
   // synchronously from the original trusted user click (important on iOS).
   // The closure checks the authenticated account role on each invocation.
@@ -1244,7 +1250,7 @@ function cleanLiveUi(name,source){
   text=text.replace("from './push-intro.js';",
    "from './push-intro.js?rd_care_intro=20261127_v5';");
   text=text.replace("from './guardian-push.js';",
-   "from './guardian-push.js?rd_care_onetap=20261127_v1';");
+   "from './guardian-push.js?rd_care_onetap=20261127_v2';");
   // A prompt from a signed-out account must not remain on screen.
   text=text.replace(" async function logout(){\n  requestVersion++;",
    " async function logout(){\n  document.querySelector('[data-rd-push-intro]')?.remove();\n  requestVersion++;");
