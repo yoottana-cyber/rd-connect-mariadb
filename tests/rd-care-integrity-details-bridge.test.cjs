@@ -26,7 +26,10 @@ test('Admin integrity detail GET forwards only selected kind through original UI
   assert.equal(r.status,200);
   assert.equal(requests.length,1);
   assert.equal(requests[0].method,'GET');
-  assert.equal(requests[0].url,base+'api/admin/rd-care/integrity-details?kind='+kind);
+  // Native fetch accepts root-relative same-origin URLs. Normalize them
+  // before comparison, without weakening the exact API/kind assertion.
+  assert.equal(new URL(requests[0].url,base).href,
+   base+'api/admin/rd-care/integrity-details?kind='+kind);
   assert.equal((await r.json()).read_only,true);
  }
 });
