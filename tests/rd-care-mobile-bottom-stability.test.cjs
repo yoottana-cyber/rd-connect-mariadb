@@ -67,6 +67,9 @@ function fixture(){
    return body.nodes.find(n=>n.selector===q.slice('body > '.length))||null;
   }
   return null;
+ },querySelectorAll(q){
+  return q.startsWith('body > ')?
+   body.nodes.filter(n=>n.selector===q.slice('body > '.length)):[];
  }};
  const helpers=patched.slice(patched.indexOf('function rdCareRemoveMobileFloatingV3()'));
  const controllers=new Function('document',helpers+'\n return {remove:rdCareRemoveMobileFloatingV3,attach:rdCareAttachMobileFloatingV3};')(doc);
@@ -114,7 +117,7 @@ test('tab re-render replaces the 3 previous controls, and logout removes them',(
 test('guard protects unrelated DOM controls, and student/guardian portal remains untouched',()=>{
  const f=fixture();
  f.add();f.controllers.attach();
- const other={selector:'.rd-mobile-bar',dataset:{rdCareFloating:'other'},parentElement:f.body,
+ const other={selector:'.rd-foreign-nav',dataset:{rdCareFloating:'other'},parentElement:f.body,
   remove(){throw Error('unrelated navbar must not be removed')}};
  f.body.nodes.push(other);
  f.controllers.remove();
