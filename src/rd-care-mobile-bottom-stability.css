@@ -52,7 +52,15 @@
   padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))!important;
  }
 }
-/* Stop horizontal bounce from nudging fixed footer; do not disable scroll. */
+/* overflow-x:hidden on both html/body can produce a nested vertical scroll
+ * container on some mobile WebViews. 'clip' avoids that without disabling
+ * vertical scrolling or overriding any modal's overflow-y rules. */
+@supports (overflow:clip){
+ @media(max-width:780px){
+  html,body{overflow-x:clip!important}
+ }
+}
+/* Stop horizontal bounce from nudging fixed footer; keep vertical scroll. */
 @media(max-width:780px){
  html,body{overscroll-behavior-x:none}
 }
