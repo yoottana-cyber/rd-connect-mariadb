@@ -1,0 +1,38 @@
+'use strict';
+// LIVE-only first-login Push invitation. Never edit the archived RAR source.
+// Browser permission is requested only inside the existing click handler.
+const MARK='/* RD_CARE_PORTAL_PUSH_INTRO_V2 */';
+function patch(source){
+ const original=String(source);
+ if(original.includes(MARK))return original;
+ let s=original;
+ const changes=[
+  ["const storageKey=(role,id)=>'rd-push-intro-v1:'+role+':'+id+':'+(standalone()?'app':'web');",
+   "const storageKey=(role,id)=>(role==='student'||role==='guardian'?'rd-care-push-intro-v2':'rd-push-intro-v1')+':'+role+':'+id+':'+(standalone()?'app':'web');"],
+  [" const state=await check().catch(()=>null);\n if(!state||!isCurrent()||!shouldOfferPushIntro({role,id:account})||\n  document.querySelector('[data-rd-push-intro]'))return false;\n const needsInstall=ios()&&!standalone();\n if(state.subscribed||state.permission==='denied'||\n  (!state.enabled&&!needsInstall)||(!state.canPush&&!needsInstall))return false;",
+   " const needsInstall=ios()&&!standalone();\n const permission=typeof Notification==='undefined'?'unsupported':Notification.permission;\n if(!isCurrent()||!shouldOfferPushIntro({role,id:account})||\n  document.querySelector('[data-rd-push-intro]'))return false;"],
+  [" el.setAttribute('aria-label','เปิดการแจ้งเตือน RD CONNECT');",
+   " el.setAttribute('aria-label','เปิดการแจ้งเตือน RD Care');"],
+  ["<strong>เปิดรับแจ้งเตือน RD CONNECT</strong>",
+   "<strong>เปิดรับแจ้งเตือน RD Care</strong>"],
+  ["'บน iPhone ให้ติดตั้งจาก Safari ไปยังหน้าจอโฮม แล้วเปิดแอปจากไอคอนเพื่ออนุญาต Push'",
+   "'บน iPhone ให้เพิ่ม RD Care ไปยังหน้าจอโฮมผ่าน Safari แล้วเปิดจากไอคอนเพื่ออนุญาต Push'"],
+  ["'เปิดรับแจ้งเตือนสำหรับ'+label+' เพื่อไม่พลาดรายการสำคัญ โดยไม่แสดงข้อมูลนักเรียนบนหน้าจอล็อก'",
+   "permission==='denied'?'การแจ้งเตือนถูกปฏิเสธไว้แล้ว ให้เปิดสิทธิ์จากการตั้งค่าของอุปกรณ์':\n    permission==='unsupported'?'อุปกรณ์หรือเบราว์เซอร์นี้ยังไม่รองรับ Push':\n    'เปิดรับแจ้งเตือนสำหรับ'+label+' เพื่อไม่พลาดรายการสำคัญ โดยไม่แสดงข้อมูลนักเรียนบนหน้าจอล็อก'"],
+  ["$"+"{needsInstall?'วิธีติดตั้งบน iPhone':'เปิดรับการแจ้งเตือน'}",
+   "$"+"{needsInstall?'วิธีติดตั้งบน iPhone':permission==='denied'?'วิธีเปิดสิทธิ์แจ้งเตือน':'เปิดรับการแจ้งเตือน'}"],
+  ["  if(needsInstall){\n   const output=el.querySelector('[data-rd-push-error]');\n   output.hidden=false;output.textContent='Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิด RD CONNECT จากไอคอน';\n   return;\n  }",
+   "  if(needsInstall||permission==='denied'||permission==='unsupported'){\n   const output=el.querySelector('[data-rd-push-error]');\n   output.hidden=false;\n   output.textContent=needsInstall?'Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิด RD Care จากไอคอน':\n    permission==='denied'?'เปิดสิทธิ์แจ้งเตือนของ RD Care ในตั้งค่าอุปกรณ์หรือเบราว์เซอร์ แล้วเปิด Push จากเมนูบัญชี':\n    'ใช้เบราว์เซอร์ที่รองรับ Push หรือเปิดแอปจากไอคอนหน้าจอโฮมบน iPhone';\n   return;\n  }"],
+  [" document.body.append(el);",
+   " document.body.append(el);\n // Status lookup must never block or suppress the first-use invitation.\n // No permission request is issued by this asynchronous read-only check.\n void Promise.resolve().then(()=>check()).then(status=>{\n  if(!el.isConnected)return;\n  if(!isCurrent()){el.remove();return}\n  if(status?.subscribed){\n   try{localStorage.setItem(storageKey(role,id),'seen')}catch{}\n   el.remove();return;\n  }\n  if(status?.enabled===false&&!needsInstall){\n   const hint=el.querySelector('[data-rd-push-error]');\n   if(hint){hint.hidden=false;hint.textContent='ระบบ Push ยังตรวจสอบความพร้อมไม่ได้หรือยังไม่เปิดให้สมัครอุปกรณ์ กรุณาตรวจสอบในเมนูบัญชี'}\n  }\n }).catch(()=>{\n  if(!el.isConnected||!isCurrent())return;\n  const hint=el.querySelector('[data-rd-push-error]');\n  if(hint){hint.hidden=false;hint.textContent='ยังตรวจสอบ Push ไม่สำเร็จ แต่สามารถกดเปิดแจ้งเตือนเพื่อลองใหม่ได้'}\n });"]
+ ];
+ for(const [before,after] of changes){
+  if(s.split(before).length!==2){
+   console.warn('RD_CARE_PORTAL_PUSH_INTRO_LAYOUT_VARIANT');
+   return original;
+  }
+  s=s.replace(before,after);
+ }
+ return s+'\n'+MARK+'\n';
+}
+module.exports={patch,MARK};
