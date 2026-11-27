@@ -57,3 +57,46 @@ test('LAB never receives LIVE navigation or role-specific script filtering',()=>
  assert.doesNotMatch(html,/portal-entry\.js/);
  assert.doesNotMatch(served('app.js','lab').body,/RD_CARE_STAFF_MENU_DELEGATE_V1/);
 });
+
+
+test('body-attached staff mobile navigation remains clickable but unrelated external buttons are ignored',()=>{
+ const app=served('app.js').body;
+ const begin=app.indexOf(' // RD_CARE_STAFF_MENU_DELEGATE_V1');
+ const end=app.indexOf('\n }',begin)+3;
+ assert.ok(begin>=0&&end>begin,'staff delegated click handler missing');
+ const code=app.slice(begin,end);
+ assert.match(code,/onBodyMobileNav/);
+ assert.match(code,/app\?\.contains\(button\)\|\|onBodyMobileNav/);
+ let handler=null,prevented=0;
+ const body={};
+ const document={
+  body,
+  getElementById(id){assert.equal(id,'app');return {contains(button){return button.area==='inApp'}}},
+  addEventListener(type,fn){assert.equal(type,'click');handler=fn}
+ };
+ const selected=[];
+ const run=fn=>fn();
+ const window={};
+ new Function('document','window','safeRun','showTab',code)(
+  document,window,run,id=>selected.push(id));
+ function click(area,location,id='dashboard',disabled=false){
+  const button={
+   area,disabled,dataset:{tab:id},
+   closest(selector){
+    if(selector==='.rd-mobile-bar,.rd-mobile-sheet')
+     return location==='realMobileMenu'?{parentElement:body}:location==='fakeMobileMenu'?{parentElement:{}}:null;
+    return null;
+   }
+  };
+  handler({target:{closest:()=>button},preventDefault(){prevented++}});
+ }
+ click('inApp','none','dashboard');
+ click('outside','realMobileMenu','attendance');
+ click('outside','realMobileMenu','notifications');
+ click('outside','realMobileMenu','admin');
+ click('outside','fakeMobileMenu','good');
+ click('outside','none','late');
+ click('outside','realMobileMenu','behavior',true);
+ assert.deepEqual(selected,['dashboard','attendance','notifications','admin']);
+ assert.equal(prevented,4);
+});
