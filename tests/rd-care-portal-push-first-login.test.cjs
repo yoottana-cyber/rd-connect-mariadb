@@ -27,15 +27,15 @@ function fixture({userAgent='Android',installed=false,permission='default',mobil
  return {doc,storage,controls,api:ctx.__public};
 }
 test('LIVE-only intro patches safely, keeps original immutable and portal import cache-busted',()=>{
- assert.match(served,/RD_CARE_PORTAL_PUSH_INTRO_V2/);
+ assert.match(served,/RD_CARE_PORTAL_PUSH_INTRO_V3/);
  assert.equal(Patch.patch(served),served);
- assert.doesNotMatch(archived,/RD_CARE_PORTAL_PUSH_INTRO_V2/);
+ assert.doesNotMatch(archived,/RD_CARE_PORTAL_PUSH_INTRO_V3/);
  assert.equal(Live.cleanLiveUi('push-intro.js',archived),served);
  const portal=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
  const livePortal=Live.cleanLiveUi('portal-ui.js',portal);
- assert.match(livePortal,/push-intro\.js\?rd_care_intro=20261127_v2/);
+ assert.match(livePortal,/push-intro\.js\?rd_care_intro=20261127_v3/);
  assert.match(livePortal,/document\.querySelector\('\[data-rd-push-intro\]'\)\?\.remove\(\)/);
- assert.doesNotMatch(portal,/rd_care_intro=20261127_v2/);
+ assert.doesNotMatch(portal,/rd_care_intro=20261127_v3/);
 });
 test('student and guardian first login show consent CTA even if status request never finishes',async()=>{
  for(const role of ['student','guardian']){
