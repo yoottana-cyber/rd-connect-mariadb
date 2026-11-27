@@ -108,3 +108,13 @@ test('staff retains the original readiness gate and wide-screen portal users sti
   check:()=>new Promise(()=>{}),enable:()=>Promise.resolve(true)}),true);
  assert.equal(wide.doc.active.dataset.rdPushIntro,'guardian');
 });
+
+test('LIVE static server never disables the Push invitation when dispatcher is off',()=>{
+ const router=fs.readFileSync(path.resolve(__dirname,'../src/legacy-preview.cjs'),'utf8');
+ assert.match(router,/if\(compat&&name==='push-intro\.js'&&cfg\.env\.RD_OPERATION_MODE!=='live'\)/);
+ assert.doesNotMatch(router,/name==='push-intro\.js'&&\s*!\(cfg\.env\.RD_OPERATION_MODE==='live'&&cfg\.env\.RD_PUSH_DELIVERY_ENABLED==='1'\)/);
+ assert.match(router,/if\(cfg\.env\.RD_OPERATION_MODE==='live'&&path\.extname\(file\)\.toLowerCase\(\)==='\.js'\)\s*data=Buffer\.from\(LiveUI\.cleanLiveUi\(name,data\.toString\('utf8'\)\)\)/);
+ assert.match(router,/No push prompts in LAB preview/);
+ assert.match(served,/if\(role==='staff'\)/);
+ assert.match(served,/if\(role!=='staff'\)void Promise\.resolve\(\)\.then\(\(\)=>check\(\)\)/);
+});
