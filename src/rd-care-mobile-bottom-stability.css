@@ -1,6 +1,6 @@
 /* RD Care MOBILE_BOTTOM_VIEWPORT_V2
- * A fixed menu must stay at bottom:0, never accumulate visualViewport scroll
- * offsets. Staff navbar and sheet are adopted as direct body children by JS.
+ * A fixed menu stays at bottom:0 without accumulating scrolling offsets.
+ * Staff navbar and sheet are adopted as direct body children by JS.
  * Student/guardian footer remains in #app for its active-item state handling.
  */
 @media screen and (max-width:780px){
