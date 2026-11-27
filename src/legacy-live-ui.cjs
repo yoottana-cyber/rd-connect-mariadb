@@ -1250,7 +1250,7 @@ function cleanLiveUi(name,source){
   text=text.replace("from './push-intro.js';",
    "from './push-intro.js?rd_care_intro=20261127_v6';");
   text=text.replace("from './guardian-push.js';",
-   "from './guardian-push.js?rd_care_onetap=20261127_v2';");
+   "from './guardian-push.js?rd_care_onetap=20261127_v3';");
   // A prompt from a signed-out account must not remain on screen.
   text=text.replace(" async function logout(){\n  requestVersion++;",
    " async function logout(){\n  document.querySelector('[data-rd-push-intro]')?.remove();\n  requestVersion++;");
