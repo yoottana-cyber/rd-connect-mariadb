@@ -1114,6 +1114,7 @@ function cleanLiveUi(name,source){
  if(name==='notification-settings.js')return replaceAll(require('./rd-care-push-diagnostics-ui.cjs').patch(
   require('./legacy-push-review-ui.cjs').patch(patchNotificationSettingsTimeout(patchPushDispatcherStatus(patchPushStaffSettings(patchAdvisorInboxUi(text)))))),
   notificationCheckMessages);
+ if(name==='push-intro.js')return require('./rd-care-portal-push-intro-live.cjs').patch(text);
  if(name==='pwa-client.js')return patchPushClientUi(text);
  if(name==='pwa-updates.js')return patchPwaUpdateNotifier(text);
  if(name==='guardian-push.js')return replaceAll(
@@ -1192,6 +1193,12 @@ function cleanLiveUi(name,source){
   return text;
  }
  if(name==='portal-ui.js'){
+  // First-login consent prompt remains fresh after each LIVE deployment.
+  text=text.replace("from './push-intro.js';",
+   "from './push-intro.js?rd_care_intro=20261127_v2';");
+  // A prompt from a signed-out account must not remain on screen.
+  text=text.replace(" async function logout(){\n  requestVersion++;",
+   " async function logout(){\n  document.querySelector('[data-rd-push-intro]')?.remove();\n  requestVersion++;");
   // The original QR file-picker handler read 'input' while initializing
   // that same const, throwing ReferenceError on every selected image.
   // Repair only the served LIVE portal; keep the archived RAR intact.
