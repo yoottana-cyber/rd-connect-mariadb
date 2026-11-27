@@ -7,7 +7,7 @@ const adapter=require('../src/rd-care-portal-one-tap-push-live.cjs');
 const original=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/guardian-push.js'),'utf8');
 const served=Live.cleanLiveUi('guardian-push.js',original);
 
-function scenario({role='student',permission='default',failFirst=false,deliveryReady=true}={}){
+function scenario({role='student',permission='default',failFirst=false,failAll=false,deliveryReady=true}={}){
  const updates=[],messages=[],elements=new Map();
  let prompts=0,subscriptions=0,writes=0,owned=false;
  const sub={endpoint:'https://push.example.invalid/device',toJSON:()=>({
@@ -37,7 +37,7 @@ function scenario({role='student',permission='default',failFirst=false,deliveryR
   if(url.endsWith('/config'))return {enabled:true,publicKey:'AQAB',delivery_ready:deliveryReady};
   if(url.endsWith('/subscribe')){
    writes++;
-   if(failFirst&&writes===1)throw Error('transient first write');
+   if(failAll||(failFirst&&writes===1))throw Error('transient first write');
    owned=true;return {ok:true,subscribed:true};
   }
   if(url.endsWith('/status'))return {subscribed:owned};
@@ -76,6 +76,14 @@ test('transient save error automatically retries and verifies ownership, no manu
  assert.equal(result.subscribed,true);
  assert.equal(f.getters.writes(),2);
  assert.equal(f.getters.prompts(),1,'retry must not re-request OS permission');
+});
+test('failed server registration never claims success and gives a retryable error',async()=>{
+ const f=scenario({failAll:true});
+ await assert.rejects(f.portal.enable(),/transient first write/);
+ assert.equal(f.getters.writes(),2,'retry only once');
+ assert.equal(f.getters.owned(),false);
+ assert.match(f.elements.get('#studentPushStatus').textContent,/ไม่สำเร็จ/);
+ assert.equal(f.elements.get('#studentPushEnable').disabled,false);
 });
 test('provider/dispatcher not ready does not falsify server enrollment',async()=>{
  const f=scenario({deliveryReady:false});
