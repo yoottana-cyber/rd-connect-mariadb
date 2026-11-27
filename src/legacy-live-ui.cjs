@@ -1218,11 +1218,15 @@ function cleanLiveUi(name,source){
   // The closure checks the authenticated account role on each invocation.
   const pushFactory=" const studentPush=createPortalPush({call,select,message,role:'student'});";
   if(text.includes(pushFactory))text=text.replace(pushFactory,pushFactory+"\n"+
-   " root.__rdCarePortalEnablePush=role=>{\n"+
-   "  if(!state.account||!state.account.id||state.account.role!==role)\n"+
-   "   throw Error('กรุณาเข้าสู่ระบบก่อนเปิด Push');\n"+
-   "  return (role==='student'?studentPush:guardianPush).enable();\n"+
-   " };");
+   " root.__rdCarePortalPushCall=(role,action,body)=>{\n"+
+   "  if(!state.token||!state.account?.id||state.account.role!==role)\n"+
+   "   throw Error('บัญชีหมดสิทธิ์ใช้งาน Push กรุณาเข้าสู่ระบบใหม่');\n"+
+   "  if(!['config','subscribe','status'].includes(action))\n"+
+   "   throw Error('ไม่อนุญาตคำสั่ง Push นี้');\n"+
+   "  const base=role==='student'?'/api/portal/student-push':'/api/portal/push';\n"+
+   "  return call(base+'/'+action,action==='config'?{}:{method:'POST',body});\n"+
+   " };\n"+
+   " root.__rdCarePortalEnablePush=role=>root.__rdCarePortalPushEnroll(role);");
   else console.warn('RD_PORTAL_PUSH_DIRECT_GESTURE_ANCHOR_MISSING');
   // The staff app offers its Push invitation directly after login. Mirror
   // this for student/guardian BEFORE the dashboard's network requests; a
@@ -1236,7 +1240,7 @@ function cleanLiveUi(name,source){
    "   const push=role==='student'?studentPush:guardianPush;",
    "   portalPushIntroPending=true;",
    "   // This offers an in-app choice; it does NOT ask OS permission on login.",
-   "   void offerPushIntro({role,id,check:push.introStatus,enable:push.enable,",
+   "   void offerPushIntro({role,id,check:push.introStatus,enable:()=>root.__rdCarePortalPushEnroll(role),",
    "    isCurrent:()=>!!state.token&&state.account?.role===role&&state.account?.id===id",
    "   }).catch(error=>console.warn('RD_PORTAL_PUSH_INTRO_UNAVAILABLE',",
    "    String(error?.message||'unavailable')))",
@@ -1248,9 +1252,9 @@ function cleanLiveUi(name,source){
   else console.warn('RD_PORTAL_PUSH_LOGIN_ENTRY_LAYOUT_VARIANT');
   // First-login consent prompt remains fresh after each LIVE deployment.
   text=text.replace("from './push-intro.js';",
-   "from './push-intro.js?rd_care_intro=20261127_v6';");
+   "from './push-intro.js?rd_care_intro=20261127_v7';");
   text=text.replace("from './guardian-push.js';",
-   "from './guardian-push.js?rd_care_onetap=20261127_v3';");
+   "from './guardian-push.js?rd_care_onetap=20261127_v4';");
   // A prompt from a signed-out account must not remain on screen.
   text=text.replace(" async function logout(){\n  requestVersion++;",
    " async function logout(){\n  document.querySelector('[data-rd-push-intro]')?.remove();\n  requestVersion++;");
