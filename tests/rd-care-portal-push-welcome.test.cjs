@@ -90,7 +90,7 @@ test('snooze does not permanently opt-in and never alters staff app',()=>{
  device.flush();
  assert.equal(device.current,null,'snoozed for 24 hours');
  assert.equal(device.state.enableClick,0);
- assert.match(source,/rd-care-portal-push-welcome-v2/);
+ assert.match(source,/rd-care-portal-push-welcome-v3/);
  assert.doesNotMatch(source,/\/api\/auth\/|\/api\/portal\/push\/subscribe/);
 });
 test('iPad Safari shows Home Screen guidance and never simulates notification consent',()=>{
@@ -103,7 +103,7 @@ test('iPad Safari shows Home Screen guidance and never simulates notification co
 });
 test('fallback is portal-only and is versioned independently from cached portal UI',()=>{
  assert.match(entry,/installPortalPushWelcome\(\);/);
- assert.match(entry,/rd_portal_direct','20261127_push_login_v7'/);
+ assert.match(entry,/rd_portal_direct','20261127_push_login_v8'/);
  assert.match(source,/document\.querySelector\('\[data-rd-push-intro\]'\)/);
  assert.match(source,/MutationObserver/);
 });
