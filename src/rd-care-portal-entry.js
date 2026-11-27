@@ -38,8 +38,10 @@ function installApp(){
   void prompt.prompt().catch(()=>{});
   return;
  }
- const note=/iPad|iPhone|iPod/i.test(navigator.userAgent)?
-  'บน iPhone เปิดใน Safari แล้วเลือก แชร์ → เพิ่มไปยังหน้าจอโฮม':
+ const appleTouch=/iPad|iPhone|iPod/i.test(navigator.userAgent)||
+  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const note=appleTouch?
+  'บน iPad/iPhone เปิด Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิด RD Care จากไอคอน':
   'เปิดเมนูเบราว์เซอร์ แล้วเลือก ติดตั้งแอป หรือ เพิ่มไปยังหน้าจอหลัก';
  const feedback=root.querySelector('#portalMessage');
  if(feedback)feedback.textContent=note;
@@ -97,7 +99,7 @@ try{
  // Import only portal modules. A rejected import becomes an accessible error,
  // instead of leaving the original app-shell splash indefinitely.
  const moduleUrl=new URL('./portal-ui.js',import.meta.url);
- moduleUrl.searchParams.set('rd_portal_direct','20261116_v1');
+ moduleUrl.searchParams.set('rd_portal_direct','20261127_push_login_v4');
  moduleUrl.searchParams.set('rd_build',new URL(import.meta.url).searchParams.get('rd_build')||'v1');
  const {createPortalUi}=await import(moduleUrl.href);
  try{
