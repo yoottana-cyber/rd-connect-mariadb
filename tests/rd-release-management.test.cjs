@@ -138,11 +138,32 @@ test('existing public app-version remains 20-digit fingerprint without a deploy-
  assert.doesNotMatch(code,/rd-release-status-live\.cjs/);
  assert.doesNotMatch(code,/uri\.pathname==='\/api\/admin\/rd-care\/release-status'/);
 });
-test('live page exposes a version caption but leaves original RAR and LAB appearance unchanged',()=>{
+test('LIVE retains a diagnostic release fingerprint without a visible caption or modifying LAB',()=>{
  const preview=fs.readFileSync(path.join(__dirname,'../src/legacy-preview.cjs'),'utf8');
  const ui=fs.readFileSync(path.join(__dirname,'../src/rd-care-readiness-ui.cjs'),'utf8');
- assert.match(preview,/rd-care-version-label/);
- assert.match(preview,/if\(live&&output.includes\('<\/body>'\)\)/);
+ const Legacy=require('../src/legacy-preview.cjs');
+ // Check served HTML rather than the retired caption injector's source text.
+ function page(mode){
+  const out={status:null,html:''};
+  const res={writeHead(code){out.status=code},end(body){out.html=String(body||'')}};
+  const url='/web/rd-care/original-ui/index.html?login=staff';
+  const cfg={mount:'/web/rd-care',env:{
+   RD_LEGACY_UI_PREVIEW:'1',RD_LEGACY_AUTH_PREVIEW:'1',RD_OPERATION_MODE:mode
+  }};
+  assert.equal(Legacy.preview({method:'GET',url},res,
+   {pathname:'/original-ui/index.html'},cfg,
+   ()=>({'Content-Security-Policy':"default-src 'self'; script-src 'self'; img-src 'self' data:"}),
+   (_,code,data)=>{out.status=code;out.html=JSON.stringify(data);return true}),true);
+  assert.equal(out.status,200);
+  return out.html;
+ }
+ const live=page('live'),lab=page('lab');
+ assert.match(live,/<meta name="rd-connect-release" content="[a-f0-9]{20}">/);
+ assert.match(live,/id="rdLaunchScreen"/);
+ assert.doesNotMatch(live,/rd-care-version-label|aria-label="เวอร์ชัน RD Care"/);
+ assert.doesNotMatch(preview,/rd-care-version-label/);
+ assert.doesNotMatch(lab,/name="rd-connect-release"|rdLaunchScreen/);
+ assert.match(lab,/type="module" src="\.\/app\.js"/);
  assert.doesNotMatch(ui,/rdCareReleaseCheck/);
  assert.doesNotMatch(ui,/rdCareReleaseResult/);
  assert.doesNotMatch(ui,/api\/admin\/rd-care\/release-status/);
