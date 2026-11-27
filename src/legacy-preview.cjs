@@ -195,7 +195,7 @@ function patchStaffMenuDelegation(input){
   "   if(!button||button.disabled)return;",
   "   const app=document.getElementById('app');",
   "   const ownNav=button.closest('.rd-mobile-bar,.rd-mobile-sheet');",
-  "   const onBodyMobileNav=ownNav?.parentElement===document.body;",
+  "   const onBodyMobileNav=ownNav?.parentElement===document.body&&ownNav.dataset.rdCareFloating==='v3';",
   "   if(!(app?.contains(button)||onBodyMobileNav))return;",
   '   const tab=button.dataset.tab;',
   '   if(!tab)return;',
