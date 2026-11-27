@@ -26,7 +26,7 @@ function run({role='student',os='Android',installed=true,subscribed=false,oldPro
  if(direct)root.__rdCarePortalEnablePush=(accountRole)=>{
   assert.equal(accountRole,role);
   state.directClick=(state.directClick||0)+1;
-  return Promise.resolve(true);
+  return Promise.resolve({subscribed:true,delivery_ready:true});
  };
  function button(sel){
   if(!controls.has(sel))controls.set(sel,{hidden:true,textContent:'',listeners:{},
@@ -90,7 +90,7 @@ test('snooze does not permanently opt-in and never alters staff app',()=>{
  device.flush();
  assert.equal(device.current,null,'snoozed for 24 hours');
  assert.equal(device.state.enableClick,0);
- assert.match(source,/rd-care-portal-push-welcome-v3/);
+ assert.match(source,/rd-care-portal-push-welcome-v4/);
  assert.doesNotMatch(source,/\/api\/auth\/|\/api\/portal\/push\/subscribe/);
 });
 test('iPad Safari shows Home Screen guidance and never simulates notification consent',()=>{
@@ -103,7 +103,7 @@ test('iPad Safari shows Home Screen guidance and never simulates notification co
 });
 test('fallback is portal-only and is versioned independently from cached portal UI',()=>{
  assert.match(entry,/installPortalPushWelcome\(\);/);
- assert.match(entry,/rd_portal_direct','20261127_push_login_v9'/);
+ assert.match(entry,/rd_portal_direct','20261127_push_login_v10'/);
  assert.match(source,/document\.querySelector\('\[data-rd-push-intro\]'\)/);
  assert.match(source,/MutationObserver/);
 });
@@ -119,4 +119,19 @@ test('on installed iPad/Android the trusted tap invokes portal enable() directly
  const live=fs.readFileSync(path.resolve(__dirname,'../src/legacy-live-ui.cjs'),'utf8');
  assert.match(live,/__rdCarePortalEnablePush/);
  assert.match(live,/state\.account\.role!==role/);
+});
+
+test('cached portal click never reports success without an account verification and recovers after a deadline',()=>{
+ const device=run({role:'guardian'});
+ device.flush();
+ const accept=device.controls.get('[data-rd-push-accept]');
+ const help=device.controls.get('[data-rd-push-error]');
+ accept.listeners.click();
+ assert.equal(device.state.enableClick,1);
+ assert.equal(accept.disabled,true,'the legacy click has no completion promise');
+ assert.match(help.textContent,/กำลังเปิดรับ/);
+ device.flush();
+ assert.ok(device.current,'keep the dialog usable after timeout');
+ assert.match(help.textContent,/ยังไม่ได้รับการยืนยัน/);
+ assert.equal(accept.disabled,false,'allow another trusted tap');
 });
