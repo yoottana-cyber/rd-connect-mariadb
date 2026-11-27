@@ -11,7 +11,7 @@ const stop=entry.indexOf('installPortalPushWelcome();',from);
 if(from<0||stop<0)throw Error('portal_welcome_install_missing');
 const source=entry.slice(from,stop+'installPortalPushWelcome();'.length);
 
-function run({role='student',os='Android',installed=true,subscribed=false,oldPrompt=false}={}){
+function run({role='student',os='Android',installed=true,subscribed=false,oldPrompt=false,direct=false}={}){
  const elements=new Map(),scheduled=[],saved=new Map(),state={enableClick:0};
  const status={textContent:subscribed?'อุปกรณ์นี้เปิดรับ Push นักเรียนแล้ว':'ยังไม่ได้เปิดรับ Push'};
  const enable={disabled:false,click(){state.enableClick++}};
@@ -23,6 +23,11 @@ function run({role='student',os='Android',installed=true,subscribed=false,oldPro
   if(sel==='#'+role+'PushEnable')return enable;
   return null;
  }};
+ if(direct)root.__rdCarePortalEnablePush=(accountRole)=>{
+  assert.equal(accountRole,role);
+  state.directClick=(state.directClick||0)+1;
+  return Promise.resolve(true);
+ };
  function button(sel){
   if(!controls.has(sel))controls.set(sel,{hidden:true,textContent:'',listeners:{},
    addEventListener(type,listener){this.listeners[type]=listener}});
@@ -85,7 +90,7 @@ test('snooze does not permanently opt-in and never alters staff app',()=>{
  device.flush();
  assert.equal(device.current,null,'snoozed for 24 hours');
  assert.equal(device.state.enableClick,0);
- assert.match(source,/rd-care-portal-push-welcome-v1/);
+ assert.match(source,/rd-care-portal-push-welcome-v2/);
  assert.doesNotMatch(source,/\/api\/auth\/|\/api\/portal\/push\/subscribe/);
 });
 test('iPad Safari shows Home Screen guidance and never simulates notification consent',()=>{
@@ -98,7 +103,20 @@ test('iPad Safari shows Home Screen guidance and never simulates notification co
 });
 test('fallback is portal-only and is versioned independently from cached portal UI',()=>{
  assert.match(entry,/installPortalPushWelcome\(\);/);
- assert.match(entry,/rd_portal_direct','20261127_push_login_v6'/);
+ assert.match(entry,/rd_portal_direct','20261127_push_login_v7'/);
  assert.match(source,/document\.querySelector\('\[data-rd-push-intro\]'\)/);
  assert.match(source,/MutationObserver/);
+});
+
+test('on installed iPad/Android the trusted tap invokes portal enable() directly',()=>{
+ const device=run({role:'guardian',direct:true,installed:true});
+ device.flush();
+ assert.ok(device.current);
+ device.controls.get('[data-rd-push-accept]').listeners.click();
+ assert.equal(device.state.directClick,1);
+ assert.equal(device.state.enableClick,0,'avoid synthetic hidden button when direct handler exists');
+ assert.match(device.controls.get('[data-rd-push-error]').textContent,/กำลังเปิดรับ/);
+ const live=fs.readFileSync(path.resolve(__dirname,'../src/legacy-live-ui.cjs'),'utf8');
+ assert.match(live,/__rdCarePortalEnablePush/);
+ assert.match(live,/state\.account\.role!==role/);
 });
