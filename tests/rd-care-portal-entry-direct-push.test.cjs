@@ -108,6 +108,6 @@ test('LIVE portal connects only authenticated roles to the entry-owned API bridg
  assert.match(live,/\['config','subscribe','status'\]/);
  assert.match(live,/enable:\(\)=>root\.__rdCarePortalPushEnroll\(role\)/);
  assert.match(entry,/rd_portal_direct','20261127_push_login_v12'/);
- assert.match(entry,/ระบบแจ้งเตือนรุ่น 20261127-12/);
+ assert.doesNotMatch(entry,/rd-push-intro-build/);
  assert.doesNotMatch(section,/localStorage|sessionStorage|document\.cookie/);
 });
