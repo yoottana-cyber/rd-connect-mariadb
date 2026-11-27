@@ -20,7 +20,10 @@ jobs:
         with:
           node-version: '24'
       - run: npm install --ignore-scripts --no-audit --no-fund
-      - run: npm test
+      - name: Mobile navigation and startup regressions
+        run: npm run test:mobile
+      - name: All offline regression tests
+        run: npm test
       - run: node --check src/server.cjs
       - run: node --check src/operations.cjs
       - run: node --check public/app.js
