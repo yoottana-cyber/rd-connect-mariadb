@@ -824,7 +824,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9&white=1"></script>':'')+
    (live?'<script defer src="./launch-screen.js?rd_launch=20261127_v1"></script>':'')+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
-   .replace(entry,shim+'\n'+entry+(live?"\n<script defer src=\"./account-password-addon.js?rd_pwd=20261106_iso1\"></script>\n<script defer src=\"./portal-profile-addon.js?rd_portal_profile=20261109_v1\"></script>\n<script defer src=\"./account-push-recovery.js?rd_push=20261107_iso2\"></script>"+(portalRoute?'':"\n<script defer src=\"./advisor-coverage-addon.js?rd_advisors=20261107_v63\"></script>\n<script defer src=\"./personnel-import-addon.js?rd_personnel=20261117_admin_levels_v2\"></script>\n<script defer src=\"./personnel-profile-addon.js?rd_profile=20261117_stay_editor_v3\"></script>"):''));
+   .replace(entry,shim+'\n'+entry+(live?"\n<script defer src=\"./account-password-addon.js?rd_pwd=20261106_iso1\"></script>\n<script defer src=\"./portal-profile-addon.js?rd_portal_profile=20261109_v1\"></script>\n<script defer src=\"./account-push-recovery.js?rd_push=20261127_compact_v1\"></script>"+(portalRoute?'':"\n<script defer src=\"./advisor-coverage-addon.js?rd_advisors=20261107_v63\"></script>\n<script defer src=\"./personnel-import-addon.js?rd_personnel=20261117_admin_levels_v2\"></script>\n<script defer src=\"./personnel-profile-addon.js?rd_profile=20261117_stay_editor_v3\"></script>"):''));
   // Only replace the initial placeholder while app.js/portal-entry.js loads.
   // Both modules replace #app normally; no timed splash delay is added.
   if(live){
