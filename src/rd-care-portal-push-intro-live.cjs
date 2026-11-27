@@ -1,7 +1,7 @@
 'use strict';
 // LIVE-only first-login Push invitation. Never edit the archived RAR source.
 // Browser permission is requested only inside the existing click handler.
-const MARK='/* RD_CARE_PORTAL_PUSH_INTRO_V2 */';
+const MARK='/* RD_CARE_PORTAL_PUSH_INTRO_V3 */';
 function patch(source){
  const original=String(source);
  if(original.includes(MARK))return original;
@@ -10,7 +10,7 @@ function patch(source){
   [" if(!['staff','guardian','student'].includes(role)||!id||!isMobile())return false;",
    " if(!['staff','guardian','student'].includes(role)||!id||(!isMobile()&&role==='staff'))return false;"],
   ["const storageKey=(role,id)=>'rd-push-intro-v1:'+role+':'+id+':'+(standalone()?'app':'web');",
-   "const storageKey=(role,id)=>(role==='student'||role==='guardian'?'rd-care-push-intro-v2':'rd-push-intro-v1')+':'+role+':'+id+':'+(standalone()?'app':'web');"],
+   "const storageKey=(role,id)=>(role==='student'||role==='guardian'?'rd-care-push-intro-v3':'rd-push-intro-v1')+':'+role+':'+id+':'+(standalone()?'app':'web');"],
   [" const state=await check().catch(()=>null);\n if(!state||!isCurrent()||!shouldOfferPushIntro({role,id:account})||\n  document.querySelector('[data-rd-push-intro]'))return false;\n const needsInstall=ios()&&!standalone();\n if(state.subscribed||state.permission==='denied'||\n  (!state.enabled&&!needsInstall)||(!state.canPush&&!needsInstall))return false;",
    " const needsInstall=ios()&&!standalone();\n const permission=typeof Notification==='undefined'?'unsupported':Notification.permission;\n if(!isCurrent()||!shouldOfferPushIntro({role,id:account})||\n  document.querySelector('[data-rd-push-intro]'))return false;\n if(role==='staff'){\n  const state=await check().catch(()=>null);\n  if(!state||!isCurrent()||document.querySelector('[data-rd-push-intro]')||\n   state.subscribed||state.permission==='denied'||\n   (!state.enabled&&!needsInstall)||(!state.canPush&&!needsInstall))return false;\n }"],
   [" el.setAttribute('aria-label','เปิดการแจ้งเตือน RD CONNECT');",
