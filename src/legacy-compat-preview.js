@@ -1677,10 +1677,11 @@
    return upstream('admin/rd-care/readiness');
   if(method==='GET'&&route==='admin/rd-care/advisor-gaps')
    return upstream('admin/rd-care/advisor-gaps');
-  // Detailed anomaly rows are bounded, private and read-only. Preserve only
-  // the user-selected kind; the native endpoint validates Admin and kind.
+  // Detailed anomaly rows are bounded, private and read-only. Forward
+  // only the selected category; native endpoint enforces Admin + allowlist.
   if(method==='GET'&&route==='admin/rd-care/integrity-details')
-   return upstream('admin/rd-care/integrity-details'+url.search);
+   return upstream('admin/rd-care/integrity-details?kind='+
+    encodeURIComponent(url.searchParams.get('kind')||''));
   if(method==='GET'&&route==='admin/rd-care/menu-api-audit')
    return upstream('admin/rd-care/menu-api-audit');
   // Hard deny all other routes, especially any write/action. No DB mutation.
