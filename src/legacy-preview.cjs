@@ -1014,8 +1014,10 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    "if(!navigatorRef?.serviceWorker||!windowRef||!documentRef)return null;",
    "return null; // Disable service-worker installation inside the read-only LAB preview."));
  }
- if(compat&&name==='push-intro.js'&&
-    !(cfg.env.RD_OPERATION_MODE==='live'&&cfg.env.RD_PUSH_DELIVERY_ENABLED==='1')){
+ // A LIVE first-use consent invitation must not depend on dispatcher
+ // enablement. Delivery readiness is checked separately after user consent.
+ // LAB remains fully prompt-free and never enrolls a device.
+ if(compat&&name==='push-intro.js'&&cfg.env.RD_OPERATION_MODE!=='live'){
   data=Buffer.from(data.toString('utf8').replace(
    "export async function offerPushIntro({role,id,check,enable,isCurrent=()=>true}){",
    "export async function offerPushIntro({role,id,check,enable,isCurrent=()=>true}){ return false; // No push prompts in LAB preview."));
