@@ -12,8 +12,16 @@ const PAYLOAD=JSON.stringify({kind:'school_notice',audience:'school'});
 function payloadFor(job){
  // No student names, attendance detail, message bodies or PII in Push payloads.
  if(!RECIPIENT_ROLES.includes(job?.recipient_role)||!ALLOWED.includes(job?.event_key))return PAYLOAD;
+ // Only an adviser-room batch created by the trusted attendance service can
+ // add a non-identifying count; never include student names, IDs or class data.
+ const batch=/^แจ้งหนีเรียนรวม ([1-9][0-9]{0,2}) คน$/.exec(String(job.title||''));
+ const number=batch?Number(batch[1]):0;
+ const advisorBatch=job.event_key==='truancy'&&
+  ['teacher','affairs','admin'].includes(job.recipient_role)&&
+  number>=1&&number<=120&&Number.isSafeInteger(Number(job.id));
  return JSON.stringify({kind:'school_notice',audience:job.recipient_role,
-  event_key:job.event_key});
+  event_key:job.event_key,
+  ...(advisorBatch?{batch_count:number,notice_id:Number(job.id)}:{})});
 }
 function cutoverUtc(value){
  if(typeof value!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(value))return null;
@@ -67,7 +75,7 @@ async function claim(pool,cutover){
  if(!cutover)throw Error('cutover_required');
  return D.tx(pool,async db=>{
   const row=await D.one(db,[
-   'SELECT o.id,o.recipient_id,o.event_key,a.role AS recipient_role FROM notification_outbox o',
+   'SELECT o.id,o.recipient_id,o.event_key,o.title,a.role AS recipient_role FROM notification_outbox o',
    'LEFT JOIN accounts a ON a.id=o.recipient_id',
    "WHERE o.state='queued' AND UNIX_TIMESTAMP(o.created_at)>=? AND o.event_key IN ("+
     ALLOWED.map(()=>'?').join(',')+')',
