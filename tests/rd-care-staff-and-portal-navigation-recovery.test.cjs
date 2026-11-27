@@ -66,6 +66,7 @@ test('body-attached staff mobile navigation remains clickable but unrelated exte
  assert.ok(begin>=0&&end>begin,'staff delegated click handler missing');
  const code=app.slice(begin,end);
  assert.match(code,/onBodyMobileNav/);
+ assert.match(code,/ownNav\.dataset\.rdCareFloating==='v3'/);
  assert.match(code,/app\?\.contains\(button\)\|\|onBodyMobileNav/);
  let handler=null,prevented=0;
  const body={};
@@ -84,7 +85,7 @@ test('body-attached staff mobile navigation remains clickable but unrelated exte
    area,disabled,dataset:{tab:id},
    closest(selector){
     if(selector==='.rd-mobile-bar,.rd-mobile-sheet')
-     return location==='realMobileMenu'?{parentElement:body}:location==='fakeMobileMenu'?{parentElement:{}}:null;
+     return location==='realMobileMenu'?{parentElement:body,dataset:{rdCareFloating:'v3'}}:location==='fakeMobileMenu'?{parentElement:{},dataset:{rdCareFloating:'v3'}}:null;
     return null;
    }
   };
