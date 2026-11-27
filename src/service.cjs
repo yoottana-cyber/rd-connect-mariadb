@@ -285,6 +285,9 @@ async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.
    throw C.err(409,'stale_lab_period_roster');
  }
  let truancyNew=0,truancyReversed=0;
+ // Group only adviser delivery within THIS saved lesson. Pupil/guardian outbox
+ // entries stay individual. Never merge independent dates or other classes.
+ const advisorNew=new Set(),advisorReversed=new Set();
  for(const e of data.entries){const sid=C.id(e.student_id);if(!(legacySplit?['present','absent','leave','truancy']:C.PERIOD).includes(e.status))throw C.err(400,'invalid_status');const s=await memberOnDate(db,sid,t.classroom_id,date,true);if(!s)throw C.err(403,'student_not_in_room');
  const prior=await one(db,"SELECT id,is_void,points_applied,warning_number FROM behavior_incidents WHERE student_id=? AND timetable_id=? AND school_date=? AND source='truancy' FOR UPDATE",[sid,tid,date]);
  if(Object.hasOwn(e,'expected_status')){
@@ -311,8 +314,7 @@ async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.
   if(!opts.suppressNotifications){
    await notifyStudent(db,sid,'truancy','แก้ไขรายการหนีเรียน',
     `โรงเรียนแก้ไขรายการหนีเรียนรายคาบวันที่ ${date} และยกเลิกผลคะแนนที่เกี่ยวข้อง (หากมี)`);
-   await notifyAdvisors(db,sid,'truancy','แก้ไขรายการหนีเรียน',
-    `โรงเรียนแก้ไขรายการหนีเรียนรายคาบของนักเรียนวันที่ ${date}`,t.classroom_id);
+   advisorReversed.add(sid);
   }
  }
  else if(shouldTruant){let incidentId=prior?.id,warningNo=0,points=0;
@@ -361,10 +363,25 @@ async function periodWrite(pool,u,data,opts={}){staff(u);const legacySplit=opts.
     points>0?'หักคะแนน '+points:'ตักเตือนครั้งที่ '+warningNo+' จาก 2';
   await notifyStudent(db,sid,'truancy','แจ้งหนีเรียนรายคาบ',
    `หนีเรียนวันที่ ${date} • ${warning}`);
-  await notifyAdvisors(db,sid,'truancy','แจ้งหนีเรียนรายคาบ',
-   `นักเรียนในห้องที่ปรึกษาหนีเรียนวันที่ ${date} • ${warning}`,t.classroom_id);
+  advisorNew.add(sid);
  }
 }
+ }
+ // One queued notice per adviser per saved room/period/date, not per pupil.
+ // The detail page still reads all incidents and each pupil is notified
+ // separately. A correction is never folded into a new truancy notice.
+ if(!opts.suppressNotifications){
+  const detail=`วันที่ ${date} • คาบ ${Number(t.period_start)||'-'} • เปิดศูนย์ครูที่ปรึกษาเพื่อดูรายชื่อ`;
+  if(advisorNew.size){
+   await notifyAdvisors(db,advisorNew.values().next().value,'truancy',
+    `แจ้งหนีเรียนรวม ${advisorNew.size} คน`,
+    `มีนักเรียนหนีเรียน ${advisorNew.size} คน • ${detail}`,t.classroom_id);
+  }
+  if(advisorReversed.size){
+   await notifyAdvisors(db,advisorReversed.values().next().value,'truancy',
+    `แก้ไขรายการหนีเรียนรวม ${advisorReversed.size} คน`,
+    `มีการยกเลิกหนีเรียน ${advisorReversed.size} คน • ${detail}`,t.classroom_id);
+  }
  }
  let teachingNoteSaved=false;
  if(Object.hasOwn(opts,'teachingNote')){
