@@ -1,19 +1,27 @@
 'use strict';
 // LIVE-only first-login Push invitation. Never edit the archived RAR source.
 // Browser permission is requested only inside the existing click handler.
-const MARK='/* RD_CARE_PORTAL_PUSH_INTRO_V4 */';
+const MARK='/* RD_CARE_PORTAL_PUSH_INTRO_V5 */';
 function patch(source){
  const original=String(source);
  if(original.includes(MARK))return original;
  let s=original;
  const changes=[
+  // In the portal, "Later" means snooze for one day, not permanent refusal.
+  // Keep staff's established one-time behavior unchanged.
+  [" try{return storage.getItem(storageKey(role,id))!=='seen'}catch{return true}",
+   " try{const flag=storage.getItem(storageKey(role,id));\n  if(flag==='seen')return false;\n  if(typeof flag==='string'&&flag.startsWith('later:')){\n   const until=Number(flag.slice(6));return !Number.isFinite(until)||Date.now()>=until;\n  }\n  return true;\n }catch{return true}"],
+  [" const mark=()=>{\n  try{localStorage.setItem(storageKey(role,id),'seen')}catch{}\n  el.remove();\n };\n el.querySelector('[data-rd-push-close]').addEventListener('click',mark);\n el.querySelector('[data-rd-push-later]').addEventListener('click',mark);",
+   " const mark=(accepted=false)=>{\n  try{localStorage.setItem(storageKey(role,id),\n   role==='staff'||accepted?'seen':'later:'+(Date.now()+24*60*60*1000))}catch{}\n  el.remove();\n };\n el.querySelector('[data-rd-push-close]').addEventListener('click',()=>mark());\n el.querySelector('[data-rd-push-later]').addEventListener('click',()=>mark());"],
+  ["   mark();\n  }).catch(err=>{",
+   "   mark(true);\n  }).catch(err=>{"],
   // iPadOS Safari can report Macintosh in desktop-browsing mode.
   ["const ios=()=>/iPad|iPhone|iPod/i.test(navigator.userAgent);",
    "const ios=()=>{try{return /iPad|iPhone|iPod/i.test(navigator.userAgent)||\n  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}catch{return false}};"],
   [" if(!['staff','guardian','student'].includes(role)||!id||!isMobile())return false;",
    " if(!['staff','guardian','student'].includes(role)||!id||(!isMobile()&&role==='staff'))return false;"],
   ["const storageKey=(role,id)=>'rd-push-intro-v1:'+role+':'+id+':'+(standalone()?'app':'web');",
-   "const storageKey=(role,id)=>(role==='student'||role==='guardian'?'rd-care-push-intro-v4':'rd-push-intro-v1')+':'+role+':'+id+':'+(standalone()?'app':'web');"],
+   "const storageKey=(role,id)=>(role==='student'||role==='guardian'?'rd-care-push-intro-v5':'rd-push-intro-v1')+':'+role+':'+id+':'+(standalone()?'app':'web');"],
   [" const state=await check().catch(()=>null);\n if(!state||!isCurrent()||!shouldOfferPushIntro({role,id:account})||\n  document.querySelector('[data-rd-push-intro]'))return false;\n const needsInstall=ios()&&!standalone();\n if(state.subscribed||state.permission==='denied'||\n  (!state.enabled&&!needsInstall)||(!state.canPush&&!needsInstall))return false;",
    " const needsInstall=ios()&&!standalone();\n const permission=typeof Notification==='undefined'?'unsupported':Notification.permission;\n if(!isCurrent()||!shouldOfferPushIntro({role,id:account})||\n  document.querySelector('[data-rd-push-intro]'))return false;\n if(role==='staff'){\n  const state=await check().catch(()=>null);\n  if(!state||!isCurrent()||document.querySelector('[data-rd-push-intro]')||\n   state.subscribed||state.permission==='denied'||\n   (!state.enabled&&!needsInstall)||(!state.canPush&&!needsInstall))return false;\n }"],
   [" el.setAttribute('aria-label','เปิดการแจ้งเตือน RD CONNECT');",
