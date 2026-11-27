@@ -106,7 +106,7 @@ function installPortalPushWelcome(){
   try{return window.matchMedia('(display-mode: standalone)').matches||
    navigator.standalone===true}catch{return navigator.standalone===true}
  };
- const key=role=>'rd-care-portal-push-welcome-v1:'+role+':'+(installed()?'app':'web');
+ const key=role=>'rd-care-portal-push-welcome-v2:'+role+':'+(installed()?'app':'web');
  const snoozed=role=>{
   try{return Number(localStorage.getItem(key(role))||0)>Date.now()}catch{return false}
  };
@@ -184,10 +184,25 @@ function installPortalPushWelcome(){
     help.textContent='ระบบ Push ยังไม่พร้อมสมัครอุปกรณ์ กรุณาตรวจสอบสถานะในเมนูบัญชี';
     return;
    }
-   // Trigger the EXISTING enrollment handler synchronously inside a real click.
-   // This preserves browser user activation for Notification.requestPermission().
-   button.click();
-   help.textContent='ส่งคำขอเปิดรับแจ้งเตือนแล้ว โปรดตรวจสอบหน้าต่างขออนุญาตและสถานะในเมนูบัญชี';
+   // Prefer calling the existing role-specific enable() directly inside the
+   // trusted click. It requests OS permission before its first await, which is
+   // more reliable on iPadOS than a synthetic click on a hidden settings tab.
+   const direct=root.__rdCarePortalEnablePush;
+   if(typeof direct==='function'){
+    let operation;
+    try{operation=direct(role)}catch(error){operation=Promise.reject(error)}
+    Promise.resolve(operation).catch(error=>{
+     if(dialog.isConnected){
+      help.hidden=false;
+      help.textContent='เปิดรับแจ้งเตือนไม่สำเร็จ: '+
+       String(error?.message||'โปรดลองอีกครั้งในเมนูบัญชี');
+     }
+    });
+   }else{
+    // Backward-compatible only: old portal-ui modules already bind this button.
+    button.click();
+   }
+   help.textContent='กำลังเปิดรับการแจ้งเตือน โปรดกดอนุญาตเมื่ออุปกรณ์ถาม';
   });
  }
  const observer=new MutationObserver(inspect);
@@ -203,7 +218,7 @@ try{
  // Import only portal modules. A rejected import becomes an accessible error,
  // instead of leaving the original app-shell splash indefinitely.
  const moduleUrl=new URL('./portal-ui.js',import.meta.url);
- moduleUrl.searchParams.set('rd_portal_direct','20261127_push_login_v6');
+ moduleUrl.searchParams.set('rd_portal_direct','20261127_push_login_v7');
  moduleUrl.searchParams.set('rd_build',new URL(import.meta.url).searchParams.get('rd_build')||'v1');
  const {createPortalUi}=await import(moduleUrl.href);
  try{
