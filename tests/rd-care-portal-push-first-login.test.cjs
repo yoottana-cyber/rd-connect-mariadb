@@ -33,9 +33,9 @@ test('LIVE-only intro patches safely, keeps original immutable and portal import
  assert.equal(Live.cleanLiveUi('push-intro.js',archived),served);
  const portal=fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8');
  const livePortal=Live.cleanLiveUi('portal-ui.js',portal);
- assert.match(livePortal,/push-intro\.js\?rd_care_intro=20261127_v6/);
+ assert.match(livePortal,/push-intro\.js\?rd_care_intro=20261127_v7/);
  assert.match(livePortal,/document\.querySelector\('\[data-rd-push-intro\]'\)\?\.remove\(\)/);
- assert.doesNotMatch(portal,/rd_care_intro=20261127_v6/);
+ assert.doesNotMatch(portal,/rd_care_intro=20261127_v7/);
 });
 test('student and guardian first login show consent CTA even if status request never finishes',async()=>{
  for(const role of ['student','guardian']){
@@ -154,7 +154,7 @@ test('Macintosh user agent on an iPad is identified as iPad and guided to Home S
 });
 test('portal boot refreshes dynamic student/guardian import and iPad installation guidance',()=>{
  const code=fs.readFileSync(path.resolve(__dirname,'../src/rd-care-portal-entry.js'),'utf8');
- assert.match(code,/rd_portal_direct','20261127_push_login_v11'/);
+ assert.match(code,/rd_portal_direct','20261127_push_login_v12'/);
  assert.match(code,/navigator\.platform==='MacIntel'&&navigator\.maxTouchPoints>1/);
  const live=fs.readFileSync(path.resolve(__dirname,'../src/legacy-live-ui.cjs'),'utf8');
  assert.match(live,/navigator\.platform==='MacIntel'&&navigator\.maxTouchPoints>1/);
