@@ -424,6 +424,8 @@ async function api(req,uri,p,res,cfg){
   const followupDetail=uri.pathname.match(/^\/api\/legacy-preview\/late-followups\/([1-9]\d*)$/);
   if(followupDetail)
    return require('./rd-care-late-followups.cjs').get(db,u,followupDetail[1]);
+  if(uri.pathname==='/api/legacy-preview/advisor/alerts/count')
+   return LegacyAdvisorAlerts.pendingCount(db,u);
   if(uri.pathname==='/api/legacy-preview/advisor/alerts')
    return LegacyAdvisorAlerts.alerts(db,u,uri.searchParams.get('classroom_id'));
   if(uri.pathname==='/api/legacy-preview/advisor/truancy')
