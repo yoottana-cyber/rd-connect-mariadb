@@ -338,7 +338,7 @@ test('live portal Push enrolls a student even when no Service Worker had registe
  assert.equal(events.filter(x=>x==='browser-subscribe').length,1);
  assert.equal(calls.filter(x=>x.route==='/api/portal/student-push/subscribe').length,1);
  assert.equal(elements['#studentPushStatus'].textContent.includes('เปิดรับ Push'),true);
- assert.ok(messages.some(x=>x.m.includes('เปิดรับ Push สำหรับนักเรียน')));
+ assert.ok(messages.some(x=>x.m.includes('เปิดรับการแจ้งเตือนบนอุปกรณ์นี้เรียบร้อยแล้ว')));
 });
 
 test('live portal Push registration failure ends with visible error instead of hanging',async()=>{
@@ -367,7 +367,7 @@ test('live portal Push registration failure ends with visible error instead of h
  await assert.rejects(()=>push.enable(),/Service Worker ไม่พร้อม|Service Worker ยังไม่พร้อม/);
  assert.equal(events.filter(x=>x==='attempt-registration').length,1);
  assert.ok(!events.includes('/api/portal/push/subscribe'));
- assert.match(status.textContent,/กำลังรอให้บริการแจ้งเตือน/);
+ assert.match(status.textContent,/Service Worker ยังไม่พร้อม|Service Worker ไม่พร้อม/);
 });
 
 
@@ -378,7 +378,7 @@ test('student Push status does not hang forever when iPhone subscription lookup 
  const portal=Live.cleanLiveUi('portal-ui.js',
   fs.readFileSync(path.resolve(__dirname,'../legacy-original-web/portal-ui.js'),'utf8'));
  assert.match(served,/RD_PORTAL_PUSH_STATUS_V49/);
- assert.match(portal,/guardian-push\.js\?rd_push=20261106_v49/);
+ assert.match(portal,/guardian-push\.js\?rd_care_onetap=20261127_v4/);
  assert.doesNotThrow(()=>new Function(served.replace(/^export /gm,'')));
  let messages=[],timeoutCalls=0;
  const elements={};
