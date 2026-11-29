@@ -54,7 +54,7 @@ function patch(name,input){
   ["state.stats=overview;void rdRefreshMenuPending();",
    "state.stats=overview;void rdRefreshMenuPending();void rdRefreshTruancyReportCount();"],
   ["if(tab!=='dashboard'&&typeof rdRefreshMenuPending==='function')void rdRefreshMenuPending();",
-   "if(tab!=='dashboard'&&typeof rdRefreshMenuPending==='function')void rdRefreshMenuPending();\n void rdRefreshTruancyReportCount();"],
+   "if(tab!=='dashboard'&&typeof rdRefreshMenuPending==='function')void rdRefreshMenuPending();\n if(typeof rdRefreshTruancyReportCount==='function')void rdRefreshTruancyReportCount();"],
   ["window.addEventListener('focus',()=>{void renewStaffRememberedSession()});",
    "window.addEventListener('focus',()=>{void renewStaffRememberedSession();void rdRefreshTruancyReportCount()});"]
  ];
