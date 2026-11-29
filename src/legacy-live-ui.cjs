@@ -994,6 +994,11 @@ function patchScoreRecorderClassrooms(source){
  return text+'\n'+marker+'\n';
 }
 function cleanLiveUi(name,source){
+ // LIVE portal is composed by multiple role-scoped adapters. Once the final
+ // portal menu badge marker is present, replaying the full chain can reinsert
+ // direct Push handlers and reorder UI markup. Return the served module intact.
+ if(name==='portal-ui.js'&&String(source).includes('RD_CARE_MENU_COUNTERS_V1')&&
+    String(source).includes('RD_CARE_PORTAL_PUSH_HISTORY_V1'))return String(source);
  let text=addNotificationsNavigation(name,source);
  text=require('./rd-care-timetable-head-ui.cjs').patch(name,text);
  if(name==='admin-settings.js'){
