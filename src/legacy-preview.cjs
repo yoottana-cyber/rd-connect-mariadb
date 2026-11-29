@@ -584,13 +584,15 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  }
  // Modern School Management Dashboard — local fonts, icon data and UI.
  // Allow only exact static assets; no database and no new API endpoints.
- if(['modern-school.css','modern-lucide-icons.js','modern-school-ui.js'].includes(name)){
+ if(['modern-school.css','modern-lucide-icons.js','modern-school-ui.js','modern-school-v2.css','modern-school-v2.js'].includes(name)){
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
    return answer(res,404,{ok:false,error:'not_found'});
   const assets={
    'modern-school.css':'rd-care-modern-school.css',
    'modern-lucide-icons.js':'rd-care-modern-icons-data.js',
-   'modern-school-ui.js':'rd-care-modern-school-ui.js'
+   'modern-school-ui.js':'rd-care-modern-school-ui.js',
+   'modern-school-v2.css':'rd-care-modern-school-v2.css',
+   'modern-school-v2.js':'rd-care-modern-school-v2.js'
   };
   let data;
   try{data=fs.readFileSync(path.resolve(__dirname,assets[name]))}
@@ -863,11 +865,13 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live&&!staffSafe?'<link rel="stylesheet" href="./kpi-reference-ui.css?rd_visual=20261129_kpi_v1">':'')+
    (live&&!portalRoute&&!staffSafe?'<link rel="stylesheet" href="./truancy-report.css?rd_report=20261129_v1">':'')+
    (live&&!staffSafe?'<link rel="stylesheet" href="./modern-school.css?rd_design=20261130_v1">':'')+
+   (live&&!staffSafe?'<link rel="stylesheet" href="./modern-school-v2.css?rd_design=20261130_v2">':'')+
    (live&&!portalRoute&&!staffSafe?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9&white=1"></script>':'')+
    (live?'<script defer src="./launch-screen.js?rd_launch=20261127_v1"></script>':'')+
    (live&&!staffSafe?'<script defer src="./modern-lucide-icons.js?rd_design=20261130_v1"></script>':'')+
    (live&&!staffSafe?'<script defer src="./modern-school-ui.js?rd_design=20261130_v1"></script>':'')+
+   (live&&!staffSafe?'<script defer src="./modern-school-v2.js?rd_design=20261130_v2"></script>':'')+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
    .replace(entry,shim+'\n'+entry+(live?"\n<script defer src=\"./account-password-addon.js?rd_pwd=20261106_iso1\"></script>\n<script defer src=\"./portal-profile-addon.js?rd_portal_profile=20261109_v1\"></script>\n<script defer src=\"./account-push-recovery.js?rd_push=20261127_compact_v1\"></script>"+(portalRoute?'':"\n<script defer src=\"./advisor-coverage-addon.js?rd_advisors=20261107_v63\"></script>\n<script defer src=\"./personnel-import-addon.js?rd_personnel=20261117_admin_levels_v2\"></script>\n<script defer src=\"./personnel-profile-addon.js?rd_profile=20261117_stay_editor_v3\"></script>"):''));
   // Only replace the initial placeholder while app.js/portal-entry.js loads.
