@@ -55,6 +55,49 @@
  }
  function iconFor(tab){return MAP[tab]||'file-text'}
  function inside(root,selector){return Array.from(root.querySelectorAll(selector))}
+ function addQuickSearch(mount){
+  const top=mount.querySelector('.rd-shell>.top .user');
+  if(top&&!top.querySelector('#rdModernSearchButton')){
+   const button=document.createElement('button');
+   button.id='rdModernSearchButton';
+   button.type='button';
+   button.className='rd-modern-search-trigger';
+   button.setAttribute('aria-label','ค้นหาเมนูอย่างรวดเร็ว');
+   button.title='ค้นหาเมนู (Ctrl+K)';
+   button.append(make('search'),document.createTextNode(' ค้นหาเมนู'));
+   button.addEventListener('click',focusSearch);
+   top.prepend(button);
+  }
+  const groups=mount.querySelector('.rd-mobile-sheet-groups');
+  if(groups&&!groups.querySelector('#rdModernMobileSearch')){
+   const label=document.createElement('label');
+   label.className='rd-modern-mobile-search';
+   label.textContent='ค้นหาเมนู';
+   const input=document.createElement('input');
+   input.id='rdModernMobileSearch';input.type='search';
+   input.autocomplete='off';input.placeholder='พิมพ์เพื่อค้นหาเมนู...';
+   input.setAttribute('aria-label','ค้นหาเมนูบนมือถือ');
+   label.appendChild(input);groups.prepend(label);
+   input.addEventListener('input',()=>{
+    const term=input.value.trim().toLocaleLowerCase('th-TH');
+    for(const group of groups.querySelectorAll('.rd-mobile-sheet-section')){
+     let visible=0;
+     for(const button of group.querySelectorAll('button[data-tab]')){
+      const match=!term||button.textContent.toLocaleLowerCase('th-TH').includes(term);
+      button.hidden=!match;if(match)visible++;
+     }
+     group.hidden=visible===0;
+    }
+   });
+  }
+ }
+ function focusSearch(){
+  const mount=document.querySelector('#app');if(!mount)return;
+  if(window.matchMedia&&window.matchMedia('(max-width:780px)').matches){
+   mount.querySelector('#rdOpenMobileMenu')?.click();
+   mount.querySelector('#rdModernMobileSearch')?.focus();
+  }else mount.querySelector('#rdMenuSearch')?.focus();
+ }
  function decorate(){
   const mount=document.getElementById('app');if(!mount)return;
   for(const link of inside(mount,'.rd-sidebar-link[data-tab]')){
@@ -126,6 +169,7 @@
    if(loading.dataset.rdModernLoading)continue;
    loading.dataset.rdModernLoading='1';loading.prepend(make('loader-circle'));
   }
+  addQuickSearch(mount);
   root.dataset.rdModernReady='1';
  }
  function applyButtonIcon(button,name){
@@ -153,6 +197,11 @@
   });
   observer.observe(target,{childList:true,subtree:true});
   window.addEventListener('pageshow',schedule,{passive:true});
+  document.addEventListener('keydown',event=>{
+   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){
+    event.preventDefault();focusSearch();
+   }
+  });
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});
  else start();
