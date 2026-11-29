@@ -865,7 +865,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live&&!staffSafe?'<link rel="stylesheet" href="./kpi-reference-ui.css?rd_visual=20261129_kpi_v1">':'')+
    (live&&!portalRoute&&!staffSafe?'<link rel="stylesheet" href="./truancy-report.css?rd_report=20261129_v1">':'')+
    (live&&!staffSafe?'<link rel="stylesheet" href="./modern-school.css?rd_design=20261130_v1">':'')+
-   (live&&!staffSafe?'<link rel="stylesheet" href="./modern-school-v2.css?rd_design=20261130_v2">':'')+
+   (live&&!staffSafe?'<link rel="stylesheet" href="./modern-school-v2.css?rd_design=20261130_v2_login2">':'')+
    (live&&!portalRoute&&!staffSafe?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9&white=1"></script>':'')+
    (live?'<script defer src="./launch-screen.js?rd_launch=20261127_v1"></script>':'')+
