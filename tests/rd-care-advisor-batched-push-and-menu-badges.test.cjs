@@ -115,7 +115,8 @@ test('only authenticated adviser-grouped truancy carries anonymous count to iPho
  assert.equal(untrusted.batch_count,undefined);
  const worker=Live.cleanLiveUi('sw.js',read('legacy-original-web/sw.js'));
  assert.match(worker,/RD_CARE_ADVISOR_TRUANCY_BATCH_PUSH_V1/);
- assert.match(worker,/advisorBatch\?'\.\/\?tab=advisorCenter'/);
+ assert.match(worker,/advisorBatch\?'\.\/\?login=staff&tab=truancyReport'/);
+ assert.match(worker,/tab==='truancyReport'&&q\.get\('login'\)==='staff'/);
  assert.match(worker,/batch_count/);
  const check=cp.spawnSync(process.execPath,['--check'],{input:worker,encoding:'utf8'});
  assert.equal(check.status,0,check.stderr);
