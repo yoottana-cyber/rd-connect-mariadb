@@ -30,7 +30,7 @@
   dialog=el('dialog','rd-v2-command');
   dialog.id='rdV2Command';
   dialog.setAttribute('aria-label','ค้นหาเมนู RD Care');
-  dialog.innerHTML='<div class="rd-v2-command-inner"><div class="rd-v2-command-title"><strong>ค้นหาเมนู</strong><button type="button" data-v2-close aria-label="ปิดค้นหา">ปิด ✕</button></div><input class="rd-v2-command-input" type="search" autocomplete="off" placeholder="พิมพ์ชื่อเมนูที่ต้องการ..." aria-label="ค้นหาจากเมนูที่ได้รับสิทธิ์"></div><div class="rd-v2-command-results" id="rdV2Results" role="list"></div><div class="rd-v2-command-hint">Ctrl + K เพื่อค้นหา · Esc เพื่อปิด · Enter เพื่อเปิดเมนู</div>';
+  dialog.innerHTML='<div class="rd-v2-command-inner"><div class="rd-v2-command-title"><strong>ค้นหาเมนู</strong><button type="button" data-v2-close aria-label="ปิดค้นหา">ปิด ✕</button></div><input class="rd-v2-command-input" type="search" autocomplete="off" placeholder="พิมพ์ชื่อเมนูที่ต้องการ..." aria-label="ค้นหาจากเมนูที่ได้รับสิทธิ์"></div><div class="rd-v2-command-results" id="rdV2Results"></div><div class="rd-v2-command-hint">Ctrl + K เพื่อค้นหา · Esc เพื่อปิด · Enter เพื่อเปิดเมนู</div>';
   const input=dialog.querySelector('input');
   input.addEventListener('input',()=>showResults(input.value));
   dialog.querySelector('[data-v2-close]').addEventListener('click',close);
@@ -58,7 +58,7 @@
   if(!matches.length){target.append(el('p','rd-v2-command-empty','ไม่พบเมนูที่ค้นหา'));return}
   for(const item of matches.slice(0,45)){
    const button=el('button','','');
-   button.type='button';button.setAttribute('role','listitem');
+   button.type='button';
    button.append(el('span','',item.label),el('small','','เปิดเมนู'));
    button.addEventListener('click',()=>{
     close();
