@@ -74,6 +74,11 @@
 :root.rd-modern-school .muted,
 :root.rd-modern-school .rd-content-head p{color:var(--ms-muted)!important}
 /* Layout: floating white toolbar + deep navy left rail + spacious canvas */
+:root.rd-modern-school .rd-shell{
+ max-width:none!important;width:100%!important;
+ min-height:100dvh;margin:0!important;padding:0!important;
+ background:var(--ms-bg)!important;
+}
 :root.rd-modern-school .rd-shell.rd-tw-polished{
  max-width:none!important;
  width:100%;
@@ -670,6 +675,22 @@
 @keyframes ms-rise{from{opacity:.65;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @keyframes ms-spin{to{transform:rotate(360deg)}}
 @media(min-width:781px){
+ :root.rd-modern-school .rd-shell .rd-layout{
+  display:grid!important;grid-template-columns:252px minmax(0,1fr)!important;
+  width:100%;align-items:stretch;
+ }
+ :root.rd-modern-school .rd-shell .rd-layout.sidebar-collapsed{
+  grid-template-columns:76px minmax(0,1fr)!important;
+ }
+ :root.rd-modern-school .rd-shell .rd-layout>.rd-sidebar{
+  min-width:0;padding:16px 12px 30px!important;
+ }
+ :root.rd-modern-school .rd-shell .rd-layout>.rd-workspace{
+  min-width:0;padding:24px clamp(17px,2.7vw,41px) 52px!important;
+ }
+ :root.rd-modern-school .rd-shell>.top{
+  min-height:77px!important;padding:12px clamp(17px,2.7vw,41px)!important;
+ }
  :root.rd-modern-school .rd-shell.rd-tw-polished{
   grid-template-columns:252px minmax(0,1fr)!important;
  }
@@ -695,6 +716,8 @@
  }
 }
 @media(max-width:780px){
+ :root.rd-modern-school .rd-shell .rd-layout{display:block!important;width:100%}
+ :root.rd-modern-school .rd-shell .rd-layout>.rd-sidebar{display:none!important}
  :root.rd-modern-school .rd-shell>.top{
   padding:10px 14px!important;min-height:65px!important;
  }
