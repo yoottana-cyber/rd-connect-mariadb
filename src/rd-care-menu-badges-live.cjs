@@ -64,7 +64,7 @@ function patch(name,source){
    " }catch{/* Keep existing count rather than invent one. */}\n"+
    "}"))return source;
   if(!swap(" scorePopup.close();if(tab!=='lateGate')lateGate.destroy();portalAdminUI?.cancel();state.tab=tab;",
-   " scorePopup.close();if(tab!=='lateGate')lateGate.destroy();portalAdminUI?.cancel();state.tab=tab;\n if(tab!=='dashboard')void rdRefreshMenuPending();"))return source;
+   " scorePopup.close();if(tab!=='lateGate')lateGate.destroy();portalAdminUI?.cancel();state.tab=tab;\n if(tab!=='dashboard'&&typeof rdRefreshMenuPending==='function')void rdRefreshMenuPending();"))return source;
   // Update the badge after a successful adviser review without changing tabs.
   if(!swap("toast('บันทึกผลการตรวจสอบแล้ว');await loadAdvisorCenter();",
    "toast('บันทึกผลการตรวจสอบแล้ว');await loadAdvisorCenter();void rdRefreshMenuPending();"))return source;
