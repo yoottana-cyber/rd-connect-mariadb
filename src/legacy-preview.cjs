@@ -582,6 +582,17 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    'Cache-Control':'no-store','Content-Length':data.length});
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
+ // Clip-inspired RD Care visual overlay. Optional and served only in LIVE UI.
+ // rd_safe=1 disables this layer for troubleshooting without affecting data.
+ if(name==='kpi-reference-ui.css'){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
+   return answer(res,404,{ok:false,error:'not_found'});
+  let data;try{data=fs.readFileSync(path.resolve(__dirname,'rd-care-kpi-reference-ui-v1.css'))}
+  catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types['.css'],
+   'Cache-Control':'no-store','Content-Length':data.length});
+  res.end(req.method==='HEAD'?undefined:data);return true;
+ }
  // Reference-inspired LIVE visual overlay, scoped to existing staff/portal UI.
  // Emergency rd_safe=1 bypasses its link; no other route uses this CSS.
  if(name==='reference-layout.css'){
@@ -820,6 +831,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live?'<link rel="stylesheet" href="./white-theme.css?rd_white=20261117_v1">':'')+
    (live&&!staffSafe?'<link rel="stylesheet" href="./mobile-bottom-stability.css?rd_mobile_bottom=20261127_v3_sync">':'')+
    (live?'<link rel="stylesheet" href="./launch-screen.css?rd_launch=20261127_v1">':'')+
+   (live&&!staffSafe?'<link rel="stylesheet" href="./kpi-reference-ui.css?rd_visual=20261129_kpi_v1">':'')+
    (live&&!portalRoute&&!staffSafe?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9&white=1"></script>':'')+
    (live?'<script defer src="./launch-screen.js?rd_launch=20261127_v1"></script>':'')+
