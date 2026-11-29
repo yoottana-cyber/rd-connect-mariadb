@@ -281,6 +281,7 @@ function installPortalPushWelcome(){
     // An old cached portal module must be updated, not clicked indirectly.
     help.hidden=false;
     help.textContent='ระบบ Push ใช้ไฟล์คนละรุ่น (ไม่พบ API Bridge) กรุณาอัปเดต legacy-live-ui.cjs พร้อม portal-entry.js แล้ว Restart Node.js';
+    dialog.querySelector('[data-rd-push-accept]').disabled=false;
     return;
    }
    const accept=dialog.querySelector('[data-rd-push-accept]');
