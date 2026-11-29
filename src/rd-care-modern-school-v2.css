@@ -553,3 +553,46 @@ html[data-theme="dark"] .rd-shell{
   animation-duration:.01ms!important;transition-duration:.01ms!important;
  }
 }
+
+
+/* Staff login remains legible when the existing dark-mode toggle is enabled. */
+:root.rd-modern-school[data-theme="dark"] .login-wrap:has(> .login-card #loginForm){
+ background:radial-gradient(ellipse at 8% 11%,#1b3152,transparent 39%),
+  radial-gradient(ellipse at 94% 88%,#154640,transparent 37%),#101928!important;
+}
+:root.rd-modern-school[data-theme="dark"] .login-wrap>.login-card:has(#loginForm){
+ background:#19283d!important;border-color:#334560!important;color:#f1f5ff!important;
+}
+:root.rd-modern-school[data-theme="dark"] .login-card:has(#loginForm)>.login-content,
+:root.rd-modern-school[data-theme="dark"] .login-card:has(#loginForm)>.login-credit{
+ background:#19283d!important;color:#e9f0fc!important;
+}
+:root.rd-modern-school[data-theme="dark"] .login-card:has(#loginForm) .login-heading,
+:root.rd-modern-school[data-theme="dark"] .login-card:has(#loginForm) #loginForm .field label{
+ color:#f1f5ff!important;
+}
+:root.rd-modern-school[data-theme="dark"] .login-card:has(#loginForm) #loginForm :is(#username,#password){
+ background:#263752!important;color:#f4f6ff!important;border-color:#536681!important;
+}
+:root.rd-modern-school[data-theme="dark"] .login-card:has(#loginForm) #loginForm .remember-login{
+ background:#213b40!important;border-color:#3e6265!important;
+}
+:root.rd-modern-school[data-theme="dark"] .login-card:has(#loginForm) .remember-login strong{
+ color:#d0fff3!important;
+}
+:root.rd-modern-school[data-theme="dark"] .login-card:has(#loginForm) .remember-login small,
+:root.rd-modern-school[data-theme="dark"] .login-card:has(#loginForm) .login-message,
+:root.rd-modern-school[data-theme="dark"] .login-card:has(#loginForm)>.login-credit{
+ color:#b9c7da!important;
+}
+:root.rd-modern-school[data-theme="dark"] .login-card:has(#loginForm) .rd-portal-role-links{
+ border-top-color:#394b64!important;
+}
+:root.rd-modern-school[data-theme="dark"] .login-card:has(#loginForm) .rd-portal-role-links a,
+:root.rd-modern-school[data-theme="dark"] .login-card:has(#loginForm) .login-install button,
+:root.rd-modern-school[data-theme="dark"] .login-card:has(#loginForm) .theme-switch-login button{
+ background:#263a54!important;border-color:#455b73!important;color:#e6f4ff!important;
+}
+:root.rd-modern-school[data-theme="dark"] .login-card:has(#loginForm) .login-links .button{
+ color:#bbc7ff!important;
+}
