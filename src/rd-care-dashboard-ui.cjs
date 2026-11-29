@@ -156,11 +156,10 @@ function renderDashboard(){
  const focusedDate=$('.rd-care-dash-calendar button:focus')?.dataset.dashboardDate;
 
  mount(`<section class="stack rd-care-dashboard tw:font-sarabun tw:min-w-0" aria-label="หน้าหลัก RD Care">
-  <div class="rd-care-dash-board">
-   <div class="rd-care-dash-column rd-care-dash-main">
+  <div class="rd-care-dash-board rd-v2-dashboard-grid">
     <header class="dashboard-hero rd-care-dash-hero tw:!rounded-3xl">
      <div class="rd-hero-greeting">
-      <div><h2>สวัสดี ${esc(state.user.display_name)}</h2>
+      <div><p class="rd-v2-hero-kicker">SCHOOL OVERVIEW · ภาพรวมโรงเรียน</p><h2>สวัสดี ${esc(state.user.display_name)}</h2>
        <p>ภาพรวมวันที่ ${esc(formatThaiDate(state.date))}</p></div>
      </div>
      <div class="rd-care-dash-hero-actions">
@@ -177,6 +176,7 @@ function renderDashboard(){
      </div>
      <div class="rd-care-dash-metrics rd-care-dash-overview">${overview.map(card).join('')}</div>
     </section>
+   <div class="rd-care-dash-column rd-care-dash-main">
     <div class="rd-care-dash-analysis">
      <section class="rd-care-dash-section rd-care-dash-panel rd-care-dash-trend-panel" aria-labelledby="rdCareTrendsTitle">
       <div class="rd-care-dash-section-head">
