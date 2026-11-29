@@ -110,7 +110,7 @@
  border-radius:12px!important;
  box-shadow:var(--rd-kpi-shadow)!important;
 }
-.rd-shell .rd-workspace :is(.card,.rd-care-dash-panel) {
+.rd-shell .rd-workspace :is(.rd-care-dash-panel,.rd-care-dash-stat) {
  background:var(--rd-kpi-paper)!important;
  border:1px solid var(--rd-kpi-border)!important;
 }
@@ -130,6 +130,16 @@
  color:var(--rd-kpi-sub)!important;
 }
 .rd-shell .rd-workspace .rd-care-dash-hero h2 {font-size:clamp(19px,2vw,25px)!important;line-height:1.35!important}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-care-dash-hero .button:not(.secondary) {
+ background:var(--rd-kpi-accent)!important;
+ color:#fff!important;
+ border-color:var(--rd-kpi-accent)!important;
+}
+:root:not([data-theme="dark"]) .rd-shell .rd-workspace .rd-care-dash-hero .button.secondary {
+ background:var(--rd-kpi-soft)!important;
+ color:var(--rd-kpi-ink)!important;
+ border-color:var(--rd-kpi-border)!important;
+}
 .rd-shell .rd-workspace .rd-care-dash-metrics {gap:12px!important}
 .rd-shell .rd-workspace .rd-care-dash-stat {
  position:relative;
@@ -211,7 +221,6 @@
 .rd-shell .rd-workspace :is(.modal,.rd-modal,[role="dialog"]) {
  border-radius:14px;
 }
-.rd-shell .rd-workspace :is(.warn,.error,[data-state="error"]) {color:inherit}
 /* Family portal: retain role navigation and workflow but reduce oversized tiles. */
 .rd-portal-mobile .rd-portal-content {gap:13px;padding-block:15px 28px}
 .rd-portal-mobile .rd-portal-card {
