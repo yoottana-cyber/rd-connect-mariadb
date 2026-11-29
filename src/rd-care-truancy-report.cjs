@@ -15,9 +15,16 @@ async function access(db,u){
  else{
   // The stored personnel duty is Admin-controlled, linked by account_id,
   // and is never derived from the user's display name, client role, or JWT.
-  const person=await D.one(db,
-   'SELECT source_role,position_code FROM personnel_profiles WHERE account_id=? LIMIT 1',
-   [C.id(u.id)]);
+  let person=null;
+  try{
+   person=await D.one(db,
+    'SELECT source_role,position_code FROM personnel_profiles WHERE account_id=? LIMIT 1',
+    [C.id(u.id)]);
+  }catch(error){
+   // Absent optional personnel profile cannot promote an ordinary teacher.
+   // Still allow their assigned advisory rooms to work.
+   if(error?.code!=='ER_NO_SUCH_TABLE')throw error;
+  }
   if(Duty.executive(person?.source_role,person?.position_code))source='executive';
   else if(Duty.academic(person?.source_role,person?.position_code))source='academic';
  }
