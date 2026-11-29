@@ -76,10 +76,11 @@
 .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link:hover {
  background:rgba(255,255,255,.12)!important;color:#fff!important;
 }
-.rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active {
- background:#138653!important;color:#fff!important;
- border-color:rgba(255,255,255,.15)!important;
- box-shadow:inset 3px 0 #c4f5d7!important;
+:root:not([data-theme="dark"]) .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active,
+:root[data-theme="dark"] .rd-shell.rd-tw-polished .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active {
+ background:var(--rd-kpi-accent)!important;color:#fff!important;
+ border-color:rgba(255,255,255,.22)!important;
+ box-shadow:inset 3px 0 rgba(255,255,255,.7)!important;
  font-weight:750!important;
 }
 .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active .rd-sidebar-label,
