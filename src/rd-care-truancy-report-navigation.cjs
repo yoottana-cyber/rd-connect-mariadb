@@ -21,6 +21,12 @@ function patch(input){
   ["['advisorCenter','ศูนย์ครูที่ปรึกษา','🧑‍🏫'],",
    "['advisorCenter','ศูนย์ครูที่ปรึกษา','🧑‍🏫'],..."+
    "(state.truancyReportAccess?.allowed?[['truancyReport','รายงานนักเรียนหนีเรียน','📑']]:[]),"],
+  ["if(requested==='notifications'||requested==='advisorCenter'||requested==='lateGate'){",
+   "if(requested==='truancyReport'&&state.truancyReportAccess?.allowed){\n"+
+   "  history.replaceState(null,'',location.pathname+'?login=staff'+location.hash);\n"+
+   "  await showTab('truancyReport');return;\n"+
+   " }\n"+
+   " if(requested==='notifications'||requested==='advisorCenter'||requested==='lateGate'){"],
   ["if(tab==='advisorCenter')return loadAdvisorCenter();",
    "if(tab==='advisorCenter')return loadAdvisorCenter();\n"+
    " if(tab==='truancyReport'){\n"+
