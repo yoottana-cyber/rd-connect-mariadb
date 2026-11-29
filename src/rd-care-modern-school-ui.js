@@ -174,6 +174,10 @@
    if(loading.dataset.rdModernLoading)continue;
    loading.dataset.rdModernLoading='1';loading.prepend(make('loader-circle'));
   }
+  // Brand text is presentation only; never rewrite stored school or user data.
+  for(const brand of inside(mount,'.rd-shell>.top .brand h1,.rd-side-brand strong,.login-choice-heading h1,.login-brand h1')){
+   if(brand.textContent.trim()==='RD CONNECT')brand.textContent='RD Care';
+  }
   addQuickSearch(mount);
   root.dataset.rdModernReady='1';
  }
