@@ -314,3 +314,242 @@ html[data-theme="dark"] .rd-shell{
  :root.rd-modern-school .login-choice-card,
  :root.rd-modern-school .rd-portal-mobile *{animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
+
+
+/* RD Care V2 Staff Sign-in | 2026-11-30
+ * Real loginForm only; never changes student self-late, recovered session,
+ * role selection, credentials, remember checkbox, install or theme handlers.
+ * Two-panel desktop layout; compact single-panel tablet and phone.
+ */
+:root.rd-modern-school .login-wrap:has(> .login-card #loginForm){
+ display:flex!important;align-items:center;justify-content:center;
+ min-height:100svh;padding:clamp(16px,3vw,36px)!important;
+ background:radial-gradient(ellipse at 4% 13%,#dce5fa 0%,transparent 38%),
+  radial-gradient(ellipse at 95% 88%,#dceeea 0%,transparent 39%),
+  #f3f6fc!important;
+}
+:root.rd-modern-school .login-wrap>.login-card:has(#loginForm){
+ width:min(1050px,100%)!important;max-width:1050px!important;
+ display:grid!important;grid-template-columns:minmax(315px,.88fr) minmax(0,1fr);
+ grid-template-rows:1fr auto;grid-template-areas:"brand content" "brand credit";
+ gap:0!important;margin:0 auto!important;padding:0!important;overflow:hidden;
+ background:#fff!important;border:1px solid #dee6f3!important;
+ border-radius:24px!important;color:#172940!important;
+ box-shadow:0 24px 65px rgba(25,42,76,.12)!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm)>.login-brand{
+ grid-area:brand!important;position:relative;isolation:isolate;
+ display:flex!important;flex-direction:column;align-items:center;justify-content:center;
+ text-align:center;min-width:0;min-height:585px;
+ padding:clamp(32px,4vw,54px) clamp(26px,3.3vw,49px)!important;
+ background:linear-gradient(154deg,#122747 0%,#1d4068 51%,#0d716b 100%)!important;
+ color:#fff!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm)>.login-brand::before{
+ content:"";position:absolute;z-index:-1;top:-165px;right:-135px;
+ width:410px;height:410px;border:1px solid rgba(255,255,255,.16);
+ border-radius:50%;box-shadow:0 0 0 57px rgba(255,255,255,.035),0 0 0 128px rgba(255,255,255,.022);
+ pointer-events:none;
+}
+:root.rd-modern-school .login-card:has(#loginForm)>.login-brand :is(h1,p,.brand-code),
+:root.rd-modern-school .login-card:has(#loginForm)>.login-brand .brand-system-name,
+:root.rd-modern-school .login-card:has(#loginForm)>.login-brand .brand-subtitle{
+ color:#f6fbff!important;text-shadow:none!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm)>.login-brand .brand-code{
+ display:inline-flex;align-items:center;justify-content:center;
+ font-size:11px!important;letter-spacing:.08em!important;line-height:1.5!important;
+ font-weight:800!important;border:1px solid rgba(255,255,255,.28)!important;
+ background:rgba(255,255,255,.10)!important;
+ padding:8px 12px!important;border-radius:100px!important;margin-bottom:24px!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm)>.login-brand .login-crest{
+ display:block;width:96px!important;height:96px!important;margin:0 auto 22px!important;
+ border:0!important;padding:10px!important;border-radius:24px!important;
+ background:#fff!important;object-fit:contain!important;
+ box-shadow:0 13px 30px rgba(6,19,38,.24)!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm)>.login-brand h1{
+ color:#fff!important;font-size:clamp(35px,3.8vw,48px)!important;
+ line-height:1.18!important;letter-spacing:-.025em!important;font-weight:850!important;
+ margin:0 0 17px!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm)>.login-brand .brand-system-name{
+ font-size:16px!important;line-height:1.7!important;max-width:300px!important;
+ margin:0 auto!important;color:#e8f4ff!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm)>.login-brand .brand-subtitle{
+ font-size:13px!important;line-height:1.6!important;max-width:285px!important;
+ margin:17px auto 0!important;color:#cbefeb!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm)>.login-content{
+ grid-area:content!important;display:block!important;min-width:0!important;
+ padding:38px clamp(25px,4vw,52px) 12px!important;
+ margin:0!important;background:#fff!important;
+ color:#172940!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) .login-heading{
+ margin:0 0 24px!important;font-size:clamp(21px,2.1vw,26px)!important;
+ line-height:1.45!important;font-weight:850!important;
+ color:#1b2d4b!important;text-align:left!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) #loginForm{
+ display:grid!important;gap:15px!important;width:100%;margin:0!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) #loginForm .field{
+ margin:0!important;display:grid!important;gap:6px!important;min-width:0;
+}
+:root.rd-modern-school .login-card:has(#loginForm) #loginForm .field label{
+ font-size:13px!important;line-height:1.55!important;font-weight:800!important;
+ color:#253853!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) #loginForm :is(#username,#password){
+ min-height:49px!important;height:49px!important;width:100%!important;
+ border:1px solid #d6dfed!important;border-radius:11px!important;
+ padding:12px 14px!important;color:#1b2d4b!important;background:#f7f9fe!important;
+ box-shadow:none!important;font-size:15px!important;line-height:1.5!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) #loginForm :is(#username,#password):focus-visible{
+ outline:3px solid #b7c4ff!important;outline-offset:1px!important;
+ border-color:#5666d6!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) #loginForm .remember-login{
+ display:flex!important;align-items:flex-start!important;gap:11px!important;
+ padding:12px 13px!important;margin:0!important;border:1px solid #dfe9e7!important;
+ border-radius:11px!important;background:#f3faf8!important;color:#2c5051!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) #rememberStaff{
+ width:18px!important;height:18px!important;min-width:18px!important;
+ margin:2px 0 0!important;accent-color:#0b8a78!important;flex:0 0 auto!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) .remember-login span{
+ display:grid!important;gap:3px!important;min-width:0;
+}
+:root.rd-modern-school .login-card:has(#loginForm) .remember-login strong{
+ color:#164e46!important;font-size:13px!important;font-weight:800!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) .remember-login small{
+ color:#4b6968!important;font-size:11px!important;line-height:1.5!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) #loginForm>button[type="submit"]{
+ display:block!important;min-height:49px!important;width:100%!important;
+ background:#4b5ccf!important;color:#fff!important;border:1px solid #4b5ccf!important;
+ box-shadow:0 5px 13px rgba(65,81,177,.16)!important;
+ border-radius:11px!important;margin:2px 0 0!important;
+ font-size:15px!important;line-height:1.5!important;font-weight:850!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) #loginForm>button[type="submit"]:hover{
+ background:#3748b8!important;border-color:#3748b8!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) .rd-portal-role-links{
+ display:flex!important;justify-content:center;flex-wrap:wrap;gap:9px!important;
+ margin:17px 0 0!important;padding:13px 0 0!important;
+ border-top:1px solid #e4eaf2!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) .rd-portal-role-links a{
+ display:inline-flex!important;align-items:center;justify-content:center;
+ min-height:34px!important;padding:6px 12px!important;
+ border:1px solid #dce7f2!important;border-radius:100px!important;
+ color:#2e6071!important;background:#f6fafc!important;
+ font-size:12px!important;font-weight:750!important;text-decoration:none!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) .login-links{
+ display:flex!important;justify-content:center!important;margin:12px 0 0!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) .login-links .button{
+ min-height:auto!important;display:inline-flex!important;width:auto!important;
+ margin:0!important;padding:5px 10px!important;
+ background:transparent!important;border:0!important;border-radius:7px!important;
+ box-shadow:none!important;color:#4b5ccf!important;
+ font-size:12px!important;text-decoration:underline!important;text-underline-offset:3px!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) .login-install{
+ display:flex!important;flex-direction:column;align-items:center;gap:6px!important;
+ margin:12px 0 0!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) .login-install button{
+ min-height:37px!important;width:auto!important;padding:7px 14px!important;
+ background:#eff7f5!important;border:1px solid #cde3dd!important;
+ color:#0a695e!important;border-radius:9px!important;
+ box-shadow:none!important;font-size:12px!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) .login-install small{
+ color:#65778e!important;line-height:1.5!important;font-size:10.5px!important;
+ text-align:center!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) .theme-switch-login{
+ margin:10px 0 0!important;display:flex!important;justify-content:center!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) .theme-switch-login button{
+ min-height:32px!important;padding:5px 11px!important;border:1px solid #e0e6f0!important;
+ border-radius:9px!important;background:#f8fafd!important;color:#455873!important;
+ box-shadow:none!important;font-size:11px!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm) .login-message{
+ color:#5d7086!important;font-size:11px!important;line-height:1.55!important;
+ text-align:center!important;margin:11px 0 0!important;
+}
+:root.rd-modern-school .login-card:has(#loginForm)>.login-credit{
+ grid-area:credit!important;align-self:end!important;
+ min-height:35px!important;margin:0!important;padding:6px 22px 12px!important;
+ background:#fff!important;color:#718098!important;
+ border:0!important;text-align:center!important;font-size:11px!important;
+}
+@media(max-width:850px){
+ :root.rd-modern-school .login-wrap>.login-card:has(#loginForm){
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:auto auto auto!important;
+  grid-template-areas:"brand" "content" "credit"!important;
+  max-width:490px!important;
+ }
+ :root.rd-modern-school .login-card:has(#loginForm)>.login-brand{
+  min-height:0!important;padding:20px 22px 18px!important;
+ }
+ :root.rd-modern-school .login-card:has(#loginForm)>.login-brand .brand-code{
+  margin-bottom:9px!important;padding:5px 11px!important;font-size:10px!important;
+ }
+ :root.rd-modern-school .login-card:has(#loginForm)>.login-brand .login-crest{
+  width:60px!important;height:60px!important;border-radius:14px!important;
+  margin:0 auto 8px!important;padding:6px!important;
+ }
+ :root.rd-modern-school .login-card:has(#loginForm)>.login-brand h1{
+  font-size:28px!important;margin:0 0 5px!important;line-height:1.2!important;
+ }
+ :root.rd-modern-school .login-card:has(#loginForm)>.login-brand .brand-system-name{
+  font-size:12px!important;line-height:1.4!important;
+ }
+ :root.rd-modern-school .login-card:has(#loginForm)>.login-brand .brand-subtitle{
+  font-size:11px!important;margin:4px auto 0!important;
+ }
+ :root.rd-modern-school .login-card:has(#loginForm)>.login-content{
+  padding:23px 23px 6px!important;
+ }
+ :root.rd-modern-school .login-card:has(#loginForm) .login-heading{
+  font-size:20px!important;margin-bottom:17px!important;
+ }
+}
+@media(max-width:480px){
+ :root.rd-modern-school .login-wrap:has(> .login-card #loginForm){
+  padding:12px!important;align-items:flex-start!important;
+ }
+ :root.rd-modern-school .login-wrap>.login-card:has(#loginForm){
+  border-radius:18px!important;
+ }
+ :root.rd-modern-school .login-card:has(#loginForm)>.login-brand{padding:16px 17px 14px!important}
+ :root.rd-modern-school .login-card:has(#loginForm)>.login-brand .brand-code{margin-bottom:7px!important}
+ :root.rd-modern-school .login-card:has(#loginForm)>.login-brand .login-crest{
+  width:52px!important;height:52px!important;margin-bottom:6px!important;
+ }
+ :root.rd-modern-school .login-card:has(#loginForm)>.login-brand h1{font-size:25px!important}
+ :root.rd-modern-school .login-card:has(#loginForm)>.login-brand .brand-subtitle{display:none!important}
+ :root.rd-modern-school .login-card:has(#loginForm)>.login-content{padding:19px 18px 5px!important}
+ :root.rd-modern-school .login-card:has(#loginForm) #loginForm{gap:12px!important}
+ :root.rd-modern-school .login-card:has(#loginForm) #loginForm :is(#username,#password){min-height:46px!important;height:46px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ :root.rd-modern-school .login-card:has(#loginForm) *,
+ :root.rd-modern-school .login-card:has(#loginForm) *::before,
+ :root.rd-modern-school .login-card:has(#loginForm) *::after{
+  animation-duration:.01ms!important;transition-duration:.01ms!important;
+ }
+}
