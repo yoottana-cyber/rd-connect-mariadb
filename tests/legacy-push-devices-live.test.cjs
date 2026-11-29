@@ -426,5 +426,5 @@ test('iPhone Push enrollment reports an actionable status when VAPID configurati
   call:async()=>new Promise(()=>{}),select:id=>id==='#studentPushStatus'?element:null,
   message:(m,bad)=>errors.push([m,bad])});
  await assert.rejects(()=>push.enable(),/ตรวจสอบการตั้งค่า Push ไม่สำเร็จ/);
- assert.match(element.textContent,/อนุญาตแล้ว/);
+ assert.match(element.textContent,/สมัครรับการแจ้งเตือนไม่สำเร็จ: ตรวจสอบการตั้งค่า Push ไม่สำเร็จ/);
 });
