@@ -36,7 +36,11 @@ function patch(name,input){
   "   el.setAttribute('aria-label','หนีเรียนใน 30 วันที่ผ่านมา '+count+' เหตุการณ์');",
   "  });",
   " }catch{/* Do not fabricate numbers if the counter is unavailable. */}",
-  "}"
+  "}",
+  "// Reopen the app after a background Push: refresh without polling or writes.",
+  "document.addEventListener('visibilitychange',()=>{",
+  " if(document.visibilityState==='visible')void rdRefreshTruancyReportCount();",
+  "});"
  ].join('\n');
  const edits=[
   [hook,hook+'\n'+add],
