@@ -16,7 +16,7 @@ function patch(input){
    "state.user=me.user;state.rooms=rooms.items;\n"+
    " // The menu is only a hint. The report API always independently checks rooms.\n"+
    " state.truancyReportAccess={allowed:false};\n"+
-   " try{state.truancyReportAccess=await api('/api/truancy-report/access',{timeoutMs:8000})}\n"+
+   " try{state.truancyReportAccess=await api('/api/truancy-report/access',{timeoutMs:3500})}\n"+
    " catch{state.truancyReportAccess={allowed:false}}"],
   ["['advisorCenter','ศูนย์ครูที่ปรึกษา','🧑‍🏫'],",
    "['advisorCenter','ศูนย์ครูที่ปรึกษา','🧑‍🏫'],..."+
