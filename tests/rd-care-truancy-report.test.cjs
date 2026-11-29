@@ -99,7 +99,7 @@ test('server, cookie bridge, menu and responsive view are all wired to the same 
  assert.match(nav,/state\.truancyReportAccess\?\.allowed/);
  assert.match(nav,/\['truancyReport','รายงานนักเรียนหนีเรียน'/);
  assert.match(file('src/rd-care-navigation-categories.cjs'),/truancyReport/);
- assert.match(preview,/name==='truancy-report\.js'/);
+ assert.match(preview,/\['truancy-report\.js','truancy-report\.css'\]\.includes\(name\)/);
  assert.match(preview,/rd-care-truancy-report\.css/);
  assert.match(file('src/rd-care-truancy-report-ui.js'),/read_only!==true/);
  assert.match(file('src/rd-care-truancy-report.css'),/max-width:780px/);
