@@ -1014,11 +1014,12 @@ function cleanLiveUi(name,source){
  }
  if(name==='compat-preview.js')return replaceAll(text,apiMessages);
  if(name==='score-policy-lab.js')return replaceAll(text,policyMessages);
- if(name==='sw.js')return require('./rd-care-truancy-push-live.cjs').patch(replaceAll(text,[
+ if(name==='sw.js')return require('./rd-care-truancy-push-report-live.cjs').patch(
+  require('./rd-care-truancy-push-live.cjs').patch(replaceAll(text,[
   ['ทดสอบการแจ้งเตือน','ตรวจการรับแจ้งเตือน'],
   ['การแจ้งเตือนทดสอบจาก RD CONNECT (ไม่มีเหตุการณ์นักเรียน)',
    'ข้อความตรวจการรับแจ้งเตือนสำหรับอุปกรณ์นี้']
- ]));
+ ])));
  if(name==='score-history.js')return text.replace(
   'aria-label="ลบรายการคะแนนที่ตนเองบันทึก">ลบ</button>',
   'aria-label="ยกเลิกรายการคะแนนที่ได้รับอนุญาต">ยกเลิก</button>');
