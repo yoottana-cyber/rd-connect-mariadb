@@ -47,7 +47,8 @@ export function createTruancyReport({api,mount,safeRun,getTab,getUser,dateToday}
   const rows=(data.items||[]).map((r,i)=>'<tr><td>'+count((data.page-1)*data.page_size+i+1)+'</td>'+
    '<td>'+esc(r.school_date)+'</td><td>'+esc(r.classroom_label)+'</td>'+
    '<td>'+esc(r.student_no)+'</td><th scope="row">'+esc(r.full_name)+'</th>'+
-   '<td>'+count(r.period)+'</td><td>'+esc(r.subject||r.subject_code||'—')+'</td></tr>').join('');
+   '<td>'+count(r.period)+'</td><td>'+esc(r.subject||r.subject_code||'—')+'</td>'+
+   '<td>'+esc(r.teacher_name||'ไม่ระบุครูผู้สอน')+'</td></tr>').join('');
   const pages=Math.max(1,Number(data.pages)||1);
   return '<section class="rd-truancy-report-panel"><div class="rd-truancy-report-details-title">'+
    '<h3>รายละเอียดนักเรียนที่ถูกบันทึกว่าหนีเรียน</h3>'+
@@ -55,8 +56,9 @@ export function createTruancyReport({api,mount,safeRun,getTab,getUser,dateToday}
    '<div class="rd-truancy-report-scroll"><table><thead><tr>'+
    '<th scope="col">ลำดับ</th><th scope="col">วันที่</th><th scope="col">ห้อง</th>'+
    '<th scope="col">รหัสนักเรียน</th><th scope="col">ชื่อ–สกุล</th>'+
-   '<th scope="col">คาบ</th><th scope="col">วิชา</th></tr></thead><tbody>'+
-   (rows||'<tr><td colspan="7">ไม่มีรายการในช่วงวันที่เลือก</td></tr>')+
+   '<th scope="col">คาบ</th><th scope="col">วิชา</th>'+
+   '<th scope="col">ครูผู้สอน</th></tr></thead><tbody>'+
+   (rows||'<tr><td colspan="8">ไม่มีรายการในช่วงวันที่เลือก</td></tr>')+
    '</tbody></table></div><div class="rd-truancy-report-pagination">'+
    '<button type="button" class="button secondary" id="rdTruancyPrev" '+(data.page<=1?'disabled':'')+'>ก่อนหน้า</button>'+
    '<span>หน้า '+count(data.page)+' จาก '+count(pages)+'</span>'+
