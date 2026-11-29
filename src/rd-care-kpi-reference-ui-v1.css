@@ -188,17 +188,16 @@
 .rd-shell .rd-workspace table th {
  background:var(--rd-kpi-soft)!important;
  color:var(--rd-kpi-ink)!important;
- font-size:13px!important;
+ font-size:14px!important;
  font-weight:750!important;
- line-height:1.4!important;
+ line-height:1.45!important;
  border-bottom:1px solid var(--rd-kpi-border)!important;
  padding:11px 12px!important;
  vertical-align:middle;
 }
 .rd-shell .rd-workspace table td {
- font-size:13.5px!important;
+ font-size:14.5px!important;
  line-height:1.55!important;
- color:var(--rd-kpi-ink)!important;
  border-bottom:1px solid var(--rd-kpi-border)!important;
  padding:10px 12px!important;
  vertical-align:middle;
