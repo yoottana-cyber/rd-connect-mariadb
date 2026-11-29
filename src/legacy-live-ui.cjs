@@ -1116,10 +1116,12 @@ function cleanLiveUi(name,source){
     require('./rd-care-navigation-guard.cjs').patchStaffNavigation(
      require('./rd-care-dashboard-ui.cjs').patchDashboard(
       patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(patchStudentTransferCancelUi(patchStudentEnrollmentHistoryUi(require('./rd-care-truancy-report-navigation.cjs').patch(text))))))))));
-  return require('./rd-care-advisor-priority-ui.cjs').patch(rendered);
+  return require('./rd-care-truancy-report-badge-live.cjs').patch(name,
+   require('./rd-care-advisor-priority-ui.cjs').patch(rendered));
  }
- if(name==='mobile-nav.js')return require('./rd-care-menu-badges-live.cjs').patch(name,
-  require('./rd-care-navigation-guard.cjs').patchMobileNavigation(text));
+ if(name==='mobile-nav.js')return require('./rd-care-truancy-report-badge-live.cjs').patch(name,
+  require('./rd-care-menu-badges-live.cjs').patch(name,
+  require('./rd-care-navigation-guard.cjs').patchMobileNavigation(text)));
  if(name==='advisor-import.js')return patchAdvisorImportMultipleRooms(text);
  if(name==='notification-settings.js')return replaceAll(require('./rd-care-push-diagnostics-ui.cjs').patch(
   require('./legacy-push-review-ui.cjs').patch(patchNotificationSettingsTimeout(patchPushDispatcherStatus(patchPushStaffSettings(patchAdvisorInboxUi(text)))))),
