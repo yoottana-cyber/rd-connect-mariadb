@@ -102,6 +102,42 @@ test('authorized report: adviser assigned rooms only; executive, academic and ad
   assert.equal(records.some(x=>x.sql.includes('INSERT ')||x.sql.includes('UPDATE ')),false);
  }finally{D.one=save.one;D.rows=save.rows}
 });
+test('truancy report renders the lesson teacher as an escaped printable and mobile-friendly column',async()=>{
+ const ui=file('src/rd-care-truancy-report-ui.js');
+ const css=file('src/rd-care-truancy-report.css');
+ assert.match(ui,/<th scope="col">ครูผู้สอน<\/th>/);
+ assert.match(ui,/r\.teacher_name/);
+ assert.match(ui,/colspan="8"/);
+ assert.match(css,/rd-truancy-report-detail-table/);
+ assert.match(css,/@media print/);
+ const rendered=[];
+ const script=ui.replace(/^export /gm,'');
+ const create=new Function('document','window','URLSearchParams',script+
+  '\nreturn createTruancyReport;')({querySelector:()=>null},{print(){}},URLSearchParams);
+ const report={read_only:true,scope:'assigned_rooms',from:'2026-11-01',to:'2026-11-29',
+  page:1,page_size:100,pages:1,summary:{events:2,students:1,classrooms:1},
+  rooms:[{id:10,label:'ม.3/1'}],
+  by_room:[{classroom_id:10,classroom_label:'ม.3/1',events:2,students:1}],
+  items:[
+   {id:101,student_no:'19460',full_name:'ผู้เรียน ก',classroom_label:'ม.3/1',
+    school_date:'2026-11-28',period:2,subject:'วิชาทดสอบ',
+    teacher_name:'ครูสอน <ทดสอบ> & โรงเรียน'},
+   {id:102,student_no:'19460',full_name:'ผู้เรียน ก',classroom_label:'ม.3/1',
+    school_date:'2026-11-27',period:3,subject:'วิชาทดสอบ',teacher_name:''}
+  ]};
+ const screen=create({api:async()=>report,mount:html=>rendered.push(html),
+  safeRun:fn=>fn(),getTab:()=> 'truancyReport',getUser:()=>({id:21}),
+  dateToday:()=> '2026-11-29'});
+ await screen.load();
+ const html=rendered.at(-1);
+ assert.match(html,/ครูผู้สอน/);
+ assert.match(html,/ครูสอน &lt;ทดสอบ&gt; &amp; โรงเรียน/);
+ assert.doesNotMatch(html,/ครูสอน <ทดสอบ>/);
+ assert.match(html,/ไม่ระบุครูผู้สอน/);
+ assert.match(html,/class="rd-truancy-report-detail-table"/);
+ assert.match(html,/colspan="8"|<td>ไม่ระบุครูผู้สอน<\/td>/);
+ assert.match(html,/id="rdTruancyPrint"/);
+});
 test('no assigned room denies report; untrusted room, forged date and pagination are rejected',async()=>{
  const save={one:D.one,rows:D.rows};
  D.one=async()=>null;D.rows=async()=>[];
