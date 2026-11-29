@@ -671,6 +671,10 @@
    return upstream('legacy-preview/advisor/alerts'+url.search);
   if(method==='GET'&&route==='truancy/advisor')
    return upstream('legacy-preview/advisor/truancy');
+  if(method==='GET'&&route==='truancy-report/access')
+   return upstream('legacy-preview/truancy-report/access');
+  if(method==='GET'&&route==='truancy-report')
+   return upstream('legacy-preview/truancy-report'+url.search);
   const advisorReview=route.match(/^alerts\/([1-9]\d*)\/review$/);
   if(method==='POST'&&advisorReview){
    if(!csrf||!staffRole){
