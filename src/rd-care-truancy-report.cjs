@@ -124,4 +124,17 @@ async function report(db,u,query={}){
   }))
  };
 }
-module.exports={access,filters,whereClause,report,MAX_DAYS,PER_PAGE};
+// Real recent incidents, NOT an unread or unacknowledged notification count.
+// Same archived-incident, enrollment-date and room SQL predicates as report().
+async function count(db,u){
+ const permission=await access(db,u);
+ if(!permission.allowed)throw C.err(403,'truancy_report_no_assigned_room');
+ const to=C.bkkNow().day;
+ const from=new Date(Date.parse(to+'T00:00:00Z')-29*DAY).toISOString().slice(0,10);
+ const {where,args}=whereClause(permission.scope,{from,to,roomId:null},u.id);
+ const summary=await D.one(db,'SELECT COUNT(*) AS events FROM '+FROM+' WHERE '+where,args);
+ return {ok:true,read_only:true,scope:permission.scope,
+  count:nonNegative(summary,'events'),period_days:30,from,to};
+}
+
+module.exports={access,filters,whereClause,report,count,MAX_DAYS,PER_PAGE};
