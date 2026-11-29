@@ -56,7 +56,7 @@ test('authorized report: adviser assigned rooms only; executive, academic and ad
   if(sql.includes('LIMIT ? OFFSET ?'))
    return [{id:88,student_id:900,student_no:'19460',full_name:'ผู้เรียนตัวอย่าง',
     classroom_id:10,classroom_label:'ม.3/1',school_date:'2026-11-27',period:2,
-    subject:'ภาษาไทย',subject_code:'ท23101',recorded_by:19}];
+    subject:'ภาษาไทย',subject_code:'ท23101',teacher_name:'ครูผู้สอนจากตารางสอน',recorded_by:19}];
   throw Error('unexpected rows: '+sql.slice(0,90));
  };
  try{
@@ -79,10 +79,17 @@ test('authorized report: adviser assigned rooms only; executive, academic and ad
   assert.equal(result.read_only,true);
   assert.deepEqual(result.summary,{events:2,students:1,classrooms:1});
   assert.equal(result.items[0].student_no,'19460');
+  assert.equal(result.items[0].teacher_name,'ครูผู้สอนจากตารางสอน');
+  assert.equal(result.items[0].recorded_by,19);
   assert.equal(result.by_room[0].events,2);
   assert.equal(result.scope,'assigned_rooms');
   const queries=records.filter(x=>x.sql.includes('behavior_incidents b'));
   assert.equal(queries.length,3);
+  const detailQuery=queries.find(x=>x.sql.includes('LIMIT ? OFFSET ?'));
+  assert.match(detailQuery.sql,/teaching\.display_name AS teacher_name/);
+  assert.match(detailQuery.sql,/LEFT JOIN accounts teaching ON teaching\.id=t\.teacher_id/);
+  assert.doesNotMatch(detailQuery.sql,/teaching\.id=b\.recorded_by/);
+  assert.ok(queries.filter(x=>!x.sql.includes('LIMIT ? OFFSET ?')).every(x=>!x.sql.includes('JOIN accounts teaching')),'do not add instructor lookup to aggregate/count queries');
   for(const q of queries){
    assert.doesNotMatch(q.sql,/\bAND\s+AND\b/i,'no invalid duplicated SQL operators');
    assert.match(q.sql,/b\.source='truancy'/);
