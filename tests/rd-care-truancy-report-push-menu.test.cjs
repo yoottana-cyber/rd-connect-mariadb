@@ -66,6 +66,11 @@ test('menu shows recent real truancy counts and keeps existing pending-review ba
  assert.match(app,/truancyReport:Math\.max\(0,Number\(state\.truancyReportCount\|\|0\)\)/);
  assert.match(app,/if\(requested==='truancyReport'&&state\.truancyReportAccess\?\.allowed\)/);
  assert.match(app,/if\(state\.truancyBadgeUser!==state\.user\?\.id\)/);
+ // The old pending-review refresh must not overwrite the new report counter.
+ assert.match(app,/querySelectorAll\('\[data-rd-menu-count="advisorCenter"\],\[data-rd-menu-count="alerts"\]'\)/);
+ assert.match(app,/querySelectorAll\('\[data-rd-menu-count="truancyReport"\]'\)/);
+ // Existing notification tab handlers can run independently of optional badges.
+ assert.match(app,/typeof rdRefreshTruancyReportCount==='function'/);
  assert.match(mobile,/RD_CARE_TRUANCY_REPORT_BADGE_V1/);
  assert.match(mobile,/id==='alerts'\|\|id==='truancyReport'/);
  assert.match(mobile,/data-rd-menu-count/);
