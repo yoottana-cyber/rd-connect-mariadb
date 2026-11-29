@@ -76,6 +76,13 @@ test('no fake attendance data, no route or permission changes, smooth accessibil
  assert.match(design,/@media\(max-width:780px\)/);
  assert.match(design,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(design,/\.rd-sidebar/);
+ assert.match(design,/\.rd-layout\{\s*display:grid!important/);
+ assert.match(design,/\.rd-layout\.sidebar-collapsed/);
+ assert.match(design,/\.rd-layout\{display:block!important/);
+ assert.match(design,/\.login-choice-card/);
+ assert.match(ui,/login-choice-card\[data-choice\]/);
+ assert.match(ui,/rdModernSearchButton/);
+ assert.match(ui,/rdModernMobileSearch/);
  assert.match(design,/\.rd-mobile-bar/);
  assert.match(design,/\.rd-portal-mobile/);
  assert.match(design,/\.rd-care-dash-stat/);
