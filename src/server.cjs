@@ -143,6 +143,8 @@ async function api(req,uri,p,res,cfg){
  const u=await activeAccount(db,req);if(req.method==='POST')csrf(req,u);
  // Authenticated read-only truancy report: database verifies both schoolwide
  // personnel duties and classroom-adviser membership for every request.
+ if(uri.pathname==='/api/legacy-preview/truancy-report/count'&&req.method==='GET')
+  return require('./rd-care-truancy-report.cjs').count(db,u);
  if(uri.pathname==='/api/legacy-preview/truancy-report/access'&&req.method==='GET')
   return require('./rd-care-truancy-report.cjs').access(db,u);
  if(uri.pathname==='/api/legacy-preview/truancy-report'&&req.method==='GET')
