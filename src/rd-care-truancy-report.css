@@ -1,0 +1,56 @@
+/* RD Care • read-only recorded-truancy report. Scoped styles only. */
+.rd-truancy-report{display:grid;gap:16px;min-width:0;color:var(--rdr-ink,#193d37);font-family:"Sarabun","RD Care TH Sarabun PSK",Tahoma,sans-serif}
+.rd-truancy-report-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:20px;border-radius:16px;background:linear-gradient(120deg,#07583d,#0b9065);color:#fff}
+.rd-truancy-report-head :is(h2,p){margin:0;color:#fff!important}
+.rd-truancy-report-head h2{font-size:clamp(20px,2.2vw,29px);font-weight:800;line-height:1.4}
+.rd-truancy-report-head p{font-size:13px;opacity:.95;line-height:1.6}
+.rd-truancy-report-eyebrow{display:block;color:#d5f9e6;font-size:11px;letter-spacing:.06em;font-weight:700}
+.rd-truancy-report-filters{display:grid;grid-template-columns:repeat(3,minmax(120px,1fr)) auto;gap:12px;align-items:end;padding:15px;background:var(--rdr-panel,#fff);border:1px solid var(--rdr-line,#d9e8e2);border-radius:12px}
+.rd-truancy-report-filters label{display:grid;gap:5px;min-width:0;font-size:13px;font-weight:700;color:var(--rdr-ink,#1c443b)}
+.rd-truancy-report-filters :is(input,select){min-height:43px;width:100%;border:1px solid var(--rdr-line,#cadfd3);background:var(--rdr-panel,#fff);color:var(--rdr-ink,#193d37);border-radius:9px;padding:9px 11px;font:inherit}
+.rd-truancy-report-filters .button{min-height:43px;white-space:nowrap}
+.rd-truancy-report-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.rd-truancy-report-metric{min-width:0;display:flex;align-items:center;gap:13px;padding:18px;background:var(--rdr-panel,#fff);border:1px solid var(--rdr-line,#d9e8e2);border-top:3px solid #09865d;border-radius:12px;box-shadow:0 2px 15px rgba(4,66,38,.05)}
+.rd-truancy-report-metric:nth-child(2){border-top-color:#407ed6}
+.rd-truancy-report-metric:nth-child(3){border-top-color:#9963d6}
+.rd-truancy-report-metric>span{display:grid;place-items:center;width:43px;height:43px;flex-shrink:0;background:var(--rdr-soft,#e9f7ef);border-radius:12px;font-size:23px}
+.rd-truancy-report-metric>div{display:grid;gap:3px;min-width:0}
+.rd-truancy-report-metric small{color:var(--rdr-muted,#60746d);font-size:12px}
+.rd-truancy-report-metric strong{font-size:clamp(25px,3.2vw,36px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15}
+.rd-truancy-report-panel{min-width:0;padding:18px 20px;border-radius:13px;background:var(--rdr-panel,#fff);border:1px solid var(--rdr-line,#d9e8e2);box-shadow:0 2px 12px rgba(4,66,38,.04)}
+.rd-truancy-report-panel h3{font-size:17px;font-weight:800;margin:0 0 13px;color:var(--rdr-ink,#193d37)}
+.rd-truancy-report-details-title{display:flex;gap:12px;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
+.rd-truancy-report-details-title small,.rd-truancy-report-note{color:var(--rdr-muted,#60746d)}
+.rd-truancy-report-note{margin:0;font-size:13px;line-height:1.7}
+.rd-truancy-report-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.rd-truancy-report table{border-collapse:collapse;width:100%;min-width:550px;line-height:1.55;font-size:14px}
+.rd-truancy-report th,.rd-truancy-report td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--rdr-line,#d9e8e2);white-space:normal;vertical-align:top;color:var(--rdr-ink,#193d37)}
+.rd-truancy-report thead th{background:var(--rdr-soft,#e9f7ef);font-weight:800;white-space:nowrap}
+.rd-truancy-report tbody tr:hover{background:var(--rdr-soft,#e9f7ef)}
+.rd-truancy-report-pagination{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:13px;flex-wrap:wrap}
+.rd-truancy-report-pagination span{font-size:13px;color:var(--rdr-muted,#60746d)}
+.rd-truancy-report-error{border:1px solid #d86060;border-radius:10px;padding:15px;background:#fff5f4;color:#8b2424}
+.rd-truancy-report-loading{padding:20px;color:var(--rdr-muted,#60746d)}
+.rd-truancy-report :is(button,input,select):focus-visible{outline:3px solid #56bb90;outline-offset:2px}
+@media(max-width:780px){
+ .rd-truancy-report-head{padding:16px}
+ .rd-truancy-report-filters{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
+ .rd-truancy-report-filters label:nth-child(3){grid-column:1/-1}
+ .rd-truancy-report-filters>.button{grid-column:1/-1}
+ .rd-truancy-report-summary{gap:8px}
+ .rd-truancy-report-metric{padding:12px 10px;gap:8px;display:grid}
+ .rd-truancy-report-metric>span{width:36px;height:36px;font-size:18px}
+ .rd-truancy-report-metric small{font-size:11px}
+ .rd-truancy-report-metric strong{font-size:24px}
+ .rd-truancy-report-panel{padding:12px}
+}
+@media(max-width:440px){.rd-truancy-report-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.rd-truancy-report-metric strong{font-size:21px}}
+@media print{
+ .rd-shell>.top,.rd-sidebar,.rd-mobile-bar,.rd-mobile-sheet,.rd-content-head,.rd-truancy-report-filters,.rd-truancy-report-pagination,#rdTruancyPrint{display:none!important}
+ .rd-workspace,.rd-truancy-report,.rd-truancy-report-panel{box-shadow:none!important;background:#fff!important;color:#111!important;overflow:visible!important}
+ .rd-truancy-report-panel{break-inside:avoid}
+ .rd-truancy-report-scroll{overflow:visible}
+ .rd-truancy-report th,.rd-truancy-report td{color:#111!important}
+ .rd-truancy-report-head{background:#fff!important;color:#111!important;border:1px solid #ccc}
+ .rd-truancy-report-head :is(h2,p){color:#111!important}
+}
