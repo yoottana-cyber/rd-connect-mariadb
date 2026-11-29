@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
+const cp=require('node:child_process');
 const Live=require('../src/legacy-live-ui.cjs');
 const D=require('../src/database.cjs');
 const Report=require('../src/rd-care-truancy-report.cjs');
@@ -69,8 +70,12 @@ test('menu shows recent real truancy counts and keeps existing pending-review ba
  assert.match(mobile,/id==='alerts'\|\|id==='truancyReport'/);
  assert.match(mobile,/data-rd-menu-count/);
  assert.equal(Live.cleanLiveUi('mobile-nav.js',mobile),mobile);
- assert.doesNotThrow(()=>new Function(app.replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')));
- assert.doesNotThrow(()=>new Function(mobile.replace(/^export /gm,'')));
+ for(const [name,source] of [['app.js',app],['mobile-nav.js',mobile]]){
+  const check=cp.spawnSync(process.execPath,['--input-type=module','--check'],{
+   input:source,encoding:'utf8',timeout:15000
+  });
+  assert.equal(check.status,0,name+': '+(check.stderr||'unknown JS syntax error'));
+ }
 });
 
 test('recent truancy count is SQL-scoped to the teacher room; admin is schoolwide',async()=>{
