@@ -277,3 +277,40 @@ html[data-theme="dark"] .rd-shell{
  .rd-shell .rd-workspace{display:block!important;padding:0!important;background:#fff!important;color:#111!important}
  .rd-shell .rd-care-dash-hero{box-shadow:none!important;min-height:0!important}
 }
+
+/* Login, student and guardian companion surfaces keep the same design system. */
+:root.rd-modern-school .login-choice-layout{
+ background:linear-gradient(160deg,#f1f4fc,#e9f1fa)!important;
+ border-radius:25px!important;
+}
+:root.rd-modern-school .login-choice-card{
+ border:1px solid #dce6f5!important;border-radius:19px!important;
+ box-shadow:0 10px 25px rgba(18,40,80,.055)!important;
+ padding:clamp(17px,2.5vw,27px)!important;
+}
+:root.rd-modern-school .login-choice-card:hover{border-color:#6474db!important;transform:translateY(-2px)}
+:root.rd-modern-school .login-card{border-radius:21px!important;box-shadow:0 20px 50px rgba(16,34,72,.13)!important}
+:root.rd-modern-school .rd-portal-mobile{
+ --v2-text:#1b2940;--v2-muted:#64748b;--v2-border:#e2e8f1;
+ --ms-panel:#fff;--ms-surface:#f7f9fd;
+ background:#eef2f9!important;font-family:"Sarabun","TH Sarabun PSK",Tahoma,sans-serif!important;
+ color:#1b2940!important;
+}
+:root.rd-modern-school .rd-portal-mobile .rd-portal-hero{
+ background:linear-gradient(122deg,#172e5e,#4547ab 75%,#5c62da)!important;
+ border-radius:22px!important;min-height:152px!important;
+ box-shadow:0 16px 35px rgba(27,46,108,.17)!important;
+}
+:root.rd-modern-school .rd-portal-mobile .rd-portal-card{
+ border:1px solid var(--v2-border)!important;border-radius:18px!important;
+ box-shadow:0 8px 25px rgba(16,34,72,.055)!important;padding:clamp(17px,2.5vw,25px)!important;
+}
+:root.rd-modern-school .rd-portal-mobile .rd-portal-card :is(h2,h3,strong){line-height:1.4}
+:root.rd-modern-school .rd-portal-mobile .rd-portal-card :is(button,input,select,textarea){font-family:inherit;min-height:42px}
+:root.rd-modern-school .rd-portal-mobile .rd-portal-bottom{
+ border-top:1px solid #dce6f5!important;box-shadow:0 -8px 24px rgba(20,42,78,.075)!important;
+}
+@media(prefers-reduced-motion:reduce){
+ :root.rd-modern-school .login-choice-card,
+ :root.rd-modern-school .rd-portal-mobile *{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
