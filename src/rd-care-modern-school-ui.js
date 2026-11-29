@@ -175,8 +175,12 @@
    loading.dataset.rdModernLoading='1';loading.prepend(make('loader-circle'));
   }
   // Brand text is presentation only; never rewrite stored school or user data.
-  for(const brand of inside(mount,'.rd-shell>.top .brand h1,.rd-side-brand strong,.login-choice-heading h1,.login-brand h1')){
-   if(brand.textContent.trim()==='RD CONNECT')brand.textContent='RD Care';
+  for(const brand of inside(mount,
+   '.rd-shell>.top .brand h1,.rd-side-brand strong,.login-choice-heading h1,.login-brand h1,'+
+   '.rd-portal-school strong,.login-brand .brand-code,.login-choice-heading .brand-code,'+
+   '.rd-portal-eyebrow,.rd-mobile-sheet-heading strong,.rd-mobile-account p,.rd-shell .foot')){
+   if(brand.children.length===0&&brand.textContent.includes('RD CONNECT'))
+    brand.textContent=brand.textContent.replace('RD CONNECT','RD Care');
   }
   addQuickSearch(mount);
   root.dataset.rdModernReady='1';
