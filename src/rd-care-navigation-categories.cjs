@@ -68,6 +68,7 @@ const GROUPS=[
   "pages": [
    "studentStatistics",
    "attendanceReports",
+   "truancyReport",
    "executive"
   ]
  },
