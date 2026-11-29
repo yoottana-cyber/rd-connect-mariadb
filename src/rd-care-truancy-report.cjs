@@ -57,9 +57,11 @@ function whereClause(scope,query,userId){
  const clauses=[
   "b.source='truancy'","b.is_void=0",
   'b.school_date BETWEEN ? AND ?',
-  'EXISTS (SELECT 1 FROM student_enrollments e WHERE e.student_id=b.student_id',
-  'AND e.classroom_id=t.classroom_id AND e.start_date<=b.school_date',
-  'AND (e.end_date IS NULL OR e.end_date>b.school_date))'
+  // Each array element is joined using AND below. Keep the entire EXISTS
+  // expression together so no invalid "AND AND" reaches MariaDB.
+  'EXISTS (SELECT 1 FROM student_enrollments e WHERE e.student_id=b.student_id'+
+  ' AND e.classroom_id=t.classroom_id AND e.start_date<=b.school_date'+
+  ' AND (e.end_date IS NULL OR e.end_date>b.school_date))'
  ];
  const args=[query.from,query.to];
  if(scope==='assigned_rooms'){
