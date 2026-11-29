@@ -13,6 +13,8 @@ function executive(level,duty){
  return workLevel(level)==='5'&&Object.hasOwn(EXECUTIVE_POSITIONS,position(duty));
 }
 function affairs(duty){return position(duty)==='12'}
+// Position 25 is explicitly assigned by Admin to academic staff. It does not grant an account role.
+function academic(level,duty){return ['3','4'].includes(workLevel(level))&&position(duty)==='25'}
 function title(level,duty,accountRole){
  if(accountRole==='admin')return 'ผู้ดูแลระบบ';
  const w=workLevel(level),p=position(duty);
@@ -23,4 +25,4 @@ function title(level,duty,accountRole){
  if(w==='3')return 'ครู';
  return accountRole==='affairs'?'ฝ่ายกิจการนักเรียน':'ครู';
 }
-module.exports={EXECUTIVE_POSITIONS,WORK_LEVELS,workLevel,executive,affairs,title};
+module.exports={EXECUTIVE_POSITIONS,WORK_LEVELS,workLevel,executive,affairs,academic,title};
