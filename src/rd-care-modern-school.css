@@ -192,6 +192,17 @@
  border:0!important;border-radius:0!important;
  box-shadow:none!important;
 }
+/* Override legacy preset-specific rails without touching Admin's role menu. */
+:root.rd-modern-school[data-rd-school-theme] .rd-shell .rd-sidebar{
+ background:var(--ms-rail)!important;background-image:none!important;
+ color:#e8f0fb!important;border:0!important;
+}
+:root.rd-modern-school[data-rd-school-theme] .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link{
+ color:#d8e4f3!important;background:transparent!important;
+}
+:root.rd-modern-school[data-rd-school-theme] .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link.active{
+ color:#fff!important;background:linear-gradient(105deg,#4563db,#354fb8)!important;
+}
 :root.rd-modern-school .rd-shell .rd-sidebar-title{
  border-bottom:1px solid rgba(255,255,255,.10)!important;
  margin-bottom:14px!important;padding-bottom:15px!important;
