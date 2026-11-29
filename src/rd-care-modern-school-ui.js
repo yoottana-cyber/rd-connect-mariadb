@@ -100,6 +100,11 @@
  }
  function decorate(){
   const mount=document.getElementById('app');if(!mount)return;
+  for(const entry of inside(mount,'.login-choice-card[data-choice]')){
+   apply(entry.querySelector('.login-choice-icon'),
+    entry.dataset.choice==='staff'?'users-round':
+    entry.dataset.choice==='student'?'graduation-cap':'heart-handshake');
+  }
   for(const link of inside(mount,'.rd-sidebar-link[data-tab]')){
    apply(link.querySelector('.rd-sidebar-symbol'),iconFor(link.dataset.tab));
   }
