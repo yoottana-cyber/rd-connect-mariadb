@@ -8,7 +8,9 @@
  --ms-rail:#132238;
  --ms-rail-soft:#1d3350;
  --ms-primary:#455dd3;
+ --ms-action:#455dd3;
  --ms-primary-hover:#3448b3;
+ --ms-action-hover:#3448b3;
  --ms-accent:#0d9488;
  --ms-accent-light:#e8f9f5;
  --ms-text:#172940;
@@ -31,16 +33,17 @@
  color-scheme:light;
 }
 :root.rd-modern-school[data-rd-school-theme="ocean"]{
- --ms-primary:#276aba;--ms-primary-hover:#205996;--ms-accent:#0d999a;
+ --ms-primary:#276aba;--ms-primary-hover:#205996;--ms-action:#276aba;--ms-action-hover:#205996;--ms-accent:#0d999a;
 }
 :root.rd-modern-school[data-rd-school-theme="burgundy"]{
- --ms-primary:#97475f;--ms-primary-hover:#79354a;--ms-accent:#2a988b;
+ --ms-primary:#97475f;--ms-primary-hover:#79354a;--ms-action:#97475f;--ms-action-hover:#79354a;--ms-accent:#2a988b;
 }
 :root.rd-modern-school[data-theme="dark"]{
  --ms-bg:#111b2d;--ms-panel:#1b293e;--ms-rail:#0d1523;
  --ms-rail-soft:#203049;--ms-primary:#8da0fa;--ms-primary-hover:#a7b4fa;
  --ms-accent:#39c7b6;--ms-accent-light:#1f433f;
  --ms-text:#edf4ff;--ms-muted:#b7c8df;--ms-subtle:#98aac1;
+ --ms-action:#3a50ac;--ms-action-hover:#2d4293;
  --ms-line:#36475f;--ms-surface:#223249;
  --ms-shadow:0 4px 20px rgba(0,0,0,.19);
  --rdr-canvas:var(--ms-bg);--rdr-panel:var(--ms-panel);
@@ -147,6 +150,35 @@
  padding:8px 11px!important;font-size:12px!important;
 }
 :root.rd-modern-school .top .rd-date-chip .rd-lucide{width:16px;height:16px}
+/* Topbar's shortcut is a real search control with keyboard access. */
+:root.rd-modern-school .rd-modern-search-trigger{
+ display:inline-flex;align-items:center;gap:8px;
+ border:1px solid var(--ms-line)!important;
+ background:var(--ms-surface)!important;
+ color:var(--ms-muted)!important;
+ border-radius:11px!important;
+ min-height:40px;padding:8px 12px;
+ font-size:12px;font-weight:750;white-space:nowrap;
+ transition:background-color .16s ease,border-color .16s ease!important;
+}
+:root.rd-modern-school .rd-modern-search-trigger:hover{
+ background:var(--ms-panel)!important;
+ border-color:var(--ms-primary)!important;color:var(--ms-text)!important;
+}
+:root.rd-modern-school .rd-modern-search-trigger .rd-lucide{width:17px;height:17px}
+:root.rd-modern-school .rd-modern-mobile-search{
+ display:grid;gap:6px;padding:12px 10px 16px;
+ font-size:12px;font-weight:750;color:var(--ms-text)!important;
+}
+:root.rd-modern-school .rd-modern-mobile-search input{
+ min-height:43px;border-radius:11px;border:1px solid var(--ms-line);
+ padding:9px 12px;font:inherit;color:var(--ms-text)!important;
+ background:var(--ms-surface)!important;
+}
+:root.rd-modern-school .rd-sidebar-nav [hidden],
+:root.rd-modern-school .rd-mobile-sheet-section [hidden]{
+ display:none!important;
+}
 /* Primary rail, grouped navigation; keep the existing permission-filtered links */
 :root.rd-modern-school .rd-shell .rd-sidebar{
  background:var(--ms-rail)!important;
@@ -266,7 +298,7 @@
  color:var(--ms-text)!important;padding:10px 13px!important;
 }
 /* Unified cards, data density and readable chart panels */
-:root.rd-modern-school .rd-shell .rd-workspace :is(.card,.rd-care-dash-section,.rd-care-dash-panel,.rd-truancy-report-panel){
+:root.rd-modern-school .rd-shell .rd-workspace :is(.card:not(.warn):not(.ok):not(.error):not(.rd-care-advisor-important):not([role="alert"]),.rd-care-dash-section,.rd-care-dash-panel,.rd-truancy-report-panel){
  background:var(--ms-panel)!important;
  border:1px solid var(--ms-line)!important;border-radius:16px!important;
  box-shadow:var(--ms-shadow)!important;
@@ -392,11 +424,11 @@
  outline:none!important;
 }
 :root.rd-modern-school .rd-shell .rd-workspace .button:not(.ghost):not(.secondary):not(.danger):not(:disabled){
- background:var(--ms-primary)!important;color:#fff!important;
- border-color:var(--ms-primary)!important;
+ background:var(--ms-action)!important;color:#fff!important;
+ border-color:var(--ms-action)!important;
 }
 :root.rd-modern-school .rd-shell .rd-workspace .button:not(.ghost):not(.secondary):not(.danger):not(:disabled):hover{
- background:var(--ms-primary-hover)!important;border-color:var(--ms-primary-hover)!important;
+ background:var(--ms-action-hover)!important;border-color:var(--ms-action-hover)!important;
 }
 :root.rd-modern-school .rd-shell .rd-workspace .button.secondary{
  background:var(--ms-panel)!important;color:var(--ms-primary)!important;
@@ -564,6 +596,8 @@
  :root.rd-modern-school .rd-shell>.top{
   padding:10px 14px!important;min-height:65px!important;
  }
+ :root.rd-modern-school .rd-modern-search-trigger{min-height:37px;padding:7px 9px;font-size:0}
+ :root.rd-modern-school .rd-modern-search-trigger .rd-lucide{width:19px;height:19px}
  :root.rd-modern-school .rd-shell>.top .brand h1{font-size:18px!important}
  :root.rd-modern-school .rd-shell>.top .brand p{font-size:11px!important}
  :root.rd-modern-school .rd-shell .rd-workspace{
