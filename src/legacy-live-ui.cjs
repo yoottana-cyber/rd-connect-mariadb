@@ -1109,7 +1109,7 @@ function cleanLiveUi(name,source){
     require('./rd-care-attendance-draft-guard.cjs').patchAttendanceDraftGuard(
     require('./rd-care-navigation-guard.cjs').patchStaffNavigation(
      require('./rd-care-dashboard-ui.cjs').patchDashboard(
-      patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(patchStudentTransferCancelUi(patchStudentEnrollmentHistoryUi(text)))))))));
+      patchNotificationOpenInStaffApp(patchOriginalLateMenuUi(patchStudentTransferCancelUi(patchStudentEnrollmentHistoryUi(require('./rd-care-truancy-report-navigation.cjs').patch(text))))))))));
   return require('./rd-care-advisor-priority-ui.cjs').patch(rendered);
  }
  if(name==='mobile-nav.js')return require('./rd-care-menu-badges-live.cjs').patch(name,
