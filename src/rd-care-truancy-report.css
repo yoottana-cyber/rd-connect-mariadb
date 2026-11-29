@@ -24,6 +24,7 @@
 .rd-truancy-report-note{margin:0;font-size:13px;line-height:1.7}
 .rd-truancy-report-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 .rd-truancy-report table{border-collapse:collapse;width:100%;min-width:550px;line-height:1.55;font-size:14px}
+.rd-truancy-report .rd-truancy-report-detail-table{min-width:820px}
 .rd-truancy-report th,.rd-truancy-report td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--rdr-line,#d9e8e2);white-space:normal;vertical-align:top;color:var(--rdr-ink,#193d37)}
 .rd-truancy-report thead th{background:var(--rdr-soft,#e9f7ef);font-weight:800;white-space:nowrap}
 .rd-truancy-report tbody tr:hover{background:var(--rdr-soft,#e9f7ef)}
@@ -50,6 +51,8 @@
  .rd-workspace,.rd-truancy-report,.rd-truancy-report-panel{box-shadow:none!important;background:#fff!important;color:#111!important;overflow:visible!important}
  .rd-truancy-report-panel{break-inside:avoid}
  .rd-truancy-report-scroll{overflow:visible}
+ .rd-truancy-report .rd-truancy-report-detail-table{min-width:0!important;width:100%!important;font-size:11px}
+ .rd-truancy-report .rd-truancy-report-detail-table :is(th,td){padding:5px 6px!important;overflow-wrap:anywhere}
  .rd-truancy-report th,.rd-truancy-report td{color:#111!important}
  .rd-truancy-report-head{background:#fff!important;color:#111!important;border:1px solid #ccc}
  .rd-truancy-report-head :is(h2,p){color:#111!important}
