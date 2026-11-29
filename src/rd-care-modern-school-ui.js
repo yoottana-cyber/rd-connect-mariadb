@@ -201,8 +201,18 @@
   schedule();
   const target=document.querySelector('#app');
   if(!target)return;
+  const targets='.rd-shell,.rd-sidebar-link,.rd-care-dashboard,.quick-action,'+
+   '.rd-mobile-bar,.rd-mobile-sheet,.rd-portal-mobile,.rd-portal-bottom,.login-wrap';
   const observer=new MutationObserver(records=>{
-   if(records.some(record=>record.addedNodes.length))schedule();
+   const relevant=records.some(record=>{
+    if(record.target===target&&record.addedNodes.length)return true;
+    for(const node of record.addedNodes){
+     if(node.nodeType!==1||node.matches?.('.rd-lucide'))continue;
+     if(node.matches?.(targets)||node.querySelector?.(targets))return true;
+    }
+    return false;
+   });
+   if(relevant)schedule();
   });
   observer.observe(target,{childList:true,subtree:true});
   window.addEventListener('pageshow',schedule,{passive:true});
