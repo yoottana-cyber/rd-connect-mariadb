@@ -17,11 +17,15 @@ The first modern release was primarily a visual overlay on a legacy two-column a
 
 1. In GitHub Desktop, select `feature/exact-original-ui-rar-20261104` and Pull origin. Verify the V2 files are present.
 2. Run `npm.cmd test` on the correct local checkout. The new V2 file has 3 tests in addition to the previous suite; do not rely on a predicted total alone.
-3. Save a copy of the existing deployed runtime and database backup. Upload the four updated/new V2 runtime files **together**, preserving their names and paths:
+3. Save a copy of the deployed runtime and database backup. Upload the complete matching V1 + V2 UI files **together**, preserving their names and paths. Do not upload only the two V2 assets if the earlier V1 release is not yet on the server:
    - `src/legacy-preview.cjs`
    - `src/rd-care-dashboard-ui.cjs`
+   - `src/rd-care-modern-school.css`
+   - `src/rd-care-modern-icons-data.js`
+   - `src/rd-care-modern-school-ui.js`
    - `src/rd-care-modern-school-v2.css`
    - `src/rd-care-modern-school-v2.js`
+   - `src/rd-care-modern-lucide-LICENSE.txt` (redistribution attribution)
 4. Restart the running Node.js process, then force reload the site if an older PWA or browser session still holds assets. Open the page source or Network panel to confirm `modern-school-v2.css?rd_design=20261130_v2` and `modern-school-v2.js?rd_design=20261130_v2` both return HTTP 200.
 5. Check a real staff login on desktop: the sidebar must be deep navy, the topbar must show the selected page, the dashboard hero and KPI row must span the board, Ctrl+K opens a searchable menu dialog, original menu links still work. Check teacher/adviser and admin accounts separately to ensure unauthorized menus are never exposed.
 6. Check a real phone and iPad: menu sheet, 2-column KPI cards (where width permits), card wrapping, portal login, student and guardian portal, Push permission flow, and modal / attendance form controls.
