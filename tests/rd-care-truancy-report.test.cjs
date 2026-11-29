@@ -17,6 +17,24 @@ test('academic staff requires explicit Admin-controlled position 25 and manageme
  assert.match(file('src/legacy-personnel-profile-addon.js'),/\['25','เจ้าหน้าที่วิชาการ'\]/);
  assert.match(file('src/legacy-personnel-import-live.cjs'),/23 24 25 26/);
 });
+test('report SQL enrollment condition is complete with one AND between predicates',()=>{
+ for(const scope of ['school','assigned_rooms']){
+  for(const roomId of [null,10]){
+   const query={from:'2026-10-31',to:'2026-11-29',roomId};
+   const {where,args}=Report.whereClause(scope,query,21);
+   assert.doesNotMatch(where,/\\bAND\\s+AND\\b/i);
+   assert.doesNotMatch(where,/\\bWHERE\\s+AND\\b/i);
+   assert.match(where,/EXISTS \\(SELECT 1 FROM student_enrollments e WHERE e\\.student_id=b\\.student_id AND e\\.classroom_id=t\\.classroom_id AND e\\.start_date<=b\\.school_date AND \\(e\\.end_date IS NULL OR e\\.end_date>b\\.school_date\\)\\)/);
+   assert.match(where,/b\\.source='truancy'/);
+   assert.match(where,/b\\.is_void=0/);
+   assert.equal((where.match(/\\?/g)||[]).length,args.length,'bound SQL placeholders');
+   assert.equal(where.includes('classroom_advisors a'),scope==='assigned_rooms');
+   assert.equal(where.includes('t.classroom_id=?'),roomId!==null);
+   if(scope==='assigned_rooms')assert.equal(String(args[2]),'21');
+   if(roomId!==null)assert.equal(args.at(-1),roomId);
+  }
+ }
+});
 test('authorized report: adviser assigned rooms only; executive, academic and admin schoolwide',async()=>{
  const save={one:D.one,rows:D.rows};
  const records=[],rooms=[
@@ -66,6 +84,7 @@ test('authorized report: adviser assigned rooms only; executive, academic and ad
   const queries=records.filter(x=>x.sql.includes('behavior_incidents b'));
   assert.equal(queries.length,3);
   for(const q of queries){
+   assert.doesNotMatch(q.sql,/\bAND\s+AND\b/i,'no invalid duplicated SQL operators');
    assert.match(q.sql,/b\.source='truancy'/);
    assert.match(q.sql,/b\.is_void=0/);
    assert.match(q.sql,/classroom_advisors a/);
