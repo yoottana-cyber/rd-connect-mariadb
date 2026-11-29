@@ -615,6 +615,17 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    'Cache-Control':'no-store','Content-Length':data.length});
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
+ // LIVE-only read-only truancy report view and scoped stylesheet.
+ if(['truancy-report.js','truancy-report.css'].includes(name)){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
+   return answer(res,404,{ok:false,error:'not_found'});
+  const file=name==='truancy-report.js'?'rd-care-truancy-report-ui.js':'rd-care-truancy-report.css';
+  let bytes;try{bytes=fs.readFileSync(path.resolve(__dirname,file))}
+  catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types[path.extname(file)],
+   'Cache-Control':'no-store','Content-Length':bytes.length});
+  res.end(req.method==='HEAD'?undefined:bytes);return true;
+ }
  if(name==='executive-dashboard.js'){
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live')
    return answer(res,404,{ok:false,error:'not_found'});
@@ -832,6 +843,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live&&!staffSafe?'<link rel="stylesheet" href="./mobile-bottom-stability.css?rd_mobile_bottom=20261127_v3_sync">':'')+
    (live?'<link rel="stylesheet" href="./launch-screen.css?rd_launch=20261127_v1">':'')+
    (live&&!staffSafe?'<link rel="stylesheet" href="./kpi-reference-ui.css?rd_visual=20261129_kpi_v1">':'')+
+   (live&&!portalRoute&&!staffSafe?'<link rel="stylesheet" href="./truancy-report.css?rd_report=20261129_v1">':'')+
    (live&&!portalRoute&&!staffSafe?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9&white=1"></script>':'')+
    (live?'<script defer src="./launch-screen.js?rd_launch=20261127_v1"></script>':'')+
@@ -1099,6 +1111,9 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // Dedicated read-only executive view; apply after the existing UI adapters.
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='app.js')
   data=Buffer.from(require('./rd-care-executive-navigation.cjs').patch(name,data.toString('utf8')));
+ // The report tab is present only when the authenticated report access API
+ // confirms either an assigned classroom or an Admin-controlled schoolwide duty.
+ // Staff navigation guard was already compiled from this conditional menu.
  // Organize the served staff navigation AFTER existing route and role patches.
  // Optional UI-only module: a partial WinSCP upload must not break any menu.
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&
