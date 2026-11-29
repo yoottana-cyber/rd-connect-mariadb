@@ -671,6 +671,8 @@
    return upstream('legacy-preview/advisor/alerts'+url.search);
   if(method==='GET'&&route==='truancy/advisor')
    return upstream('legacy-preview/advisor/truancy');
+  if(method==='GET'&&route==='truancy-report/count')
+   return upstream('legacy-preview/truancy-report/count');
   if(method==='GET'&&route==='truancy-report/access')
    return upstream('legacy-preview/truancy-report/access');
   if(method==='GET'&&route==='truancy-report')
