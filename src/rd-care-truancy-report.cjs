@@ -97,8 +97,10 @@ async function report(db,u,query={}){
   D.rows(db,'SELECT b.id,b.student_id,s.student_no,s.full_name,'+
    'c.id AS classroom_id,c.label AS classroom_label,'+
    "DATE_FORMAT(b.school_date,'%Y-%m-%d') AS school_date,"+
-   't.period_start AS period,t.subject,t.subject_code,b.recorded_by '+
-   source+' ORDER BY b.school_date DESC,t.period_start DESC,b.id DESC LIMIT ? OFFSET ?',
+   't.period_start AS period,t.subject,t.subject_code,b.recorded_by,'+
+   'teaching.display_name AS teacher_name '+
+   FROM+' LEFT JOIN accounts teaching ON teaching.id=t.teacher_id WHERE '+where+
+   ' ORDER BY b.school_date DESC,t.period_start DESC,b.id DESC LIMIT ? OFFSET ?',
    [...args,PER_PAGE,(f.page-1)*PER_PAGE])
  ]);
  const summary={
@@ -120,6 +122,8 @@ async function report(db,u,query={}){
    classroom_id:Number(r.classroom_id),classroom_label:String(r.classroom_label||''),
    school_date:String(r.school_date||''),period:Number(r.period),
    subject:String(r.subject||''),subject_code:String(r.subject_code||''),
+   // Teacher of this timetable lesson, not the adviser or incident recorder.
+   teacher_name:String(r.teacher_name||''),
    recorded_by:Number(r.recorded_by)||null
   }))
  };
