@@ -141,6 +141,12 @@ async function api(req,uri,p,res,cfg){
  }
  const db=await p.getConnection();try{
  const u=await activeAccount(db,req);if(req.method==='POST')csrf(req,u);
+ // Authenticated read-only truancy report: database verifies both schoolwide
+ // personnel duties and classroom-adviser membership for every request.
+ if(uri.pathname==='/api/legacy-preview/truancy-report/access'&&req.method==='GET')
+  return require('./rd-care-truancy-report.cjs').access(db,u);
+ if(uri.pathname==='/api/legacy-preview/truancy-report'&&req.method==='GET')
+  return require('./rd-care-truancy-report.cjs').report(db,u,Object.fromEntries(uri.searchParams));
  // Explicitly authorized executive aggregates. Grant changes are Admin-only
  // and retain the existing HttpOnly cookie + CSRF + audit-log protections.
  if(uri.pathname.startsWith('/api/legacy-preview/executive/')){
