@@ -11,7 +11,7 @@ function patch(input){
    "import {createTruancyReport} from './truancy-report.js?rd_report=20261129_v1';"],
   ["const studentAffairs=createStudentAffairs({api,mount,safeRun,toast,rooms:()=>state.rooms});",
    "const studentAffairs=createStudentAffairs({api,mount,safeRun,toast,rooms:()=>state.rooms});\n"+
-   "const rdTruancyReport=createTruancyReport({api,mount,safeRun,getTab:()=>state.tab,dateToday});"],
+   "const rdTruancyReport=createTruancyReport({api,mount,safeRun,getTab:()=>state.tab,getUser:()=>state.user,dateToday});"],
   ["state.user=me.user;state.rooms=rooms.items;",
    "state.user=me.user;state.rooms=rooms.items;\n"+
    " // The menu is only a hint. The report API always independently checks rooms.\n"+
