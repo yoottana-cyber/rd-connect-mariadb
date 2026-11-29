@@ -285,7 +285,10 @@ test('third truancy deducts ten after two existing active warnings, but a repeat
  assert.equal(r.state.scores.get('11').points,10);
  const notices=r.state.outbox.filter(x=>x.args[1]==='truancy');
  assert.equal(notices.length,3);
- assert.ok(notices.every(x=>String(x.args[3]).includes('หักคะแนน 10')));
+ // Family recipients retain the precise score detail; the adviser gets one
+ // privacy-preserving grouped notification rather than a third score notice.
+ assert.equal(notices.filter(x=>String(x.args[3]).includes('หักคะแนน 10')).length,2);
+ assert.equal(notices.filter(x=>String(x.args[3]).includes('เปิดศูนย์ครูที่ปรึกษา')).length,1);
  const second=await P.write(r.p,r.teacher,payload,{livePush:true});
  assert.equal(second.truancy_new,0);
  assert.equal(r.state.outbox.length,3);
