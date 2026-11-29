@@ -57,7 +57,7 @@ function patch(name,source){
    " try{const latest=await api('/api/alerts/count');\n"+
    " if(serial!==rdMenuLoadSerial||!state.user)return;\n"+
    " state.menuPending=Number.isSafeInteger(Number(latest?.pending))&&Number(latest.pending)>0?Number(latest.pending):0;\n"+
-   " document.querySelectorAll('[data-rd-menu-count]').forEach(el=>{\n"+
+   " document.querySelectorAll('[data-rd-menu-count=\"advisorCenter\"],[data-rd-menu-count=\"alerts\"]').forEach(el=>{\n"+
    "  const n=state.menuPending;el.hidden=!n;el.textContent=n>99?'99+':String(Math.floor(n));\n"+
    "  el.setAttribute('aria-label','รอตรวจสอบ '+Math.floor(n)+' รายการ');\n"+
    " });\n"+
