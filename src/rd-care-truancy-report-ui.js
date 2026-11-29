@@ -53,7 +53,7 @@ export function createTruancyReport({api,mount,safeRun,getTab,getUser,dateToday}
   return '<section class="rd-truancy-report-panel"><div class="rd-truancy-report-details-title">'+
    '<h3>รายละเอียดนักเรียนที่ถูกบันทึกว่าหนีเรียน</h3>'+
    '<small>หน้า '+count(data.page)+' / '+count(pages)+' • หน้าละ '+count(data.page_size)+' รายการ</small></div>'+
-   '<div class="rd-truancy-report-scroll"><table><thead><tr>'+
+   '<div class="rd-truancy-report-scroll"><table class="rd-truancy-report-detail-table"><thead><tr>'+
    '<th scope="col">ลำดับ</th><th scope="col">วันที่</th><th scope="col">ห้อง</th>'+
    '<th scope="col">รหัสนักเรียน</th><th scope="col">ชื่อ–สกุล</th>'+
    '<th scope="col">คาบ</th><th scope="col">วิชา</th>'+
