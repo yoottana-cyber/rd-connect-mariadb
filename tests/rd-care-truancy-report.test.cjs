@@ -22,12 +22,12 @@ test('report SQL enrollment condition is complete with one AND between predicate
   for(const roomId of [null,10]){
    const query={from:'2026-10-31',to:'2026-11-29',roomId};
    const {where,args}=Report.whereClause(scope,query,21);
-   assert.doesNotMatch(where,/\\bAND\\s+AND\\b/i);
-   assert.doesNotMatch(where,/\\bWHERE\\s+AND\\b/i);
-   assert.match(where,/EXISTS \\(SELECT 1 FROM student_enrollments e WHERE e\\.student_id=b\\.student_id AND e\\.classroom_id=t\\.classroom_id AND e\\.start_date<=b\\.school_date AND \\(e\\.end_date IS NULL OR e\\.end_date>b\\.school_date\\)\\)/);
-   assert.match(where,/b\\.source='truancy'/);
-   assert.match(where,/b\\.is_void=0/);
-   assert.equal((where.match(/\\?/g)||[]).length,args.length,'bound SQL placeholders');
+   assert.doesNotMatch(where,/\bAND\s+AND\b/i);
+   assert.doesNotMatch(where,/\bWHERE\s+AND\b/i);
+   assert.match(where,/EXISTS \(SELECT 1 FROM student_enrollments e WHERE e\.student_id=b\.student_id AND e\.classroom_id=t\.classroom_id AND e\.start_date<=b\.school_date AND \(e\.end_date IS NULL OR e\.end_date>b\.school_date\)\)/);
+   assert.match(where,/b\.source='truancy'/);
+   assert.match(where,/b\.is_void=0/);
+   assert.equal((where.match(/\?/g)||[]).length,args.length,'bound SQL placeholders');
    assert.equal(where.includes('classroom_advisors a'),scope==='assigned_rooms');
    assert.equal(where.includes('t.classroom_id=?'),roomId!==null);
    if(scope==='assigned_rooms')assert.equal(String(args[2]),'21');
