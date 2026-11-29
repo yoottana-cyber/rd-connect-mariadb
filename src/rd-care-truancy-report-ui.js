@@ -1,6 +1,6 @@
 'use strict';
 // LIVE staff-only truancy reporting. The API determines every authorized room.
-export function createTruancyReport({api,mount,safeRun,getTab,dateToday}){
+export function createTruancyReport({api,mount,safeRun,getTab,getUser,dateToday}){
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const count=n=>Number(n||0).toLocaleString('th-TH');
@@ -9,7 +9,7 @@ export function createTruancyReport({api,mount,safeRun,getTab,dateToday}){
   const d=new Date(Date.parse(date+'T00:00:00Z')-n*86400000);
   return Number.isFinite(d.getTime())?d.toISOString().slice(0,10):date;
  };
- let from=minusDays(day(),29),to=day(),roomId='',page=1,last=null,serial=0;
+ let from=minusDays(day(),29),to=day(),roomId='',page=1,last=null,serial=0,cachedOwner=null;
  const active=()=>getTab()==='truancyReport';
  const frame=body=>'<section class="rd-truancy-report" aria-label="รายงานนักเรียนหนีเรียน">'+
   '<header class="rd-truancy-report-head"><div>'+
@@ -87,6 +87,8 @@ export function createTruancyReport({api,mount,safeRun,getTab,dateToday}){
  };
  async function load(){
   if(!active())return;
+  const owner=String(getUser()?.id||'');
+  if(owner!==cachedOwner){cachedOwner=owner;last=null;roomId='';page=1;from=minusDays(day(),29);to=day()}
   const request=++serial;
   mount(frame(forms(last?.rooms||[])+
    '<p class="rd-truancy-report-loading" role="status">กำลังโหลดรายงานจากฐานข้อมูลโรงเรียน...</p>'));
@@ -95,7 +97,7 @@ export function createTruancyReport({api,mount,safeRun,getTab,dateToday}){
    const params=new URLSearchParams({from,to,page:String(page)});
    if(roomId)params.set('classroom_id',String(roomId));
    const data=await api('/api/truancy-report?'+params.toString(),{timeoutMs:18000});
-   if(!active()||request!==serial)return;
+   if(!active()||request!==serial||owner!==String(getUser()?.id||''))return;
    if(data.read_only!==true||!data.summary||!Array.isArray(data.items)||!Array.isArray(data.rooms))
     throw Error('รูปแบบรายงานไม่ถูกต้อง');
    last=data;
@@ -106,7 +108,7 @@ export function createTruancyReport({api,mount,safeRun,getTab,dateToday}){
    mount(frame(forms(data.rooms)+summary(data.summary)+roomTable(data)+details(data)+rangeNote));
    bind();
   }catch(error){
-   if(!active()||request!==serial)return;
+   if(!active()||request!==serial||owner!==String(getUser()?.id||''))return;
    last=null;
    mount(frame(forms([])+'<div class="rd-truancy-report-error" role="alert" id="rdTruancyError">'+
     'ไม่สามารถโหลดรายงาน: '+esc(error?.message||String(error))+'</div>'+
