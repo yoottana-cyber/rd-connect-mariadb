@@ -26,7 +26,7 @@ The first modern release was primarily a visual overlay on a legacy two-column a
    - `src/rd-care-modern-school-v2.css`
    - `src/rd-care-modern-school-v2.js`
    - `src/rd-care-modern-lucide-LICENSE.txt` (redistribution attribution)
-4. Restart the running Node.js process, then force reload the site if an older PWA or browser session still holds assets. Open the page source or Network panel to confirm `modern-school-v2.css?rd_design=20261130_v2` and `modern-school-v2.js?rd_design=20261130_v2` both return HTTP 200.
+4. Restart the running Node.js process, then force reload the site if an older PWA or browser session still holds assets. Open the page source or Network panel to confirm `modern-school-v2.css?rd_design=20261130_v2_login2` and `modern-school-v2.js?rd_design=20261130_v2` both return HTTP 200.
 5. Check a real staff login on desktop: the sidebar must be deep navy, the topbar must show the selected page, the dashboard hero and KPI row must span the board, Ctrl+K opens a searchable menu dialog, original menu links still work. Check teacher/adviser and admin accounts separately to ensure unauthorized menus are never exposed.
 6. Check a real phone and iPad: menu sheet, 2-column KPI cards (where width permits), card wrapping, portal login, student and guardian portal, Push permission flow, and modal / attendance form controls.
 
@@ -39,3 +39,9 @@ The GitHub Actions runs on this branch have been failing in roughly 3–4 second
 For urgent presentation problems, use staff URL `?rd_safe=1` to skip the modern visual overlays. For a full rollback, restore the prior runtime files and restart Node.js. Neither fallback changes user access rights or rolls back database changes.
 
 **Release completion criteria:** offline tests passing locally, V2 HTTP assets confirmed, and desktop + Android/iPhone/iPad manual checks accepted. GitHub source commits alone do not automatically deploy to the school server.
+
+## Staff sign-in V2 repair (same branch)
+
+A real desktop screenshot exposed a long narrow staff login card and unreadable dark text on the previous green branding panel. The original theme CSS and Modern V1 were overriding each other's colors. The V2 stylesheet now scopes a high-contrast dark navy/teal brand panel and clean white form pane to the actual staff `#loginForm`. Desktop uses two columns, tablets and phones use a compact single column, and existing dark-mode styling is supported. The login form, remember-device checkbox, student/guardian links, install action, theme switch and authentication API remain unchanged.
+
+Only `src/rd-care-modern-school-v2.css` and `src/legacy-preview.cjs` are required to apply this repair when the full V2 release is **already** deployed. When installing V2 for the first time, use the complete V1+V2 asset list above. Confirm the served HTML now references `modern-school-v2.css?rd_design=20261130_v2_login2`. New offline tests: `tests/rd-care-modern-login-v2.test.cjs`. Browser/PWA device verification is still needed.
