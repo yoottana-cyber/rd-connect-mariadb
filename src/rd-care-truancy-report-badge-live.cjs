@@ -40,6 +40,11 @@ function patch(name,input){
  ].join('\n');
  const edits=[
   [hook,hook+'\n'+add],
+  ["state.user=me.user;state.rooms=rooms.items;",
+   "state.user=me.user;state.rooms=rooms.items;\n"+
+   " if(state.truancyBadgeUser!==state.user?.id){\n"+
+   "  state.truancyReportCount=0;state.truancyBadgeUser=state.user?.id;\n"+
+   " }"],
   ["const badgeCounts={advisorCenter:Math.max(0,Number(state.menuPending||0)),alerts:Math.max(0,Number(state.menuPending||0))};",
    "const badgeCounts={advisorCenter:Math.max(0,Number(state.menuPending||0)),alerts:Math.max(0,Number(state.menuPending||0)),truancyReport:Math.max(0,Number(state.truancyReportCount||0))};"],
   ["state.stats=overview;void rdRefreshMenuPending();",
