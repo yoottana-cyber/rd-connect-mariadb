@@ -629,6 +629,32 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    'Cache-Control':'no-store','Content-Length':bytes.length});
   res.end(req.method==='HEAD'?undefined:bytes);return true;
  }
+ // Explicit allowlist for the locally prepared MediaPipe runtime. Browser never
+ // loads JS, WASM or the face model from a CDN or sends camera frames to a server.
+ const faceVisionAssets={
+  'face-pilot-mediapipe.mjs':'rd-care-face-pilot-mediapipe.mjs',
+  'face-vision/vision_bundle.mjs':'vision_bundle.mjs',
+  'face-vision/wasm/vision_wasm_internal.js':'vision_wasm_internal.js',
+  'face-vision/wasm/vision_wasm_internal.wasm':'vision_wasm_internal.wasm',
+  'face-vision/wasm/vision_wasm_module_internal.js':'vision_wasm_module_internal.js',
+  'face-vision/wasm/vision_wasm_module_internal.wasm':'vision_wasm_module_internal.wasm',
+  'face-vision/blaze_face_short_range.tflite':'blaze_face_short_range.tflite'
+ };
+ if(Object.hasOwn(faceVisionAssets,name)){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live'||cfg.env.RD_CARE_UI_VERSION!=='v3'||
+     facePilotMode(cfg.env)==='off')return answer(res,404,{ok:false,error:'not_found'});
+  const asset=name==='face-pilot-mediapipe.mjs'?
+   path.resolve(__dirname,faceVisionAssets[name]):
+   path.resolve(__dirname,'rd-care-face-assets',faceVisionAssets[name]);
+  let bytes;
+  try{bytes=fs.readFileSync(asset)}
+  catch{return answer(res,404,{ok:false,error:'face_model_not_installed'})}
+  const mime=name.endsWith('.wasm')?'application/wasm':
+   name.endsWith('.tflite')?'application/octet-stream':'text/javascript; charset=utf-8';
+  res.writeHead(200,{...baseHeaders(),'Content-Type':mime,
+   'Cache-Control':'no-store','Content-Length':bytes.length});
+  res.end(req.method==='HEAD'?undefined:bytes);return true;
+ }
  // Explicit opt-in, read-only camera pilot: no biometric storage or write APIs.
  const facePilotFiles={
   'face-pilot.css':'rd-care-face-pilot.css',
@@ -916,7 +942,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (v3?'<link rel="stylesheet" href="./dashboard-v3.css?rd_design=20261130_v3_05_mobile">':'')+
    (v3?'<link rel="stylesheet" href="./components-v3.css?rd_design=20261130_v3_01">':'')+
    (v3?'<link rel="stylesheet" href="./mobile-v3.css?rd_design=20261130_v3_05_mobile">':'')+
-   (facePilot?'<link rel="stylesheet" href="./face-pilot.css?rd_face=pilot_02_name_overlay">':'')+
+   (facePilot?'<link rel="stylesheet" href="./face-pilot.css?rd_face=pilot_03_safari_local_mp">':'')+
    (live&&!portalRoute&&!staffSafe?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9&white=1"></script>':'')+
    (live?'<script defer src="./launch-screen.js?rd_launch=20261127_v1"></script>':'')+
@@ -924,7 +950,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live&&!v3&&!staffSafe?'<script defer src="./modern-school-ui.js?rd_design=20261130_v1"></script>':'')+
    (live&&!v3&&!staffSafe?'<script defer src="./modern-school-v2.js?rd_design=20261130_v2"></script>':'')+
    (v3?'<script defer src="./ui-v3.js?rd_design=20261130_v3_01"></script>':'')+
-   (facePilot?'<script defer src="./face-pilot.js?rd_face=pilot_02_name_overlay"></script>':'')+
+   (facePilot?'<script defer src="./face-pilot.js?rd_face=pilot_03_safari_local_mp"></script>':'')+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
    .replace(entry,shim+'\n'+entry+(live?"\n<script defer src=\"./account-password-addon.js?rd_pwd=20261106_iso1\"></script>\n<script defer src=\"./portal-profile-addon.js?rd_portal_profile=20261109_v1\"></script>\n<script defer src=\"./account-push-recovery.js?rd_push=20261127_compact_v1\"></script>"+(portalRoute?'':"\n<script defer src=\"./advisor-coverage-addon.js?rd_advisors=20261107_v63\"></script>\n<script defer src=\"./personnel-import-addon.js?rd_personnel=20261117_admin_levels_v2\"></script>\n<script defer src=\"./personnel-profile-addon.js?rd_profile=20261117_stay_editor_v3\"></script>"):''));
   if(v3)output=output.replace('<html','<html data-rd-ui="v3"');
@@ -1258,6 +1284,16 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='sw.js')
   data=Buffer.concat([data,Buffer.from('\n/* RD_CARE_BUILD '+WebRelease.version+' */\n')]);
  const headers=baseHeaders();
+ // Permit WebAssembly compilation only for the LIVE V3 staff camera pilot;
+ // never enable general JS unsafe-eval or loosen portal/LAB CSP.
+ const urlRole=new URL(req.url,'https://local.invalid').searchParams.get('login');
+ const safeUi=new URL(req.url,'https://local.invalid').searchParams.get('rd_safe')==='1';
+ if(name==='index.html'&&compat&&cfg.env.RD_OPERATION_MODE==='live'&&
+    cfg.env.RD_CARE_UI_VERSION==='v3'&&facePilotMode(cfg.env)!=='off'&&
+    !['student','guardian'].includes(urlRole)&&!safeUi){
+  headers['Content-Security-Policy']=headers['Content-Security-Policy']
+   .replace("script-src 'self';","script-src 'self' 'wasm-unsafe-eval';");
+ }
  // The exact old login points to the school crest on the school's separate WWW host.
  // Restrict the exception to this read-only LAB preview; do not loosen the main app CSP.
  headers['Content-Security-Policy']=headers['Content-Security-Policy'].replace("img-src 'self' data:","img-src 'self' data: https://www.ratsada.ac.th");
