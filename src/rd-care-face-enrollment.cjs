@@ -113,7 +113,7 @@ async function approve(db,u,body,env){
  guard(u,env);
  const id=C.id(body?.student_id);
  const token=String(body?.review_token||'');
- if(!/^\\d{10,11}\\.[a-f0-9]{64}$/i.test(token))
+ if(!/^\d{10,11}\.[a-f0-9]{64}$/i.test(token))
   throw C.err(400,'invalid_face_review_token');
  const [untilText,sig]=token.split('.');
  const until=Number(untilText),now=Math.floor(Date.now()/1000);
@@ -157,7 +157,7 @@ async function pruneExpired(db,limit=200){
  const n=Math.min(200,Math.max(1,Number(limit)||200));
  await db.beginTransaction();
  try{
-  const [rows]=await db.execute('SELECT student_id FROM face_enrollments WHERE expires_on<? AND status=\'pending_review\' ORDER BY expires_on LIMIT '+n+' FOR UPDATE',[C.bkkNow().day]);
+  const [rows]=await db.execute('SELECT student_id FROM face_enrollments WHERE expires_on<? AND status IN (\'pending_review\',\'approved\') ORDER BY expires_on LIMIT '+n+' FOR UPDATE',[C.bkkNow().day]);
   const ids=rows.map(r=>Number(r.student_id));
   for(const sid of ids){
    await db.execute('UPDATE face_enrollments SET sample_cipher=NULL,sample_nonce=NULL,sample_tag=NULL,sample_sha256=NULL,status=\'expired\',revoked_at=UTC_TIMESTAMP() WHERE student_id=?',[sid]);
