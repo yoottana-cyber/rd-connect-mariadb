@@ -1,4 +1,4 @@
-/* RD Care Face Camera Pilot V1
+/* RD Care Face Camera Pilot V3 — optional locally hosted face detection
  * Staff-only opt-in demonstration; no identity matching, embeddings, frame
  * uploads, persistent facial data, attendance writes, or automatic Push.
  * Actual FaceDetector support is browser-dependent; manual mode is explicit.
@@ -51,7 +51,7 @@
    '<button type="button" class="button" data-face-start>เปิดกล้อง</button>',
    '<button type="button" class="button secondary" data-face-stop disabled>หยุดกล้อง</button>',
    '</div>',
-   '<p class="rd-face-pilot-hint">หากเบราว์เซอร์ไม่รองรับ FaceDetector ยังดูภาพจากกล้องและทดสอบการเลือกข้อมูลด้วยเจ้าหน้าที่ได้</p>',
+   '<p class="rd-face-pilot-hint">Safari/iPhone ใช้โมเดล MediaPipe ที่ติดตั้งใน RD Care; ภาพและการตรวจจับอยู่บนอุปกรณ์ ไม่ใช่ระบบระบุตัวนักเรียนอัตโนมัติ</p>',
    '</section>',
    '<section class="rd-face-pilot-card" aria-label="ตรวจสอบนักเรียนด้วยเจ้าหน้าที่">',
    '<div class="rd-face-pilot-card-head"><h3>ยืนยันข้อมูลด้วยเจ้าหน้าที่</h3>',
@@ -111,7 +111,10 @@
   clearManualLabel(state);
   state.faceCount=0;state.lastFaceAt=0;state.lastFaces=[];
   for(const track of state.stream?.getTracks?.()||[])track.stop();
-  state.stream=null;state.detector=null;
+  // Dispose the WASM engine as soon as the camera stops. Do not leave video frames,
+  // a WebGL context or a student name attached to another navigation session.
+  try{state.detector?.close?.()}catch{}
+  state.stream=null;state.detector=null;state.faceEngine=null;
   const video=within('[data-face-video]');
   if(video){video.pause();video.srcObject=null}
   const placeholder=within('[data-face-placeholder]');
@@ -144,14 +147,36 @@
     return;
    }
    within('[data-face-placeholder]').hidden=true;
-   active.detector=null;
+   active.detector=null;active.faceEngine=null;
    if(typeof window.FaceDetector==='function'){
-    try{active.detector=new window.FaceDetector({fastMode:true,maxDetectedFaces:3})}
-    catch{active.detector=null}
+    try{
+     active.detector=new window.FaceDetector({fastMode:true,maxDetectedFaces:3});
+     active.faceEngine='native';
+    }catch{active.detector=null}
    }
+   // On iOS Safari, window.FaceDetector is normally absent. Use our own
+   // version-pinned, same-origin MediaPipe bundle + BlazeFace WASM instead.
+   if(!active.detector){
+    show('กำลังเริ่มระบบตรวจจับใบหน้าบนอุปกรณ์…');
+    try{
+     const local=await import('./face-pilot-mediapipe.mjs?rd_face=mp01');
+     if(state!==active||!cameraActive()||document.hidden)return;
+     const detector=await local.createDetector();
+     if(state!==active||!cameraActive()||document.hidden){
+      detector.close();return;
+     }
+     active.detector=detector;active.faceEngine='mediapipe';
+    }catch(error){
+     if(state!==active||!cameraActive())return;
+     active.detector=null;active.faceEngine=null;
+    }
+   }
+   if(state!==active||!cameraActive()||document.hidden)return;
    show(active.detector?
-    'เปิดกล้องแล้ว • ตรวจจับตำแหน่งใบหน้าบนอุปกรณ์ (ไม่ระบุตัวบุคคล)':
-    'เปิดกล้องแล้ว • เบราว์เซอร์นี้ไม่มีระบบตรวจจับใบหน้าในตัว กรุณาตรวจด้วยเจ้าหน้าที่',
+    (active.faceEngine==='mediapipe'?
+     'กล้องเปิดอยู่ • MediaPipe ตรวจจับตำแหน่งใบหน้าในเครื่อง (ไม่ระบุตัวบุคคล)':
+     'กล้องเปิดอยู่ • ตรวจจับตำแหน่งใบหน้าในเครื่อง (ไม่ระบุตัวบุคคล)'):
+    'กล้องเปิดอยู่ แต่ระบบตรวจจับใบหน้าไม่พร้อม • ให้ผู้ดูแลติดตั้งโมเดลด้วย npm.cmd run face:setup แล้วอัปโหลดไฟล์ src/rd-care-face-assets',
     active.detector?'ok':'warn');
    setButtons();
    stream.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>{
@@ -234,15 +259,19 @@
    else if(faces.length===1)show('พบตำแหน่งใบหน้า 1 คน • ต้องตรวจตัวตนด้วยเจ้าหน้าที่','ok');
    else show('เปิดกล้องแล้ว • ยังไม่พบใบหน้าในภาพ','info');
   }catch{
-   if(state===active){active.detector=null;active.faceCount=0;active.lastFaces=[];
+   if(state===active){
+    try{active.detector?.close?.()}catch{}
+    active.detector=null;active.faceEngine=null;
+    active.faceCount=0;active.lastFaces=[];
     clearManualLabel(active);clearFrame();
-    show('ระบบตรวจจับใบหน้าของเบราว์เซอร์ไม่พร้อม ใช้โหมดตรวจด้วยเจ้าหน้าที่แทน','warn')}
+    show('ระบบตรวจจับใบหน้าไม่พร้อม จึงไม่แสดงกรอบ • ยังคงใช้การตรวจด้วยเจ้าหน้าที่ได้','warn')
+   }
   }
   if(active.detector)scheduleDetect(active);
  }
  function scheduleDetect(active){
   if(state===active&&cameraActive()&&!document.hidden)
-   active.tick=setTimeout(()=>detect(active),850);
+   active.tick=setTimeout(()=>detect(active),active.faceEngine==='mediapipe'?360:850);
  }
  function stop(){
   const current=state;if(!current)return;
@@ -344,7 +373,7 @@
  function open(options){
   stop();
   if(!options?.host||typeof options.search!=='function')return;
-  const active={host:options.host,search:options.search,stream:null,detector:null,
+  const active={host:options.host,search:options.search,stream:null,detector:null,faceEngine:null,
    tick:null,searchTimer:null,labelTimer:null,requestId:0,selected:null,
    confirmed:null,faceCount:0,lastFaceAt:0,lastFaces:[],history:[],observer:null};
   state=active;
