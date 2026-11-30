@@ -33,9 +33,9 @@
    '<div class="rd-face-enroll-actions">',
    '<button class="button" type="submit" data-enroll-save>ถ่ายภาพและบันทึกลงฐานข้อมูล</button>',
    '<button class="button secondary" type="button" data-enroll-revoke>ถอนทะเบียนและลบข้อมูลใบหน้า</button>',
-   '<button class="button secondary" type="button" data-enroll-check>ตรวจสอบสถานะที่บันทึก</button>',
    '</div>',
    '</form>',
+   '<button class="button secondary rd-face-enroll-check-status" type="button" data-enroll-check>ตรวจสอบสถานะที่บันทึก</button>',
    '<small>ภาพตัวอย่างจะถูกครอปเฉพาะบริเวณใบหน้าที่ตรวจพบ 1 คน แล้วส่งผ่าน HTTPS เพื่อเข้ารหัสและจัดเก็บด้วยสถานะรอตรวจสอบ ไม่แสดงหรือดาวน์โหลดภาพจาก API</small>'
   ].join('');
   const old=host.querySelector('[data-face-enroll-host]');
