@@ -12,10 +12,11 @@ const CLEANUP=" if(!confirmAttendanceExit())return; // Even re-opening the curre
 const BOOT=" if(requested==='notifications'||requested==='advisorCenter'||requested==='lateGate'){";
 // The Executive LIVE adapter extends the authorized startup tabs first.
 const BOOT_EXEC=" if(requested==='notifications'||requested==='advisorCenter'||requested==='lateGate'||\n (requested==='executive'&&state.executiveAllowed)){";
-function patch(name,input,enabled=false){
+function patch(name,input,enabled=false,productionEnrollment=false){
  const source=String(input);
  if(name!=='app.js'||!enabled||source.includes(MARK))return source;
- const access=enabled==='admin'?ADMIN_ACCESS:ACCESS;
+ const access=productionEnrollment?ADMIN_ACCESS:(enabled==='admin'?ADMIN_ACCESS:ACCESS);
+ const menuTitle=productionEnrollment?'ลงทะเบียนใบหน้านักเรียน':'ทดลองกล้องสแกนใบหน้า';
  const boot=source.includes(BOOT_EXEC)?BOOT_EXEC:BOOT;
  const anchors=[NAV,SHOW,CLEANUP,boot,ALLOWED_STAFF_TAB];
  const missing=anchors.filter(x=>source.split(x).length!==2);
@@ -24,7 +25,7 @@ function patch(name,input,enabled=false){
   return source;
  }
  let out=source.replace(NAV,NAV+
-  "...("+access+"?[['facePilot','ทดลองกล้องสแกนใบหน้า','📷']]:[]),");
+  "...("+access+"?[['facePilot','"+menuTitle+"','📷']]:[]),");
  // The earlier role-aware navigation guard snapshots the menu before this
  // optional pilot entry is appended. Permit only this route using the same
  // role expression used by the visible menu and pilot page handler.
