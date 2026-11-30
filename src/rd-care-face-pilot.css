@@ -263,3 +263,12 @@
  :root[data-rd-ui="v3"] .rd-face-ai-controls{flex-direction:column}
  :root[data-rd-ui="v3"] .rd-face-ai-controls>.button{width:100%}
 }
+
+/* Keep the additional consent confirmation completely hidden in legacy mode. */
+:root[data-rd-ui="v3"] .rd-face-enroll .rd-face-enroll-check[hidden]{display:none!important}
+:root[data-rd-ui="v3"] .rd-face-ai-card [data-face-ai-existing]{min-width:0}
+:root[data-rd-ui="v3"] .rd-face-ai-card [data-face-ai-existing]>summary{
+ padding:10px;border:1px solid #a6bcd4;border-radius:10px;
+ cursor:pointer;font-weight:700;line-height:1.6
+}
+:root[data-rd-ui="v3"] .rd-face-ai-card [data-face-ai-existing][open]>summary{margin-bottom:12px}
