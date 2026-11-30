@@ -324,6 +324,19 @@
    if(method==='POST'&&!csrf)return problem('csrf_required',403);
    return upstream(route+(method==='GET'?url.search:''),method,init);
   }
+  // Biometric descriptor APIs: Admin-only; forwarded with HttpOnly cookie and
+  // CSRF for writes. Never forward legacy bearer tokens.
+  if((method==='GET'&&['face-recognition/status','face-recognition/reference'].includes(route))||
+     (method==='POST'&&['face-recognition/enroll','face-recognition/match'].includes(route))){
+   const me=await upstream('me');
+   if(!me.ok)return me;
+   const data=await me.json().catch(()=>({}));
+   const person=asStaff(data.account);
+   if(person?.role!=='admin')return problem('face_recognition_admin_required',403);
+   csrf=data.csrf||null;
+   if(method==='POST'&&!csrf)return problem('csrf_required',403);
+   return upstream(route+(method==='GET'?url.search:''),method,init);
+  }
   // Face Pilot picker: forward only the existing authenticated student search GET.
   // MariaDB enforces the signed-in staff role and bounds every lookup; no writes.
   if(method==='GET'&&route==='legacy-preview/student-search')
