@@ -1,7 +1,7 @@
-# RD Care — Face Camera Pilot V1 (staff, opt-in)
+# RD Care — Face Camera Pilot V1 (V3 admins by default, staff opt-in)
 
 ## What is implemented
-A new **experimental** "ทดลองกล้องสแกนใบหน้า" staff menu under "งานมาสายและติดตาม" in V3 only. Accessible in the staff navigation to administrators, Student Affairs personnel and accounts with the existing student-affairs duty marker. The existing staff login/session gate and the original schoolwide **read-only** student search API are reused. No database schema change, new write route, biometric matching model, or notifications.
+A new **experimental** "ทดลองกล้องสแกนใบหน้า" staff menu under "งานมาสายและติดตาม" in V3 only. Administrators can see this menu by default in V3. Student Affairs personnel and other accounts with the existing student-affairs duty marker can see it only when explicitly enabled. The existing staff login/session gate and the original schoolwide **read-only** student search API are reused. No database schema change, new write route, biometric matching model, or notifications.
 
 1. Staff explicitly acknowledges that the demonstration is authorized, then taps **เปิดกล้อง**. The browser asks for camera permission, and the video stays **on the current device**.
 2. Where available, the browser-native FaceDetector API draws a box around detected face positions. It does **not** recognize a student or determine identity. On unsupported browsers, a live camera preview and manual lookup are still available.
@@ -9,18 +9,25 @@ A new **experimental** "ทดลองกล้องสแกนใบหน�
 4. **จำลองการยืนยัน (ไม่บันทึกจริง)** only adds a temporary visual row in the open page. There is **no POST** and no writing to MariaDB, late records, daily attendance, Push, or other school data.
 5. Leaving the staff page, hiding the browser tab, or tapping stop closes the camera. No video, image frames, face vectors/templates or snapshots are saved to the server, storage, or a session database.
 
-## Enable only for an approved pilot
-The runtime needs all three of these existing/new environment settings:
+## Administrator access and rollout control
+The administrator pilot now appears automatically when the existing runtime is LIVE and V3:
 
 ```env
 RD_OPERATION_MODE=live
 RD_CARE_UI_VERSION=v3
+```
+
+No new environment variable is required for administrators. Other staff do not receive the pilot by default. Use the optional flag:
+
+```env
 RD_FACE_PILOT_ENABLED=1
 ```
 
+to also enable the pilot for staff with Student Affairs authority (it never grants an ordinary teacher new privileges), or set `RD_FACE_PILOT_ENABLED=0` to disable it for everyone, including administrators.
+
 Do **not** delete `RD_LEGACY_UI_PREVIEW=1` or `RD_LEGACY_AUTH_PREVIEW=1` if they are required by the existing live frontend. Back up runtime, Pull the GitHub branch and deploy the matching `src/` files, including `src/legacy-preview.cjs`, `src/rd-care-face-pilot-adapter.cjs`, `src/rd-care-face-pilot.js`, `src/rd-care-face-pilot.css`, and `src/rd-care-navigation-categories.cjs`; then restart Node.js.
 
-When the flag is absent or set to `0`, the menu adapter is not invoked, pilot CSS/JS routes return 404 and the staff website behaves as before. To roll back without changing the main V3 UI, set `RD_FACE_PILOT_ENABLED=0` and restart Node.js.
+When the flag is absent, only administrators see the pilot. With `1`, authorized Student Affairs accounts may also use it. With `0` (or an unrecognized value), the menu adapter is not invoked, pilot CSS/JS routes return 404 and the website behaves as before. To roll back without changing the main V3 UI, set `RD_FACE_PILOT_ENABLED=0` and restart Node.js.
 
 ## Acceptance tests
 ```powershell
