@@ -157,6 +157,20 @@ async function api(req,uri,p,res,cfg){
    return F.revoke(db,u,await reqBody(req),cfg.env);
   throw C.err(404,'unknown_api');
  }
+ // Opt-in read-only facial candidate matching, and explicit Admin-only descriptor enrollment.
+ // Does NOT write attendance, late records, push, or identify anyone to non-admin users.
+ if(uri.pathname.startsWith('/api/face-recognition/')){
+  const R=require('./rd-care-face-recognition.cjs');
+  if(req.method==='GET'&&uri.pathname==='/api/face-recognition/status')
+   return R.status(db,u,cfg.env,uri.searchParams.get('student_id'));
+  if(req.method==='GET'&&uri.pathname==='/api/face-recognition/reference')
+   return R.reference(db,u,cfg.env,uri.searchParams.get('student_id'));
+  if(req.method==='POST'&&uri.pathname==='/api/face-recognition/enroll')
+   return R.enroll(db,u,await reqBody(req,160000),cfg.env);
+  if(req.method==='POST'&&uri.pathname==='/api/face-recognition/match')
+   return R.match(db,u,await reqBody(req,160000),cfg.env);
+  throw C.err(404,'unknown_api');
+ }
  // Authenticated read-only truancy report: database verifies both schoolwide
  // personnel duties and classroom-adviser membership for every request.
  if(uri.pathname==='/api/legacy-preview/truancy-report/count'&&req.method==='GET')
