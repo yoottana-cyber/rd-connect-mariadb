@@ -77,7 +77,15 @@
    if(model)return model;
    if(loading)return loading;
    loading=(async()=>{
-    if(typeof window.Human!=='function'){
+    // The Human 3.3.6 IIFE bundle publishes a namespace object:
+    // new Human.Human(config). Accept a direct constructor as well for
+    // compatibility with differently bundled versions of Human.
+    const resolveHuman=()=>{
+     if(typeof window.Human?.Human==='function')return window.Human.Human;
+     if(typeof window.Human==='function')return window.Human;
+     return null;
+    };
+    if(!resolveHuman()){
      await new Promise((resolve,reject)=>{
       const script=document.createElement('script');
       script.src='./face-human/human.js?rd_face=human_3_3_6';
@@ -87,8 +95,9 @@
       document.head.append(script);
      });
     }
-    if(typeof window.Human!=='function')throw Error('face_recognition_library_invalid');
-    const h=new window.Human({
+    const HumanConstructor=resolveHuman();
+    if(!HumanConstructor)throw Error('face_recognition_library_invalid');
+    const h=new HumanConstructor({
      backend:'webgl',
      modelBasePath:'./face-human/models/',
      cacheModels:false,cacheSensitivity:0,debug:false,
