@@ -177,3 +177,181 @@
 :root[data-rd-ui="v3"] body > .rd-mobile-shade[hidden],
 :root[data-rd-ui="v3"] body > .rd-mobile-sheet [hidden],
 :root[data-rd-ui="v3"] .rd-sidebar-nav [hidden]{display:none!important}
+
+
+/* RD_CARE_V3_MOBILE_SHEET_SCROLL_FIX_20261130
+ * On iPhone the old flex layout pinned a large staff-account/action footer
+ * while allowing ONLY .rd-mobile-sheet-groups to scroll. It left little
+ * viewport for menu choices and looked as if the menu was covered.
+ * Make the entire sheet the sole scroll owner; every item/action can be reached.
+ * Existing staff button handlers, focus trapping and portal menus are intact.
+ */
+@media screen and (max-width:780px){
+ :root[data-rd-ui="v3"] body > .rd-mobile-sheet:not([hidden]){
+  display:flex!important;
+  flex-direction:column!important;
+  position:fixed!important;
+  inset-inline:0!important;
+  bottom:0!important;
+  top:auto!important;
+  width:100%!important;
+  max-height:calc(100dvh - env(safe-area-inset-top,0px) - 10px)!important;
+  min-height:0!important;
+  height:auto!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  overscroll-behavior-y:contain!important;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
+  gap:11px!important;
+  padding:13px 13px calc(24px + env(safe-area-inset-bottom,0px))!important;
+  scroll-padding-top:72px;
+  z-index:91!important;
+ }
+ /* Keep the close control available when scrolling a very long menu. */
+ :root[data-rd-ui="v3"] body > .rd-mobile-sheet:not([hidden])
+  .rd-mobile-sheet-heading{
+  position:sticky!important;top:-13px!important;z-index:3!important;
+  flex:0 0 auto!important;
+  min-height:54px!important;
+  padding:8px 3px!important;
+  margin:0!important;
+  background:var(--ui-card)!important;
+  border-bottom:1px solid var(--ui-border)!important;
+ }
+ :root[data-rd-ui="v3"] body > .rd-mobile-sheet:not([hidden])
+  .rd-mobile-sheet-heading strong{
+  font-size:19px!important;
+  color:var(--ui-ink)!important;
+ }
+ :root[data-rd-ui="v3"] body > .rd-mobile-sheet:not([hidden])
+  .rd-v3-mobile-search{
+  flex:0 0 auto!important;
+  margin:0!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:44px!important;
+ }
+ :root[data-rd-ui="v3"] body > .rd-mobile-sheet:not([hidden])
+  .rd-mobile-account{
+  flex:0 0 auto!important;
+  margin:0!important;
+  padding:11px 12px!important;
+  min-width:0!important;
+  border-radius:13px!important;
+ }
+ :root[data-rd-ui="v3"] body > .rd-mobile-sheet:not([hidden])
+  .rd-mobile-sheet-groups{
+  display:grid!important;
+  flex:none!important;
+  min-height:0!important;
+  max-height:none!important;
+  height:auto!important;
+  width:100%!important;
+  overflow:visible!important;
+  overscroll-behavior:auto!important;
+  gap:14px!important;
+  padding:2px 0 8px!important;
+ }
+ :root[data-rd-ui="v3"] body > .rd-mobile-sheet:not([hidden])
+  .rd-mobile-sheet-section{
+  min-width:0!important;
+ }
+ :root[data-rd-ui="v3"] body > .rd-mobile-sheet:not([hidden])
+  .rd-mobile-sheet-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:9px!important;
+ }
+ :root[data-rd-ui="v3"] body > .rd-mobile-sheet:not([hidden])
+  .rd-mobile-sheet-grid button{
+  min-width:0!important;
+  min-height:78px!important;
+  padding:10px 7px!important;
+  border-radius:12px!important;
+ }
+ /* Actions follow all category items instead of covering the last row. */
+ :root[data-rd-ui="v3"] body > .rd-mobile-sheet:not([hidden])
+  :is(.rd-mobile-sheet-note,.rd-mobile-sheet-actions){
+  flex:0 0 auto!important;
+  position:static!important;
+  bottom:auto!important;
+  top:auto!important;
+  max-height:none!important;
+  overflow:visible!important;
+  margin:0!important;
+ }
+ :root[data-rd-ui="v3"] body > .rd-mobile-sheet:not([hidden])
+  .rd-mobile-sheet-note{
+  color:var(--ui-muted)!important;
+  line-height:1.5!important;
+  font-size:12px!important;
+ }
+ :root[data-rd-ui="v3"] body > .rd-mobile-sheet:not([hidden])
+  .rd-mobile-sheet-actions{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:9px!important;
+  width:100%!important;
+  padding:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+ }
+ :root[data-rd-ui="v3"] body > .rd-mobile-sheet:not([hidden])
+  .rd-mobile-sheet-actions :is(a,button){
+  min-width:0!important;min-height:46px!important;
+  max-width:100%!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  font-family:inherit!important;
+  border-radius:11px!important;
+ }
+ /* No student/guardian switches in the signed-in staff tool drawer.
+    The LIVE staff module also omits these links at the source. */
+ :root[data-rd-ui="v3"] body > .rd-mobile-sheet .rd-mobile-role-link{
+  display:none!important;
+ }
+ /* Undo old oversized circular FAB, offsets and ring pseudo-element.
+    An ordinary rectangular fifth-of-the-bar action cannot cover other taps. */
+ :root[data-rd-ui="v3"] body > .rd-mobile-bar .rd-mobile-primary{
+  display:flex!important;
+  position:relative!important;
+  z-index:1!important;
+  width:100%!important;
+  max-width:100%!important;
+  height:auto!important;
+  min-height:56px!important;
+  margin:0!important;
+  margin-top:0!important;
+  padding:7px 3px!important;
+  border-radius:12px!important;
+  align-self:stretch!important;
+  justify-self:stretch!important;
+  transform:none!important;
+  translate:none!important;
+  box-shadow:none!important;
+  background:#2563eb!important;
+  color:#fff!important;
+ }
+ :root[data-rd-ui="v3"] body > .rd-mobile-bar .rd-mobile-primary::before,
+ :root[data-rd-ui="v3"] body > .rd-mobile-bar .rd-mobile-primary::after{
+  content:none!important;
+  display:none!important;
+  box-shadow:none!important;
+  border:0!important;
+ }
+ :root[data-rd-ui="v3"] body > .rd-mobile-bar .rd-mobile-primary
+  :is(.rd-mobile-icon,.rd-mobile-label,.rd-lucide){
+  color:#fff!important;opacity:1!important;
+ }
+ :root[data-rd-ui="v3"] body > .rd-mobile-bar button:not(.rd-mobile-primary){
+  min-height:56px!important;
+  opacity:1!important;
+ }
+}
+/* Taller cards on iPad use the existing tablet navigation, never this sheet. */
+@media screen and (max-width:780px) and (max-height:650px){
+ :root[data-rd-ui="v3"] body > .rd-mobile-sheet:not([hidden])
+  .rd-mobile-sheet-grid button{
+  min-height:58px!important;
+ }
+}
