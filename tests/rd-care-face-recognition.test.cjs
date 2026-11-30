@@ -154,6 +154,48 @@ test('preview of an approved source is Admin-only and validates authenticated JP
  assert.deepEqual(Buffer.from(response.sample_base64,'base64'),bytes);
  assert.match(db.calls[0].sql,/status='approved'/);
 });
+test('Admin can revoke only the descriptor while preserving the registered face photo',async()=>{
+ const events=[];
+ const db={
+  async beginTransaction(){events.push('begin')},
+  async commit(){events.push('commit')},
+  async rollback(){events.push('rollback')},
+  async execute(sql,args){
+   events.push({sql,args});
+   if(sql.startsWith('DELETE FROM face_recognition_templates'))return [{affectedRows:1}];
+   return [{affectedRows:1}];
+  }
+ };
+ await assert.rejects(()=>R.revoke(db,teacher,{student_id:42}),e=>e.status===403);
+ const outcome=await R.revoke(db,admin,{student_id:42});
+ assert.equal(outcome.trained,false);
+ assert.equal(outcome.attendance_write,false);
+ assert.ok(events.some(x=>x.sql?.startsWith('DELETE FROM face_recognition_templates')));
+ assert.ok(events.some(x=>x.sql?.includes('face_enrollment_audit')&&
+  x.args[2]==='descriptor_revoked'));
+ assert.ok(!events.some(x=>x.sql?.startsWith('DELETE FROM face_enrollments')));
+ assert.equal(events.at(-1),'commit');
+});
+test('separate recognition consent expiration purges only matching templates',async()=>{
+ const events=[];
+ const db={
+  async beginTransaction(){events.push('begin')},
+  async commit(){events.push('commit')},
+  async rollback(){events.push('rollback')},
+  async execute(sql,args){
+   events.push({sql,args});
+   if(sql.startsWith('SELECT t.student_id'))return [[{student_id:42}]];
+   return [{affectedRows:1}];
+  }
+ };
+ const outcome=await R.pruneExpired(db,200);
+ assert.equal(outcome.expired,1);
+ assert.ok(events.some(x=>x.sql?.startsWith('DELETE FROM face_recognition_templates')));
+ assert.ok(events.some(x=>x.sql?.includes('face_enrollment_audit')&&
+  x.args[1]==='descriptor_expired'));
+ assert.ok(!events.some(x=>x.sql?.includes('DELETE FROM face_enrollments')));
+ assert.equal(events.at(-1),'commit');
+});
 test('gallery model not linked to regular student check-in or pushed to public browsers',()=>{
  const server=source('server.cjs'),bridge=source('legacy-compat-preview.js');
  const pilot=source('rd-care-face-pilot.js'),client=source('rd-care-face-recognition-ui.js');
