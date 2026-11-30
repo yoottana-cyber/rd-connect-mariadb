@@ -39,7 +39,7 @@ function patch(name,input,enabled=false,productionEnrollment=false,productionRec
  const recognitionRows=productionRecognition?[
  "    recognition:state.user?.role==='admin'?{",
  "     status:id=>api('/api/face-recognition/status'+(id==null?'':'?student_id='+encodeURIComponent(id))),",
- "     reference:id=>api('/api/face-recognition/reference?student_id='+encodeURIComponent(id)),",
+ "     reference:body=>api('/api/face-recognition/reference',{method:'POST',body}),",
  "     enroll:body=>api('/api/face-recognition/enroll',{method:'POST',body}),",
  "     match:body=>api('/api/face-recognition/match',{method:'POST',body})",
  "    }:null,"
