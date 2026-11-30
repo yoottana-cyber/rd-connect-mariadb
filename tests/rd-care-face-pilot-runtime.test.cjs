@@ -36,9 +36,12 @@ test('administrator receives pilot in V3 by default without a separate environme
  assert.equal((await request(cfg,'face-pilot.js')).status,200);
  assert.equal((await request(cfg,'face-pilot.css')).status,200);
  assert.match(app.body,/RD_CARE_FACE_CAMERA_PILOT_V1/);
- const nav=app.body.slice(app.body.indexOf("const navs=[['dashboard'"),app.body.indexOf("const navs=[['dashboard'")+500);
- assert.match(nav,/\(state\.user\?\.role==='admin'\)/);
- assert.doesNotMatch(nav,/student_affairs|role==='affairs'/);
+ // Examine only Face Pilot's menu gate: nearby Student Affairs is an
+ // independent menu with its own unrelated role logic.
+ const nav=app.body.slice(app.body.indexOf("const navs=[['dashboard'"),
+  app.body.indexOf("['facePilot','ทดลองกล้องสแกนใบหน้า','📷']")+48);
+ assert.match(nav,/\.\.\.\(\(state\.user\?\.role==='admin'\)\?\[\['facePilot'/);
+ assert.doesNotMatch(nav,/role==='affairs'|student_affairs/);
  assert.match(app.body,/if\(tab==='facePilot'\)/);
  assert.match(app.body,/if\(!\(state\.user\?\.role==='admin'\)\)/);
 });
