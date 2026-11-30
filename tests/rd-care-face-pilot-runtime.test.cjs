@@ -32,7 +32,7 @@ test('administrator receives pilot in V3 by default without a separate environme
  const html=await request(cfg,'index.html');
  const app=await request(cfg,'app.js');
  assert.equal(html.status,200);
- assert.match(html.body,/face-pilot\.js\?rd_face=pilot_07_face_enrollment/);
+ assert.match(html.body,/face-pilot\.js\?rd_face=pilot_08_live_enrollment/);
  assert.equal((await request(cfg,'face-pilot.js')).status,200);
  assert.equal((await request(cfg,'face-pilot.css')).status,200);
  assert.match(app.body,/RD_CARE_FACE_CAMERA_PILOT_V1/);
@@ -61,8 +61,8 @@ test('explicit pilot flag serves isolated CSS/JS and an authorized staff-only ro
  const cfg=config(true);
  const html=await request(cfg,'index.html');
  assert.equal(html.status,200);
- assert.match(html.body,/face-pilot\.css\?rd_face=pilot_07_face_enrollment/);
- assert.match(html.body,/face-pilot\.js\?rd_face=pilot_07_face_enrollment/);
+ assert.match(html.body,/face-pilot\.css\?rd_face=pilot_08_live_enrollment/);
+ assert.match(html.body,/face-pilot\.js\?rd_face=pilot_08_live_enrollment/);
  const js=await request(cfg,'face-pilot.js'),css=await request(cfg,'face-pilot.css');
  assert.equal(js.status,200);
  assert.equal(css.status,200);
