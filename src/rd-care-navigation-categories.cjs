@@ -140,8 +140,8 @@ function mobile(source){
  // reachable from the public sign-in chooser, not from a teacher's task menu.
  // Remove the links from served markup, not merely visually hiding them.
  const staffPortalRoleLinks=[
-  '   <a class="rd-mobile-role-link" href="./?login=student">🎓 เข้าระบบนักเรียน</a>\\n',
-  '   <a class="rd-mobile-role-link" href="./?login=guardian">👨‍👩‍👧 เข้าระบบผู้ปกครอง</a>\\n'
+  '   <a class="rd-mobile-role-link" href="./?login=student">🎓 เข้าระบบนักเรียน</a>\n',
+  '   <a class="rd-mobile-role-link" href="./?login=guardian">👨‍👩‍👧 เข้าระบบผู้ปกครอง</a>\n'
  ];
  for(const fragment of staffPortalRoleLinks){
   if(out.includes(fragment))out=out.replace(fragment,'');
