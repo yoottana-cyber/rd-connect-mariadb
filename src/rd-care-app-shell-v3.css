@@ -359,3 +359,24 @@
 :root[data-rd-ui="v3"] .rd-shell>.top .rd-v3-page-context strong{
  color:var(--ui-ink)!important;font-size:17px!important;font-weight:850!important;
 }
+
+
+/* Match heading specificity when hiding labels in the compact iPad rail. */
+@media(min-width:781px) and (max-width:1023px){
+ :root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+  .rd-shell .rd-sidebar .rd-sidebar-group[data-nav-group] > .rd-sidebar-group-heading,
+ :root[data-rd-ui="v3"][data-theme="dark"] body
+  .rd-shell .rd-sidebar .rd-sidebar-group[data-nav-group] > .rd-sidebar-group-heading{
+  display:none!important;
+ }
+}
+@media(min-width:1024px){
+ :root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+  .rd-shell .rd-layout.sidebar-collapsed .rd-sidebar
+  .rd-sidebar-group[data-nav-group] > .rd-sidebar-group-heading,
+ :root[data-rd-ui="v3"][data-theme="dark"] body
+  .rd-shell .rd-layout.sidebar-collapsed .rd-sidebar
+  .rd-sidebar-group[data-nav-group] > .rd-sidebar-group-heading{
+  display:none!important;
+ }
+}
