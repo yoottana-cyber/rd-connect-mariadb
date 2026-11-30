@@ -269,3 +269,93 @@
  :is(.rd-sidebar-label,.rd-sidebar-symbol,.rd-lucide,svg.rd-svg-icon){
  color:#fff!important;
 }
+
+
+/* RD_CARE_V3_SIDEBAR_HIERARCHY_20261130
+ * School-wide theme previously gave category headings nearly the same visual
+ * weight as menu links. Keep category accents but distinguish the hierarchy.
+ * Staff V3 only. Mobile sheets and authorization remain unchanged.
+ */
+:root[data-rd-ui="v3"] body .rd-shell .rd-sidebar .rd-sidebar-group{
+ margin:0 0 17px!important;
+ padding:0 0 12px!important;
+ border-bottom:1px solid var(--ui-border,#e2e8f0)!important;
+ min-width:0;
+}
+:root[data-rd-ui="v3"] body .rd-shell .rd-sidebar .rd-sidebar-group:last-child{
+ margin-bottom:0!important;padding-bottom:0!important;border-bottom:0!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body .rd-shell .rd-sidebar
+ .rd-sidebar-group[data-nav-group] > .rd-sidebar-group-heading{
+ display:flex!important;align-items:center!important;gap:9px!important;
+ margin:5px 3px 9px!important;padding:10px 11px 10px 13px!important;
+ min-height:38px!important;
+ border:1px solid #dae5f3!important;border-radius:10px!important;
+ background:#eef4fc!important;color:#475569!important;
+ box-shadow:inset 3px 0 var(--rd-nav-group-accent,#93b5df)!important;
+ font-size:12px!important;font-weight:850!important;line-height:1.4!important;
+ letter-spacing:.012em!important;text-transform:none!important;
+ opacity:1!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body .rd-shell .rd-sidebar
+ .rd-sidebar-group[data-nav-group] > .rd-sidebar-group-heading
+ :is(span,svg,.rd-lucide,.rd-svg-icon-box,svg.rd-svg-icon){
+ color:#475569!important;opacity:1!important;stroke:currentColor;
+}
+:root[data-rd-ui="v3"] body .rd-shell .rd-sidebar
+ .rd-sidebar-group .rd-sidebar-link{
+ margin:3px 0!important;min-height:44px!important;
+ border-radius:11px!important;
+}
+:root[data-rd-ui="v3"] body .rd-shell .rd-sidebar
+ .rd-sidebar-group .rd-sidebar-link .rd-sidebar-label{
+ font-size:13px!important;line-height:1.5!important;font-weight:650!important;
+}
+/* The current page remains obviously distinct from its category header. */
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body .rd-shell .rd-sidebar
+ .rd-sidebar-group .rd-sidebar-link:is(.active,[aria-current="page"]){
+ background:#2563eb!important;color:#fff!important;
+ box-shadow:0 5px 14px rgba(37,99,235,.19)!important;
+}
+/* Dark theme uses a similarly readable heading surface and a light divider. */
+:root[data-rd-ui="v3"][data-theme="dark"] body .rd-shell .rd-sidebar
+ .rd-sidebar-group[data-nav-group] > .rd-sidebar-group-heading{
+ display:flex!important;align-items:center!important;gap:9px!important;
+ margin:5px 3px 9px!important;padding:10px 11px 10px 13px!important;
+ border:1px solid #3c5270!important;border-radius:10px!important;
+ background:#263a56!important;color:#d9e6f7!important;
+ box-shadow:inset 3px 0 var(--rd-nav-group-accent,#91aef1)!important;
+ font-size:12px!important;font-weight:850!important;line-height:1.4!important;
+ letter-spacing:.012em!important;opacity:1!important;
+}
+:root[data-rd-ui="v3"][data-theme="dark"] body .rd-shell .rd-sidebar
+ .rd-sidebar-group[data-nav-group] > .rd-sidebar-group-heading
+ :is(span,svg,.rd-lucide,.rd-svg-icon-box,svg.rd-svg-icon){
+ color:#d9e6f7!important;opacity:1!important;stroke:currentColor;
+}
+/* Tablet compact/collapsed navigation uses icons only: no blank heading blocks. */
+@media(min-width:781px) and (max-width:1023px){
+ :root[data-rd-ui="v3"] body .rd-shell .rd-sidebar .rd-sidebar-group{
+  margin-bottom:7px!important;padding-bottom:7px!important;
+ }
+ :root[data-rd-ui="v3"] body .rd-shell .rd-sidebar .rd-sidebar-group-heading{
+  display:none!important;
+ }
+}
+@media(min-width:1024px){
+ :root[data-rd-ui="v3"] body .rd-shell .rd-layout.sidebar-collapsed
+  .rd-sidebar .rd-sidebar-group{
+  margin-bottom:7px!important;padding-bottom:7px!important;
+ }
+ :root[data-rd-ui="v3"] body .rd-shell .rd-layout.sidebar-collapsed
+  .rd-sidebar .rd-sidebar-group-heading{
+  display:none!important;
+ }
+}
+/* Subtle page title hierarchy in the new V3 topbar only. */
+:root[data-rd-ui="v3"] .rd-shell>.top .rd-v3-page-context small{
+ color:var(--ui-muted)!important;font-size:10px!important;font-weight:750!important;
+}
+:root[data-rd-ui="v3"] .rd-shell>.top .rd-v3-page-context strong{
+ color:var(--ui-ink)!important;font-size:17px!important;font-weight:850!important;
+}
