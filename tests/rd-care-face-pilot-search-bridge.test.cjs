@@ -33,7 +33,10 @@ test('face pilot student search GET reaches the existing authenticated MariaDB e
  assert.equal(response.status,200);
  assert.equal((await response.json()).items[0].student_no,'19460');
  assert.equal(requests.length,1);
- assert.equal(requests[0].url,endpoint);
+ assert.equal(new URL(requests[0].url,origin).href,endpoint);
+ assert.equal(new URL(requests[0].url,origin).origin,origin);
+ assert.ok(requests[0].url.startsWith(mount+'api/legacy-preview/student-search?'),
+  'the compatibility bridge must keep this request under the current app mount');
  assert.equal(requests[0].options.method,'GET');
  assert.equal(requests[0].options.credentials,'same-origin');
  assert.equal(requests[0].options.headers.has('Authorization'),false);
