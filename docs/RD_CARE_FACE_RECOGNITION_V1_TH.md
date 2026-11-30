@@ -6,7 +6,7 @@
 - สแกนกล้องด้วยโมเดลในเครื่องของ Admin และเทียบกับเฉพาะนักเรียนที่ลงทะเบียน/อนุมัติ/ไม่หมดอายุ
 - แสดงชื่อที่ AI เสนอเมื่อได้ชื่อเดิมอย่างน้อย 2 ครั้ง; เจ้าหน้าที่ต้องกดยืนยัน
 - ไม่มีการบันทึกการมาเรียน มาสาย พฤติกรรม หรือส่ง Push อัตโนมัติ
-- โมเดล FaceRes นี้ไม่ใช่ face-api.js 128 ค่า และไม่ได้ใช้ threshold 0.55 ของ face-api
+- Human FaceRes และ face-api.js ต่างสร้างเวกเตอร์ 128 ค่าได้ แต่เป็นคนละโมเดล **ห้ามนำเวกเตอร์มาเทียบกัน** และห้ามนำเกณฑ์ 0.55 ของ face-api มาใช้แทนค่าที่ผ่านการประเมิน
 - ระบบยังไม่มีการตรวจ liveness ที่เชื่อถือได้ จึงต้องให้เจ้าหน้าที่ยืนยันตัวตนและมีช่องทางเช็กชื่ออื่น
 
 ## ข้อกำหนดด้านข้อมูลผู้เยาว์
@@ -77,3 +77,27 @@ SQL Trigger จะลบ Descriptor เมื่อถอนทะเบีย�
 รวมถึงนโยบายทำลายข้อมูลจาก backup และ binlog
 ปิดโมดูลได้ด้วย RD_FACE_RECOGNITION_ENABLED=0 และ Restart Node.js
 แต่การปิดฟีเจอร์เพียงอย่างเดียวไม่ลบข้อมูลเดิม
+
+## ตรวจสถานะเมื่อหน้าจอแจ้งยังไม่พร้อม (ภาพ 1 ธันวาคม 2569)
+หน้าเว็บที่โหลดมาได้แปลว่าเครื่องเปิด UI ส่วนเสริมแล้ว แต่ **ยังไม่ยืนยันว่า MariaDB พร้อม**.
+รุ่นล่าสุดของ `GET /api/face-recognition/status` (เฉพาะ Admin) ส่ง reason ที่ไม่เปิดเผยกุญแจ:
+- `schema_missing` — ยังไม่ได้ติดตั้ง `db/020_face_recognition_optin.sql`
+- `schema_outdated` — ตารางมีอยู่แต่คอลัมน์ความยินยอมไม่ครบ
+- `model_assets_missing` — ไฟล์ `human.js`/โมเดล `json` และ `bin` ใน `src/rd-care-human-assets` ไม่ครบ
+- `feature_disabled` — ไม่ได้เปิดทั้ง enrollment และ recognition บน Node.js
+- `encryption_key_missing` — กุญแจ `RD_FACE_ENROLLMENT_KEY` ไม่ถูกต้อง ห้ามส่งค่ากุญแจลงแชตหรือเก็บใน log
+- `threshold_invalid` — ค่า threshold/margin นอกช่วงอนุญาต
+- 500/network — ตรวจ Node.js logs / Database network และสิทธิ์ SQL ห้ามสรุปว่าเป็นตารางหาย
+ใช้ phpMyAdmin **กับฐานข้อมูลที่ Node.js ใช้จริง** ตรวจอย่างอ่านอย่างเดียว:
+```sql
+SELECT DATABASE() AS current_database;
+SHOW TABLES LIKE 'face_recognition_templates';
+SELECT COLUMN_NAME FROM information_schema.COLUMNS
+ WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='face_recognition_templates'
+ AND COLUMN_NAME IN ('student_id','recognition_expires_on','descriptor_cipher','model_version');
+```
+หากยังไม่มีตาราง ต้องติดตั้ง SQL ที่ระบุในขั้นตอนติดตั้ง (ต้องสำรองก่อนและมีสิทธิ์ TRIGGER)
+จากนั้นตรวจว่าค่า flags อยู่ในโฮสต์ Node.js และ Restart แล้ว
+หากขาดโมเดล ให้รัน `npm.cmd run face:recognition:setup` ในคอมพิวเตอร์ที่มีอินเทอร์เน็ต
+แล้วอัปโหลดทั้งโฟลเดอร์ `src/rd-care-human-assets` โดยไม่ผ่าน GitHub
+สถานะพร้อม **ไม่ได้รับรองความแม่นยำของ Face Recognition** ต้องตรวจสอบกับอุปกรณ์จริงอีกครั้ง
