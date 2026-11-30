@@ -100,7 +100,7 @@
     const ai=oneStep?await current.recognitionStatus(person.id):null;
     if(instance!==current||n!==current.request)return false;
     current.recognitionReady=!oneStep||
-     (ai?.enabled===true&&ai.model_version==='human-faceres-3.3.6-v1'&&ai.dimensions===128);
+     (ai?.enabled===true&&ai.model_version==='human-faceres-3.3.6-1024-v2'&&ai.dimensions===1024);
     q('[data-enroll-save]').disabled=current.busy||!current.recognitionReady;
     const record=result.record;
     const pending=record?.status==='pending_review'&&record?.sample_present===true;
@@ -275,10 +275,10 @@
      if(!verified)throw Error('ต้องตรวจตัวนักเรียน และยืนยันว่าเอกสารยินยอมครอบคลุมการรู้จำใบหน้าก่อน');
      message('กำลังสร้างข้อมูลจำหน้าจากภาพที่ถ่ายในอุปกรณ์…');
      const embedding=await window.RDFaceRecognitionUI?.extractFromJpeg?.(sample_base64);
-     if(!Array.isArray(embedding)||embedding.length!==128)
+     if(!Array.isArray(embedding)||embedding.length!==1024)
       throw Error('ไม่สามารถสร้างข้อมูลจำหน้าได้ กรุณาตรวจไฟล์โมเดล Human');
      Object.assign(payload,{
-      model_version:'human-faceres-3.3.6-v1',embedding,
+      model_version:'human-faceres-3.3.6-1024-v2',embedding,
       operator_identity_verified:verified,combined_purpose_document_verified:verified,
       recognition_consent_reference:payload.consent_reference,
       recognition_consent_date:payload.consent_date,
