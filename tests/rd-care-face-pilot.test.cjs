@@ -10,6 +10,7 @@ const Adapter=require('../src/rd-care-face-pilot-adapter.cjs');
 const Dashboard=require('../src/rd-care-dashboard-ui.cjs');
 const Tailwind=require('../src/rd-care-tailwind-shell.cjs');
 const V3=require('../src/rd-care-app-shell-v3.cjs');
+const Executive=require('../src/rd-care-executive-navigation.cjs');
 const Groups=require('../src/rd-care-navigation-categories.cjs');
 const original=source('legacy-original-web/app.js');
 const script=source('src/rd-care-face-pilot.js');
@@ -43,6 +44,24 @@ test('face pilot adapter is opt-in and preserves live attendance navigation and 
  assert.equal(Adapter.patch('app.js',patched,true),patched,'no duplicate menu or handler');
  assert.equal((patched.match(/if\(tab==='facePilot'\)/g)||[]).length,1);
  assert.doesNotMatch(original,/RD_CARE_FACE_CAMERA_PILOT_V1/);
+});
+test('pilot composes after executive navigation without losing startup routes',()=>{
+ const executive=Executive.patch('app.js',original);
+ assert.match(executive,/RD_CARE_EXECUTIVE_NAV_V1/);
+ assert.match(executive,/\(requested==='executive'&&state\.executiveAllowed\)/);
+ assert.equal(executive.includes(Adapter.BOOT),false);
+ assert.ok(executive.includes(Adapter.BOOT_EXEC));
+ const admin=Adapter.patch('app.js',executive,'admin');
+ assert.match(admin,/RD_CARE_FACE_CAMERA_PILOT_V1/);
+ assert.match(admin,/requested==='lateGate'\|\|requested==='facePilot'\|\|/);
+ assert.match(admin,/\(requested==='executive'&&state\.executiveAllowed\)/);
+ assert.match(admin,/if\(!\(state\.user\?\.role==='admin'\)\)/);
+ assert.match(admin,/\['facePilot','ทดลองกล้องสแกนใบหน้า','📷'\]/);
+ assert.equal(Adapter.patch('app.js',admin,'admin'),admin);
+ const affairs=Adapter.patch('app.js',executive,'all');
+ assert.match(affairs,/RD_CARE_FACE_CAMERA_PILOT_V1/);
+ assert.match(affairs,/role==='affairs'/);
+ assert.match(affairs,/requested==='facePilot'/);
 });
 test('missing anchors fail closed without changing an existing application module',()=>{
  const sourceWithChangedNav=original.replace(Adapter.NAV,'const navs=[other];');
