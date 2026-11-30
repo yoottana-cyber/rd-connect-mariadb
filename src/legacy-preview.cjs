@@ -620,6 +620,22 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    'Cache-Control':'no-store','Content-Length':bytes.length});
   res.end(req.method==='HEAD'?undefined:bytes);return true;
  }
+ // Explicit opt-in, read-only camera pilot: no biometric storage or write APIs.
+ const facePilotFiles={
+  'face-pilot.css':'rd-care-face-pilot.css',
+  'face-pilot.js':'rd-care-face-pilot.js'
+ };
+ if(Object.prototype.hasOwnProperty.call(facePilotFiles,name)){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live'||cfg.env.RD_CARE_UI_VERSION!=='v3'||
+     cfg.env.RD_FACE_PILOT_ENABLED!=='1')return answer(res,404,{ok:false,error:'not_found'});
+  let bytes;
+  try{bytes=fs.readFileSync(path.resolve(__dirname,facePilotFiles[name]))}
+  catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),
+   'Content-Type':types[name.endsWith('.css')?'.css':'.js'],
+   'Cache-Control':'no-store','Content-Length':bytes.length});
+  res.end(req.method==='HEAD'?undefined:bytes);return true;
+ }
  // Clip-inspired RD Care visual overlay. Optional and served only in LIVE UI.
  // rd_safe=1 disables this layer for troubleshooting without affecting data.
  if(name==='kpi-reference-ui.css'){
@@ -865,6 +881,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    new URL(req.url,'https://local.invalid').searchParams.get('rd_safe')==='1';
   // V3 is explicitly enabled per deployment. No public query-string override.
   const v3=live&&!portalRoute&&!staffSafe&&cfg.env.RD_CARE_UI_VERSION==='v3';
+  const facePilot=v3&&cfg.env.RD_FACE_PILOT_ENABLED==='1';
   const professionalCss=live&&fs.existsSync(path.resolve(__dirname,'legacy-professional-ui.css'))?
    '<link rel="stylesheet" href="./professional-ui.css?rd_visual=20261109_dashboard_v3">':'';
   let output=html.replace('</head>',overlay+'\n'+professionalCss+'\n'+(live?'<link rel="stylesheet" href="./student-photo-addon.css?rd_photo=20261115_page80">':'')+
@@ -890,6 +907,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (v3?'<link rel="stylesheet" href="./dashboard-v3.css?rd_design=20261130_v3_05_mobile">':'')+
    (v3?'<link rel="stylesheet" href="./components-v3.css?rd_design=20261130_v3_01">':'')+
    (v3?'<link rel="stylesheet" href="./mobile-v3.css?rd_design=20261130_v3_05_mobile">':'')+
+   (facePilot?'<link rel="stylesheet" href="./face-pilot.css?rd_face=pilot_01">':'')+
    (live&&!portalRoute&&!staffSafe?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9&white=1"></script>':'')+
    (live?'<script defer src="./launch-screen.js?rd_launch=20261127_v1"></script>':'')+
@@ -897,6 +915,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live&&!v3&&!staffSafe?'<script defer src="./modern-school-ui.js?rd_design=20261130_v1"></script>':'')+
    (live&&!v3&&!staffSafe?'<script defer src="./modern-school-v2.js?rd_design=20261130_v2"></script>':'')+
    (v3?'<script defer src="./ui-v3.js?rd_design=20261130_v3_01"></script>':'')+
+   (facePilot?'<script defer src="./face-pilot.js?rd_face=pilot_01"></script>':'')+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
    .replace(entry,shim+'\n'+entry+(live?"\n<script defer src=\"./account-password-addon.js?rd_pwd=20261106_iso1\"></script>\n<script defer src=\"./portal-profile-addon.js?rd_portal_profile=20261109_v1\"></script>\n<script defer src=\"./account-push-recovery.js?rd_push=20261127_compact_v1\"></script>"+(portalRoute?'':"\n<script defer src=\"./advisor-coverage-addon.js?rd_advisors=20261107_v63\"></script>\n<script defer src=\"./personnel-import-addon.js?rd_personnel=20261117_admin_levels_v2\"></script>\n<script defer src=\"./personnel-profile-addon.js?rd_profile=20261117_stay_editor_v3\"></script>"):''));
   if(v3)output=output.replace('<html','<html data-rd-ui="v3"');
@@ -1206,6 +1225,13 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&cfg.env.RD_CARE_UI_VERSION==='v3'&&name==='app.js'){
   const original=data.toString('utf8');
   data=Buffer.from(require('./rd-care-app-shell-v3.cjs').patch(original));
+ }
+ // The pilot is deliberately opt-in and only patches the authenticated staff
+ // navigation page, leaving original source, database and all write APIs intact.
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&
+    cfg.env.RD_CARE_UI_VERSION==='v3'&&cfg.env.RD_FACE_PILOT_ENABLED==='1'&&name==='app.js'){
+  data=Buffer.from(require('./rd-care-face-pilot-adapter.cjs')
+   .patch(name,data.toString('utf8'),true));
  }
  // Apply display branding AFTER the original UI compatibility patches.
  // Internal IDs/cookies/manifest scopes remain unchanged.
