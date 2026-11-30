@@ -202,3 +202,52 @@ initial MediaPipe code.
 
 The detector remains face-location-only, not student recognition. It has no
 attendance, late, Push or database write endpoints.
+
+
+## Safari reports: “ไฟล์โมเดลครบ แต่ Safari เริ่มระบบไม่ได้” (Pilot V5)
+
+A healthy \`face-pilot-ready.json\` checks the **server-side model files and their manifest SHA-256**.
+It does **not** prove the client can import ES modules, download the WASM over HTTP,
+compile it under the browser's effective Content-Security-Policy, or initialize the MediaPipe graph.
+
+New diagnosis/recovery in V5:
+
+1. Try MediaPipe's **standard** WASM loader; if it fails, automatically try the
+   **ES Module** WASM loader using the already-installed alternate files. This
+   still uses only the RD Care origin, CPU processing on the current device,
+   and does not change attendance data or biometric identity matching.
+2. If both fail, a **รายละเอียดสำหรับแก้ไขระบบตรวจจับใบหน้า** section appears
+   just below the camera status on the Face Pilot page. Tap the section to see:
+   loader phase (\`module_import\`, \`wasm_resolve_standard\`, \`detector_init_standard\`,
+   \`wasm_resolve_module\`, \`detector_init_module\`), error class, and the
+   browser's short error message. URL/query strings are masked in the UI.
+3. Send a screenshot of that section (not a photo of a pupil). The error type helps
+   distinguish CSP compilation refusal, non-JavaScript MIME/HTML fallback,
+   a failed script/model request, or an initialization error.
+4. **Do not** enable \`'unsafe-eval'\` across the website. The existing V3
+   restricted \`'wasm-unsafe-eval'\` policy remains in place.
+
+To deploy this diagnostic fix after Pull and \`npm.cmd test\`, upload the updated
+\`src/rd-care-face-pilot.js\`, \`src/rd-care-face-pilot-mediapipe.mjs\`,
+\`src/rd-care-face-pilot.css\`, and \`src/legacy-preview.cjs\`. Restart Node.js
+and fully close/reopen the iPhone PWA to clear its previous page. The HTML
+references \`pilot_05_safari_loader\` and the dynamic adapter uses \`mp03\`
+to avoid old module caches.
+
+If \`face-pilot-ready.json\` was previously \`ready: true\`, **do not download
+or re-upload the same model files again** until an actual error says an HTTP
+request failed or the server-side model version is wrong.
+
+Potential outcomes:
+- \`CSP_BLOCK\`: effective CSP rejected WebAssembly or dynamic script;
+  compare the *actual response header* on the Face Pilot document, including
+  any proxy or security-plugin policy.
+- \`MODULE_OR_MIME\`: module URL returned HTML/JSON or wrong \`Content-Type\`;
+  inspect the exact file route under the school app mount.
+- \`ASSET_REQUEST\`: the browser cannot fetch a local script/WASM/model URL;
+  a server disk readiness probe alone does not verify HTTP delivery.
+- \`WASM_INIT\` or \`INITIALIZATION\`: use the staged message/loader attempt
+  details to identify runtime or device compatibility.
+
+This is still **Face Detection only**. It does not identify pupils or write
+student attendance.
