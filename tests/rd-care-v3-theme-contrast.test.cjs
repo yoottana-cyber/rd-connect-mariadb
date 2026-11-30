@@ -58,7 +58,7 @@ test('V3 welcome hero beats previously configured burgundy, ocean and green them
 });
 test('LIVE staff serves fresh V3 contrast CSS without enabling V2 visual layers',()=>{
  for(const [name,version] of [
-  ['app-shell-v3.css','20261130_v3_03_sidebar'],
+  ['app-shell-v3.css','20261130_v3_04_search'],
   ['dashboard-v3.css','20261130_v3_02_contrast']
  ]){
   assert.ok(preview.includes('./'+name+'?rd_design='+version),
