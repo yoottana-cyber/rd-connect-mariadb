@@ -18,3 +18,7 @@ logs/
 # Generated only for deployment; avoid committing a server-specific manifest.
 src/rd-release-build.json
 RD-Care-FULL-Runtime.zip
+
+# Prepared locally by npm run face:setup; bundled as runtime binaries, never commit to Git.
+src/rd-care-face-assets/
+src/.rd-care-face-assets-previous/
