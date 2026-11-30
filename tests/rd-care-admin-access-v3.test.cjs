@@ -10,6 +10,8 @@ const service=read('src/service.cjs');
 const preview=read('src/legacy-preview.cjs');
 const nav=require('../src/rd-care-navigation-categories.cjs');
 const pilot=require('../src/rd-care-face-pilot-adapter.cjs');
+const Guard=require('../src/rd-care-navigation-guard.cjs');
+const Dashboard=require('../src/rd-care-dashboard-ui.cjs');
 const copy=require('../src/rd-care-admin-attendance-label.cjs');
 test('Admin daily attendance permission exists already without expanding regular teachers',()=>{
  assert.ok(service.includes("if(u.role==='admin')return rooms(db,u);"));
@@ -28,10 +30,12 @@ test('V3 admin daily page labels existing all-room access correctly',()=>{
  assert.ok(preview.includes("require('./rd-care-admin-attendance-label.cjs')"));
 });
 test('V3 pilot is admin-protected and positioned immediately after daily attendance',()=>{
- const patched=pilot.patch('app.js',original,'admin');
+ const guarded=Guard.patchStaffNavigation(Dashboard.patchDashboard(original));
+ const patched=pilot.patch('app.js',guarded,'admin');
  assert.ok(patched.includes('RD_CARE_FACE_CAMERA_PILOT_V1'));
  assert.ok(patched.includes("if(!(state.user?.role==='admin'))"));
  assert.ok(patched.includes("requested==='facePilot'"));
+ assert.ok(patched.includes("if(tab==='facePilot')return (state.user?.role==='admin')"));
  const group=nav.GROUPS.find(g=>g.id==='attendance');
  assert.deepEqual(group.pages.slice(0,2),['attendance','facePilot']);
  assert.equal(nav.GROUPS.filter(g=>g.pages.includes('facePilot')).length,1);
