@@ -148,9 +148,10 @@
    }catch(error){if(instance===current)message('ถอนทะเบียนไม่สำเร็จ: '+String(error?.message||'unknown').slice(0,120),'warn')}
    finally{current.busy=false}
   });
+  current.refresh=refresh;
   void refresh();
   return {refresh,stop:()=>{if(instance===current)instance=null}};
  }
  function stop(){instance=null}
- window.RDFaceEnrollmentUI=Object.freeze({mount,stop,VERSION});
+ window.RDFaceEnrollmentUI=Object.freeze({mount,stop,refresh:()=>instance?.refresh?.(),VERSION});
 })();
