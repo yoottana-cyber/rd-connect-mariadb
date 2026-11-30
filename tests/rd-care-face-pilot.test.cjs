@@ -21,10 +21,13 @@ test('face pilot adapter is opt-in and preserves live attendance navigation and 
  assert.equal(Adapter.patch('app.js',base,false),base);
  assert.equal(Adapter.patch('portal-entry.js',base,true),base);
  const admin=Adapter.patch('app.js',base,'admin');
- assert.match(admin,/\(state\.user\?\.role==='admin'\)/);
- assert.doesNotMatch(admin,/state\.user\?\.role==='affairs'/);
- assert.doesNotMatch(admin,/student_affairs/);
- assert.match(admin,/if\(tab==='facePilot'\)/);
+ const pilotNav=admin.slice(admin.indexOf(Adapter.NAV),admin.indexOf(Adapter.NAV)+280);
+ const pilotGuard=admin.slice(admin.indexOf("if(tab==='facePilot')"),
+   admin.indexOf("if(tab==='facePilot')")+320);
+ assert.match(pilotNav,/\(state\.user\?\.role==='admin'\)/);
+ assert.doesNotMatch(pilotNav,/student_affairs|role==='affairs'/);
+ assert.match(pilotGuard,/if\(!\(state\.user\?\.role==='admin'\)\)/);
+ assert.doesNotMatch(pilotGuard,/student_affairs|role==='affairs'/);
  assert.equal(Adapter.patch('app.js',admin,'admin'),admin);
  const patched=Adapter.patch('app.js',base,true);
  assert.match(patched,/RD_CARE_FACE_CAMERA_PILOT_V1/);
