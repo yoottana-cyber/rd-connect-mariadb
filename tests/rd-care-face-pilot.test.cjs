@@ -10,6 +10,7 @@ const Adapter=require('../src/rd-care-face-pilot-adapter.cjs');
 const Dashboard=require('../src/rd-care-dashboard-ui.cjs');
 const Tailwind=require('../src/rd-care-tailwind-shell.cjs');
 const V3=require('../src/rd-care-app-shell-v3.cjs');
+const NavigationGuard=require('../src/rd-care-navigation-guard.cjs');
 const Executive=require('../src/rd-care-executive-navigation.cjs');
 const Groups=require('../src/rd-care-navigation-categories.cjs');
 const original=source('legacy-original-web/app.js');
@@ -17,7 +18,8 @@ const script=source('src/rd-care-face-pilot.js');
 const css=source('src/rd-care-face-pilot.css');
 
 test('face pilot adapter is opt-in and preserves live attendance navigation and roles',()=>{
- const base=V3.patch(Tailwind.patch('app.js',Dashboard.patchDashboard(original)));
+ const base=V3.patch(Tailwind.patch('app.js',NavigationGuard.patchStaffNavigation(Dashboard.patchDashboard(original))));
+ assert.match(base,/RD_CARE_STAFF_NAV_GUARD_V1/);
  assert.match(base,/RD_CARE_APP_SHELL_V3/);
  assert.equal(Adapter.patch('app.js',base,false),base);
  assert.equal(Adapter.patch('portal-entry.js',base,true),base);
@@ -36,6 +38,7 @@ test('face pilot adapter is opt-in and preserves live attendance navigation and 
  assert.match(patched,/state\.user\?\.student_affairs/);
  assert.match(patched,/\['facePilot','ทดลองกล้องสแกนใบหน้า','📷'\]/);
  assert.match(patched,/if\(tab==='facePilot'\)/);
+ assert.match(patched,/if\(tab==='facePilot'\)return \(state\.user\?\.role==='admin'/);
  assert.match(patched,/requested==='lateGate'\|\|requested==='facePilot'/);
  assert.match(patched,/window\.RDFacePilot\?\.stop\?\.\(\)/);
  assert.match(patched,/confirmAttendanceExit\(\)/);
@@ -46,7 +49,7 @@ test('face pilot adapter is opt-in and preserves live attendance navigation and 
  assert.doesNotMatch(original,/RD_CARE_FACE_CAMERA_PILOT_V1/);
 });
 test('pilot composes after executive navigation without losing startup routes',()=>{
- const executive=Executive.patch('app.js',original);
+ const executive=Executive.patch('app.js',NavigationGuard.patchStaffNavigation(Dashboard.patchDashboard(original)));
  assert.match(executive,/RD_CARE_EXECUTIVE_NAV_V1/);
  assert.match(executive,/\(requested==='executive'&&state\.executiveAllowed\)/);
  assert.equal(executive.includes(Adapter.BOOT),false);
