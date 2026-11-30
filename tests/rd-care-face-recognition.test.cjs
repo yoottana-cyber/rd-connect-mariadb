@@ -12,6 +12,18 @@ const env={RD_FACE_ENROLLMENT_ENABLED:'1',RD_FACE_RECOGNITION_ENABLED:'1',
  RD_FACE_ENROLLMENT_KEY:crypto.randomBytes(32).toString('hex')};
 const admin={id:900001,role:'admin'},teacher={id:900002,role:'teacher'};
 const hash='c'.repeat(64);
+const Core=require('../src/core.cjs');
+const permission=()=>{
+ const day=Date.parse(Core.bkkNow().day+'T00:00:00Z');
+ const stamp=ms=>new Date(ms).toISOString().slice(0,10);
+ return {recognition_consent_reference:'RECOG-2026-001',
+  recognition_consent_date:stamp(day-86400000),
+  recognition_expires_on:stamp(day+30*86400000),
+  recognition_guardian_consent_verified:true,
+  recognition_student_assent_verified:true,
+  recognition_purpose_acknowledged:true};
+};
+
 const valid=()=>Array.from({length:1024},(_,i)=>Math.sin(i*0.07)*0.04+i*0.00001);
 const request=v=>({model_version:MODEL,embedding:v});
 function gallery(rows){
@@ -30,6 +42,14 @@ test('strict model/dimensions/finite values, and never treat an arbitrary identi
   request(valid().map((n,i)=>i===20?Number.NaN:n)),
   request(valid().map((n,i)=>i===20?99999:n))
  ])assert.throws(()=>R.descriptor(x),/face_descriptor_invalid/);
+});
+test('registration refuses image reading or training without separate recognition consent',async()=>{
+ const db=gallery([]);
+ await assert.rejects(()=>R.reference(db,admin,env,{student_id:42}),
+  e=>e.code==='face_recognition_specific_consent_required');
+ await assert.rejects(()=>R.enroll(db,admin,{student_id:42,...request(valid())},env),
+  e=>e.code==='face_recognition_specific_consent_required');
+ assert.equal(db.calls.length,0,'no biometric image or gallery read before recognition consent');
 });
 test('descriptor encryption roundtrip is key- and student-bound; no plaintext in the blob',()=>{
  const v=valid();
@@ -51,9 +71,9 @@ test('unapproved pictures never become templates and reject teacher access',asyn
   async rollback(){this.rolledBack++},
   async execute(sql){if(sql.includes('SELECT sample_sha256'))return [[]];throw Error('unexpected write')}
  };
- await assert.rejects(()=>R.enroll(db,teacher,{student_id:42,...request(valid())},env),
+ await assert.rejects(()=>R.enroll(db,teacher,{student_id:42,...request(valid()),...permission()},env),
   e=>e.status===403);
- await assert.rejects(()=>R.enroll(db,admin,{student_id:42,...request(valid())},env),
+ await assert.rejects(()=>R.enroll(db,admin,{student_id:42,...request(valid()),...permission()},env),
   e=>e.status===409);
  assert.equal(db.begun,1);
  assert.equal(db.committed,0);assert.equal(db.rolledBack,1);
@@ -65,10 +85,10 @@ test('Admin trains only from an approved, unexpired source and audits the encryp
   execute:async(sql,args)=>{
    calls.push({sql,args});
    if(sql.includes('SELECT sample_sha256 FROM face_enrollments'))
-    return [[{sample_sha256:hash}]];
+    return [[{sample_sha256:hash,expires_on:'2099-12-31'}]];
    return [{affectedRows:1}];
   }};
- const res=await R.enroll(db,admin,{student_id:42,...request(valid())},env);
+ const res=await R.enroll(db,admin,{student_id:42,...request(valid()),...permission()},env);
  assert.equal(res.trained,true);
  assert.equal(res.attendance_write,false);
  const statement=calls.find(x=>x.sql?.startsWith('INSERT INTO face_recognition_templates'));
@@ -126,10 +146,10 @@ test('preview of an approved source is Admin-only and validates authenticated JP
  bytes[0]=255;bytes[1]=216;bytes[bytes.length-2]=255;bytes[bytes.length-1]=217;
  const box=F.seal(bytes,id,env);
  const row={sample_cipher:box.ciphertext,sample_nonce:box.nonce,
-  sample_tag:box.tag,sample_sha256:box.sha256};
+  sample_tag:box.tag,sample_sha256:box.sha256,expires_on:'2099-12-31'};
  const db=gallery([row]);
- await assert.rejects(()=>R.reference(db,teacher,env,id),e=>e.status===403);
- const response=await R.reference(db,admin,env,id);
+ await assert.rejects(()=>R.reference(db,teacher,env,{student_id:id,...permission()}),e=>e.status===403);
+ const response=await R.reference(db,admin,env,{student_id:id,...permission()});
  assert.equal(response.temporary,true);
  assert.deepEqual(Buffer.from(response.sample_base64,'base64'),bytes);
  assert.match(db.calls[0].sql,/status='approved'/);
