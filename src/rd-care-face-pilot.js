@@ -574,7 +574,7 @@
     rollNo:current.rollNo,expiresAt:Date.now()+MANUAL_LABEL_MS};
    const video=within('[data-face-video]');
    if(video)drawBoxes(state.lastFaces,video);
-   show('แสดงชื่อที่เจ้าหน้าที่เลือกบนกรอบชั่วคราว • กล้องไม่ได้ตรวจสอบตัวบุคคลอัตโนมัติ','ok');
+   show('แสดงชื่อที่เจ้าหน้าที่เลือกบนกรอบชั่วคราว • ไม่ใช่การรู้จำใบหน้าอัตโนมัติ','ok');
   }else if(cameraActive()&&!state.detector){
    showManualCaption(state,current);
    show('แสดงชื่อที่เจ้าหน้าที่เลือกในภาพกล้อง • เบราว์เซอร์นี้ยังตรวจจับใบหน้าไม่ได้','warn');
