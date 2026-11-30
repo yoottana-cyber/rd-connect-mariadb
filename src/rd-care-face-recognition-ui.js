@@ -117,7 +117,7 @@
     const faces=detected?.face||[];
     if(faces.length!==1)throw Error('face_count_not_one');
     const embedding=Array.from(faces[0]?.embedding||[]);
-    if(embedding.length!==1024||embedding.some(n=>!Number.isFinite(n)))
+    if(embedding.length!==128||embedding.some(n=>!Number.isFinite(n)))
      throw Error('face_descriptor_unavailable');
     return embedding;
    }finally{state.inferenceBusy=false}
