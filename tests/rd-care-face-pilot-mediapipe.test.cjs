@@ -48,7 +48,7 @@ test('local MediaPipe module compiles, turns detection boxes into native overlay
  assert.equal(check.status,0,check.stderr);
  // The wrapper is isolated from an actual camera and mocked here.
  const prepared=bridge.replace(/^import \{FilesetResolver,FaceDetector\}.+$/m,'')
-  .replace('export async function createDetector()','async function createDetector()')
+  .replace(/export async function createDetector\(/,'async function createDetector(')
   .replaceAll('import.meta.url','MODULE_URL');
  const calls=[],wasm={closed:false,detectForVideo(_v,t){
   calls.push(t);
@@ -70,6 +70,7 @@ test('local MediaPipe module compiles, turns detection boxes into native overlay
  const create=fn(FilesetResolver,FaceDetector,{now:()=>42},'https://ratsada.ac.th/web/rd-connect-rebuild-lab/original-ui/face-pilot-mediapipe.mjs');
  const detector=await create();
  assert.equal(detector.engine,'mediapipe');
+ assert.equal(detector.loader,'standard');
  const boxes=detector.detect({videoWidth:640,videoHeight:480});
  assert.deepEqual(boxes,[{boundingBox:{x:40,y:70,width:120,height:140}},
   {boundingBox:{x:190,y:85,width:80,height:100}}]);
@@ -80,7 +81,7 @@ test('local MediaPipe module compiles, turns detection boxes into native overlay
 test('Safari fallback attempts local-only import and can fail without blocking camera or attendance',()=>{
  assert.match(pilot,/typeof window\.FaceDetector==='function'/);
  assert.match(pilot,/if\(!active\.detector\)\{/);
- assert.match(pilot,/await import\('\.\/face-pilot-mediapipe\.mjs\?rd_face=mp01'\)/);
+ assert.match(pilot,/await import\('\.\/face-pilot-mediapipe\.mjs\?rd_face=mp03'\)/);
  assert.match(pilot,/active\.faceEngine='mediapipe'/);
  assert.match(pilot,/active\.detector\.detect\(video\)/);
  assert.match(pilot,/state\.detector\?\.close\?\.\(\)/);
