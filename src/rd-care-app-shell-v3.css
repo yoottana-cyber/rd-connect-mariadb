@@ -173,3 +173,13 @@
  :root[data-rd-ui="v3"] .rd-mobile-bar{display:none!important}
  :root[data-rd-ui="v3"] .rd-workspace{padding:0!important;color:#111!important;background:#fff!important}
 }
+
+@media(min-width:1024px){
+ :root[data-rd-ui="v3"] .rd-layout.sidebar-collapsed .rd-sidebar{
+  padding-left:7px!important;padding-right:7px!important}
+ :root[data-rd-ui="v3"] .rd-layout.sidebar-collapsed .rd-sidebar :is(
+  .rd-side-brand span,.rd-sidebar-search,.rd-sidebar-group-heading,.rd-sidebar-label){
+  display:none!important}
+ :root[data-rd-ui="v3"] .rd-layout.sidebar-collapsed .rd-sidebar-nav .rd-sidebar-link{
+  justify-content:center!important;padding:8px!important;min-height:46px!important}
+}
