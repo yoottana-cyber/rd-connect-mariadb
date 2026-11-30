@@ -75,6 +75,70 @@ async function register(db,u,body,env){
  }catch(error){await db.rollback();throw error}
  return {ok:true,student_id:v.studentId,status:'pending_review',recognition_enabled:false};
 }
+// An Admin must explicitly view the current encrypted sample before approving.
+// The browser receives no persistent raw image URL and no enrollment key.
+function reviewProof(id,hash,actor,until,env){
+ return crypto.createHmac('sha256',Buffer.from(env.RD_FACE_ENROLLMENT_KEY,'hex'))
+  .update('rd-face-review-v1:'+id+':'+hash+':'+actor+':'+until).digest('hex');
+}
+async function preview(db,u,env,studentId){
+ guard(u,env);
+ const id=C.id(studentId);
+ const [rows]=await db.execute(
+  "SELECT sample_cipher,sample_nonce,sample_tag,sample_sha256 FROM face_enrollments WHERE student_id=? AND status='pending_review' AND expires_on>=? LIMIT 1",
+  [id,C.bkkNow().day]);
+ const record=rows?.[0];
+ if(!record?.sample_cipher||!record?.sample_nonce||!record?.sample_tag||
+    !/^[0-9a-f]{64}$/i.test(String(record.sample_sha256||'')))
+  throw C.err(409,'face_sample_not_pending');
+ let jpeg;
+ try{
+  const decipher=crypto.createDecipheriv('aes-256-gcm',
+   Buffer.from(env.RD_FACE_ENROLLMENT_KEY,'hex'),record.sample_nonce);
+  decipher.setAAD(Buffer.from('rd-care-face-enrollment-v1:'+id));
+  decipher.setAuthTag(record.sample_tag);
+  jpeg=Buffer.concat([decipher.update(record.sample_cipher),decipher.final()]);
+ }catch{throw C.err(409,'face_sample_decryption_failed')}
+ if(jpeg.length<3000||jpeg.length>MAX_BYTES||
+    jpeg[0]!==255||jpeg[1]!==216||jpeg.at(-2)!==255||jpeg.at(-1)!==217)
+  throw C.err(409,'face_sample_corrupt');
+ if(crypto.createHash('sha256').update(jpeg).digest('hex')!==record.sample_sha256)
+  throw C.err(409,'face_sample_integrity_failed');
+ const until=Math.floor(Date.now()/1000)+300;
+ const review_token=until+'.'+reviewProof(id,record.sample_sha256,u.id,until,env);
+ return {student_id:id,mime:'image/jpeg',sample_base64:jpeg.toString('base64'),
+  review_token,expires_in_seconds:300};
+}
+async function approve(db,u,body,env){
+ guard(u,env);
+ const id=C.id(body?.student_id);
+ const token=String(body?.review_token||'');
+ if(!/^\\d{10,11}\\.[a-f0-9]{64}$/i.test(token))
+  throw C.err(400,'invalid_face_review_token');
+ const [untilText,sig]=token.split('.');
+ const until=Number(untilText),now=Math.floor(Date.now()/1000);
+ if(!Number.isSafeInteger(until)||until<now||until>now+300)
+  throw C.err(409,'face_review_expired');
+ await db.beginTransaction();
+ try{
+  const [rows]=await db.execute(
+   "SELECT sample_sha256 FROM face_enrollments WHERE student_id=? AND status='pending_review' AND expires_on>=? AND sample_cipher IS NOT NULL AND sample_nonce IS NOT NULL AND sample_tag IS NOT NULL LIMIT 1 FOR UPDATE",
+   [id,C.bkkNow().day]);
+  const hash=rows?.[0]?.sample_sha256;
+  if(!/^[0-9a-f]{64}$/i.test(String(hash||'')))throw C.err(409,'face_review_stale');
+  const expected=reviewProof(id,hash,u.id,until,env);
+  if(!crypto.timingSafeEqual(Buffer.from(sig,'hex'),Buffer.from(expected,'hex')))
+   throw C.err(409,'face_review_stale');
+  const [result]=await db.execute(
+   "UPDATE face_enrollments SET status='approved',updated_by=? WHERE student_id=? AND status='pending_review' AND sample_sha256=?",
+   [u.id,id,hash]);
+  if(result?.affectedRows!==1)throw C.err(409,'face_review_stale');
+  await db.execute('INSERT INTO face_enrollment_audit(student_id,actor_id,event_name) VALUES(?,?,?)',
+   [id,u.id,'sample_approved']);
+  await db.commit();
+ }catch(error){await db.rollback();throw error}
+ return {ok:true,student_id:id,status:'approved',recognition_enabled:false};
+}
 async function revoke(db,u,body,env){
  guard(u,env);
  const sid=C.id(body?.student_id);
@@ -103,4 +167,4 @@ async function pruneExpired(db,limit=200){
   return {expired:ids.length};
  }catch(error){await db.rollback();throw error}
 }
-module.exports={enabled,guard,validate,seal,status,register,revoke,pruneExpired,POLICY};
+module.exports={enabled,guard,validate,seal,status,register,preview,approve,revoke,pruneExpired,POLICY};
