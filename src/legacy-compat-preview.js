@@ -313,8 +313,8 @@
   // Opt-in face enrollment: pass only the three exact endpoints through the
   // legacy SPA bridge. Re-read the cookie-based session, verify Admin, and
   // refresh its CSRF token before any POST. Backend independently rechecks.
-  if((method==='GET'&&route==='face-enrollment/status')||
-     (method==='POST'&&['face-enrollment/register','face-enrollment/revoke'].includes(route))){
+  if((method==='GET'&&['face-enrollment/status','face-enrollment/preview'].includes(route))||
+     (method==='POST'&&['face-enrollment/register','face-enrollment/approve','face-enrollment/revoke'].includes(route))){
    const me=await upstream('me');
    if(!me.ok)return me;
    const body=await me.json().catch(()=>({}));
