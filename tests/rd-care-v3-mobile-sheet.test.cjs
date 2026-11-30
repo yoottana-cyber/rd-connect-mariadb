@@ -21,7 +21,8 @@ test('staff drawer omits student and guardian sign-in links without changing sou
   'rdMenuInstall','rdMenuLogout','rdMenuTheme','rd-mobile-sheet-groups','rd-mobile-bar']){
   assert.ok(served.includes(id),'staff control missing '+id);
  }
- assert.match(served,/data-tab="notifications"/);
+ assert.match(served,/\[\x27notifications\x27,\x27แจ้งเตือน\x27/);
+ assert.doesNotMatch(served,/<button type="button" data-tab="notifications">🔔 ตั้งค่าแจ้งเตือน<\/button>/);
  assert.match(served,/data-nav-group/);
  assert.equal(groups.patch('mobile-nav.js',served),served);
  assert.equal(groups.patch('portal-ui.js',original),original);
