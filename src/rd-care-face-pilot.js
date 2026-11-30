@@ -236,7 +236,7 @@
        const invalid=Array.isArray(ready?.invalid)?ready.invalid:[];
        const list=[...missing,...invalid];
        detail=list.length?'ไฟล์โมเดลบนเซิร์ฟเวอร์ขาดหรือไม่ถูกต้อง: '+list.slice(0,4).join(', '):
-        'ไฟล์โมเดลบนเซิร์ฟเวอร์ยังไม่พร้อม';
+        'ไฟล์โมเดลบนเซิร์ฟเวอร์ยังไม่พร้อม • ติดตั้งไฟล์โมเดลด้วย npm.cmd run face:setup แล้วอัปโหลด src/rd-care-face-assets';
       }else{
        detail='ไฟล์โมเดลครบ แต่ Safari เริ่มระบบไม่ได้ ('+category+') • ดูรายละเอียดข้อผิดพลาดใต้กล้อง';
       }
@@ -506,7 +506,7 @@
    el('small','',studentSchoolLine(state.selected)||'ชั้น/เลขที่ไม่ระบุ'));
   panel.append(portrait,info);
   within('[data-face-verify]').disabled=false;
-  window.RDFaceEnrollmentUI?.refresh?.();
+  if(typeof window!=='undefined')window.RDFaceEnrollmentUI?.refresh?.();
  }
  function search(event){
   const active=state;if(!active)return;
