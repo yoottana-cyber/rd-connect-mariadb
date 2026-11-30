@@ -61,7 +61,7 @@ The pilot now shows a label **inside the camera preview**, but this is deliberat
 
 1. Open camera and allow the browser's camera permission. The native browser `FaceDetector` must be available for a face bounding box.
 2. Ask one appropriately authorized participant to stand in front of the camera. The status should say one face was detected.
-3. Staff search the existing student directory, select the correct student, personally verify their identity, then press **จำลองการยืนยัน (ไม่บันทึกจริง)**.
+3. Staff search the existing student directory, select the correct student, personally verify their identity, then press **ยืนยันและแสดงชื่อบนกล้อง (ทดลอง)**.
 4. For about 4.5 seconds the face box shows **เจ้าหน้าที่ยืนยัน: [name]** and **ตรวจด้วยเจ้าหน้าที่ · ทดลองเท่านั้น**.
 5. The overlay is immediately invalidated on no face, multiple faces, a different student selection, camera close or expiry. This is a short demo label only, not continuous tracking, proof of identity, or attendance.
 6. On browsers without the experimental `window.FaceDetector` API, the confirmation may display a short **เจ้าหน้าที่เลือก** caption *on the video* explicitly stating face detection is not available. It must not draw a fake face box.
