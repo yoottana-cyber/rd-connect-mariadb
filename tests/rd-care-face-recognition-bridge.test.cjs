@@ -48,13 +48,17 @@ test('Admin enrollment and match use cookie session + current CSRF without legac
   assert.equal(forwarded.credentials,'same-origin');
  }
 });
-test('only exact status/reference GET requests forward to Admin protected backend',async()=>{
+test('approved image reference requires a consent-bearing POST with CSRF',async()=>{
  const b=browser();
- const response=await b.fetch('./api/face-recognition/reference?student_id=42');
+ const response=await b.fetch('./api/face-recognition/reference',{
+  method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({student_id:42,recognition_consent_reference:'RECOG-001'})
+ });
  assert.equal(response.status,200);
- const forwarded=b.calls.find(x=>x.url.endsWith('/api/face-recognition/reference?student_id=42'));
+ const forwarded=b.calls.find(x=>x.url.endsWith('/api/face-recognition/reference'));
  assert.ok(forwarded);
- assert.equal(forwarded.method,'GET');
+ assert.equal(forwarded.method,'POST');
+ assert.equal(forwarded.csrf,'f'.repeat(64));
  assert.equal(forwarded.credentials,'same-origin');
  assert.ok(b.calls.some(x=>x.url.endsWith('/api/me')));
 });
@@ -62,7 +66,7 @@ test('teachers may not forward any recognition or reference request',async()=>{
  const b=browser('teacher');
  for(const [uri,init] of [
   ['./api/face-recognition/status',{}],
-  ['./api/face-recognition/reference?student_id=42',{}],
+  ['./api/face-recognition/reference',{method:'POST',body:'{}'}],
   ['./api/face-recognition/enroll',{method:'POST',body:'{}'}],
   ['./api/face-recognition/match',{method:'POST',body:'{}'}]
  ]){
@@ -75,7 +79,7 @@ test('no unauthorized gallery export or wrong-method API escapes the bridge',asy
  const b=browser();
  for(const [uri,init] of [
   ['./api/face-recognition/gallery',{}],
-  ['./api/face-recognition/reference',{method:'POST',body:'{}'}],
+  ['./api/face-recognition/reference',{}],
   ['./api/face-recognition/match',{}],
   ['./api/face-recognition/all',{}]
  ]){
