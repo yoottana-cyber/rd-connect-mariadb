@@ -149,6 +149,10 @@ async function api(req,uri,p,res,cfg){
    return F.status(db,u,cfg.env,uri.searchParams.get('student_id'));
   if(req.method==='POST'&&uri.pathname==='/api/face-enrollment/register')
    return F.register(db,u,await reqBody(req,400000),cfg.env);
+  if(req.method==='GET'&&uri.pathname==='/api/face-enrollment/preview')
+   return F.preview(db,u,cfg.env,uri.searchParams.get('student_id'));
+  if(req.method==='POST'&&uri.pathname==='/api/face-enrollment/approve')
+   return F.approve(db,u,await reqBody(req),cfg.env);
   if(req.method==='POST'&&uri.pathname==='/api/face-enrollment/revoke')
    return F.revoke(db,u,await reqBody(req),cfg.env);
   throw C.err(404,'unknown_api');
