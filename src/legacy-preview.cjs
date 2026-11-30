@@ -443,6 +443,15 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  if(pathname==='/original-ui'||pathname==='/original-ui/'||name==='')name='index.html';
  if(!/^[a-zA-Z0-9_./-]+$/.test(name)||name.split('/').some(s=>s===''||s==='.'||s==='..'||s.startsWith('.')))return answer(res,404,{ok:false,error:'not_found'});
  const compat=cfg.env.RD_LEGACY_AUTH_PREVIEW==='1';
+ // The school frontend ships a CSP <meta> as well as the server's CSP
+ // response header. Both policies are enforced, so both must allow WASM.
+ // Limit this to LIVE V3 staff documents while the camera pilot is enabled.
+ const loginQuery=new URL(req.url,'https://local.invalid').searchParams;
+ const facePilotStaffDocument=name==='index.html'&&compat&&
+  cfg.env.RD_OPERATION_MODE==='live'&&cfg.env.RD_CARE_UI_VERSION==='v3'&&
+  facePilotMode(cfg.env)!=='off'&&
+  !['student','guardian'].includes(loginQuery.get('login'))&&
+  loginQuery.get('rd_safe')!=='1';
  if(name==='compat-status.json'){
   if(cfg.env.RD_OPERATION_MODE==='live')return answer(res,404,{ok:false,error:'not_found'});
   // Public LAB-only operational probe: no credentials, environment values,
@@ -919,7 +928,17 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   ].join('\n'));
  }
  if(compat&&name==='index.html'){
-  const html=data.toString('utf8');
+  let html=data.toString('utf8');
+  if(facePilotStaffDocument){
+   // Original index.html has a restrictive CSP <meta>; a permissive HTTP
+   // header cannot override it. Add *only* WebAssembly compilation permission
+   // without enabling general JavaScript eval or changing the original file.
+   html=html.replace(
+    /(<meta\s+http-equiv="Content-Security-Policy"\s+content=")([^"]+)(">)/i,
+    (full,prefix,policy,suffix)=>prefix+
+     policy.replace("script-src 'self';","script-src 'self' 'wasm-unsafe-eval';")+
+     suffix);
+  }
   const entry='<script type="module" src="./app.js"></script>';
   if(!html.includes(entry))throw Error('legacy_html_entry_changed');
   const overlay='<link rel="stylesheet" href="./compat-preview.css">';
@@ -1301,13 +1320,9 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&name==='sw.js')
   data=Buffer.concat([data,Buffer.from('\n/* RD_CARE_BUILD '+WebRelease.version+' */\n')]);
  const headers=baseHeaders();
- // Permit WebAssembly compilation only for the LIVE V3 staff camera pilot;
- // never enable general JS unsafe-eval or loosen portal/LAB CSP.
- const urlRole=new URL(req.url,'https://local.invalid').searchParams.get('login');
- const safeUi=new URL(req.url,'https://local.invalid').searchParams.get('rd_safe')==='1';
- if(name==='index.html'&&compat&&cfg.env.RD_OPERATION_MODE==='live'&&
-    cfg.env.RD_CARE_UI_VERSION==='v3'&&facePilotMode(cfg.env)!=='off'&&
-    !['student','guardian'].includes(urlRole)&&!safeUi){
+ // Match the narrow staff-document exception used for the HTML CSP <meta>.
+ // This is NOT 'unsafe-eval' and does not permit arbitrary JS string eval.
+ if(facePilotStaffDocument){
   headers['Content-Security-Policy']=headers['Content-Security-Policy']
    .replace("script-src 'self';","script-src 'self' 'wasm-unsafe-eval';");
  }
