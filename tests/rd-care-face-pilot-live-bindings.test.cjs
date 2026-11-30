@@ -5,6 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 
 const pilot=fs.readFileSync(path.resolve(__dirname,'../src/rd-care-face-pilot.js'),'utf8');
+const preview=fs.readFileSync(path.resolve(__dirname,'../src/legacy-preview.cjs'),'utf8');
 
 // Exercise the production pilot open() event wiring with a stubbed DOM whose
 // simulation-only controls have actually been removed. This used to throw
@@ -69,4 +70,8 @@ test('opt-in camera pilot retains its manual confirmation and clear list control
  assert.ok(h.listeners.has('[data-face-clear]:click'));
  h.listeners.get('[data-face-clear]:click')();
  assert.equal(h.cleared(),1);
+});
+
+test('LIVE registration loads the corrected camera script rather than the previous cached URL',()=>{
+ assert.match(preview,/face-pilot\\.js\\?rd_face=pilot_08_live_enrollment_openfix01/);
 });
