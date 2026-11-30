@@ -58,7 +58,7 @@
    if(instance!==current)return false;
    const person=selected(),form=q('[data-enroll-form]');
    const n=++current.request;
-   form.hidden=true;current.enabled=false;current.studentId=person?.id||null;
+   form.hidden=true;current.enabled=false;current.stored=false;current.studentId=person?.id||null;
    q('[data-enroll-record]').textContent='';
    if(!person){message('เลือกนักเรียนจากช่องค้นหาก่อนบันทึกใบหน้า');return false}
    message('กำลังตรวจสอบรายการในฐานข้อมูล…');
@@ -138,7 +138,11 @@
    if(instance!==current||current.busy||!current.enabled)return;
    const before=current.getCandidate(),person=before?.student;
    if(!person||person.id!==current.studentId){message('ข้อมูลนักเรียนเปลี่ยน กรุณาเลือกใหม่','warn');return}
-   current.busy=true;q('[data-enroll-save]').disabled=true;
+   if(current.stored&&!window.confirm('นักเรียนมีข้อมูลใบหน้าบันทึกอยู่แล้ว ยืนยันบันทึกภาพใหม่แทนข้อมูลเดิมหรือไม่?'))return;
+   current.busy=true;
+   q('[data-enroll-save]').disabled=true;
+   q('[data-enroll-revoke]').disabled=true;
+   let sent=false;
    try{
     const sample_base64=capture(before);
     const payload={
@@ -154,29 +158,56 @@
        !payload.purpose_acknowledged)throw Error('ต้องตรวจสอบหลักฐานและยืนยันความยินยอมก่อน');
     if(instance!==current||current.getCandidate()?.student?.id!==person.id)
      throw Error('ข้อมูลนักเรียนเปลี่ยน กรุณาลองใหม่');
+    message('กำลังส่งข้อมูลใบหน้าแบบเข้ารหัสเพื่อบันทึกจริง…');
+    sent=true; // The server may commit even if its response is lost. Never retry automatically.
     const result=await current.register(payload);
     if(instance!==current)return;
-    message(result?.status==='pending_review'?
-     'ลงทะเบียนแบบเข้ารหัสแล้ว • อยู่ระหว่างรอตรวจสอบ และยังไม่เปิดจดจำใบหน้า':
-     'ระบบตอบกลับโดยไม่ยืนยันสถานะ กรุณาตรวจสอบก่อนทำซ้ำ','ok');
-    await refresh();
+    if(result?.ok!==true||result?.status!=='pending_review'||
+       String(result.student_id)!==String(person.id)){
+     message('เซิร์ฟเวอร์ไม่ยืนยันการบันทึก กรุณากดตรวจสอบสถานะก่อนทำซ้ำ','warn');
+     return;
+    }
+    await refresh({kind:'register',studentId:person.id,
+     ref:payload.consent_reference,signed:payload.consent_date,expires:payload.expires_on});
    }catch(error){
-    if(instance===current)message('ไม่สามารถลงทะเบียน: '+String(error?.message||'unknown').slice(0,140),'warn');
+    if(instance===current)message(sent?
+     'ไม่สามารถยืนยันผลบันทึก กรุณากดตรวจสอบสถานะก่อนส่งข้อมูลอีกครั้ง':
+     'ไม่สามารถเตรียมภาพเพื่อบันทึก: '+String(error?.message||'unknown').slice(0,140),'warn');
    }finally{
     current.busy=false;
-    if(instance===current)q('[data-enroll-save]').disabled=false;
+    if(instance===current){
+     q('[data-enroll-save]').disabled=!current.enabled;
+     q('[data-enroll-revoke]').disabled=!current.enabled||!current.stored;
+    }
    }
   });
   q('[data-enroll-revoke]').addEventListener('click',async()=>{
    if(instance!==current||current.busy||!current.studentId||!current.enabled)return;
    const id=current.studentId;
-   if(!window.confirm('ยืนยันถอนทะเบียนและลบตัวอย่างใบหน้าของนักเรียนรายนี้?'))return;
+   if(!window.confirm('ยืนยันถอนทะเบียนและลบข้อมูลใบหน้าของนักเรียนรายนี้จากตารางปัจจุบัน?'))return;
    current.busy=true;
+   q('[data-enroll-save]').disabled=true;
+   q('[data-enroll-revoke]').disabled=true;
    try{
-    await current.revoke({student_id:id});
-    if(instance===current){message('ถอนทะเบียนและลบภาพตัวอย่างที่เข้ารหัสแล้ว','ok');await refresh()}
-   }catch(error){if(instance===current)message('ถอนทะเบียนไม่สำเร็จ: '+String(error?.message||'unknown').slice(0,120),'warn')}
-   finally{current.busy=false}
+    const result=await current.revoke({student_id:id});
+    if(instance!==current)return;
+    if(result?.status!=='revoked'||String(result.student_id)!==String(id)){
+     message('เซิร์ฟเวอร์ไม่ยืนยันการถอนทะเบียน กรุณากดตรวจสอบสถานะ','warn');
+     return;
+    }
+    await refresh({kind:'revoke',studentId:id});
+   }catch(error){
+    if(instance===current)message('ยังไม่ยืนยันการถอนทะเบียน กรุณาตรวจสอบสถานะก่อนทำซ้ำ','warn');
+   }finally{
+    current.busy=false;
+    if(instance===current){
+     q('[data-enroll-save]').disabled=!current.enabled;
+     q('[data-enroll-revoke]').disabled=!current.enabled||!current.stored;
+    }
+   }
+  });
+  q('[data-enroll-check]').addEventListener('click',()=>{
+   if(instance===current&&!current.busy)void refresh();
   });
   current.refresh=refresh;
   void refresh();
