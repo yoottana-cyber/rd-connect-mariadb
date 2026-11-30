@@ -16,6 +16,30 @@
  display:grid;gap:13px}
 :root[data-rd-ui="v3"] .rd-face-pilot-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
 :root[data-rd-ui="v3"] .rd-face-pilot-card-head h3{margin:0;font-size:17px;font-weight:850;color:var(--ui-ink,#17243b)}
+/* Lightweight face count/status pills remain readable in portrait iPhone/iPad. */
+:root[data-rd-ui="v3"] .rd-face-pilot-camera-states{
+ display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:7px;
+}
+:root[data-rd-ui="v3"] .rd-face-pilot-count{
+ background:#eef4fd;color:#315477;border:1px solid #d8e7f6;
+ border-radius:20px;padding:6px 10px;font-size:12px;font-weight:700;
+ white-space:nowrap;
+}
+:root[data-rd-ui="v3"] .rd-face-pilot-count[data-faces="one"]{
+ background:#dcfce7;color:#065f46;border-color:#bbf7d0;
+}
+:root[data-rd-ui="v3"] .rd-face-pilot-count[data-faces="many"]{
+ background:#fff5dc;color:#92400e;border-color:#f1d499;
+}
+:root[data-rd-ui="v3"][data-theme="dark"] .rd-face-pilot-count{
+ background:#243d56;color:#dceeff;border-color:#465e78;
+}
+:root[data-rd-ui="v3"][data-theme="dark"] .rd-face-pilot-count[data-faces="one"]{
+ background:#114a36;color:#d1fae5;border-color:#207b55;
+}
+:root[data-rd-ui="v3"][data-theme="dark"] .rd-face-pilot-count[data-faces="many"]{
+ background:#493b20;color:#ffe8ad;border-color:#77642e;
+}
 :root[data-rd-ui="v3"] .rd-face-pilot-live{font-size:12px;color:#64748b;background:#f1f5f9;border-radius:20px;padding:6px 10px;white-space:nowrap}
 :root[data-rd-ui="v3"] .rd-face-pilot-live[data-running="1"]{color:#065f46;background:#dcfce7}
 :root[data-rd-ui="v3"] .rd-face-pilot-stage{position:relative;overflow:hidden;background:#172438;border-radius:13px;
@@ -124,6 +148,10 @@
  :root[data-rd-ui="v3"] .rd-face-pilot-head{flex-direction:column;padding:16px}
  :root[data-rd-ui="v3"] .rd-face-pilot-card{padding:13px}
  :root[data-rd-ui="v3"] .rd-face-pilot-stage{min-height:180px}
+ :root[data-rd-ui="v3"] .rd-face-pilot-card-head{flex-wrap:wrap}
+ :root[data-rd-ui="v3"] .rd-face-pilot-camera-states{max-width:100%;justify-content:flex-start}
+ :root[data-rd-ui="v3"] .rd-face-pilot-count{font-size:11px}
+
  :root[data-rd-ui="v3"] .rd-face-pilot-controls>.button{flex:1 1 130px}
 }
 @media(prefers-reduced-motion:reduce){
