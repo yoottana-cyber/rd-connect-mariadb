@@ -52,8 +52,13 @@ async function status(db,u,env,studentId=null){
  if(!enabled(env))return {enabled:false,reason:'feature_disabled'};
  if(!validKey(env))return {enabled:false,reason:'encryption_key_missing'};
  if(studentId==null)return {enabled:true,policy:POLICY,recognition_enabled:false};
- const [rows]=await db.execute('SELECT student_id,status,consent_reference,consent_date,expires_on,created_at,updated_at,revoked_at FROM face_enrollments WHERE student_id=? LIMIT 1',[C.id(studentId)]);
- return {enabled:true,policy:POLICY,recognition_enabled:false,record:rows?.[0]||null};
+ const [rows]=await db.execute('SELECT student_id,status,consent_reference,consent_date,expires_on,created_at,updated_at,revoked_at,'+
+  '(sample_cipher IS NOT NULL AND sample_nonce IS NOT NULL AND sample_tag IS NOT NULL) AS sample_present '+
+  'FROM face_enrollments WHERE student_id=? LIMIT 1',[C.id(studentId)]);
+ const record=rows?.[0]||null;
+ // Return proof of a complete encrypted record, never the sample, hash or key.
+ if(record)record.sample_present=Number(record.sample_present)===1;
+ return {enabled:true,policy:POLICY,recognition_enabled:false,record};
 }
 async function register(db,u,body,env){
  guard(u,env);
@@ -88,7 +93,7 @@ async function pruneExpired(db,limit=200){
  const n=Math.min(200,Math.max(1,Number(limit)||200));
  await db.beginTransaction();
  try{
-  const [rows]=await db.execute('SELECT student_id FROM face_enrollments WHERE expires_on<UTC_DATE() AND status=\'pending_review\' ORDER BY expires_on LIMIT '+n+' FOR UPDATE');
+  const [rows]=await db.execute('SELECT student_id FROM face_enrollments WHERE expires_on<? AND status=\'pending_review\' ORDER BY expires_on LIMIT '+n+' FOR UPDATE',[C.bkkNow().day]);
   const ids=rows.map(r=>Number(r.student_id));
   for(const sid of ids){
    await db.execute('UPDATE face_enrollments SET sample_cipher=NULL,sample_nonce=NULL,sample_tag=NULL,sample_sha256=NULL,status=\'expired\',revoked_at=UTC_TIMESTAMP() WHERE student_id=?',[sid]);
