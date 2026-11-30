@@ -187,3 +187,49 @@
  :root[data-rd-ui="v3"] .rd-care-dash-overview{grid-template-columns:minmax(0,1fr)!important}
  :root[data-rd-ui="v3"] .rd-care-dash-shortcuts{grid-template-columns:minmax(0,1fr)!important}
 }
+
+
+/* V3 dashboard contrast contract: the old school-wide burgundy/emerald
+   theme selectors target .dashboard-hero as well, so the staff welcome banner
+   needs a higher-specificity, light reference palette independent of preset. */
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-workspace .rd-care-dashboard .rd-v3-hero{
+ background:linear-gradient(110deg,#eaf3ff 0%,#e5f1ff 56%,#cce1ff 100%)!important;
+ background-color:#eaf3ff!important;color:#1e3a5f!important;
+ border:1px solid #cfe0f8!important;border-radius:18px!important;
+ box-shadow:0 7px 25px rgba(36,78,143,.08)!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-workspace .rd-care-dashboard .rd-v3-hero .rd-v3-hero-kicker{
+ color:#1d5fac!important;opacity:1!important;text-shadow:none!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-workspace .rd-care-dashboard .rd-v3-hero :is(h1,h2,h3,h4){
+ color:#1f4b89!important;opacity:1!important;text-shadow:none!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-workspace .rd-care-dashboard .rd-v3-hero :is(p,small){
+ color:#425776!important;opacity:1!important;text-shadow:none!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-workspace .rd-care-dashboard .rd-v3-hero .rd-care-dash-hero-actions
+ .button:not(.secondary){
+ color:#fff!important;background:#2563eb!important;
+ border-color:#2563eb!important;opacity:1!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-workspace .rd-care-dashboard .rd-v3-hero .rd-care-dash-hero-actions
+ .button.secondary{
+ color:#1d4ed8!important;background:#fff!important;
+ border:1px solid #bcd4f5!important;opacity:1!important;
+}
+/* Keep the semantic attendance colors distinct from the blue theme. */
+:root[data-rd-ui="v3"][data-theme="dark"] body
+ .rd-shell .rd-workspace .rd-care-dashboard .rd-v3-hero{
+ background:linear-gradient(110deg,#203a67,#2d5287 65%,#2f6d96)!important;
+ border-color:#476b98!important;color:#fff!important;
+}
+:root[data-rd-ui="v3"][data-theme="dark"] body
+ .rd-shell .rd-workspace .rd-care-dashboard .rd-v3-hero :is(h1,h2,h3,h4,p,small,.rd-v3-hero-kicker){
+ color:#f1f6ff!important;opacity:1!important;
+}
