@@ -7,6 +7,9 @@
  'use strict';
  const rootApi=Object.freeze({open,stop});
  const MANUAL_LABEL_MS=4500; // No biometric recognition or persistent identity.
+ const BOX_STALE_MS=1250;
+ const DRAW_INTERVAL_MS=33; // ~30 FPS on mobile; detection may run less often.
+ const BOX_EASING=0.31; // Interpolates rectangles, never identifies a person.
  let state=null;
  function el(tag,className,content){
   const item=document.createElement(tag);
@@ -67,7 +70,9 @@
    '<div class="rd-face-pilot-layout">',
    '<section class="rd-face-pilot-card" aria-label="กล้องทดลอง">',
    '<div class="rd-face-pilot-card-head"><h3>กล้องจุดสแกน</h3>',
-   '<span class="rd-face-pilot-live" data-face-live>ปิดกล้อง</span></div>',
+   '<div class="rd-face-pilot-camera-states">',
+   '<span class="rd-face-pilot-count" data-face-counter>ยังไม่พบใบหน้า</span>',
+   '<span class="rd-face-pilot-live" data-face-live>ปิดกล้อง</span></div></div>',
    '<div class="rd-face-pilot-stage">',
    '<video data-face-video autoplay muted playsinline aria-label="ภาพจากกล้องท้องถิ่น"></video>',
    '<canvas data-face-overlay aria-hidden="true"></canvas>',
@@ -118,6 +123,12 @@
   const live=within('[data-face-live]');
   if(live){live.textContent=cameraActive()?'กล้องเปิดอยู่':'ปิดกล้อง';live.dataset.running=cameraActive()?'1':'0'}
  }
+ function setFaceCounter(count){
+  const el=within('[data-face-counter]');
+  if(!el)return;
+  el.textContent=count===1?'พบใบหน้า 1 คน':count>1?'พบใบหน้า '+count+' คน':'ยังไม่พบใบหน้า';
+  el.dataset.faces=count>1?'many':count===1?'one':'none';
+ }
  function clearFrame(){
   const canvas=within('[data-face-overlay]');
   if(canvas){canvas.width=canvas.clientWidth||1;canvas.height=canvas.clientHeight||1}
@@ -147,6 +158,9 @@
   cancelTimer();
   clearManualLabel(state);
   state.faceCount=0;state.lastFaceAt=0;state.lastFaces=[];
+  stopOverlayAnimation(state);
+  state.smoothBoxes=[];state.previousFaceBox=null;
+  setFaceCounter(0);
   for(const track of state.stream?.getTracks?.()||[])track.stop();
   // Dispose the WASM engine as soon as the camera stops. Do not leave video frames,
   // a WebGL context or a student name attached to another navigation session.
@@ -244,7 +258,11 @@
    stream.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>{
     if(state===active)cameraStopped('กล้องหยุดทำงานแล้ว');
    },{once:true}));
-   if(active.detector)detect(active);
+   if(active.detector){
+    active.reduceMotion=!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    startOverlayAnimation(active);
+    detect(active);
+   }
   }catch(error){
    if(state!==active)return;
    cameraStopped(error?.name==='NotAllowedError'?
@@ -252,25 +270,83 @@
     'ไม่สามารถเปิดกล้องได้ กรุณาตรวจการเชื่อมต่อและการใช้งานกล้อง');
   }
  }
+ function clamp01(value){return Math.max(0,Math.min(1,value))}
+ function squared(value){return value*value}
+ function safeBox(face){
+  const box=face?.boundingBox;
+  if(!box)return null;
+  const b={x:Number(box.x),y:Number(box.y),
+   width:Number(box.width),height:Number(box.height)};
+  if(!Object.values(b).every(Number.isFinite)||b.width<=0||b.height<=0)return null;
+  return b;
+ }
+ function centered(box){return {x:box.x+box.width/2,y:box.y+box.height/2}}
+ function faceDistance(a,b,w,h){
+  const ca=centered(a),cb=centered(b);
+  return Math.sqrt(squared((ca.x-cb.x)/Math.max(1,w))+
+   squared((ca.y-cb.y)/Math.max(1,h)));
+ }
+ function sameVisualFace(a,b,w,h){
+  if(!a||!b)return false;
+  const areaA=a.width*a.height,areaB=b.width*b.height;
+  const ratio=Math.max(areaA,areaB)/Math.max(1,Math.min(areaA,areaB));
+  return faceDistance(a,b,w,h)<0.19&&ratio<2.1;
+ }
+ // Ephemeral rectangle continuity for smooth drawings ONLY. These tracks never
+ // have student IDs, facial features, embeddings, names, or server persistence.
+ function reconcileVisualBoxes(active,faces,video){
+  const next=(Array.isArray(faces)?faces:[]).slice(0,5)
+   .map(safeBox).filter(Boolean);
+  const prev=active.smoothBoxes||[];
+  const used=new Set(),updated=[];
+  for(const box of next){
+   let best=-1,score=Infinity;
+   for(let i=0;i<prev.length;i++){
+    if(used.has(i)||!sameVisualFace(prev[i].target,box,
+        video.videoWidth,video.videoHeight))continue;
+    const distance=faceDistance(prev[i].target,box,video.videoWidth,video.videoHeight);
+    if(distance<score){best=i;score=distance}
+   }
+   if(best===-1){updated.push({current:{...box},target:{...box}});continue}
+   used.add(best);
+   updated.push({current:prev[best].current,target:{...box}});
+  }
+  // A selected name must not jump to another person when the visible face
+  // suddenly changes. Revoke whenever a single-face track breaks continuity.
+  if(active.confirmed&&(
+    next.length!==1||prev.length!==1||used.size!==1||
+    !sameVisualFace(active.previousFaceBox,next[0],video.videoWidth,video.videoHeight)
+  ))clearManualLabel(active);
+  active.previousFaceBox=next.length===1?{...next[0]}:null;
+  active.smoothBoxes=updated;
+  return updated;
+ }
  function fitCanvasText(ctx,value,maxWidth){
   let str=String(value||'');
   if(ctx.measureText(str).width<=maxWidth)return str;
   while(str.length>1&&ctx.measureText(str+'…').width>maxWidth)str=str.slice(0,-1);
   return str+'…';
  }
+ function studentSchoolLine(student){
+  const room=String(student?.room||'').trim();
+  const num=Number(student?.rollNo);
+  const roll=Number.isSafeInteger(num)&&num>0&&num<=200?'เลขที่ '+num:'';
+  return [room?'ชั้น '+room:'',roll].filter(Boolean).join(' · ');
+ }
  function drawBoxes(faces,video){
   const canvas=within('[data-face-overlay]');
   if(!canvas||!video.videoWidth||!video.videoHeight)return;
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h)return;
-  canvas.width=Math.round(w);canvas.height=Math.round(h);
+  const dpr=Math.min(2,Math.max(1,Number(window.devicePixelRatio)||1));
+  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   const ctx=canvas.getContext('2d');
   if(!ctx)return;
+  if(typeof ctx.setTransform==='function')ctx.setTransform(dpr,0,0,dpr,0,0);
   const scale=Math.max(w/video.videoWidth,h/video.videoHeight);
   const xoff=(w-video.videoWidth*scale)/2,yoff=(h-video.videoHeight*scale)/2;
   const active=state;
-  // No face matching: display a name only after an explicit staff confirmation,
-  // for a short window, and only while precisely one face is visible.
+  // A name is ONLY a temporary label selected and confirmed by a staff member.
   if(active?.confirmed&&(faces.length!==1||
       active.confirmed.id!==active.selected?.id||
       Date.now()>active.confirmed.expiresAt)){
@@ -278,33 +354,74 @@
   }
   const confirmed=faces.length===1?active?.confirmed:null;
   for(const face of faces){
-   const box=face.boundingBox;if(!box)continue;
-   const rawX=w-(box.x*scale+xoff)-box.width*scale; // mirrored video
+   const box=safeBox(face);if(!box)continue;
+   const rawX=w-(box.x*scale+xoff)-box.width*scale; // mirrored preview
    const rawY=box.y*scale+yoff;
    const bw=box.width*scale,bh=box.height*scale;
    const x=Math.max(1,Math.min(w-1,rawX));
    const y=Math.max(1,Math.min(h-1,rawY));
    ctx.strokeStyle=confirmed?'#34e9a7':'#75cfff';
    ctx.lineWidth=3;ctx.strokeRect(rawX,rawY,bw,bh);
-   const maxWidth=Math.max(80,w-16);
    const title=confirmed?'เจ้าหน้าที่ยืนยัน: '+confirmed.name:'พบใบหน้า · ไม่ทราบชื่อ';
+   const school=confirmed?studentSchoolLine(confirmed):'';
    const hint=confirmed?'ตรวจด้วยเจ้าหน้าที่ · ทดลองเท่านั้น':'ยังไม่ยืนยันตัวตน';
+   const lines=[title,...(school?[school]:[]),hint];
+   const lineHeight=confirmed&&school?63:47;
+   const maxWidth=Math.max(80,w-16);
    ctx.font='bold 14px Sarabun, sans-serif';
    const width=Math.min(maxWidth,Math.max(170,
-     Math.max(ctx.measureText(title).width,ctx.measureText(hint).width)+22));
+    Math.max(...lines.map(text=>ctx.measureText(text).width))+22));
    const lx=Math.max(8,Math.min(w-width-8,x));
-   const ly=y>58?y-53:Math.min(h-51,y+bh+6);
-   const top=Math.max(4,ly);
-   if(top+49>h)continue;
+   const ly=y>lineHeight+10?y-lineHeight-6:y+bh+6;
+   const top=Math.max(4,Math.min(h-lineHeight-4,ly));
+   if(h<lineHeight+8)continue;
    ctx.fillStyle=confirmed?'rgba(2,74,55,.94)':'rgba(20,36,61,.91)';
-   ctx.fillRect(lx,top,width,47);
+   ctx.fillRect(lx,top,width,lineHeight);
    ctx.fillStyle='#ffffff';
    ctx.font='bold 14px Sarabun, sans-serif';
-   ctx.fillText(fitCanvasText(ctx,title,width-16),lx+8,top+19);
+   ctx.fillText(fitCanvasText(ctx,title,width-16),lx+8,top+18);
    ctx.font='12px Sarabun, sans-serif';
+   if(school){
+    ctx.fillStyle='#e5fff4';
+    ctx.fillText(fitCanvasText(ctx,school,width-16),lx+8,top+37);
+   }
    ctx.fillStyle=confirmed?'#d4ffe9':'#deebfa';
-   ctx.fillText(fitCanvasText(ctx,hint,width-16),lx+8,top+36);
+   ctx.font='11px Sarabun, sans-serif';
+   ctx.fillText(fitCanvasText(ctx,hint,width-16),lx+8,top+(school?55:36));
   }
+ }
+ function stopOverlayAnimation(active){
+  if(active?.paintId!=null&&typeof cancelAnimationFrame==='function')
+   cancelAnimationFrame(active.paintId);
+  if(active){active.paintId=null;active.lastPaintAt=0}
+ }
+ function animateOverlay(active,now){
+  if(state!==active||!cameraActive()||!active.detector||document.hidden){
+   stopOverlayAnimation(active);return;
+  }
+  if(now-active.lastPaintAt>=DRAW_INTERVAL_MS){
+   active.lastPaintAt=now;
+   const video=within('[data-face-video]');
+   if(video?.videoWidth){
+    if(active.lastFaceAt&&Date.now()-active.lastFaceAt>BOX_STALE_MS){
+     active.smoothBoxes=[];active.lastFaces=[];active.faceCount=0;
+     active.previousFaceBox=null;clearManualLabel(active);setFaceCounter(0);
+    }
+    const ease=active.reduceMotion?1:BOX_EASING;
+    for(const track of active.smoothBoxes||[]){
+     for(const key of ['x','y','width','height']){
+      track.current[key]+=(track.target[key]-track.current[key])*ease;
+     }
+    }
+    drawBoxes((active.smoothBoxes||[]).map(track=>({boundingBox:track.current})),video);
+   }
+  }
+  active.paintId=requestAnimationFrame(timestamp=>animateOverlay(active,timestamp));
+ }
+ function startOverlayAnimation(active){
+  stopOverlayAnimation(active);
+  if(typeof requestAnimationFrame!=='function'||active.reduceMotion)return;
+  active.paintId=requestAnimationFrame(timestamp=>animateOverlay(active,timestamp));
  }
  async function detect(active){
   if(state!==active||!cameraActive()||document.hidden)return;
@@ -315,8 +432,11 @@
    if(state!==active||!cameraActive())return;
    active.faceCount=faces.length;active.lastFaceAt=Date.now();
    active.lastFaces=faces;
+   reconcileVisualBoxes(active,faces,video);
+   setFaceCounter(faces.length);
    if(faces.length!==1)clearManualLabel(active);
-   drawBoxes(faces,video);
+   if(active.reduceMotion||typeof requestAnimationFrame!=='function')
+    drawBoxes(faces,video);
    if(faces.length>1)show('พบหลายใบหน้า • โปรดให้ยืนหน้ากล้องทีละคน (ยังไม่ได้ยืนยันตัวตน)','warn');
    else if(faces.length===1)show('พบตำแหน่งใบหน้า 1 คน • ต้องตรวจตัวตนด้วยเจ้าหน้าที่','ok');
    else show('เปิดกล้องแล้ว • ยังไม่พบใบหน้าในภาพ','info');
@@ -324,8 +444,9 @@
    if(state===active){
     try{active.detector?.close?.()}catch{}
     active.detector=null;active.faceEngine=null;
-    active.faceCount=0;active.lastFaces=[];
-    clearManualLabel(active);clearFrame();
+    active.faceCount=0;active.lastFaces=[];active.smoothBoxes=[];
+    active.previousFaceBox=null;stopOverlayAnimation(active);
+    clearManualLabel(active);setFaceCounter(0);clearFrame();
     show('ระบบตรวจจับใบหน้าไม่พร้อม จึงไม่แสดงกรอบ • ยังคงใช้การตรวจด้วยเจ้าหน้าที่ได้','warn')
    }
   }
@@ -437,7 +558,9 @@
   if(!options?.host||typeof options.search!=='function')return;
   const active={host:options.host,search:options.search,stream:null,detector:null,faceEngine:null,faceInitError:null,
    tick:null,searchTimer:null,labelTimer:null,requestId:0,selected:null,
-   confirmed:null,faceCount:0,lastFaceAt:0,lastFaces:[],history:[],observer:null};
+   confirmed:null,faceCount:0,lastFaceAt:0,lastFaces:[],smoothBoxes:[],
+   previousFaceBox:null,paintId:null,lastPaintAt:0,reduceMotion:false,
+   history:[],observer:null};
   state=active;
   render(active.host);
   active.visibility=()=>{
