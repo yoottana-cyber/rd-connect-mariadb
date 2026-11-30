@@ -131,9 +131,13 @@
     const detected=await h.detect(source);
     const faces=detected?.face||[];
     if(faces.length!==1)throw Error('face_count_not_one');
-    const embedding=Array.from(faces[0]?.embedding||[]);
-    if(embedding.length!==1024||embedding.some(n=>!Number.isFinite(n)))
-     throw Error('face_descriptor_unavailable');
+    const values=faces[0]?.embedding;
+    if(!values||typeof values.length!=='number'||values.length===0)
+     throw Error('face_descriptor_missing');
+    const embedding=Array.from(values);
+    if(embedding.length!==1024)throw Error('face_descriptor_dimension_mismatch');
+    if(embedding.some(n=>typeof n!=='number'||!Number.isFinite(n)))
+     throw Error('face_descriptor_invalid_values');
     return embedding;
    }finally{state.inferenceBusy=false}
   }
