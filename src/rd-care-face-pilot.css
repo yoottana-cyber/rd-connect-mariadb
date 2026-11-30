@@ -160,3 +160,50 @@
 @media print{
  :root[data-rd-ui="v3"] .rd-face-pilot{display:none!important}
 }
+
+
+/* Optional admin-only enrollment: explicit permission before face capture. */
+:root[data-rd-ui="v3"] .rd-face-enroll{grid-column:1/-1}
+:root[data-rd-ui="v3"] .rd-face-enroll h3{margin:0;font-size:18px}
+:root[data-rd-ui="v3"] .rd-face-enroll-warning{
+ margin:0;background:#fff6e1;color:#794415;border:1px solid #efd6a5;
+ padding:12px;border-radius:12px;line-height:1.55
+}
+:root[data-rd-ui="v3"] .rd-face-enroll [data-enroll-state]{
+ margin:0;background:#f2f7ff;border-radius:10px;padding:10px;color:#1b496d;
+ overflow-wrap:anywhere
+}
+:root[data-rd-ui="v3"] .rd-face-enroll [data-enroll-state][data-kind="warn"]{
+ background:#fff3dc;color:#8a450c
+}
+:root[data-rd-ui="v3"] .rd-face-enroll [data-enroll-state][data-kind="ok"]{
+ background:#e2f8eb;color:#14563c
+}
+:root[data-rd-ui="v3"] .rd-face-enroll form{display:grid;gap:12px}
+:root[data-rd-ui="v3"] .rd-face-enroll form[hidden]{display:none!important}
+:root[data-rd-ui="v3"] .rd-face-enroll label{display:grid;gap:6px;font-weight:700}
+:root[data-rd-ui="v3"] .rd-face-enroll label input:not([type="checkbox"]){
+ width:100%;min-width:0;border:1px solid #cddbea;border-radius:10px;
+ background:#fff;color:#152e47;min-height:42px;padding:8px 10px;
+ font:inherit
+}
+:root[data-rd-ui="v3"] .rd-face-enroll-dates{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px
+}
+:root[data-rd-ui="v3"] .rd-face-enroll .rd-face-enroll-check{
+ display:flex;align-items:flex-start;gap:9px;font-weight:500;line-height:1.5
+}
+:root[data-rd-ui="v3"] .rd-face-enroll-check input[type="checkbox"]{
+ margin-top:5px;flex:0 0 auto
+}
+:root[data-rd-ui="v3"] .rd-face-enroll-actions{display:flex;flex-wrap:wrap;gap:10px}
+:root[data-rd-ui="v3"] .rd-face-enroll-actions button{
+ flex:1 1 185px;min-width:0;white-space:normal
+}
+:root[data-rd-ui="v3"] .rd-face-enroll small{
+ color:#52687f;line-height:1.6;overflow-wrap:anywhere
+}
+@media(max-width:540px){
+ :root[data-rd-ui="v3"] .rd-face-enroll-dates{grid-template-columns:1fr}
+ :root[data-rd-ui="v3"] .rd-face-enroll-actions button{flex-basis:100%}
+}
