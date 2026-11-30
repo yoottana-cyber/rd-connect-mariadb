@@ -3,7 +3,7 @@
  * intentionally manual and requires a single fresh detected face + consent. */
 (function(){
  'use strict';
- const VERSION='face-enrollment-v1';
+ const VERSION='face-enrollment-v2-live';
  let instance=null;
  const el=(tag,cls,value)=>{
   const node=document.createElement(tag);
@@ -17,9 +17,10 @@
   const section=el('section','rd-face-enroll rd-face-pilot-card');
   section.setAttribute('aria-label','ลงทะเบียนใบหน้าแบบได้รับความยินยอม');
   section.innerHTML=[
-   '<h3>ลงทะเบียนตัวอย่างใบหน้า — เฉพาะผู้ดูแลระบบ</h3>',
-   '<p class="rd-face-enroll-warning">ข้อมูลใบหน้าเป็นข้อมูลอ่อนไหวของนักเรียน ต้องมีหลักฐานความยินยอมที่ตรวจสอบได้จากผู้ปกครอง และการยินยอมของนักเรียนก่อนบันทึก ไม่ใช่ระบบเช็กชื่อหรือรู้จำใบหน้าอัตโนมัติ</p>',
-   '<p role="status" aria-live="polite" data-enroll-state>กำลังตรวจสิทธิ์และสถานะการลงทะเบียน…</p>',
+   '<h3>บันทึกข้อมูลใบหน้านักเรียน — เฉพาะผู้ดูแลระบบ</h3>',
+   '<p class="rd-face-enroll-warning">ข้อมูลใบหน้าเป็นข้อมูลอ่อนไหวของนักเรียน การบันทึกนี้จะจัดเก็บในฐานข้อมูลจริง ต้องมีหลักฐานความยินยอมที่ตรวจสอบได้จากผู้ปกครองและนักเรียนก่อนบันทึก และต้องมีช่องทางทางเลือกที่ไม่ใช้ใบหน้า ระบบนี้ยังไม่ใช่การรู้จำใบหน้าหรือเช็กชื่ออัตโนมัติ</p>',
+   '<p role="status" aria-live="polite" data-enroll-state>กำลังตรวจสิทธิ์และสถานะการบันทึก…</p>',
+   '<p class="rd-face-enroll-record" data-enroll-record aria-live="polite"></p>',
    '<form data-enroll-form hidden autocomplete="off">',
    '<label>รหัสอ้างอิงหนังสือยินยอมที่ตรวจสอบแล้ว<input data-enroll-ref maxlength="100" minlength="6" required placeholder="CONSENT-2026-001"></label>',
    '<div class="rd-face-enroll-dates">',
@@ -28,10 +29,11 @@
    '</div>',
    '<label class="rd-face-enroll-check"><input type="checkbox" data-enroll-guardian required> ได้ตรวจหลักฐานความยินยอมของผู้ปกครองและสิทธิถอนความยินยอมแล้ว</label>',
    '<label class="rd-face-enroll-check"><input type="checkbox" data-enroll-student required> นักเรียนรับทราบและยินยอมต่อการทดลองตามความเหมาะสม</label>',
-   '<label class="rd-face-enroll-check"><input type="checkbox" data-enroll-purpose required> ยืนยันว่าใช้เพื่อลงทะเบียนแบบรอตรวจสอบ ไม่ใช้เช็กชื่อหรือระบุตัวตนโดยอัตโนมัติ</label>',
+   '<label class="rd-face-enroll-check"><input type="checkbox" data-enroll-purpose required> ยืนยันว่าใช้เพื่อบันทึกใบหน้าตามความยินยอม ไม่ใช้เช็กชื่อหรือระบุตัวตนโดยอัตโนมัติ</label>',
    '<div class="rd-face-enroll-actions">',
-   '<button class="button" type="submit" data-enroll-save>ถ่ายภาพและลงทะเบียน (เข้ารหัส)</button>',
-   '<button class="button secondary" type="button" data-enroll-revoke>ถอนการลงทะเบียนและลบตัวอย่าง</button>',
+   '<button class="button" type="submit" data-enroll-save>ถ่ายภาพและบันทึกลงฐานข้อมูล</button>',
+   '<button class="button secondary" type="button" data-enroll-revoke>ถอนทะเบียนและลบข้อมูลใบหน้า</button>',
+   '<button class="button secondary" type="button" data-enroll-check>ตรวจสอบสถานะที่บันทึก</button>',
    '</div>',
    '</form>',
    '<small>ภาพตัวอย่างจะถูกครอปเฉพาะบริเวณใบหน้าที่ตรวจพบ 1 คน แล้วส่งผ่าน HTTPS เพื่อเข้ารหัสและจัดเก็บด้วยสถานะรอตรวจสอบ ไม่แสดงหรือดาวน์โหลดภาพจาก API</small>'
@@ -51,32 +53,60 @@
    if(instance!==current)return null;
    return current.getCandidate()?.student||null;
   }
-  async function refresh(){
-   if(instance!==current)return;
+  // Read-only verification after every write. The browser never receives a sample.
+  async function refresh(expected=null){
+   if(instance!==current)return false;
    const person=selected(),form=q('[data-enroll-form]');
    const n=++current.request;
    form.hidden=true;current.enabled=false;current.studentId=person?.id||null;
-   if(!person){message('เลือกนักเรียนจากช่องค้นหาด้านบนก่อนลงทะเบียน');return}
-   message('กำลังตรวจการเปิดใช้และประวัติการลงทะเบียน…');
+   q('[data-enroll-record]').textContent='';
+   if(!person){message('เลือกนักเรียนจากช่องค้นหาก่อนบันทึกใบหน้า');return false}
+   message('กำลังตรวจสอบรายการในฐานข้อมูล…');
    try{
     const result=await current.status(person.id);
-    if(instance!==current||n!==current.request)return;
+    if(instance!==current||n!==current.request)return false;
     if(!result?.enabled){
      message(result?.reason==='encryption_key_missing'?
-      'ผู้ดูแลยังไม่ได้ตั้งค่ากุญแจเข้ารหัสสำหรับการลงทะเบียน':
-      'ระบบลงทะเบียนใบหน้ายังไม่ได้เปิดใช้งานโดยผู้ดูแลระบบ','warn');
-     return;
+      'เซิร์ฟเวอร์ยังไม่ได้ตั้งค่ากุญแจเข้ารหัส RD_FACE_ENROLLMENT_KEY':
+      'ยังไม่ได้เปิดระบบบันทึกใบหน้าที่เซิร์ฟเวอร์','warn');
+     return false;
     }
     current.enabled=true;form.hidden=false;
     const record=result.record;
-    message(record?.status==='pending_review'?
-     'มีตัวอย่างใบหน้ารอตรวจสอบแล้ว • ลงทะเบียนซ้ำจะเปลี่ยนเป็นตัวอย่างใหม่':
-     record?.status==='revoked'?'เคยถอนการลงทะเบียนแล้ว สามารถขอความยินยอมและลงทะเบียนใหม่ได้':
-     'ยังไม่ลงทะเบียนตัวอย่างใบหน้าของนักเรียนรายนี้','ok');
-    q('[data-enroll-revoke]').disabled=record?.status!=='pending_review';
-   }catch(error){
+    const stored=record?.status==='pending_review'&&record?.sample_present===true;
+    const deleted=record?.status==='revoked'&&record?.sample_present===false;
+    current.stored=stored;
+    q('[data-enroll-revoke]').disabled=!stored||current.busy;
+    q('[data-enroll-record]').textContent=stored?
+     'มีภาพใบหน้าเข้ารหัสใน MariaDB • รอตรวจสอบ • อ้างอิง '+String(record.consent_reference||'')+
+      ' • หมดอายุ '+String(record.expires_on||'').slice(0,10):
+     deleted?'ถอนทะเบียนแล้ว • ไม่เหลือภาพใบหน้าในตารางข้อมูลปัจจุบัน':
+     'ยังไม่มีภาพใบหน้าที่บันทึกสำเร็จ';
+    if(expected?.kind==='register'){
+     const ok=stored&&String(record.student_id)===String(expected.studentId)&&
+      String(record.consent_reference)===expected.ref&&
+      String(record.consent_date).slice(0,10)===expected.signed&&
+      String(record.expires_on).slice(0,10)===expected.expires;
+     message(ok?'ยืนยันบันทึกใน MariaDB สำเร็จ • ข้อมูลใบหน้าเข้ารหัสแล้ว • สถานะรอตรวจสอบ':
+      'เซิร์ฟเวอร์ตอบว่าบันทึกแล้ว แต่ตรวจสอบข้อมูลที่บันทึกกลับไม่ตรงกัน โปรดตรวจสอบก่อนทำซ้ำ',
+      ok?'ok':'warn');
+     return ok;
+    }
+    if(expected?.kind==='revoke'){
+     const ok=deleted&&String(record.student_id)===String(expected.studentId);
+     message(ok?'ยืนยันถอนทะเบียนแล้ว • ลบตัวอย่างจากตารางปัจจุบันสำเร็จ':
+      'ยังยืนยันการลบจากฐานข้อมูลไม่ได้ กรุณาตรวจสอบอีกครั้ง',ok?'ok':'warn');
+     return ok;
+    }
+    message(stored?'พบข้อมูลใบหน้าที่บันทึกแล้วในฐานข้อมูล • สถานะรอตรวจสอบ':
+     deleted?'ถอนทะเบียนแล้ว สามารถลงทะเบียนใหม่ได้เมื่อมีความยินยอม':
+     'ยังไม่มีข้อมูลใบหน้าที่บันทึกสำเร็จ',stored?'ok':'info');
+    return true;
+   }catch{
     if(instance===current&&n===current.request)
-     message('ไม่สามารถอ่านสถานะได้ กรุณาตรวจสิทธิ์ แผนการย้ายฐานข้อมูล และการตั้งค่าระบบ','warn');
+     message(expected?'ตรวจสอบผลจากฐานข้อมูลไม่ได้ อย่ากดบันทึกซ้ำจนกว่าจะตรวจสอบสถานะ':
+      'อ่านสถานะไม่ได้ กรุณาตรวจสิทธิ์และตาราง face_enrollments / face_enrollment_audit','warn');
+    return false;
    }
   }
   function capture(candidate){
