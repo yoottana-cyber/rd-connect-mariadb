@@ -1306,7 +1306,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&
     cfg.env.RD_CARE_UI_VERSION==='v3'&&facePilotMode(cfg.env)!=='off'&&name==='app.js'){
   data=Buffer.from(require('./rd-care-face-pilot-adapter.cjs')
-   .patch(name,data.toString('utf8'),facePilotMode(cfg.env)));
+   .patch(name,data.toString('utf8'),facePilotMode(cfg.env),
+    cfg.env.RD_FACE_ENROLLMENT_ENABLED==='1'));
  }
  // Presentation-only admin daily-attendance clarity: API remains authoritative.
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&
