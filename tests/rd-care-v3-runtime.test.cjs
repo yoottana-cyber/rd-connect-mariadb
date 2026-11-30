@@ -61,6 +61,7 @@ test('V3 staff safe and V2 default are independent and work without DB',async()=
  assert.doesNotMatch(previous.body,/data-rd-ui="v3"|app-shell-v3\.css|ui-v3\.js/);
  assert.match(previous.body,/modern-school-v2\.css/);
  assert.match(previous.body,/kpi-reference-ui\.css/);
- assert.doesNotMatch(html.body,/kpi-reference-ui\.css/);
+ const v3Html=await v3.get('index.html');
+ assert.doesNotMatch(v3Html.body,/kpi-reference-ui\.css/);
  assert.equal((await v2.get('ui-v3.js')).status,404);
 });
