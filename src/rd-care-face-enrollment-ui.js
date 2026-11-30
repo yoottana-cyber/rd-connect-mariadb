@@ -3,7 +3,7 @@
  * intentionally manual and requires a single fresh detected face + consent. */
 (function(){
  'use strict';
- const VERSION='face-enrollment-v2-live';
+ const VERSION='face-enrollment-v3-review';
  let instance=null;
  const el=(tag,cls,value)=>{
   const node=document.createElement(tag);
@@ -11,9 +11,10 @@
   if(value!==undefined)node.textContent=value;
   return node;
  };
- function mount({host,getCandidate,status,register,revoke}={}){
+ function mount({host,getCandidate,status,register,preview,approve,revoke}={}){
   if(!host||typeof getCandidate!=='function'||typeof status!=='function'||
-     typeof register!=='function'||typeof revoke!=='function')return;
+     typeof register!=='function'||typeof preview!=='function'||
+     typeof approve!=='function'||typeof revoke!=='function')return;
   const section=el('section','rd-face-enroll rd-face-pilot-card');
   section.setAttribute('aria-label','ลงทะเบียนใบหน้าแบบได้รับความยินยอม');
   section.innerHTML=[
@@ -21,6 +22,17 @@
    '<p class="rd-face-enroll-warning">ข้อมูลใบหน้าเป็นข้อมูลอ่อนไหวของนักเรียน การบันทึกนี้จะจัดเก็บในฐานข้อมูลจริง ต้องมีหลักฐานความยินยอมที่ตรวจสอบได้จากผู้ปกครองและนักเรียนก่อนบันทึก และต้องมีช่องทางทางเลือกที่ไม่ใช้ใบหน้า ระบบนี้ยังไม่ใช่การรู้จำใบหน้าหรือเช็กชื่ออัตโนมัติ</p>',
    '<p role="status" aria-live="polite" data-enroll-state>กำลังตรวจสิทธิ์และสถานะการบันทึก…</p>',
    '<p class="rd-face-enroll-record" data-enroll-record aria-live="polite"></p>',
+   '<section class="rd-face-enroll-review" data-enroll-review hidden aria-label="ตรวจสอบและอนุมัติภาพใบหน้า">',
+   '<h4>ตรวจสอบภาพใบหน้าก่อนอนุมัติ</h4>',
+   '<p>เฉพาะ Admin เท่านั้นที่ดูภาพได้ ภาพเปิดเมื่อกดปุ่ม ไม่จัดเก็บในเบราว์เซอร์หลังเปลี่ยนนักเรียน</p>',
+   '<button class="button secondary" type="button" data-enroll-preview>เปิดดูภาพใบหน้าที่บันทึก</button>',
+   '<div data-enroll-preview-result hidden>',
+   '<img data-enroll-preview-image alt="ภาพใบหน้าที่บันทึกจริง รอการตรวจยืนยันโดยเจ้าหน้าที่" width="240" height="240">',
+   '<p>ตรวจว่าภาพชัดเจน ตรงกับนักเรียนที่เลือก และมีเอกสารความยินยอมจริงก่อนอนุมัติ</p>',
+   '<label class="rd-face-enroll-check"><input type="checkbox" data-enroll-review-ack> ฉันตรวจภาพและข้อมูลนักเรียนตรงกันแล้ว</label>',
+   '<button class="button" type="button" data-enroll-approve>ยืนยันและอนุมัติใบหน้า</button>',
+   '</div>',
+   '</section>',
    '<form data-enroll-form hidden autocomplete="off">',
    '<label>รหัสอ้างอิงหนังสือยินยอมที่ตรวจสอบแล้ว<input data-enroll-ref maxlength="100" minlength="6" required placeholder="CONSENT-2026-001"></label>',
    '<div class="rd-face-enroll-dates">',
@@ -28,7 +40,7 @@
    '<label>สิ้นสุดความยินยอม<input data-enroll-expires type="date" required></label>',
    '</div>',
    '<label class="rd-face-enroll-check"><input type="checkbox" data-enroll-guardian required> ได้ตรวจหลักฐานความยินยอมของผู้ปกครองและสิทธิถอนความยินยอมแล้ว</label>',
-   '<label class="rd-face-enroll-check"><input type="checkbox" data-enroll-student required> นักเรียนรับทราบและยินยอมต่อการทดลองตามความเหมาะสม</label>',
+   '<label class="rd-face-enroll-check"><input type="checkbox" data-enroll-student required> นักเรียนรับทราบและยินยอมต่อการจัดเก็บข้อมูลใบหน้าตามความเหมาะสม</label>',
    '<label class="rd-face-enroll-check"><input type="checkbox" data-enroll-purpose required> ยืนยันว่าใช้เพื่อบันทึกใบหน้าตามความยินยอม ไม่ใช้เช็กชื่อหรือระบุตัวตนโดยอัตโนมัติ</label>',
    '<div class="rd-face-enroll-actions">',
    '<button class="button" type="submit" data-enroll-save>ถ่ายภาพและบันทึกลงฐานข้อมูล</button>',
@@ -44,8 +56,8 @@
   holder.setAttribute('data-face-enroll-host','');
   holder.append(section);
   host.append(holder);
-  const current={host,section,getCandidate,status,register,revoke,
-    request:0,enabled:false,busy:false,studentId:null};
+  const current={host,section,getCandidate,status,register,preview,approve,revoke,
+    request:0,enabled:false,busy:false,studentId:null,reviewToken:null,reviewStudentId:null};
   instance=current;
   const q=x=>section.querySelector(x);
   const message=(text,kind='info')=>{const n=q('[data-enroll-state]');n.textContent=text;n.dataset.kind=kind};
@@ -59,6 +71,11 @@
    const person=selected(),form=q('[data-enroll-form]');
    const n=++current.request;
    form.hidden=true;current.enabled=false;current.stored=false;current.studentId=person?.id||null;
+   current.reviewToken=null;current.reviewStudentId=null;
+   q('[data-enroll-preview-image]').removeAttribute('src');
+   q('[data-enroll-preview-result]').hidden=true;
+   q('[data-enroll-review-ack]').checked=false;
+   q('[data-enroll-review]').hidden=true;
    q('[data-enroll-record]').textContent='';
    if(!person){message('เลือกนักเรียนจากช่องค้นหาก่อนบันทึกใบหน้า');return false}
    message('กำลังตรวจสอบรายการในฐานข้อมูล…');
@@ -73,12 +90,15 @@
     }
     current.enabled=true;form.hidden=false;
     const record=result.record;
-    const stored=record?.status==='pending_review'&&record?.sample_present===true;
+    const pending=record?.status==='pending_review'&&record?.sample_present===true;
+    const approved=record?.status==='approved'&&record?.sample_present===true;
+    const stored=pending||approved;
     const deleted=record?.status==='revoked'&&record?.sample_present===false;
+    q('[data-enroll-review]').hidden=!pending;
     current.stored=stored;
     q('[data-enroll-revoke]').disabled=!stored||current.busy;
     q('[data-enroll-record]').textContent=stored?
-     'มีภาพใบหน้าเข้ารหัสใน MariaDB • รอตรวจสอบ • อ้างอิง '+String(record.consent_reference||'')+
+     'มีภาพใบหน้าเข้ารหัสใน MariaDB • '+(approved?'อนุมัติแล้ว':'รอตรวจสอบ')+' • อ้างอิง '+String(record.consent_reference||'')+
       ' • หมดอายุ '+String(record.expires_on||'').slice(0,10):
      deleted?'ถอนทะเบียนแล้ว • ไม่เหลือภาพใบหน้าในตารางข้อมูลปัจจุบัน':
      'ยังไม่มีภาพใบหน้าที่บันทึกสำเร็จ';
@@ -92,13 +112,20 @@
       ok?'ok':'warn');
      return ok;
     }
+    if(expected?.kind==='approve'){
+     const ok=approved&&String(record.student_id)===String(expected.studentId);
+     message(ok?'อนุมัติภาพใบหน้าเรียบร้อยแล้ว • บันทึกผลลง MariaDB พร้อมประวัติผู้อนุมัติ':
+      'การอนุมัติยังไม่ได้รับการยืนยันจากฐานข้อมูล โปรดตรวจสถานะอีกครั้ง',ok?'ok':'warn');
+     return ok;
+    }
     if(expected?.kind==='revoke'){
      const ok=deleted&&String(record.student_id)===String(expected.studentId);
      message(ok?'ยืนยันถอนทะเบียนแล้ว • ลบตัวอย่างจากตารางปัจจุบันสำเร็จ':
       'ยังยืนยันการลบจากฐานข้อมูลไม่ได้ กรุณาตรวจสอบอีกครั้ง',ok?'ok':'warn');
      return ok;
     }
-    message(stored?'พบข้อมูลใบหน้าที่บันทึกแล้วในฐานข้อมูล • สถานะรอตรวจสอบ':
+    message(approved?'อนุมัติข้อมูลใบหน้าแล้ว • ไม่ใช่การเปิดระบบรู้จำใบหน้าอัตโนมัติ':
+     pending?'พบภาพที่บันทึกแล้ว • กดเปิดดูภาพเพื่อตรวจสอบและอนุมัติ':
      deleted?'ถอนทะเบียนแล้ว สามารถลงทะเบียนใหม่ได้เมื่อมีความยินยอม':
      'ยังไม่มีข้อมูลใบหน้าที่บันทึกสำเร็จ',stored?'ok':'info');
     return true;
@@ -133,6 +160,63 @@
    if(!/^data:image\/jpeg;base64,/.test(encoded))throw Error('แปลงภาพ JPEG ไม่สำเร็จ');
    return encoded.split(',')[1];
   }
+  // The preview is decrypted only after an explicit Admin click.
+  q('[data-enroll-preview]').addEventListener('click',async()=>{
+   const sid=current.studentId,nonce=current.request;
+   if(instance!==current||current.busy||!sid)return;
+   current.busy=true;
+   q('[data-enroll-preview]').disabled=true;
+   try{
+    const result=await current.preview(sid);
+    if(instance!==current||nonce!==current.request||String(current.studentId)!==String(sid))return;
+    const raw=result?.sample_base64;
+    if(String(result?.student_id)!==String(sid)||result.mime!=='image/jpeg'||
+       typeof raw!=='string'||raw.length>260000||
+       !/^[A-Za-z0-9+/]+={0,2}$/.test(raw)||!result.review_token)
+     throw Error('invalid_face_review_response');
+    q('[data-enroll-preview-image]').src='data:image/jpeg;base64,'+raw;
+    current.reviewToken=result.review_token;
+    current.reviewStudentId=sid;
+    q('[data-enroll-preview-result]').hidden=false;
+    message('ภาพเปิดให้ตรวจสอบแล้ว • โปรดยืนยันว่าเป็นนักเรียนที่เลือกและได้รับความยินยอม');
+   }catch{
+    if(instance===current&&nonce===current.request){
+     current.reviewToken=null;current.reviewStudentId=null;
+     q('[data-enroll-preview-image]').removeAttribute('src');
+     q('[data-enroll-preview-result]').hidden=true;
+     message('เปิดภาพที่บันทึกไม่ได้ หรือสถานะ/สิทธิ์ไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง','warn');
+    }
+   }finally{
+    current.busy=false;
+    if(instance===current)q('[data-enroll-preview]').disabled=false;
+   }
+  });
+  q('[data-enroll-approve]').addEventListener('click',async()=>{
+   const sid=current.studentId,nonce=current.request,token=current.reviewToken;
+   if(instance!==current||current.busy||!sid||!token||
+      String(current.reviewStudentId)!==String(sid))return;
+   if(!q('[data-enroll-review-ack]').checked){
+    message('โปรดยืนยันว่าตรวจภาพและตัวนักเรียนตรงกันแล้ว','warn');return;
+   }
+   if(!window.confirm('ยืนยันอนุมัติภาพใบหน้าของนักเรียนรายนี้ หลังตรวจความยินยอมและรูปภาพจริงแล้วหรือไม่?'))return;
+   current.busy=true;
+   q('[data-enroll-approve]').disabled=true;
+   try{
+    const result=await current.approve({student_id:sid,review_token:token});
+    if(instance!==current||nonce!==current.request)return;
+    if(result?.ok!==true||result?.status!=='approved'||
+       String(result.student_id)!==String(sid)){
+     message('เซิร์ฟเวอร์ไม่ยืนยันการอนุมัติ โปรดตรวจสอบสถานะ','warn');return;
+    }
+    await refresh({kind:'approve',studentId:sid});
+   }catch{
+    if(instance===current&&nonce===current.request)
+     message('ไม่สามารถยืนยันการอนุมัติ กรุณากดตรวจสอบสถานะก่อนทำซ้ำ','warn');
+   }finally{
+    current.busy=false;
+    if(instance===current)q('[data-enroll-approve]').disabled=false;
+   }
+  });
   q('[data-enroll-form]').addEventListener('submit',async event=>{
    event.preventDefault();
    if(instance!==current||current.busy||!current.enabled)return;
