@@ -303,9 +303,19 @@
     await refresh({kind:oneStep?'ready':'register',studentId:person.id,
      ref:payload.consent_reference,signed:payload.consent_date,expires:payload.expires_on});
    }catch(error){
-    if(instance===current)message(sent?
-     'ไม่สามารถยืนยันผลบันทึก กรุณากดตรวจสอบสถานะก่อนส่งข้อมูลอีกครั้ง':
-     'ไม่สามารถเตรียมภาพเพื่อบันทึก: '+String(error?.message||'unknown').slice(0,140),'warn');
+    if(instance===current){
+     const reason=String(error?.message||'unknown');
+     const guidance={
+      face_descriptor_missing:'ตรวจพบใบหน้าแต่ Human FaceRes ไม่ส่งข้อมูลจำหน้า • ตรวจว่าโมเดล faceres.json/bin โหลดครบ และกล้องเห็นใบหน้าเดียวชัดเจน',
+      face_descriptor_dimension_mismatch:'จำนวนข้อมูลจำหน้าไม่ตรงกับ Human FaceRes 1,024 ค่า • Deploy JavaScript และโมเดลรุ่นเดียวกัน จากนั้นรีเฟรชหน้าเว็บ',
+      face_descriptor_invalid_values:'ข้อมูลจำหน้าจากโมเดลมีค่าผิดปกติ • กรุณาเปิดกล้องใหม่และตรวจไฟล์โมเดล',
+      face_count_not_one:'ต้องมีใบหน้าชัดเจนเพียงคนเดียวในภาพเพื่อสร้างข้อมูลจำหน้า',
+      face_recognition_library_invalid:'ไฟล์ Human ที่โหลดไม่ใช่ไลบรารีที่รองรับ • ตรวจ human.js บนเซิร์ฟเวอร์'
+     };
+     message(sent?
+      'ไม่สามารถยืนยันผลบันทึก กรุณากดตรวจสอบสถานะก่อนส่งข้อมูลอีกครั้ง':
+      (guidance[reason]||'ไม่สามารถเตรียมภาพเพื่อบันทึก: '+reason.slice(0,110)),'warn');
+    }
    }finally{
     current.busy=false;
     if(instance===current){
