@@ -602,6 +602,24 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    'Cache-Control':'no-store','Content-Length':data.length});
   res.end(req.method==='HEAD'?undefined:data);return true;
  }
+ // V3-only assets: fail closed when the runtime flag is not enabled.
+ const uiV3Assets={
+  'app-shell-v3.css':'rd-care-app-shell-v3.css',
+  'dashboard-v3.css':'rd-care-dashboard-v3.css',
+  'components-v3.css':'rd-care-components-v3.css',
+  'mobile-v3.css':'rd-care-mobile-v3.css',
+  'ui-v3.js':'rd-care-ui-v3.js'
+ };
+ if(Object.prototype.hasOwnProperty.call(uiV3Assets,name)){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live'||cfg.env.RD_CARE_UI_VERSION!=='v3')
+   return answer(res,404,{ok:false,error:'not_found'});
+  let bytes;
+  try{bytes=fs.readFileSync(path.resolve(__dirname,uiV3Assets[name]))}
+  catch{return answer(res,404,{ok:false,error:'not_found'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':types[name.endsWith('.css')?'.css':'.js'],
+   'Cache-Control':'no-store','Content-Length':bytes.length});
+  res.end(req.method==='HEAD'?undefined:bytes);return true;
+ }
  // Clip-inspired RD Care visual overlay. Optional and served only in LIVE UI.
  // rd_safe=1 disables this layer for troubleshooting without affecting data.
  if(name==='kpi-reference-ui.css'){
@@ -845,35 +863,43 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   // stay unchanged; only optional DOM observers and visual add-ons are skipped.
   const staffSafe=live&&!portalRoute&&
    new URL(req.url,'https://local.invalid').searchParams.get('rd_safe')==='1';
+  // V3 is explicitly enabled per deployment. No public query-string override.
+  const v3=live&&!portalRoute&&!staffSafe&&cfg.env.RD_CARE_UI_VERSION==='v3';
   const professionalCss=live&&fs.existsSync(path.resolve(__dirname,'legacy-professional-ui.css'))?
    '<link rel="stylesheet" href="./professional-ui.css?rd_visual=20261109_dashboard_v3">':'';
   let output=html.replace('</head>',overlay+'\n'+professionalCss+'\n'+(live?'<link rel="stylesheet" href="./student-photo-addon.css?rd_photo=20261115_page80">':'')+
    (live?'<link rel="stylesheet" href="./dmc-history.css?rd_dmc=20261115_picker_v7">':'')+
-   (live?'<link rel="stylesheet" href="./gradient-v4.css?rd_visual=20261115v4">':'')+
+   (live&&!v3?'<link rel="stylesheet" href="./gradient-v4.css?rd_visual=20261115v4">':'')+
    (live?'<link rel="stylesheet" href="./attendance-report.css?rd_visual=20261115_showcase_v1">':'')+
-   (live?'<link rel="stylesheet" href="./emerald-ui-v6.css?rd_visual=20261115_emerald_v6_4">':'')+
-   (live?'<link rel="stylesheet" href="./modern-thai-v7.css?rd_visual=20261116_v7_initial">':'')+
+   (live&&!v3?'<link rel="stylesheet" href="./emerald-ui-v6.css?rd_visual=20261115_emerald_v6_4">':'')+
+   (live&&!v3?'<link rel="stylesheet" href="./modern-thai-v7.css?rd_visual=20261116_v7_initial">':'')+
    (live?'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&amp;display=swap">':'')+
-   (live?'<link rel="stylesheet" data-rd-theme="burgundy" media="not all" href="./reference-sarabun-v8.css?rd_visual=20261116_sarabun_ref_v8">':'')+
+   (live&&!v3?'<link rel="stylesheet" data-rd-theme="burgundy" media="not all" href="./reference-sarabun-v8.css?rd_visual=20261116_sarabun_ref_v8">':'')+
    (live?'<link rel="stylesheet" href="./school-theme.css?rd_theme=20261116_v13_responsive&white=1">':'')+
-   (live&&!portalRoute&&!staffSafe?'<link rel="stylesheet" href="./tailwind-ui.css?rd_tw=20261117_dashboard_v1">':'')+
-   (live&&!staffSafe?'<link rel="stylesheet" href="./reference-layout.css?rd_visual=20261117_reference_v6_executive">':'')+
+   (live&&!v3&&!portalRoute&&!staffSafe?'<link rel="stylesheet" href="./tailwind-ui.css?rd_tw=20261117_dashboard_v1">':'')+
+   (live&&!v3&&!staffSafe?'<link rel="stylesheet" href="./reference-layout.css?rd_visual=20261117_reference_v6_executive">':'')+
    (live&&!portalRoute&&!staffSafe?'<link rel="stylesheet" href="./executive-dashboard.css?rd_exec=20261117_v1">':'')+
-   (live?'<link rel="stylesheet" href="./white-theme.css?rd_white=20261117_v1">':'')+
+   (live&&!v3?'<link rel="stylesheet" href="./white-theme.css?rd_white=20261117_v1">':'')+
    (live&&!staffSafe?'<link rel="stylesheet" href="./mobile-bottom-stability.css?rd_mobile_bottom=20261127_v3_sync">':'')+
    (live?'<link rel="stylesheet" href="./launch-screen.css?rd_launch=20261127_v1">':'')+
-   (live&&!staffSafe?'<link rel="stylesheet" href="./kpi-reference-ui.css?rd_visual=20261129_kpi_v1">':'')+
+   (live&&!v3&&!staffSafe?'<link rel="stylesheet" href="./kpi-reference-ui.css?rd_visual=20261129_kpi_v1">':'')+
    (live&&!portalRoute&&!staffSafe?'<link rel="stylesheet" href="./truancy-report.css?rd_report=20261129_v1">':'')+
-   (live&&!staffSafe?'<link rel="stylesheet" href="./modern-school.css?rd_design=20261130_v1">':'')+
-   (live&&!staffSafe?'<link rel="stylesheet" href="./modern-school-v2.css?rd_design=20261130_v2_login2">':'')+
+   (live&&!v3&&!staffSafe?'<link rel="stylesheet" href="./modern-school.css?rd_design=20261130_v1">':'')+
+   (live&&!v3&&!staffSafe?'<link rel="stylesheet" href="./modern-school-v2.css?rd_design=20261130_v2_login2">':'')+
+   (v3?'<link rel="stylesheet" href="./app-shell-v3.css?rd_design=20261130_v3_01">':'')+
+   (v3?'<link rel="stylesheet" href="./dashboard-v3.css?rd_design=20261130_v3_01">':'')+
+   (v3?'<link rel="stylesheet" href="./components-v3.css?rd_design=20261130_v3_01">':'')+
+   (v3?'<link rel="stylesheet" href="./mobile-v3.css?rd_design=20261130_v3_01">':'')+
    (live&&!portalRoute&&!staffSafe?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9&white=1"></script>':'')+
    (live?'<script defer src="./launch-screen.js?rd_launch=20261127_v1"></script>':'')+
    (live&&!staffSafe?'<script defer src="./modern-lucide-icons.js?rd_design=20261130_v1"></script>':'')+
-   (live&&!staffSafe?'<script defer src="./modern-school-ui.js?rd_design=20261130_v1"></script>':'')+
-   (live&&!staffSafe?'<script defer src="./modern-school-v2.js?rd_design=20261130_v2"></script>':'')+
+   (live&&!v3&&!staffSafe?'<script defer src="./modern-school-ui.js?rd_design=20261130_v1"></script>':'')+
+   (live&&!v3&&!staffSafe?'<script defer src="./modern-school-v2.js?rd_design=20261130_v2"></script>':'')+
+   (v3?'<script defer src="./ui-v3.js?rd_design=20261130_v3_01"></script>':'')+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
    .replace(entry,shim+'\n'+entry+(live?"\n<script defer src=\"./account-password-addon.js?rd_pwd=20261106_iso1\"></script>\n<script defer src=\"./portal-profile-addon.js?rd_portal_profile=20261109_v1\"></script>\n<script defer src=\"./account-push-recovery.js?rd_push=20261127_compact_v1\"></script>"+(portalRoute?'':"\n<script defer src=\"./advisor-coverage-addon.js?rd_advisors=20261107_v63\"></script>\n<script defer src=\"./personnel-import-addon.js?rd_personnel=20261117_admin_levels_v2\"></script>\n<script defer src=\"./personnel-profile-addon.js?rd_profile=20261117_stay_editor_v3\"></script>"):''));
+  if(v3)output=output.replace('<html','<html data-rd-ui="v3"');
   // Only replace the initial placeholder while app.js/portal-entry.js loads.
   // Both modules replace #app normally; no timed splash delay is added.
   if(live){
@@ -1174,6 +1200,12 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    // A partial upload must not make login or existing attendance routes fail.
    console.warn('RD_CARE_MOBILE_NAV_V3_SKIPPED',String(error?.code||'patch_failed'));
   }
+ }
+ // V3 presentation adapter runs last, after existing attendance/navigation and
+ // Safari fixed-menu bindings; the archived original app stays unmodified.
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&cfg.env.RD_CARE_UI_VERSION==='v3'&&name==='app.js'){
+  const original=data.toString('utf8');
+  data=Buffer.from(require('./rd-care-app-shell-v3.cjs').patch(original));
  }
  // Apply display branding AFTER the original UI compatibility patches.
  // Internal IDs/cookies/manifest scopes remain unchanged.
