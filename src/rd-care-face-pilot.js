@@ -463,6 +463,7 @@
  function stop(){
   const current=state;if(!current)return;
   cameraStopped('ปิดกล้องแล้ว');
+  window.RDFaceEnrollmentUI?.stop?.();
   clearTimeout(current.searchTimer);
   current.requestId++;
   current.selected=null;
@@ -505,12 +506,14 @@
    el('small','',studentSchoolLine(state.selected)||'ชั้น/เลขที่ไม่ระบุ'));
   panel.append(portrait,info);
   within('[data-face-verify]').disabled=false;
+  window.RDFaceEnrollmentUI?.refresh?.();
  }
  function search(event){
   const active=state;if(!active)return;
   clearTimeout(active.searchTimer);active.requestId++;
   clearManualLabel(active);
   active.selected=null;
+  window.RDFaceEnrollmentUI?.refresh?.();
   const verify=within('[data-face-verify]');if(verify)verify.disabled=true;
   const selected=within('[data-face-selected]');if(selected)selected.replaceChildren(el('p','','ยังไม่ได้เลือกนักเรียน'));
   const list=within('[data-face-results]');if(list)list.replaceChildren();
@@ -572,6 +575,15 @@
    history:[],observer:null};
   state=active;
   render(active.host);
+  if(options.enrollment&&typeof window.RDFaceEnrollmentUI?.mount==='function'){
+   window.RDFaceEnrollmentUI.mount({
+    host:active.host,...options.enrollment,
+    getCandidate:()=>state===active?{
+     student:active.selected,video:within('[data-face-video]'),
+     faces:active.lastFaces,count:active.faceCount,detectedAt:active.lastFaceAt
+    }:null
+   });
+  }
   active.visibility=()=>{
    if(document.hidden&&state===active)cameraStopped('หยุดกล้องเมื่อออกจากหน้าแอป');
   };
