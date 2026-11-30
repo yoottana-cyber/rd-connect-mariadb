@@ -90,6 +90,8 @@ test('UI verifies POST via protected GET, never automatically retries an uncerta
  assert.match(ui,/await current\.revoke\(\{student_id:id\}\)/);
  assert.match(ui,/await refresh\(\{kind:'revoke'/);
  assert.match(ui,/data-enroll-check/);
+ assert.ok(ui.indexOf("'</form>',")<ui.indexOf("data-enroll-check"),
+  'read-only status retry remains visible even when enrollment form is hidden');
  assert.match(ui,/ตรวจสอบสถานะก่อน/);
  assert.doesNotMatch(pilot,/\bfetch\s*\(|MediaRecorder|toDataURL|toBlob/);
 });
