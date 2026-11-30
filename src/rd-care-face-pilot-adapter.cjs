@@ -12,7 +12,7 @@ const CLEANUP=" if(!confirmAttendanceExit())return; // Even re-opening the curre
 const BOOT=" if(requested==='notifications'||requested==='advisorCenter'||requested==='lateGate'){";
 // The Executive LIVE adapter extends the authorized startup tabs first.
 const BOOT_EXEC=" if(requested==='notifications'||requested==='advisorCenter'||requested==='lateGate'||\n (requested==='executive'&&state.executiveAllowed)){";
-function patch(name,input,enabled=false,productionEnrollment=false){
+function patch(name,input,enabled=false,productionEnrollment=false,productionRecognition=false){
  const source=String(input);
  if(name!=='app.js'||!enabled||source.includes(MARK))return source;
  const access=productionEnrollment?ADMIN_ACCESS:(enabled==='admin'?ADMIN_ACCESS:ACCESS);
@@ -36,6 +36,14 @@ function patch(name,input,enabled=false,productionEnrollment=false){
  out=out.replace(boot,boot===BOOT_EXEC?
   boot.replace("requested==='lateGate'||", "requested==='lateGate'||requested==='facePilot'||"):
   boot.replace("lateGate'){", "lateGate'||requested==='facePilot'){"));
+ const recognitionRows=productionRecognition?[
+ "    recognition:state.user?.role==='admin'?{",
+ "     status:id=>api('/api/face-recognition/status'+(id==null?'':'?student_id='+encodeURIComponent(id))),",
+ "     reference:id=>api('/api/face-recognition/reference?student_id='+encodeURIComponent(id)),",
+ "     enroll:body=>api('/api/face-recognition/enroll',{method:'POST',body}),",
+ "     match:body=>api('/api/face-recognition/match',{method:'POST',body})",
+ "    }:null,"
+ ]:[];
  out=out.replace(SHOW,[
  " if(tab==='facePilot'){",
  "  if(!"+access+"){",
@@ -52,7 +60,8 @@ function patch(name,input,enabled=false,productionEnrollment=false){
  "     preview:id=>api('/api/face-enrollment/preview?student_id='+encodeURIComponent(id)),",
  "     approve:body=>api('/api/face-enrollment/approve',{method:'POST',body}),",
  "     revoke:body=>api('/api/face-enrollment/revoke',{method:'POST',body})",
- "    }:null",
+ "    }:null,",
+ ...recognitionRows,
  "   });",
  "  toast('ไม่พบส่วนเสริมกล้องทดลอง กรุณาตรวจไฟล์ติดตั้ง',true);return;",
  " }",
