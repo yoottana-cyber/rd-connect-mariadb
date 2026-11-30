@@ -32,6 +32,24 @@ test('V3 transforms real served staff shell exactly once without changing role-f
  assert.equal((next.match(/id="rdWorkspace"/g)||[]).length,1);
  assert.equal((next.match(/id="rdSidebarNav"/g)||[]).length,1);
 });
+test('V3 accepts the real earlier Tailwind staff shell without dropping its classes',()=>{
+ const source=dashboard.patchDashboard(raw);
+ const prior=require('../src/rd-care-tailwind-shell.cjs').patch('app.js',source);
+ assert.match(prior,/RD_CARE_TAILWIND_SHELL_V2/);
+ assert.match(prior,/class="shell rd-shell rd-tw-polished tw:font-sarabun tw:min-w-0"/);
+ const actual=v3.patch(prior);
+ assert.match(actual,/RD_CARE_APP_SHELL_V3/);
+ assert.match(actual,/class="shell rd-shell rd-v3-app rd-tw-polished tw:font-sarabun tw:min-w-0" data-rd-ui="v3"/);
+ assert.match(actual,/class="rd-workspace rd-v3-content" id="rdWorkspace"/);
+ assert.equal(v3.patch(actual),actual);
+ const extra=prior.replace('<div class="rd-workspace">','<div class="rd-workspace tw:!min-w-0">');
+ const adapted=v3.patch(extra);
+ assert.match(adapted,/class="rd-workspace rd-v3-content tw:!min-w-0" id="rdWorkspace"/);
+ const duplicate=extra.replace('<main class="shell rd-shell rd-tw-polished',
+  '<main class="shell rd-shell rd-tw-polished').replace('const state=',
+  'const rdDuplicated="<main class=\\"shell rd-shell fake\\">";\nconst state=');
+ assert.equal(v3.patch(duplicate),duplicate,'ambiguous shell variants must not partially patch');
+});
 test('V3 bridge fails closed if a served template anchor changes',()=>{
  const source=dashboard.patchDashboard(raw);
  const broken=source.replace('<div class="rd-workspace">','<div class="changed-workspace">');
