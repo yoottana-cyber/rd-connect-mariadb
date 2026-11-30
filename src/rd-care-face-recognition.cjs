@@ -140,8 +140,8 @@ async function status(db,actor,env,studentId=null){
   "(t.student_id IS NOT NULL) AS trained "+
   "FROM face_enrollments f LEFT JOIN face_recognition_templates t ON t.student_id=f.student_id "+
   "AND t.source_sample_sha256=f.sample_sha256 AND t.model_version=? "+
-  "AND t.recognition_expires_on>=? "+
-  "WHERE f.student_id=? LIMIT 1",[MODEL,C.bkkNow().day,id]);
+  "AND t.recognition_expires_on>=? AND t.dimensions=? "+
+  "WHERE f.student_id=? LIMIT 1",[MODEL,C.bkkNow().day,DIMS,id]);
  const row=rows?.[0];
  return {...ready,
   approved:row?.status==='approved'&&String(row?.expires_on).slice(0,10)>=C.bkkNow().day,
