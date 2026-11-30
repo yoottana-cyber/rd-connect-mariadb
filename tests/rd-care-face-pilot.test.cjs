@@ -25,8 +25,8 @@ test('face pilot adapter is opt-in and preserves live attendance navigation and 
  assert.equal(Adapter.patch('portal-entry.js',base,true),base);
  const admin=Adapter.patch('app.js',base,'admin');
  const pilotNav=admin.slice(admin.indexOf(Adapter.NAV),admin.indexOf(Adapter.NAV)+280);
- const pilotGuard=admin.slice(admin.indexOf("if(tab==='facePilot')"),
-   admin.indexOf("if(tab==='facePilot')")+320);
+ const pilotGuard=admin.slice(admin.indexOf("if(tab==='facePilot'){"),
+   admin.indexOf("if(tab==='facePilot'){")+320);
  assert.match(pilotNav,/\(state\.user\?\.role==='admin'\)/);
  assert.doesNotMatch(pilotNav,/student_affairs|role==='affairs'/);
  assert.match(pilotGuard,/if\(!\(state\.user\?\.role==='admin'\)\)/);
@@ -45,7 +45,8 @@ test('face pilot adapter is opt-in and preserves live attendance navigation and 
  assert.match(patched,/api\('\/api\/legacy-preview\/student-search\?query='/);
  assert.match(patched,/loadAttendance\(\)/);
  assert.equal(Adapter.patch('app.js',patched,true),patched,'no duplicate menu or handler');
- assert.equal((patched.match(/if\(tab==='facePilot'\)/g)||[]).length,1);
+ assert.equal((patched.match(/if\(tab==='facePilot'\)/g)||[]).length,2,
+  'one route guard and one page handler');
  assert.doesNotMatch(original,/RD_CARE_FACE_CAMERA_PILOT_V1/);
 });
 test('pilot composes after executive navigation without losing startup routes',()=>{
