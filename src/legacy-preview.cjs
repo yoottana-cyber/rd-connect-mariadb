@@ -1242,6 +1242,12 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(require('./rd-care-face-pilot-adapter.cjs')
    .patch(name,data.toString('utf8'),facePilotMode(cfg.env)));
  }
+ // Presentation-only admin daily-attendance clarity: API remains authoritative.
+ if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&
+    cfg.env.RD_CARE_UI_VERSION==='v3'&&name==='app.js'){
+  data=Buffer.from(require('./rd-care-admin-attendance-label.cjs')
+   .patch(name,data.toString('utf8')));
+ }
  // Apply display branding AFTER the original UI compatibility patches.
  // Internal IDs/cookies/manifest scopes remain unchanged.
  if(compat){
