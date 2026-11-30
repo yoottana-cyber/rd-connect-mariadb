@@ -92,7 +92,7 @@ const MODEL_FILES=[
  ['facemesh.json',500],['facemesh.bin',1000],
  ['faceres.json',500],['faceres.bin',1000]
 ];
-async function checkReadiness(db,env){
+async function checkReadiness(db,env,statFile=fs.statSync){
  if(!enabled(env))return {enabled:false,reason:'feature_disabled'};
  if(!hex64(env.RD_FACE_ENROLLMENT_KEY))
   return {enabled:false,reason:'encryption_key_missing'};
@@ -119,7 +119,7 @@ async function checkReadiness(db,env){
  const root=path.resolve(__dirname,'rd-care-human-assets');
  const missing=MODEL_FILES.filter(([filename,minBytes])=>{
   try{
-   const file=fs.statSync(path.join(root,filename));
+   const file=statFile(path.join(root,filename));
    return !file.isFile()||file.size<minBytes;
   }catch{return true}
  }).map(([filename])=>filename);
