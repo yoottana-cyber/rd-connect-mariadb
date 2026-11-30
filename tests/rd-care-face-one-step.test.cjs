@@ -123,6 +123,8 @@ test('the page captures one fresh face and checks both DB readbacks',()=>{
  assert.match(frontend,/data-enroll-ready-confirm/);
  assert.match(recognitionUI,/extractFromJpeg:sample/);
  assert.match(recognitionUI,/integratedRegistration/);
+ assert.ok(recognitionUI.indexOf('data-face-ai-status')<recognitionUI.indexOf('<details data-face-ai-existing'),
+  'recognition readiness must remain visible outside the collapsed legacy tools');
  assert.match(server,/R\.registerReady\(db,u/);
  assert.match(bridge,/face-recognition\/register-ready/);
  assert.match(adapter,/registerReady:body=>api/);
