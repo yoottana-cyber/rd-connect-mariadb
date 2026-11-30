@@ -167,3 +167,38 @@ alternative. The pilot's operator checkbox is not biometric consent.
 
 Rollback this optional feature by setting \`RD_FACE_PILOT_ENABLED=0\` and restarting
 Node.js. No classroom or student data requires rollback.
+
+
+## Diagnosing “กล้องเปิดอยู่ แต่ระบบตรวจจับใบหน้าไม่พร้อม”
+
+This status means video permission works but the detector did not initialize;
+it does **not** establish whether the model is missing, a file is damaged,
+or Safari rejected/failed to initialize WebAssembly.
+
+The locally generated model directory is intentionally in \`.gitignore\`,
+so **GitHub Desktop Pull alone cannot install model files**.
+
+1. In the project root run \`npm.cmd run face:setup\`. The command must finish
+   with \`READY: .../src/rd-care-face-assets\`. If any checksum fails, do not
+   bypass verification or upload the incomplete folder.
+2. Upload **all contents** of \`src/rd-care-face-assets/\` and the matching
+   updated \`src/rd-care-face-pilot.js\`, \`src/rd-care-face-pilot-mediapipe.mjs\`,
+   \`src/rd-care-face-readiness.cjs\`, and \`src/legacy-preview.cjs\` together.
+   Restart Node.js and reload the Face Pilot.
+3. After this diagnostic patch is deployed, open
+   \`https://ratsada.ac.th/web/rd-care/original-ui/face-pilot-ready.json\`
+   (replace the mount if the live Node.js mount differs).
+   A healthy response has \`"ready":true\`, \`"missing":[]\`, \`"invalid":[]\`.
+   If it lists missing or invalid files, correct the server deployment before
+   investigating browser permissions. No student data appears in this endpoint.
+4. If \`ready:true\` but Safari still fails, the new error will explicitly say
+   that local assets exist but JavaScript/WASM could not initialize. Check iOS
+   version, browser Console, HTTP 200 and MIME for model and WASM, and V3's
+   narrow \`wasm-unsafe-eval\` CSP. Do not change global CSP or allow \`unsafe-eval\`.
+
+If the JSON URL is unavailable, check whether the newest Node.js runtime has
+actually been deployed and restarted; this endpoint was introduced after the
+initial MediaPipe code.
+
+The detector remains face-location-only, not student recognition. It has no
+attendance, late, Push or database write endpoints.
