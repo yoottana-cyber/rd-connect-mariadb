@@ -42,7 +42,7 @@ test('enrollment is administrator-only and separately disabled by default',()=>{
 });
 test('written guardian consent, student assent, purpose and dates are mandatory',()=>{
  const b=payload();
- assert.equal(F.validate(b).studentId,42);
+ assert.equal(F.validate(b).studentId,'42');
  for(const field of ['guardian_consent_verified','student_assent_verified','purpose_acknowledged']){
   assert.throws(()=>F.validate({...b,[field]:false}),e=>e.status===400,field);
  }
@@ -69,7 +69,7 @@ test('AES-GCM camera sample is encrypted, authenticated and bound to student id'
 test('register only stores ciphertext, audits minimally, and remains pending-review',async()=>{
  const db=fakeDb(),input=payload();
  const result=await F.register(db,admin,input,env);
- assert.deepEqual(result,{ok:true,student_id:42,status:'pending_review',recognition_enabled:false});
+ assert.deepEqual(result,{ok:true,student_id:'42',status:'pending_review',recognition_enabled:false});
  assert.equal(db.started,1);assert.equal(db.committed,1);assert.equal(db.rolled,0);
  const insert=db.calls.find(x=>x.sql.startsWith('INSERT INTO face_enrollments'));
  assert.ok(insert);assert.ok(Buffer.isBuffer(insert.args[1]));
