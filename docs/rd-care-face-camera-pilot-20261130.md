@@ -1,7 +1,7 @@
 # RD Care — Face Camera Pilot V1 (V3 admins by default, staff opt-in)
 
 ## What is implemented
-A new **experimental** "ทดลองกล้องสแกนใบหน้า" staff menu under "งานมาสายและติดตาม" in V3 only. Administrators can see this menu by default in V3. Student Affairs personnel and other accounts with the existing student-affairs duty marker can see it only when explicitly enabled. The existing staff login/session gate and the original schoolwide **read-only** student search API are reused. No database schema change, new write route, biometric matching model, or notifications.
+A new **experimental** "ทดลองกล้องสแกนใบหน้า" staff menu under "การเช็กชื่อและครูที่ปรึกษา", directly below daily attendance in V3 only. Administrators can see this menu by default in V3. Student Affairs personnel and other accounts with the existing student-affairs duty marker can see it only when explicitly enabled. The existing staff login/session gate and the original schoolwide **read-only** student search API are reused. No database schema change, new write route, biometric matching model, or notifications.
 
 1. Staff explicitly acknowledges that the demonstration is authorized, then taps **เปิดกล้อง**. The browser asks for camera permission, and the video stays **on the current device**.
 2. Where available, the browser-native FaceDetector API draws a box around detected face positions. It does **not** recognize a student or determine identity. On unsupported browsers, a live camera preview and manual lookup are still available.
@@ -10,7 +10,7 @@ A new **experimental** "ทดลองกล้องสแกนใบหน�
 5. Leaving the staff page, hiding the browser tab, or tapping stop closes the camera. No video, image frames, face vectors/templates or snapshots are saved to the server, storage, or a session database.
 
 ## Administrator access and rollout control
-The administrator pilot now appears automatically when the existing runtime is LIVE and V3:
+The administrator pilot now appears automatically when the existing runtime is LIVE and V3; it is placed immediately below "เช็กชื่อรายวัน" in the staff sidebar:
 
 ```env
 RD_OPERATION_MODE=live
@@ -45,3 +45,12 @@ Verify staff role restrictions, no menu in a student/guardian portal or V2, sele
 Before considering facial recognition in production, the school must complete a lawful-basis/privacy assessment for sensitive biometric information and minors (including parental/guardian involvement where legally required), publish notices and retention rules, provide a meaningful non-biometric alternative, document access controls, monitor error/bias and spoofing risk, and approve separate data models and auditable backend workflows. A staff checkbox in this pilot is only an operating acknowledgment—not a replacement for legal consent.
 
 Existing school photos should **not** be treated as automatic permission for facial template enrollment. A separate opt-in enrollment and liveness/authentication design would be required for true automatic face identification.
+
+## Verify the correct screen, rather than the daily-attendance page
+The menu "เช็กชื่อรายวัน" is the standard daily attendance register; it is **not** the Face Camera Pilot. After uploading the complete matching runtime, admins should see a *separate* "ทดลองกล้องสแกนใบหน้า" menu item immediately under daily attendance. To load it via a direct link after the normal staff login, open:
+
+`https://ratsada.ac.th/web/rd-care/?login=staff&tab=facePilot`
+
+If the browser navigates back to the Dashboard, verify the actual role returned by `/api/auth/me`, the `RD_CARE_UI_VERSION=v3` setting, and whether `RD_FACE_PILOT_ENABLED` is explicitly set to `0`. The LIVE route `/original-ui/app.js` must contain `RD_CARE_FACE_CAMERA_PILOT_V1`, or the latest adapter has not been deployed. The file `/original-ui/face-pilot.js` should respond successfully when the pilot is enabled.
+
+Administrators already have authorization to access all rooms for daily attendance. The V3 daily attendance title and room dropdown now explain this schoolwide scope; ordinary teachers' classroom restrictions and the saved draft guard have not been changed.
