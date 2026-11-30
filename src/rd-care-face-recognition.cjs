@@ -150,10 +150,11 @@ async function status(db,actor,env,studentId=null){
 // Single Admin action: validate a fresh, explicitly reviewed face and BOTH
 // consent purposes, then atomically register the photo + encrypted descriptor.
 // A missing model, consent or DB table prevents a half-registered record.
-async function registerReady(db,actor,body,env){
+async function registerReady(db,actor,body,env,readiness=checkReadiness){
  guard(actor,env);
+ // Reject missing recognition permission before even decoding the JPEG sample.
+ const permission=consent(body),vector=descriptor(body);
  const enrollment=FaceEnroll.validate(body);
- const vector=descriptor(body),permission=consent(body);
  if(body?.operator_identity_verified!==true)
   throw C.err(400,'face_operator_identity_confirmation_required');
  // One document can cover both purposes only if the operator verifies that it
@@ -162,8 +163,8 @@ async function registerReady(db,actor,body,env){
     permission.ref!==enrollment.ref||permission.signed!==enrollment.signed||
     permission.expires!==enrollment.expires)
   throw C.err(400,'face_recognition_consent_not_linked');
- const readiness=await checkReadiness(db,env);
- if(!readiness.enabled)throw C.err(409,'face_recognition_not_ready');
+ const status=await readiness(db,env);
+ if(!status.enabled)throw C.err(409,'face_recognition_not_ready');
  const id=enrollment.studentId;
  await db.beginTransaction();
  try{
