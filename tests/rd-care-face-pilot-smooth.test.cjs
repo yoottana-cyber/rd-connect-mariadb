@@ -137,7 +137,7 @@ test('pilot remains mobile-responsive, read-only and version-pinned',()=>{
  assert.match(script,/stopOverlayAnimation\(state\)/);
  assert.match(css,/\.rd-face-pilot-count\[data-faces="many"\]/);
  assert.match(css,/@media\(max-width:780px\)/);
- assert.match(preview,/face-pilot\.js\?rd_face=pilot_08_live_enrollment/);
- assert.match(preview,/face-pilot\.css\?rd_face=pilot_08_live_enrollment/);
+ assert.match(preview,/face-pilot\.js\?rd_face=pilot_09_recognition_candidates/);
+ assert.match(preview,/face-pilot\.css\?rd_face=pilot_09_recognition_candidates/);
  assert.doesNotMatch(script,/\bfetch\s*\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|MediaRecorder|toDataURL|toBlob|faceDescriptor|generateEmbedding|extractEmbedding/i);
 });
