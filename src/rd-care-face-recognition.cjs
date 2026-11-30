@@ -71,11 +71,17 @@ function gateThresholds(env){
 async function status(db,actor,env,studentId=null){
  guard(actor,env);
  const limits=gateThresholds(env);
- if(studentId==null)return {enabled:true,model_version:MODEL,dimensions:DIMS,
-  attendance_write:false,requires_staff_confirmation:true,threshold:limits.threshold};
+ if(studentId==null){
+  // Readiness must report a missing database migration instead of pretending
+  // that the scanner can recognize pupils.
+  await db.execute('SELECT student_id FROM face_recognition_templates LIMIT 1');
+  return {enabled:true,model_version:MODEL,dimensions:DIMS,
+   attendance_write:false,requires_staff_confirmation:true,threshold:limits.threshold};
+ }
  const id=C.id(studentId);
  const [rows]=await db.execute(
-  "SELECT f.status,f.expires_on,(t.student_id IS NOT NULL) AS trained "+
+  "SELECT f.status,DATE_FORMAT(f.expires_on,'%Y-%m-%d') AS expires_on,"+
+  "(t.student_id IS NOT NULL) AS trained "+
   "FROM face_enrollments f LEFT JOIN face_recognition_templates t ON t.student_id=f.student_id "+
   "AND t.source_sample_sha256=f.sample_sha256 AND t.model_version=? "+
   "WHERE f.student_id=? LIMIT 1",[MODEL,id]);
