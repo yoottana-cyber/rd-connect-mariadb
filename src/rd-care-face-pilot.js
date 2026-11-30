@@ -64,7 +64,7 @@
    '<div class="rd-face-pilot-selected" data-face-selected>',
    '<p>ยังไม่ได้เลือกนักเรียน</p></div>',
    '<button class="button rd-face-pilot-verify" type="button" data-face-verify disabled>',
-   'จำลองการยืนยัน (ไม่บันทึกจริง)</button>',
+   'ยืนยันและแสดงชื่อบนกล้อง (ทดลอง)</button>',
    '<p class="rd-face-pilot-hint">ป้ายชื่อในกล้องเป็นชื่อที่เจ้าหน้าที่เลือกและกดยืนยันเท่านั้น ไม่ใช่ AI ระบุตัวบุคคล ป้ายจะหายเมื่อใบหน้าหายไป มีมากกว่าหนึ่งคน หรือครบเวลา</p>',
    '</section></div>',
    '<section class="rd-face-pilot-card rd-face-pilot-session" aria-label="รายการทดสอบชั่วคราว">',
