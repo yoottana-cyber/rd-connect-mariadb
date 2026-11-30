@@ -136,7 +136,9 @@
     const hint=studentCard.querySelector('.rd-face-pilot-hint:last-child');
     if(hint)hint.textContent='เลือกให้ตรงกับทะเบียนและตรวจสอบตัวนักเรียนจริง ก่อนกดบันทึกภาพในแบบฟอร์มด้านล่าง';
    }
-   host.querySelector('[data-face-verify]')?.remove();
+   // Keep a manual name overlay for authorized staff, never a biometric match.
+   const manual=host.querySelector('[data-face-verify]');
+   if(manual){manual.textContent='แสดงชื่อที่เจ้าหน้าที่เลือกบนกล้อง';manual.disabled=true}
    host.querySelector('.rd-face-pilot-session')?.remove();
   }
  }
@@ -392,7 +394,8 @@
    ctx.lineWidth=3;ctx.strokeRect(rawX,rawY,bw,bh);
    const title=confirmed?'เจ้าหน้าที่ยืนยัน: '+confirmed.name:'พบใบหน้า · ไม่ทราบชื่อ';
    const school=confirmed?studentSchoolLine(confirmed):'';
-   const hint=confirmed?'ตรวจด้วยเจ้าหน้าที่ · ทดลองเท่านั้น':'ยังไม่ยืนยันตัวตน';
+   const hint=confirmed?(active?.productionEnrollment?
+    'เลือกโดยเจ้าหน้าที่ · ไม่ใช่การจำหน้าอัตโนมัติ':'ตรวจด้วยเจ้าหน้าที่ · ทดลองเท่านั้น'):'ยังไม่ยืนยันตัวตน';
    const lines=[title,...(school?[school]:[]),hint];
    const lineHeight=confirmed&&school?63:47;
    const maxWidth=Math.max(80,w-16);
@@ -571,12 +574,12 @@
     rollNo:current.rollNo,expiresAt:Date.now()+MANUAL_LABEL_MS};
    const video=within('[data-face-video]');
    if(video)drawBoxes(state.lastFaces,video);
-   show('ขึ้นชื่อที่เจ้าหน้าที่ยืนยันบนกรอบชั่วคราว • ไม่ใช่การรู้จำใบหน้าอัตโนมัติ','ok');
+   show('แสดงชื่อที่เจ้าหน้าที่เลือกบนกรอบชั่วคราว • กล้องไม่ได้ตรวจสอบตัวบุคคลอัตโนมัติ','ok');
   }else if(cameraActive()&&!state.detector){
    showManualCaption(state,current);
    show('แสดงชื่อที่เจ้าหน้าที่เลือกในภาพกล้อง • เบราว์เซอร์นี้ยังตรวจจับใบหน้าไม่ได้','warn');
   }else{
-   show('จำลองการยืนยันแล้ว แต่ยังไม่มีใบหน้าเดี่ยวที่ตรวจจับได้ จึงไม่แสดงชื่อบนกรอบ','warn');
+   show('ยังตรวจไม่พบใบหน้าเดี่ยวที่เป็นปัจจุบัน จึงไม่แสดงชื่อบนกรอบ','warn');
   }
   const now=new Intl.DateTimeFormat('th-TH',{
    timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',second:'2-digit'
@@ -585,14 +588,17 @@
   entry.append(el('strong','',current.name),el('span','',
    current.studentNo+' · '+studentSchoolLine(current)+' · '+now+' · ทดลอง (ไม่ได้บันทึก)'));
   const list=within('[data-face-sessions]');
-  list.prepend(entry);
-  while(list.children.length>10)list.lastChild.remove();
+  if(list){
+   list.prepend(entry);
+   while(list.children.length>10)list.lastChild.remove();
+  }
   // The preview is intentionally not an attendance event or biometric match.
  }
  function open(options){
   stop();
   if(!options?.host||typeof options.search!=='function')return;
-  const active={host:options.host,search:options.search,stream:null,detector:null,faceEngine:null,faceInitError:null,
+  const active={host:options.host,search:options.search,productionEnrollment:!!options.enrollment,
+   stream:null,detector:null,faceEngine:null,faceInitError:null,
    tick:null,searchTimer:null,labelTimer:null,requestId:0,selected:null,
    confirmed:null,faceCount:0,lastFaceAt:0,lastFaces:[],smoothBoxes:[],
    previousFaceBox:null,paintId:null,lastPaintAt:0,reduceMotion:false,
