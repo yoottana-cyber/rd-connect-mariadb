@@ -491,6 +491,7 @@
   const current=state;if(!current)return;
   cameraStopped('ปิดกล้องแล้ว');
   window.RDFaceEnrollmentUI?.stop?.();
+  window.RDFaceRecognitionUI?.stop?.();
   clearTimeout(current.searchTimer);
   current.requestId++;
   current.selected=null;
@@ -616,6 +617,22 @@
   }
   if(options.enrollment&&typeof window.RDFaceEnrollmentUI?.mount!=='function')
    show('ยังไม่พบโมดูลบันทึกใบหน้า กรุณาอัปเดตไฟล์ face-enrollment.js และเปิดหน้าใหม่','warn');
+  // This module is opt-in and separate from MediaPipe detection and enrollment.
+  // It only suggests a potential pupil; the operator still confirms the name.
+  if(options.recognition&&typeof window.RDFaceRecognitionUI?.mount==='function'){
+   window.RDFaceRecognitionUI.mount({
+    host:active.host,...options.recognition,
+    getCandidate:()=>state===active?{
+     student:active.selected,video:within('[data-face-video]'),
+     faces:active.lastFaces,count:active.faceCount,detectedAt:active.lastFaceAt
+    }:null,
+    isCameraActive:()=>state===active&&cameraActive(),
+    confirmCandidate:row=>{
+     if(state!==active||!row||active.faceCount!==1||Date.now()-active.lastFaceAt>1800)return;
+     selectStudent(row);verify();
+    }
+   });
+  }
   active.visibility=()=>{
    if(document.hidden&&state===active)cameraStopped('หยุดกล้องเมื่อออกจากหน้าแอป');
   };
