@@ -248,7 +248,8 @@
   });
   q('[data-enroll-form]').addEventListener('submit',async event=>{
    event.preventDefault();
-   if(instance!==current||current.busy||!current.enabled)return;
+   if(instance!==current||current.busy||!current.enabled||
+      (oneStep&&!current.recognitionReady))return;
    const before=current.getCandidate(),person=before?.student;
    if(!person||person.id!==current.studentId){message('ข้อมูลนักเรียนเปลี่ยน กรุณาเลือกใหม่','warn');return}
    if(current.stored&&!window.confirm('นักเรียนมีข้อมูลใบหน้าบันทึกอยู่แล้ว ยืนยันบันทึกภาพใหม่แทนข้อมูลเดิมหรือไม่?'))return;
@@ -269,18 +270,37 @@
     };
     if(!payload.guardian_consent_verified||!payload.student_assent_verified||
        !payload.purpose_acknowledged)throw Error('ต้องตรวจสอบหลักฐานและยืนยันความยินยอมก่อน');
+    if(oneStep){
+     const verified=q('[data-enroll-ready-confirm]').checked;
+     if(!verified)throw Error('ต้องตรวจตัวนักเรียน และยืนยันว่าเอกสารยินยอมครอบคลุมการรู้จำใบหน้าก่อน');
+     message('กำลังสร้างข้อมูลจำหน้าจากภาพที่ถ่ายในอุปกรณ์…');
+     const embedding=await window.RDFaceRecognitionUI?.extractFromJpeg?.(sample_base64);
+     if(!Array.isArray(embedding)||embedding.length!==128)
+      throw Error('ไม่สามารถสร้างข้อมูลจำหน้าได้ กรุณาตรวจไฟล์โมเดล Human');
+     Object.assign(payload,{
+      model_version:'human-faceres-3.3.6-v1',embedding,
+      operator_identity_verified:verified,combined_purpose_document_verified:verified,
+      recognition_consent_reference:payload.consent_reference,
+      recognition_consent_date:payload.consent_date,
+      recognition_expires_on:payload.expires_on,
+      recognition_guardian_consent_verified:payload.guardian_consent_verified&&verified,
+      recognition_student_assent_verified:payload.student_assent_verified&&verified,
+      recognition_purpose_acknowledged:verified
+     });
+    }
     if(instance!==current||current.getCandidate()?.student?.id!==person.id)
      throw Error('ข้อมูลนักเรียนเปลี่ยน กรุณาลองใหม่');
-    message('กำลังส่งข้อมูลใบหน้าแบบเข้ารหัสเพื่อบันทึกจริง…');
+    message(oneStep?'กำลังบันทึกรูปและข้อมูลจำหน้าเข้ารหัสใน MariaDB พร้อมกัน…':
+     'กำลังส่งข้อมูลใบหน้าแบบเข้ารหัสเพื่อบันทึกจริง…');
     sent=true; // The server may commit even if its response is lost. Never retry automatically.
-    const result=await current.register(payload);
+    const result=oneStep?await current.registerReady(payload):await current.register(payload);
     if(instance!==current)return;
-    if(result?.ok!==true||result?.status!=='pending_review'||
-       String(result.student_id)!==String(person.id)){
+    if(result?.ok!==true||result?.status!==(oneStep?'approved':'pending_review')||
+       (oneStep&&result.trained!==true)||String(result.student_id)!==String(person.id)){
      message('เซิร์ฟเวอร์ไม่ยืนยันการบันทึก กรุณากดตรวจสอบสถานะก่อนทำซ้ำ','warn');
      return;
     }
-    await refresh({kind:'register',studentId:person.id,
+    await refresh({kind:oneStep?'ready':'register',studentId:person.id,
      ref:payload.consent_reference,signed:payload.consent_date,expires:payload.expires_on});
    }catch(error){
     if(instance===current)message(sent?
@@ -289,7 +309,7 @@
    }finally{
     current.busy=false;
     if(instance===current){
-     q('[data-enroll-save]').disabled=!current.enabled;
+     q('[data-enroll-save]').disabled=!current.enabled||(oneStep&&!current.recognitionReady);
      q('[data-enroll-revoke]').disabled=!current.enabled||!current.stored;
     }
    }
@@ -314,7 +334,7 @@
    }finally{
     current.busy=false;
     if(instance===current){
-     q('[data-enroll-save]').disabled=!current.enabled;
+     q('[data-enroll-save]').disabled=!current.enabled||(oneStep&&!current.recognitionReady);
      q('[data-enroll-revoke]').disabled=!current.enabled||!current.stored;
     }
    }
