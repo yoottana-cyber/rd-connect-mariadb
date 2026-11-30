@@ -55,7 +55,7 @@
   if(card&&node){card.hidden=false;node.textContent=lines.join('\n')}
   return faceErrorCategory(error?.cause||error);
  }
- function render(host){
+ function render(host,realEnrollment=false){
   host.innerHTML=[
    '<header class="rd-face-pilot-head"><div>',
    '<p class="rd-face-pilot-kicker">RD CARE • CAMERA PILOT / ทดสอบเท่านั้น</p>',
@@ -115,6 +115,30 @@
    '<p class="rd-face-pilot-hint">เก็บในหน่วยความจำของแท็บนี้เท่านั้น ปิดหน้าแล้วข้อมูลหาย ไม่ส่งไปฐานข้อมูล</p>',
    '<ol data-face-sessions class="rd-face-pilot-session-list"></ol></section>'
   ].join('');
+  if(realEnrollment){
+   // Real enrollment uses the same local face detector but has NO simulation UI.
+   // The consent form is mounted separately and only for an Admin session.
+   host.querySelector('.rd-face-pilot-kicker').textContent='RD CARE • ลงทะเบียนใบหน้า';
+   host.querySelector('.rd-face-pilot-head h2').textContent='ลงทะเบียนใบหน้านักเรียน';
+   host.querySelector('.rd-face-pilot-head p:not(.rd-face-pilot-kicker)').textContent=
+    'ค้นหานักเรียน ตรวจสอบตัวตนด้วยเจ้าหน้าที่ แล้วถ่ายภาพเพื่อบันทึกข้อมูลใบหน้าอย่างปลอดภัย';
+   host.querySelector('.rd-face-pilot-tag').textContent='บันทึกใบหน้าใน MariaDB';
+   host.querySelector('.rd-face-pilot-alert').textContent=
+    'ข้อมูลใบหน้าเป็นข้อมูลอ่อนไหวของนักเรียน ต้องมีหลักฐานความยินยอมที่ตรวจสอบได้ก่อนบันทึก กล้องตรวจจับตำแหน่งใบหน้าเท่านั้น ไม่รู้จำตัวตนหรือเช็กชื่ออัตโนมัติ';
+   host.querySelector('[data-face-status]').textContent='พร้อมเลือกนักเรียนและเปิดกล้องเพื่อลงทะเบียน';
+   const consent=host.querySelector('.rd-face-pilot-agree');
+   if(consent?.lastChild)consent.lastChild.textContent=
+    ' ยืนยันว่าได้รับอนุญาตให้เปิดกล้องสำหรับการลงทะเบียนใบหน้า';
+   const studentCard=host.querySelector('[aria-label="ตรวจสอบนักเรียนด้วยเจ้าหน้าที่"]');
+   if(studentCard){
+    studentCard.querySelector('h3').textContent='เลือกนักเรียนที่ลงทะเบียน';
+    studentCard.querySelector('.rd-face-pilot-manual').textContent='ตรวจสอบด้วยเจ้าหน้าที่';
+    const hint=studentCard.querySelector('.rd-face-pilot-hint:last-child');
+    if(hint)hint.textContent='เลือกให้ตรงกับทะเบียนและตรวจสอบตัวนักเรียนจริง ก่อนกดบันทึกภาพในแบบฟอร์มด้านล่าง';
+   }
+   host.querySelector('[data-face-verify]')?.remove();
+   host.querySelector('.rd-face-pilot-session')?.remove();
+  }
  }
  function setButtons(){
   const start=within('[data-face-start]'),end=within('[data-face-stop]');
@@ -505,7 +529,7 @@
    el('small','','รหัส '+state.selected.studentNo),
    el('small','',studentSchoolLine(state.selected)||'ชั้น/เลขที่ไม่ระบุ'));
   panel.append(portrait,info);
-  within('[data-face-verify]').disabled=false;
+  const verify=within('[data-face-verify]');if(verify)verify.disabled=false;
   if(typeof window!=='undefined')window.RDFaceEnrollmentUI?.refresh?.();
  }
  function search(event){
@@ -574,7 +598,7 @@
    previousFaceBox:null,paintId:null,lastPaintAt:0,reduceMotion:false,
    history:[],observer:null};
   state=active;
-  render(active.host);
+  render(active.host,!!options.enrollment);
   if(options.enrollment&&typeof window.RDFaceEnrollmentUI?.mount==='function'){
    window.RDFaceEnrollmentUI.mount({
     host:active.host,...options.enrollment,
@@ -584,6 +608,8 @@
     }:null
    });
   }
+  if(options.enrollment&&typeof window.RDFaceEnrollmentUI?.mount!=='function')
+   show('ยังไม่พบโมดูลบันทึกใบหน้า กรุณาอัปเดตไฟล์ face-enrollment.js และเปิดหน้าใหม่','warn');
   active.visibility=()=>{
    if(document.hidden&&state===active)cameraStopped('หยุดกล้องเมื่อออกจากหน้าแอป');
   };
@@ -600,7 +626,7 @@
   within('[data-face-start]').addEventListener('click',start);
   within('[data-face-stop]').addEventListener('click',()=>cameraStopped('ปิดกล้องแล้ว'));
   within('[data-face-search]').addEventListener('input',search);
-  within('[data-face-verify]').addEventListener('click',verify);
+  within('[data-face-verify]')?.addEventListener('click',verify);
   within('[data-face-clear]').addEventListener('click',()=>{
    within('[data-face-sessions]').replaceChildren();
   });
