@@ -13,10 +13,12 @@ export async function createDetector({onStage}={}){
   {label:'standard',useModule:false},
   {label:'module',useModule:true}
  ]){
+  let phase='wasm_resolve_'+alternative.label;
   try{
-   report('wasm_resolve_'+alternative.label);
+   report(phase);
    const fileset=await FilesetResolver.forVisionTasks(wasm,alternative.useModule);
-   report('detector_init_'+alternative.label);
+   phase='detector_init_'+alternative.label;
+   report(phase);
    const detector=await FaceDetector.createFromOptions(fileset,{
     baseOptions:{modelAssetPath:modelUrl,delegate:'CPU'},
     runningMode:'VIDEO',
@@ -44,7 +46,7 @@ export async function createDetector({onStage}={}){
    // Only the stage and error class are carried forward; no user data or
    // camera frame leaves the browser.
    failures.push({loader:alternative.label,
-    stage:'detector_init_'+alternative.label,
+    stage:phase,
     name:String(error?.name||'Error').slice(0,45),
     message:String(error?.message||error||'unknown').slice(0,320)});
   }
