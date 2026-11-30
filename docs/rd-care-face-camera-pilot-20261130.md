@@ -251,3 +251,55 @@ Potential outcomes:
 
 This is still **Face Detection only**. It does not identify pupils or write
 student attendance.
+
+
+## Pilot V6 — smooth detection boxes and staff-confirmed class/roll
+
+This upgrade implements the approved **Phase 1 + Phase 2 (manual verification)**, not
+automatic biometric recognition.
+
+- FaceDetector / locally hosted MediaPipe keep their prior read-only and on-device
+  detection behavior. Browser draws translucent blue rectangles for *unidentified*
+  people. Temporary rectangle positions are interpolated visually at up to ~30 FPS
+  (detector still runs at its prior interval, typically about 360 ms on MediaPipe).
+- The canvas uses the device pixel ratio up to 2x for crispness and reuses its pixel
+  buffer instead of reallocating on every animation frame. The redraw loop stops
+  when camera stops, the staff leaves the page, Safari backgrounding occurs, or
+  the detector fails. Reduced-motion settings use direct, unanimated boxes.
+- Face count appears beside LIVE state: "พบใบหน้า 1 คน", "พบใบหน้า 2 คน", etc.
+  When detections become stale, the overlay is cleared.
+- Authorized student search already returns \`full_name\`, \`classroom_label\`,
+  \`student_no\` and \`roll_no\` from the school database. After staff checks and
+  confirms a **single visible person**, the *temporary* overlay may show
+  "เจ้าหน้าที่ยืนยัน: [name]", "ชั้น [classroom] · เลขที่ [roll]", and
+  "ตรวจด้วยเจ้าหน้าที่ · ทดลองเท่านั้น". Missing roll numbers are **not
+  guessed**.
+- Any missing face, multiple faces, changed selection, stale detector frame,
+  expired 4.5-second confirmation, or discontinuity in the single visible
+  face rectangle clears the staff name immediately. Rectangle continuity is
+  **not** facial identity tracking and does not use templates/embeddings.
+- The on-screen list is still an **in-memory simulation**, not official
+  attendance, late status, Push notification, or evidence of student identity.
+  A manually selected student is not proof that the person in the live camera
+  is that student. Do not use these labels for an automated attendance decision.
+
+### Deployment
+
+GitHub Desktop > Pull origin; run \`npm.cmd test\`. Deploy these edited files:
+\`src/rd-care-face-pilot.js\`, \`src/rd-care-face-pilot.css\`, and
+\`src/legacy-preview.cjs\`, then restart Node.js and reload the PWA fully.
+The versioned staff CSS/JS query now reads \`pilot_06_smooth_track\`.
+
+The previously installed MediaPipe model files and WASM in
+\`src/rd-care-face-assets/\` do not change in this upgrade. **Do not rerun
+\`face:setup\` or re-upload the 30 MB model if the previous detector is working.**
+
+### iPad / iPhone acceptance
+
+Test one face moving gently left and right (box follows smoothly), then two
+faces (two blue boxes, NO personal name), then re-enter one face (still no name
+until staff reconfirms). Select a test student from school records, verify
+the name/class/roll against the roster, press the explicit trial confirmation,
+and check that the name disappears after 4.5 seconds. Check changing subject
+and backgrounds, camera stop/navigation, dark mode, and landscape/portrait.
+Test reduced-motion mode and older iPhones for CPU load and battery use.
