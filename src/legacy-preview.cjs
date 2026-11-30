@@ -1003,7 +1003,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (v3?'<link rel="stylesheet" href="./dashboard-v3.css?rd_design=20261130_v3_05_mobile">':'')+
    (v3?'<link rel="stylesheet" href="./components-v3.css?rd_design=20261130_v3_01">':'')+
    (v3?'<link rel="stylesheet" href="./mobile-v3.css?rd_design=20261130_v3_05_mobile">':'')+
-   (facePilot?'<link rel="stylesheet" href="./face-pilot.css?rd_face=pilot_08_live_enrollment">':'')+
+   (facePilot?'<link rel="stylesheet" href="./face-pilot.css?rd_face=pilot_10_one_step_ready">':'')+
    (live&&!portalRoute&&!staffSafe?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9&white=1"></script>':'')+
    (live?'<script defer src="./launch-screen.js?rd_launch=20261127_v1"></script>':'')+
