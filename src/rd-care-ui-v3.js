@@ -84,6 +84,68 @@
   if(dialog.open&&typeof dialog.close==='function')dialog.close();
   else {dialog.removeAttribute('open');if(trigger?.isConnected)trigger.focus();trigger=null}
  }
+ const ICON_MAP={
+  dashboard:'layout-dashboard',attendance:'calendar-check',
+  periodAttendance:'clipboard-check',periodCheckin:'clipboard-check',
+  myTimetable:'book-open',advisorCenter:'users-round',
+  studentAffairs:'heart-handshake',late:'clock-3',lateGate:'scan-line',
+  behavior:'shield-check',scoreMonitor:'chart-column',
+  adjustment:'heart-handshake',good:'award',alerts:'circle-alert',
+  studentStatistics:'chart-column',adminStudents:'graduation-cap',
+  studentPhotos:'camera',portalStudentAccounts:'graduation-cap',
+  portalGuardianAccounts:'users-round',portalGuardianLinks:'users-round',
+  notifications:'bell',admin:'settings-2',schoolSettings:'settings-2',
+  timetableAudit:'calendar-check',termSnapshots:'book-open',
+  overview:'layout-dashboard',attendanceGroup:'calendar-check',
+  lateness:'clock-3',care:'heart-handshake',roster:'graduation-cap',
+  report:'chart-column',follow:'bell',management:'settings-2',
+  lateStatistics:'chart-column',lateFollowups:'clock-3',
+  studentHistory:'file-text',truancyReport:'file-text',
+  executive:'layout-dashboard'
+ };
+ function applyIcon(target,name){
+  if(!target||target.dataset.rdV3Icon===name)return;
+  const paths=window.__RD_MODERN_LUCIDE_PATHS__||{};
+  const data=paths[name]||paths['file-text'];
+  if(!data)return;
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  for(const [key,val] of Object.entries({
+   viewBox:'0 0 24 24',width:'20',height:'20',fill:'none',
+   stroke:'currentColor','stroke-width':'1.9',
+   'stroke-linecap':'round','stroke-linejoin':'round',
+   'aria-hidden':'true',focusable:'false'
+  }))svg.setAttribute(key,val);
+  svg.classList.add('rd-lucide');
+  // Only fragments from our bundled ISC-licensed Lucide asset, never user content.
+  svg.innerHTML=data;
+  target.replaceChildren(svg);
+  target.dataset.rdV3Icon=name;
+ }
+ function decorateIcons(){
+  const root=shell();if(!root)return;
+  for(const item of qsa('.rd-sidebar-link[data-tab]',root)){
+   applyIcon(qs('.rd-sidebar-symbol',item),ICON_MAP[item.dataset.tab]||'file-text');
+  }
+  for(const group of qsa('.rd-sidebar-group[data-nav-group]',root)){
+   applyIcon(qs('.rd-sidebar-group-heading > span:first-child',group),
+    ICON_MAP[group.dataset.navGroup]||'layout-dashboard');
+  }
+  for(const stat of qsa('.rd-care-dash-stat',root)){
+   const name=qs('.rd-care-dash-stat-info small',stat)?.textContent||'';
+   applyIcon(qs('.stat-icon',stat),/นักเรียน/.test(name)?'graduation-cap':
+    /ห้อง/.test(name)?'school':/รายวัน/.test(name)?'calendar-check':'book-open');
+  }
+  for(const button of qsa('.quick-action[data-quick-tab]',root)){
+   applyIcon(qs('.quick-symbol',button),ICON_MAP[button.dataset.quickTab]||'file-text');
+  }
+  for(const button of qsa('body > .rd-mobile-bar button')){
+   applyIcon(qs('.rd-mobile-icon',button),
+    button.id==='rdOpenMobileMenu'?'menu':ICON_MAP[button.dataset.tab]||'layout-dashboard');
+  }
+  for(const button of qsa('body > .rd-mobile-sheet .rd-mobile-sheet-grid button[data-tab]')){
+   applyIcon(qs('span:first-child',button),ICON_MAP[button.dataset.tab]||'file-text');
+  }
+ }
  function updateTopbar(){
   const root=shell(),top=root&&qs(':scope > .top',root);if(!top)return;
   let context=qs('#rdV3PageContext',top);
@@ -126,7 +188,7 @@
   }
  }
  function decorate(){
-  updateTopbar();updateMobileSearch();
+  updateTopbar();updateMobileSearch();decorateIcons();
  }
  function schedule(){
   if(queued)return;queued=true;
