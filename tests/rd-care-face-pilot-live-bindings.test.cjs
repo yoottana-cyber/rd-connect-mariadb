@@ -34,7 +34,6 @@ function openHarness(production){
  const render=(_host,isReal)=>{
   assert.equal(isReal,production);
   if(isReal){
-   nodes.delete('[data-face-verify]');
    nodes.delete('[data-face-clear]');
    nodes.delete('[data-face-sessions]');
   }
@@ -60,7 +59,8 @@ test('production enrollment opens with removed simulation buttons without throwi
  assert.ok(h.listeners.has('[data-face-stop]:click'));
  assert.ok(h.listeners.has('[data-face-search]:input'));
  assert.equal(h.listeners.has('[data-face-clear]:click'),false);
- assert.equal(h.listeners.has('[data-face-verify]:click'),false);
+ assert.equal(h.listeners.has('[data-face-verify]:click'),true);
+ // Manual staff-selected overlay is available; automatic identification is not.
 });
 
 test('opt-in camera pilot retains its manual confirmation and clear list controls',()=>{
@@ -73,6 +73,6 @@ test('opt-in camera pilot retains its manual confirmation and clear list control
 });
 
 test('LIVE registration loads the corrected camera script rather than the previous cached URL',()=>{
- assert.ok(preview.includes('face-pilot.js?rd_face=pilot_08_live_enrollment_openfix01'),
+ assert.ok(preview.includes('face-pilot.js?rd_face=pilot_08_live_enrollment_openfix02_manual_name'),
   'the LIVE HTML must include the exact cache-busted pilot URL');
 });
