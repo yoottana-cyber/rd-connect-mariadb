@@ -3,7 +3,7 @@
  * Models run in-browser from SAME-ORIGIN assets prepared by school IT. */
 (function(){
  'use strict';
- const MODEL='human-faceres-3.3.6-v1';
+ const MODEL='human-faceres-3.3.6-1024-v2';
  let instance=null;
  let loading=null;
  let model=null;
@@ -132,7 +132,7 @@
     const faces=detected?.face||[];
     if(faces.length!==1)throw Error('face_count_not_one');
     const embedding=Array.from(faces[0]?.embedding||[]);
-    if(embedding.length!==128||embedding.some(n=>!Number.isFinite(n)))
+    if(embedding.length!==1024||embedding.some(n=>!Number.isFinite(n)))
      throw Error('face_descriptor_unavailable');
     return embedding;
    }finally{state.inferenceBusy=false}
@@ -194,7 +194,7 @@
    try{
     const data=await state.status();
     if(instance!==state)return;
-    if(data?.enabled!==true||data.model_version!==MODEL||data.dimensions!==128){
+    if(data?.enabled!==true||data.model_version!==MODEL||data.dimensions!==1024){
      message(readinessText(data),'warn');
      return;
     }
