@@ -47,8 +47,10 @@
   const q=sel=>section.querySelector(sel);
   const state={section,getCandidate,isCameraActive,confirmCandidate,
    status,reference,enroll,match,revoke,active:false,abort:false,timer:null,
-   busy:false,inferenceBusy:false,token:0,pending:null,lastId:null,stable:0};
+   busy:false,inferenceBusy:false,token:0,pending:null,lastId:null,stable:0,ready:false};
   instance=state;
+  q('[data-face-ai-enroll]').disabled=true;
+  q('[data-face-ai-start]').disabled=true;
   const message=(msg,kind='info')=>{
    if(instance!==state)return;
    const node=q('[data-face-ai-status]');
@@ -132,28 +134,48 @@
     recognition_purpose_acknowledged:q('[data-face-ai-purpose]').checked
    };
    if(value.recognition_consent_reference.length<6||
-      !/^\\d{4}-\\d{2}-\\d{2}$/.test(value.recognition_consent_date)||
-      !/^\\d{4}-\\d{2}-\\d{2}$/.test(value.recognition_expires_on)||
+      !/^\d{4}-\d{2}-\d{2}$/.test(value.recognition_consent_date)||
+      !/^\d{4}-\d{2}-\d{2}$/.test(value.recognition_expires_on)||
       !value.recognition_guardian_consent_verified||
       !value.recognition_student_assent_verified||
       !value.recognition_purpose_acknowledged)
     throw Error('recognition_specific_consent_required');
    return value;
   }
+  function readinessText(result){
+   const reason=String(result?.reason||'');
+   if(reason==='schema_missing')return 'ยังไม่มีตาราง face_recognition_templates ใน MariaDB • ให้ Admin ติดตั้ง db/020_face_recognition_optin.sql ในฐานข้อมูลที่ Node.js ใช้งานจริง';
+   if(reason==='schema_outdated')return 'ตาราง face_recognition_templates มีคอลัมน์ไม่ครบ • ตรวจสคริปต์ db/020_face_recognition_optin.sql และการติดตั้งให้ครบ';
+   if(reason==='model_assets_missing'){
+    const missing=Array.isArray(result?.missing_files)?
+     result.missing_files.filter(v=>typeof v==='string').slice(0,7).join(', '):'';
+    return 'ยังไม่ได้ติดตั้งโมเดล Human ครบ • รัน npm.cmd run face:recognition:setup แล้วอัปโหลด src/rd-care-human-assets ทั้งโฟลเดอร์'+(missing?' • ขาด: '+missing:'');
+   }
+   if(reason==='feature_disabled')return 'เซิร์ฟเวอร์ยังไม่ได้เปิด RD_FACE_RECOGNITION_ENABLED=1 และ RD_FACE_ENROLLMENT_ENABLED=1 • ตรวจการตั้งค่าและ Restart Node.js';
+   if(reason==='encryption_key_missing')return 'RD_FACE_ENROLLMENT_KEY ไม่ถูกต้องหรือไม่ได้ตั้งค่าใน Node.js • ตรวจความยาว 64 ตัวอักษรฐานสิบหก ห้ามแสดงค่ากุญแจบนหน้าเว็บ';
+   if(reason==='threshold_invalid')return 'ค่าคะแนนเสนอชื่อ RD_FACE_MATCH_SUGGEST_THRESHOLD หรือ MARGIN ไม่อยู่ในช่วงที่อนุญาต';
+   return 'ตรวจสถานะโมดูลจำหน้าไม่สำเร็จ • ตรวจการเชื่อมต่อ API และบันทึกข้อผิดพลาดของ Node.js';
+  }
   async function init(){
+   state.ready=false;
    try{
     const data=await state.status();
     if(instance!==state)return;
-    if(data?.enabled!==true||data.model_version!==MODEL){
-     message('เซิร์ฟเวอร์ยังไม่เปิดระบบจำหน้ารุ่นที่รองรับ','warn');return
+    if(data?.enabled!==true||data.model_version!==MODEL||data.dimensions!==128){
+     message(readinessText(data),'warn');
+     return;
     }
-    message('ระบบพร้อม: สร้างข้อมูลจำหน้าจากรูปที่ Admin อนุมัติ หรือเริ่มเสนอชื่อจากกล้อง');
+    state.ready=true;
+    q('[data-face-ai-enroll]').disabled=false;
+    q('[data-face-ai-start]').disabled=false;
+    message('โมดูลจำหน้าพร้อม • สร้างข้อมูลจำหน้าจากภาพที่อนุมัติแล้ว จากนั้นเปิดกล้องเพื่อเสนอชื่อ','ok');
    }catch{
-    message('ยังไม่พร้อมใช้งาน: ตรวจตาราง face_recognition_templates และตัวแปร RD_FACE_RECOGNITION_ENABLED','warn');
+    if(instance===state)
+     message('ไม่สามารถตรวจสถานะ API จำหน้าได้ • ตรวจการ Deploy ไฟล์ src/server.cjs และการเชื่อมต่อ Node.js','warn');
    }
   }
   q('[data-face-ai-enroll]').addEventListener('click',async()=>{
-   if(instance!==state||state.busy)return;
+   if(instance!==state||state.busy||!state.ready)return;
    const student=state.getCandidate()?.student;
    if(!student?.id){message('เลือกนักเรียนในช่องค้นหาก่อนสร้างข้อมูลจำหน้า','warn');return}
    stopScan();
@@ -259,7 +281,7 @@
    }
   });
   q('[data-face-ai-start]').addEventListener('click',async()=>{
-   if(instance!==state||state.active||state.busy)return;
+   if(instance!==state||state.active||state.busy||!state.ready)return;
    if(!state.isCameraActive()){message('เปิดกล้องและยืนทีละคนก่อนเริ่มจำหน้า','warn');return}
    state.busy=true;
    q('[data-face-ai-start]').disabled=true;
