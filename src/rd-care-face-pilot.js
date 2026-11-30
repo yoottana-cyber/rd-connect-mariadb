@@ -627,8 +627,10 @@
   within('[data-face-stop]').addEventListener('click',()=>cameraStopped('ปิดกล้องแล้ว'));
   within('[data-face-search]').addEventListener('input',search);
   within('[data-face-verify]')?.addEventListener('click',verify);
-  within('[data-face-clear]').addEventListener('click',()=>{
-   within('[data-face-sessions]').replaceChildren();
+  // Production registration intentionally removes the simulation card and its
+  // Clear button. Bind this handler only when the pilot-only controls exist.
+  within('[data-face-clear]')?.addEventListener('click',()=>{
+   within('[data-face-sessions]')?.replaceChildren();
   });
  }
  window.RDFacePilot=rootApi;
