@@ -101,6 +101,35 @@ test('missing roll number is not guessed, and stale frames remove the name',()=>
  assert.equal(h.state.paintId,null);
  assert.ok(h.cancelled.length>0);
 });
+test('staff selection carries actual school roster class and roll to preview',()=>{
+ const beginning=script.indexOf(' function selectStudent(row){');
+ const end=script.indexOf(' function search(event){',beginning);
+ const schoolBegin=script.indexOf(' function studentSchoolLine(');
+ const schoolEnd=script.indexOf(' function drawBoxes(',schoolBegin);
+ assert.ok(beginning>=0&&end>beginning);
+ const school=new Function(script.slice(schoolBegin,schoolEnd)+
+  '\nreturn studentSchoolLine;')();
+ const selectedPanel={items:[],replaceChildren(){this.items=[]},
+  append(...nodes){this.items.push(...nodes)}};
+ const verify={disabled:true};
+ const el=(tag,cls,value)=>({tag,cls,value,children:[],append(...nodes){this.children.push(...nodes)}});
+ const state={selected:null};
+ const select=new Function('state','within','clearManualLabel','el','studentSchoolLine',
+  script.slice(beginning,end)+'\nreturn selectStudent;')(
+  state,selector=>selector==='[data-face-selected]'?selectedPanel:
+   selector==='[data-face-verify]'?verify:null,
+  ()=>{},el,school);
+ select({id:42,student_no:'19460',full_name:'นักเรียนตัวอย่าง',
+  classroom_label:'ม.3/8',roll_no:3});
+ assert.equal(state.selected.name,'นักเรียนตัวอย่าง');
+ assert.equal(state.selected.room,'ม.3/8');
+ assert.equal(state.selected.rollNo,3);
+ assert.equal(verify.disabled,false);
+ const lines=selectedPanel.items.flatMap(item=>item.children||[]);
+ assert.ok(lines.some(n=>n.value==='ชั้น ม.3/8 · เลขที่ 3'));
+ select({id:43,student_no:'19461',full_name:'อีกคน',classroom_label:'ม.3/8',roll_no:null});
+ assert.equal(state.selected.rollNo,null,'missing roll must not become number zero');
+});
 test('pilot remains mobile-responsive, read-only and version-pinned',()=>{
  assert.match(script,/roll_no/);
  assert.match(script,/requestAnimationFrame\(timestamp=>animateOverlay/);
