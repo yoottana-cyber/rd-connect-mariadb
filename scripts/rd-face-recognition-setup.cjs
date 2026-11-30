@@ -50,7 +50,7 @@ async function main(){
   }
   fs.writeFileSync(path.join(temp,'manifest.json'),JSON.stringify({
    library:'@vladmandic/human',version:VERSION,
-   model:'faceres',face_descriptor_dimensions:128,
+   model:'faceres',face_descriptor_dimensions:1024,
    files,created_at:new Date().toISOString()
   },null,2)+'\n',{flag:'wx'});
   const backup=DEST+'-previous';
