@@ -72,14 +72,14 @@ test('unverified, multiple, missing and expired faces never inherit an earlier p
  h.draw([h.face],h.video);
  assert.equal(h.state.confirmed,null,'changing student cancels approval');
 });
-function verifyHarness({detector=true,camera=true,faceCount=1,faceAge=0}={}){
+function verifyHarness({detector=true,camera=true,faceCount=1,faceAge=0,production=false}={}){
  const start=script.indexOf(' function verify(){'),end=script.indexOf(' function open(options){',start);
  assert.ok(start>=0&&end>start);
  const messages=[],draws=[],captions=[],entries=[];
  const state={
   selected:{id:42,studentNo:'STUDENT-DEMO',name:'นักเรียนทดลอง',room:'ม.3/8',rollNo:3},
   detector:detector?{}:null,faceCount,lastFaceAt:Date.now()-faceAge,
-  lastFaces:[{boundingBox:{x:1,y:2,width:3,height:4}}],confirmed:null
+  lastFaces:[{boundingBox:{x:1,y:2,width:3,height:4}}],confirmed:null,productionEnrollment:production
  };
  function element(tag,cls,text){
   return {tag,cls,text,children:[],append(...items){this.children.push(...items)}};
@@ -90,7 +90,7 @@ function verifyHarness({detector=true,camera=true,faceCount=1,faceAge=0}={}){
   }};
  const video={videoWidth:100,videoHeight:100};
  const within=selector=>selector==='[data-face-video]'?video:
-  selector==='[data-face-sessions]'?list:null;
+  selector==='[data-face-sessions]'&&!production?list:null;
  const clearManualLabel=()=>{state.confirmed=null};
  const make=new Function('state','clearManualLabel','cameraActive','within',
   'drawBoxes','show','showManualCaption','MANUAL_LABEL_MS','el','Date','Intl','studentSchoolLine',
@@ -113,6 +113,19 @@ test('manual confirm permits a short label only on a fresh single face; no POST'
  assert.equal(h.entries.length,1);
  assert.ok(h.messages.some(x=>String(x[0]).includes('ไม่ใช่การรู้จำใบหน้าอัตโนมัติ')));
  assert.doesNotMatch(script,/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|MediaRecorder|toDataURL|toBlob|localStorage|sessionStorage|faceDescriptor|generateEmbedding/);
+});
+test('live registration shows only a staff-selected name, without simulated sessions or automatic recognition',()=>{
+ const h=verifyHarness({production:true});
+ assert.doesNotThrow(()=>h.verify());
+ assert.equal(h.state.confirmed?.name,'นักเรียนทดลอง');
+ assert.equal(h.entries.length,0,'no simulated attendance list in production registration');
+ assert.ok(h.messages.some(x=>String(x[0]).includes('ไม่ใช่การรู้จำใบหน้าอัตโนมัติ')));
+ const frame=drawHarness({productionEnrollment:true,
+  confirmed:{id:42,name:'นักเรียนทดลอง',expiresAt:4000}});
+ frame.draw([frame.face],frame.video);
+ const labels=frame.events.filter(x=>x[0]==='text').map(x=>x[1]);
+ assert.ok(labels.includes('เจ้าหน้าที่ยืนยัน: นักเรียนทดลอง'));
+ assert.ok(labels.includes('เลือกโดยเจ้าหน้าที่ · ไม่ใช่การจำหน้าอัตโนมัติ'));
 });
 test('manual confirm without browser face detection never asserts a face identity',()=>{
  const unsupported=verifyHarness({detector:false});
