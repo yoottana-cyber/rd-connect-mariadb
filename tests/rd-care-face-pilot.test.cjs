@@ -47,6 +47,10 @@ test('pilot uses only local video, browser-supported face boxes and manual read-
  assert.match(script,/\.boundingBox/);
  assert.match(script,/getTracks\(\)\.forEach\(track=>track\.stop\(\)\)/);
  assert.match(script,/visibilitychange/);
+ assert.match(script,/pagehide/);
+ assert.match(script,/MutationObserver/);
+ assert.match(script,/active\.host\.isConnected/);
+ assert.match(script,/current\.observer\?\.disconnect\(\)/);
  assert.match(script,/document\.hidden/);
  assert.match(script,/search\(q\)/);
  assert.match(script,/ไม่บันทึกการมาเรียน/);
