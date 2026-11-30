@@ -58,6 +58,7 @@ function patch(name,input,enabled=false,productionEnrollment=false,productionRec
  "    enrollment:state.user?.role==='admin'?{",
  "     status:id=>api('/api/face-enrollment/status?student_id='+encodeURIComponent(id)),",
  "     register:body=>api('/api/face-enrollment/register',{method:'POST',body}),",
+ ...(productionRecognition?["     registerReady:body=>api('/api/face-recognition/register-ready',{method:'POST',body}),"]:[]),
  "     preview:id=>api('/api/face-enrollment/preview?student_id='+encodeURIComponent(id)),",
  "     approve:body=>api('/api/face-enrollment/approve',{method:'POST',body}),",
  "     revoke:body=>api('/api/face-enrollment/revoke',{method:'POST',body})",
