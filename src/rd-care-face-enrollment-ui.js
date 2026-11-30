@@ -77,7 +77,8 @@
    if(instance!==current)return false;
    const person=selected(),form=q('[data-enroll-form]');
    const n=++current.request;
-   form.hidden=true;current.enabled=false;current.stored=false;current.studentId=person?.id||null;
+   form.hidden=true;current.enabled=false;current.stored=false;current.recognitionReady=!oneStep;
+   current.studentId=person?.id||null;
    current.reviewToken=null;current.reviewStudentId=null;
    q('[data-enroll-preview-image]').removeAttribute('src');
    q('[data-enroll-preview-result]').hidden=true;
@@ -96,6 +97,11 @@
      return false;
     }
     current.enabled=true;form.hidden=false;
+    const ai=oneStep?await current.recognitionStatus(person.id):null;
+    if(instance!==current||n!==current.request)return false;
+    current.recognitionReady=!oneStep||
+     (ai?.enabled===true&&ai.model_version==='human-faceres-3.3.6-v1'&&ai.dimensions===128);
+    q('[data-enroll-save]').disabled=current.busy||!current.recognitionReady;
     const record=result.record;
     const pending=record?.status==='pending_review'&&record?.sample_present===true;
     const approved=record?.status==='approved'&&record?.sample_present===true;
@@ -109,6 +115,16 @@
       ' • หมดอายุ '+String(record.expires_on||'').slice(0,10):
      deleted?'ถอนทะเบียนแล้ว • ไม่เหลือภาพใบหน้าในตารางข้อมูลปัจจุบัน':
      'ยังไม่มีภาพใบหน้าที่บันทึกสำเร็จ';
+    if(expected?.kind==='ready'){
+     const ok=current.recognitionReady&&approved&&ai?.trained===true&&
+      String(record.student_id)===String(expected.studentId)&&
+      String(record.consent_reference)===expected.ref&&
+      String(record.consent_date).slice(0,10)===expected.signed&&
+      String(record.expires_on).slice(0,10)===expected.expires;
+     message(ok?'ลงทะเบียนใบหน้าและสร้างข้อมูลจำหน้าสำเร็จ • พร้อมสแกนเพื่อเสนอชื่อทันที':
+      'ยังยืนยันการลงทะเบียนและข้อมูลจำหน้าใน MariaDB ไม่ครบ • ตรวจสถานะก่อนกดซ้ำ',ok?'ok':'warn');
+     return ok;
+    }
     if(expected?.kind==='register'){
      const ok=stored&&String(record.student_id)===String(expected.studentId)&&
       String(record.consent_reference)===expected.ref&&
@@ -131,7 +147,13 @@
       'ยังยืนยันการลบจากฐานข้อมูลไม่ได้ กรุณาตรวจสอบอีกครั้ง',ok?'ok':'warn');
      return ok;
     }
-    message(approved?'อนุมัติข้อมูลใบหน้าแล้ว • ไม่ใช่การเปิดระบบรู้จำใบหน้าอัตโนมัติ':
+    message(oneStep&&!current.recognitionReady?
+      'ยังไม่สามารถลงทะเบียนพร้อมสแกนได้ • ตรวจสถานะระบบจำหน้าและโมเดลด้านล่างก่อน':
+     oneStep&&approved&&ai?.trained===true?
+      'ลงทะเบียนแล้ว • พร้อมสแกนเพื่อเสนอชื่อโดยเจ้าหน้าที่ตรวจยืนยัน':
+     oneStep&&approved&&ai?.trained!==true?
+      'รูปใบหน้าอนุมัติแล้วแต่ยังไม่มีข้อมูลจำหน้า • ใช้ตัวเลือกสำหรับรูปเก่าด้านล่าง':
+     approved?'อนุมัติข้อมูลใบหน้าแล้ว • ไม่ใช่การเปิดระบบรู้จำใบหน้าอัตโนมัติ':
      pending?'พบภาพที่บันทึกแล้ว • กดเปิดดูภาพเพื่อตรวจสอบและอนุมัติ':
      deleted?'ถอนทะเบียนแล้ว สามารถลงทะเบียนใหม่ได้เมื่อมีความยินยอม':
      'ยังไม่มีข้อมูลใบหน้าที่บันทึกสำเร็จ',stored?'ok':'info');
