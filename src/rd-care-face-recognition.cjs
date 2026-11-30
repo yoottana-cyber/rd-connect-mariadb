@@ -223,5 +223,30 @@ async function reference(db,actor,env,body){
  jpeg.fill(0);
  return {student_id:id,mime:'image/jpeg',sample_base64:image,temporary:true};
 }
+// Manual retention task: expire templates independently of source-image expiry.
+async function pruneExpired(db,limit=200){
+ const size=Math.max(1,Math.min(200,Number(limit)||200));
+ await db.beginTransaction();
+ try{
+  const today=C.bkkNow().day;
+  const [rows]=await db.execute(
+   "SELECT t.student_id FROM face_recognition_templates t "+
+   "LEFT JOIN face_enrollments f ON f.student_id=t.student_id "+
+   "WHERE t.recognition_expires_on<? OR f.student_id IS NULL OR "+
+   "f.status<>'approved' OR f.expires_on<? OR "+
+   "NOT(f.sample_sha256 <=> t.source_sample_sha256) "+
+   "ORDER BY t.student_id LIMIT "+size+" FOR UPDATE",[today,today]);
+  const ids=(rows||[]).map(x=>C.id(x.student_id));
+  if(ids.length){
+   await db.execute('DELETE FROM face_recognition_templates WHERE student_id IN ('+
+    ids.map(()=>'?').join(',')+')',ids);
+   for(const id of ids)await db.execute(
+    'INSERT INTO face_enrollment_audit(student_id,actor_id,event_name) VALUES(?,NULL,?)',
+    [id,'descriptor_expired']);
+  }
+  await db.commit();
+  return {expired:ids.length};
+ }catch(error){await db.rollback();throw error}
+}
 module.exports={MODEL,DIMS,MAX_GALLERY,enabled,guard,descriptor,consent,
- similarity,seal,unseal,status,enroll,match,reference};
+ similarity,seal,unseal,status,enroll,match,reference,pruneExpired};
