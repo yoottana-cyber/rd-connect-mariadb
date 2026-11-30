@@ -136,6 +136,16 @@ function mobile(source){
  // Notification remains in the role-filtered navigation group and fixed bar.
  // Remove only the third, redundant shortcut in the sheet footer.
  let out=source.replace('   <button type="button" data-tab="notifications">🔔 ตั้งค่าแจ้งเตือน</button>\n','');
+ // This module serves the authenticated staff menu only. Portal login stays
+ // reachable from the public sign-in chooser, not from a teacher's task menu.
+ // Remove the links from served markup, not merely visually hiding them.
+ const staffPortalRoleLinks=[
+  '   <a class="rd-mobile-role-link" href="./?login=student">🎓 เข้าระบบนักเรียน</a>\\n',
+  '   <a class="rd-mobile-role-link" href="./?login=guardian">👨‍👩‍👧 เข้าระบบผู้ปกครอง</a>\\n'
+ ];
+ for(const fragment of staffPortalRoleLinks){
+  if(out.includes(fragment))out=out.replace(fragment,'');
+ }
  // Add the SAME stable group ID for colorful mobile category headings.
  // This never adds or removes any navigation destination or role guard.
  const old='class="rd-mobile-sheet-section" aria-label="${esc(group.label)}"';
