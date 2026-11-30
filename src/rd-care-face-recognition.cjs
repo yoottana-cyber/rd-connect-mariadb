@@ -27,6 +27,21 @@ function descriptor(body){
  if(square<1e-8||square>1e7)throw C.err(400,'face_descriptor_invalid');
  return values;
 }
+function consent(body){
+ if(body?.recognition_guardian_consent_verified!==true||
+    body?.recognition_student_assent_verified!==true||
+    body?.recognition_purpose_acknowledged!==true)
+  throw C.err(400,'face_recognition_specific_consent_required');
+ const ref=String(body.recognition_consent_reference||'').trim();
+ if(!/^[a-zA-Z0-9ก-๙ _./-]{6,100}$/.test(ref))
+  throw C.err(400,'face_recognition_consent_reference_required');
+ const signed=C.ymd(body.recognition_consent_date);
+ const expires=C.ymd(body.recognition_expires_on),today=C.bkkNow().day;
+ if(signed>today||expires<=today||expires<=signed||
+    (Date.parse(expires)-Date.parse(signed))>366*86400000)
+  throw C.err(400,'face_recognition_consent_window_invalid');
+ return {ref,signed,expires};
+}
 function seal(v,id,sourceHash,env){
  const nonce=crypto.randomBytes(12);
  const cipher=crypto.createCipheriv('aes-256-gcm',
@@ -84,7 +99,8 @@ async function status(db,actor,env,studentId=null){
   "(t.student_id IS NOT NULL) AS trained "+
   "FROM face_enrollments f LEFT JOIN face_recognition_templates t ON t.student_id=f.student_id "+
   "AND t.source_sample_sha256=f.sample_sha256 AND t.model_version=? "+
-  "WHERE f.student_id=? LIMIT 1",[MODEL,id]);
+  "AND t.recognition_expires_on>=? "+
+  "WHERE f.student_id=? LIMIT 1",[MODEL,C.bkkNow().day,id]);
  const row=rows?.[0];
  return {enabled:true,model_version:MODEL,dimensions:DIMS,
   approved:row?.status==='approved'&&String(row?.expires_on).slice(0,10)>=C.bkkNow().day,
@@ -93,25 +109,35 @@ async function status(db,actor,env,studentId=null){
 async function enroll(db,actor,body,env){
  guard(actor,env);
  const id=C.id(body?.student_id),vector=descriptor(body);
+ const permission=consent(body);
  await db.beginTransaction();
  try{
   const [rows]=await db.execute(
-   "SELECT sample_sha256 FROM face_enrollments WHERE student_id=? "+
+   "SELECT sample_sha256,DATE_FORMAT(expires_on,'%Y-%m-%d') AS expires_on "+
+   "FROM face_enrollments WHERE student_id=? "+
    "AND status='approved' AND expires_on>=? AND sample_cipher IS NOT NULL "+
    "AND sample_nonce IS NOT NULL AND sample_tag IS NOT NULL LIMIT 1 FOR UPDATE",
    [id,C.bkkNow().day]);
   const sourceHash=rows?.[0]?.sample_sha256;
   if(!hex64(sourceHash))throw C.err(409,'face_approval_required');
+  if(permission.expires>String(rows[0].expires_on).slice(0,10))
+   throw C.err(400,'face_recognition_consent_exceeds_source');
   const box=seal(vector,id,sourceHash,env);
   await db.execute(
    "INSERT INTO face_recognition_templates(student_id,descriptor_cipher,descriptor_nonce,"+
-   "descriptor_tag,source_sample_sha256,model_version,dimensions,created_by) VALUES(?,?,?,?,?,?,?,?) "+
+   "descriptor_tag,source_sample_sha256,model_version,dimensions,"+
+   "recognition_consent_reference,recognition_consent_date,recognition_expires_on,"+
+   "consent_policy_version,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) "+
    "ON DUPLICATE KEY UPDATE descriptor_cipher=VALUES(descriptor_cipher),"+
    "descriptor_nonce=VALUES(descriptor_nonce),descriptor_tag=VALUES(descriptor_tag),"+
    "source_sample_sha256=VALUES(source_sample_sha256),"+
    "model_version=VALUES(model_version),dimensions=VALUES(dimensions),"+
-   "created_by=VALUES(created_by)",
-   [id,box.ciphertext,box.nonce,box.tag,sourceHash,MODEL,DIMS,actor.id]);
+   "recognition_consent_reference=VALUES(recognition_consent_reference),"+
+   "recognition_consent_date=VALUES(recognition_consent_date),"+
+   "recognition_expires_on=VALUES(recognition_expires_on),"+
+   "consent_policy_version=VALUES(consent_policy_version),created_by=VALUES(created_by)",
+   [id,box.ciphertext,box.nonce,box.tag,sourceHash,MODEL,DIMS,
+    permission.ref,permission.signed,permission.expires,'face-recognition-v1',actor.id]);
   await db.execute(
    'INSERT INTO face_enrollment_audit(student_id,actor_id,event_name) VALUES(?,?,?)',
    [id,actor.id,'descriptor_registered']);
@@ -136,12 +162,13 @@ async function match(db,actor,body,env){
   "FROM face_recognition_templates t "+
   "JOIN face_enrollments f ON f.student_id=t.student_id "+
   "AND f.sample_sha256=t.source_sample_sha256 AND f.status='approved' "+
-  "AND f.expires_on>=? AND f.sample_cipher IS NOT NULL "+
+  "AND f.expires_on>=? AND t.recognition_expires_on>=? "+
+  "AND f.sample_cipher IS NOT NULL "+
   "JOIN students s ON s.id=t.student_id AND s.active=1 "+
   "JOIN classrooms c ON c.id=s.classroom_id AND c.active=1 "+
   "WHERE t.model_version=? AND t.dimensions=? "+
   "ORDER BY t.student_id LIMIT "+(MAX_GALLERY+1),
-  [C.bkkNow().day,MODEL,DIMS]);
+  [C.bkkNow().day,C.bkkNow().day,MODEL,DIMS]);
  if(rows.length>MAX_GALLERY)throw C.err(409,'face_gallery_too_large');
  let best=null,second=null;
  for(const row of rows){
@@ -166,16 +193,20 @@ async function match(db,actor,body,env){
    full_name:student.full_name,classroom_label:student.classroom_label,
    roll_no:student.roll_no}:null};
 }
-async function reference(db,actor,env,studentId){
+async function reference(db,actor,env,body){
  guard(actor,env);
- const id=C.id(studentId);
+ const id=C.id(body?.student_id);
+ const permission=consent(body);
  const [rows]=await db.execute(
-  "SELECT sample_cipher,sample_nonce,sample_tag,sample_sha256 "+
+  "SELECT sample_cipher,sample_nonce,sample_tag,sample_sha256,"+
+  "DATE_FORMAT(expires_on,'%Y-%m-%d') AS expires_on "+
   "FROM face_enrollments WHERE student_id=? AND status='approved' "+
   "AND expires_on>=? LIMIT 1",[id,C.bkkNow().day]);
  const row=rows?.[0];
  if(!row?.sample_cipher||!row?.sample_nonce||!row?.sample_tag||!hex64(row.sample_sha256))
   throw C.err(409,'face_approval_required');
+ if(permission.expires>String(row.expires_on).slice(0,10))
+  throw C.err(400,'face_recognition_consent_exceeds_source');
  let jpeg;
  try{
   const decipher=crypto.createDecipheriv('aes-256-gcm',
@@ -192,5 +223,5 @@ async function reference(db,actor,env,studentId){
  jpeg.fill(0);
  return {student_id:id,mime:'image/jpeg',sample_base64:image,temporary:true};
 }
-module.exports={MODEL,DIMS,MAX_GALLERY,enabled,guard,descriptor,
+module.exports={MODEL,DIMS,MAX_GALLERY,enabled,guard,descriptor,consent,
  similarity,seal,unseal,status,enroll,match,reference};
