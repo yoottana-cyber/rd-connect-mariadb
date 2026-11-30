@@ -8,7 +8,7 @@ const css=fs.readFileSync(path.resolve(__dirname,'../src/rd-care-face-pilot.css'
 const preview=fs.readFileSync(path.resolve(__dirname,'../src/legacy-preview.cjs'),'utf8');
 
 function drawHarness(initial){
- const start=script.indexOf(' function fitCanvasText(');
+ const start=script.indexOf(' function squared(');
  const end=script.indexOf(' async function detect(active){',start);
  assert.ok(start>=0&&end>start,'face overlay helpers should exist');
  const events=[];
@@ -23,15 +23,16 @@ function drawHarness(initial){
   getContext(type){assert.equal(type,'2d');return ctx}};
  const get=selector=>selector==='[data-face-overlay]'?canvas:null;
  const state={
-  confirmed:null,selected:{id:42,name:'นักเรียนทดลอง'},host:{querySelector(){return null}},...initial
+  confirmed:null,selected:{id:42,name:'นักเรียนทดลอง',room:'ม.3/8',rollNo:3},
+  host:{querySelector(){return null}},...initial
  };
  let cleared=0;
  const clearManualLabel=()=>{cleared++;state.confirmed=null};
  const now={value:1000};
  const FakeDate={now:()=>now.value};
- const make=new Function('within','state','clearManualLabel','Date',
+ const make=new Function('within','state','clearManualLabel','Date','window',
   script.slice(start,end)+'\nreturn drawBoxes;');
- const draw=make(get,state,clearManualLabel,FakeDate);
+ const draw=make(get,state,clearManualLabel,FakeDate,{devicePixelRatio:1});
  const video={videoWidth:640,videoHeight:360};
  const face={boundingBox:{x:80,y:95,width:160,height:160}};
  return {draw,events,canvas,ctx,state,now,face,video,
@@ -76,7 +77,7 @@ function verifyHarness({detector=true,camera=true,faceCount=1,faceAge=0}={}){
  assert.ok(start>=0&&end>start);
  const messages=[],draws=[],captions=[],entries=[];
  const state={
-  selected:{id:42,studentNo:'STUDENT-DEMO',name:'นักเรียนทดลอง',room:'ม.3/8'},
+  selected:{id:42,studentNo:'STUDENT-DEMO',name:'นักเรียนทดลอง',room:'ม.3/8',rollNo:3},
   detector:detector?{}:null,faceCount,lastFaceAt:Date.now()-faceAge,
   lastFaces:[{boundingBox:{x:1,y:2,width:3,height:4}}],confirmed:null
  };
@@ -92,18 +93,21 @@ function verifyHarness({detector=true,camera=true,faceCount=1,faceAge=0}={}){
   selector==='[data-face-sessions]'?list:null;
  const clearManualLabel=()=>{state.confirmed=null};
  const make=new Function('state','clearManualLabel','cameraActive','within',
-  'drawBoxes','show','showManualCaption','MANUAL_LABEL_MS','el','Date','Intl',
+  'drawBoxes','show','showManualCaption','MANUAL_LABEL_MS','el','Date','Intl','studentSchoolLine',
   script.slice(start,end)+'\nreturn verify;');
  const verify=make(state,clearManualLabel,()=>camera,within,
   (...args)=>draws.push(args),
   (...args)=>messages.push(args),
-  (...args)=>captions.push(args),4500,element,Date,Intl);
+  (...args)=>captions.push(args),4500,element,Date,Intl,
+  student=>[student.room,student.rollNo?'เลขที่ '+student.rollNo:''].filter(Boolean).join(' · '));
  return {state,verify,entries,messages,draws,captions};
 }
 test('manual confirm permits a short label only on a fresh single face; no POST',()=>{
  const h=verifyHarness();
  h.verify();
  assert.equal(h.state.confirmed?.id,42);
+ assert.equal(h.state.confirmed?.rollNo,3);
+ assert.equal(h.state.confirmed?.room,'ม.3/8');
  assert.ok(h.state.confirmed.expiresAt>Date.now());
  assert.equal(h.draws.length,1);
  assert.equal(h.entries.length,1);
