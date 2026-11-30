@@ -26,7 +26,23 @@ async function request(cfg,name){
  await Server.handle(req,res,{p:pool,cfg});
  return out;
 }
-test('pilot disabled by default: no staff link, scripts or exposed assets',async()=>{
+test('administrator receives pilot in V3 by default without a separate environment flag',async()=>{
+ const cfg=config(false);
+ delete cfg.env.RD_FACE_PILOT_ENABLED;
+ const html=await request(cfg,'index.html');
+ const app=await request(cfg,'app.js');
+ assert.equal(html.status,200);
+ assert.match(html.body,/face-pilot\.js\?rd_face=pilot_01/);
+ assert.equal((await request(cfg,'face-pilot.js')).status,200);
+ assert.equal((await request(cfg,'face-pilot.css')).status,200);
+ assert.match(app.body,/RD_CARE_FACE_CAMERA_PILOT_V1/);
+ const nav=app.body.slice(app.body.indexOf("const navs=[['dashboard'"),app.body.indexOf("const navs=[['dashboard'")+500);
+ assert.match(nav,/\(state\.user\?\.role==='admin'\)/);
+ assert.doesNotMatch(nav,/student_affairs|role==='affairs'/);
+ assert.match(app.body,/if\(tab==='facePilot'\)/);
+ assert.match(app.body,/if\(!\(state\.user\?\.role==='admin'\)\)/);
+});
+test('explicitly disabled pilot has no staff link, scripts or exposed assets',async()=>{
  const cfg=config(false);
  const html=await request(cfg,'index.html');
  const staff=await request(cfg,'app.js');
