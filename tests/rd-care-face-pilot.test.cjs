@@ -87,7 +87,8 @@ test('pilot uses only local video, browser-supported face boxes and manual read-
  assert.match(script,/document\.hidden/);
  assert.match(script,/search\(q\)/);
  assert.match(script,/ไม่บันทึกการมาเรียน/);
- assert.match(script,/ไม่บันทึกจริง/);
+ assert.match(script,/ยืนยันและแสดงชื่อบนกล้อง \(ทดลอง\)/);
+ assert.match(script,/การเลือกนักเรียนและยืนยันด้านล่างเป็นการจำลองเท่านั้น/);
  assert.doesNotMatch(script,/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|localStorage|sessionStorage|MediaRecorder|toDataURL|toBlob|createImageBitmap|faceDescriptor|generateEmbedding|extractEmbedding/i);
  assert.doesNotMatch(script,/\/api\/attendance\/|\/api\/late\/|\/api\/behavior\/|\/api\/push\//);
 });
