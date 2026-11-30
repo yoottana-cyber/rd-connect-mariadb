@@ -31,7 +31,8 @@
     "menu:api-check": "node scripts/rd-menu-api-audit.cjs --check",
     "face:setup": "node scripts/rd-face-detector-setup.cjs",
     "face:prune": "node scripts/rd-face-enrollment-prune.cjs",
-    "face:recognition:setup": "node scripts/rd-face-recognition-setup.cjs"
+    "face:recognition:setup": "node scripts/rd-face-recognition-setup.cjs",
+    "face:recognition:prune": "node scripts/rd-face-recognition-prune.cjs"
   },
   "dependencies": {
     "mysql2": "^3.15.3",
