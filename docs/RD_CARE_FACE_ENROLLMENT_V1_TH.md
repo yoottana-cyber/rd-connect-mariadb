@@ -28,7 +28,8 @@
    ห้ามใช้ RD_APP_SECRET ซ้ำ ห้าม commit หรือส่งกุญแจในแชท และต้องสำรองกุญแจอย่างปลอดภัย
 6. อัปโหลด src/server.cjs, src/legacy-preview.cjs, src/rd-care-face-pilot.js,
    src/rd-care-face-pilot.css, src/rd-care-face-pilot-adapter.cjs,
-   src/rd-care-face-enrollment.cjs และ src/rd-care-face-enrollment-ui.js
+   src/rd-care-face-enrollment.cjs, src/rd-care-face-enrollment-ui.js
+   และ src/legacy-compat-preview.js (จำเป็นสำหรับ POST ผ่านหน้าเว็บเดิม)
 7. Restart Node.js และปิด/เปิด PWA ใหม่; ไม่ต้องดาวน์โหลด MediaPipe อีก
 8. Admin > ทดลองกล้องสแกนใบหน้า > ค้นหานักเรียน > เลือกนักเรียน > เปิดกล้อง >
    ยืนยัน 1 ใบหน้า > ตรวจความยินยอมและเลขอ้างอิง > ถ่ายภาพและลงทะเบียน
@@ -46,3 +47,7 @@ npm.cmd run face:prune -- --apply
 รุ่นนี้ยังไม่ได้เปิดงานลบอัตโนมัติตามเวลา ผู้ดูแลต้องจัดขั้นตอนนี้เอง
 ปิดฟังก์ชันทันที: RD_FACE_ENROLLMENT_ENABLED=0 แล้ว Restart Node.js
 การปิดฟีเจอร์ไม่ได้ลบข้อมูลเดิมอัตโนมัติ การลบสำเนาสำรองต้องทำตามนโยบายข้อมูลของโรงเรียน
+
+## การยืนยันความปลอดภัย
+รัน npm.cmd test และตรวจการลงทะเบียน/ถอนทะเบียนด้วยข้อมูลตัวอย่างที่ได้รับอนุญาตก่อนเปิดใช้งานจริง
+การมีโมเดล MediaPipe ตรวจจับใบหน้าไม่ใช่การรู้จำใบหน้า: ภาพที่ลงทะเบียนยังไม่มีระบบจับคู่และไม่สามารถใช้ยืนยันตัวบุคคลอัตโนมัติได้
