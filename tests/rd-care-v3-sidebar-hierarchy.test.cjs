@@ -40,7 +40,7 @@ test('Category label surfaces stay hidden on compact iPad rail and collapsed des
  assert.equal((section.match(/display:none!important/g)||[]).length,2);
 });
 test('V3 refreshes only the sidebar CSS while preserving existing Dashboard V3 version',()=>{
- assert.ok(preview.includes('app-shell-v3.css?rd_design=20261130_v3_03_sidebar'));
+ assert.ok(preview.includes('app-shell-v3.css?rd_design=20261130_v3_04_search'));
  assert.ok(preview.includes('dashboard-v3.css?rd_design=20261130_v3_02_contrast'));
  assert.match(preview,/const v3=live&&!portalRoute&&!staffSafe&&/);
  assert.match(preview,/live&&!v3&&!staffSafe\?'<link rel="stylesheet" href="\.\/modern-school-v2\.css/);
