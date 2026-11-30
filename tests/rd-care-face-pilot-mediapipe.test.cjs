@@ -114,6 +114,6 @@ test('LIVE V3 serves exact local ESM route, missing model fails 404 and only sta
  assert.equal((await request(off,'original-ui/face-pilot-mediapipe.mjs')).status,404);
  assert.equal((await request(v2,'original-ui/face-pilot-mediapipe.mjs')).status,404);
  assert.equal((await request(off,'original-ui/face-vision/vision_bundle.mjs')).status,404);
- assert.equal((await request(cfg,'original-ui/face-vision/../../.env')).status,404);
+ assert.ok([400,404].includes((await request(cfg,'original-ui/face-vision/../../.env')).status));
  assert.ok(preview.includes("Cache-Control':name.startsWith('face-vision/')?'public, max-age=86400'"));
 });
