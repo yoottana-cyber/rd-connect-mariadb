@@ -17,6 +17,7 @@ const GROUPS=[
   "icon": "◷",
   "pages": [
    "attendance",
+   "facePilot",
    "periodAttendance",
    "periodCheckin",
    "myTimetable",
@@ -30,7 +31,6 @@ const GROUPS=[
   "pages": [
    "late",
    "lateGate",
-   "facePilot",
    "lateStatistics",
    "lateFollowups"
   ]
