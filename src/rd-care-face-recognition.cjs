@@ -1,0 +1,190 @@
+'use strict';
+// RD Care facial *candidate* recognition: Admin-only, opt-in, no attendance writes.
+// The model runs locally in an authorized browser. Server stores ONLY AES-GCM
+// encrypted descriptors and does bounded comparison. Result is never identity proof.
+const crypto=require('node:crypto');
+const C=require('./core.cjs');
+const MODEL='human-faceres-3.3.6-v1',DIMS=1024,MAX_GALLERY=2500;
+const lastMatchByActor=new Map();
+const hex64=x=>/^[a-f0-9]{64}$/i.test(String(x||''));
+function enabled(env){return env?.RD_FACE_RECOGNITION_ENABLED==='1'&&env?.RD_FACE_ENROLLMENT_ENABLED==='1'}
+function guard(actor,env){
+ if(actor?.role!=='admin')throw C.err(403,'face_recognition_admin_required');
+ if(!enabled(env))throw C.err(403,'face_recognition_disabled');
+ if(!hex64(env.RD_FACE_ENROLLMENT_KEY))throw C.err(503,'face_enrollment_key_missing');
+}
+function descriptor(body){
+ if(!body||body.model_version!==MODEL||!Array.isArray(body.embedding)||
+    body.embedding.length!==DIMS)throw C.err(400,'face_descriptor_invalid');
+ const values=body.embedding;
+ let square=0;
+ for(let i=0;i<DIMS;i++){
+  const n=values[i];
+  if(typeof n!=='number'||!Number.isFinite(n)||Math.abs(n)>100)
+   throw C.err(400,'face_descriptor_invalid');
+  square+=n*n;
+ }
+ if(square<1e-8||square>1e7)throw C.err(400,'face_descriptor_invalid');
+ return values;
+}
+function seal(v,id,sourceHash,env){
+ const nonce=crypto.randomBytes(12);
+ const cipher=crypto.createCipheriv('aes-256-gcm',
+  Buffer.from(env.RD_FACE_ENROLLMENT_KEY,'hex'),nonce);
+ cipher.setAAD(Buffer.from('rd-face-descriptor-v1:'+id+':'+MODEL+':'+sourceHash));
+ const bytes=Buffer.from(JSON.stringify(v),'utf8');
+ const ciphertext=Buffer.concat([cipher.update(bytes),cipher.final()]);
+ bytes.fill(0);
+ return {ciphertext,nonce,tag:cipher.getAuthTag()};
+}
+function unseal(row,env){
+ const decipher=crypto.createDecipheriv('aes-256-gcm',
+  Buffer.from(env.RD_FACE_ENROLLMENT_KEY,'hex'),row.descriptor_nonce);
+ decipher.setAAD(Buffer.from('rd-face-descriptor-v1:'+row.student_id+':'+MODEL+':'+row.source_sample_sha256));
+ decipher.setAuthTag(row.descriptor_tag);
+ const bytes=Buffer.concat([decipher.update(row.descriptor_cipher),decipher.final()]);
+ try {
+  const v=JSON.parse(bytes.toString('utf8'));
+  descriptor({embedding:v,model_version:MODEL});
+  return v;
+ }finally{bytes.fill(0)}
+}
+// Human FaceRes similarity semantics: Euclidean sum, 25x multiplier,
+// normalised into 0.2..0.8. Not an identity probability and not a universal
+// face threshold. Always show as "candidate requiring human verification".
+function similarity(a,b){
+ if(a.length!==DIMS||b.length!==DIMS)return 0;
+ let sum=0;
+ for(let i=0;i<DIMS;i++){const diff=a[i]-b[i];sum+=diff*diff}
+ const dist=Math.round(100*25*sum)/100;
+ if(dist===0)return 1;
+ return Math.max(0,Math.min(1,(1-Math.sqrt(dist)/100-0.2)/0.6));
+}
+function gateThresholds(env){
+ const threshold=Number(env.RD_FACE_MATCH_SUGGEST_THRESHOLD??'0.78');
+ const margin=Number(env.RD_FACE_MATCH_SUGGEST_MARGIN??'0.08');
+ if(!Number.isFinite(threshold)||threshold<0.7||threshold>0.98||
+    !Number.isFinite(margin)||margin<0.05||margin>0.25)
+  throw C.err(503,'face_recognition_threshold_invalid');
+ return {threshold,margin};
+}
+async function status(db,actor,env,studentId=null){
+ guard(actor,env);
+ const limits=gateThresholds(env);
+ if(studentId==null)return {enabled:true,model_version:MODEL,dimensions:DIMS,
+  attendance_write:false,requires_staff_confirmation:true,threshold:limits.threshold};
+ const id=C.id(studentId);
+ const [rows]=await db.execute(
+  "SELECT f.status,f.expires_on,(t.student_id IS NOT NULL) AS trained "+
+  "FROM face_enrollments f LEFT JOIN face_recognition_templates t ON t.student_id=f.student_id "+
+  "AND t.source_sample_sha256=f.sample_sha256 AND t.model_version=? "+
+  "WHERE f.student_id=? LIMIT 1",[MODEL,id]);
+ const row=rows?.[0];
+ return {enabled:true,model_version:MODEL,dimensions:DIMS,
+  approved:row?.status==='approved'&&String(row?.expires_on).slice(0,10)>=C.bkkNow().day,
+  trained:Number(row?.trained)===1,attendance_write:false};
+}
+async function enroll(db,actor,body,env){
+ guard(actor,env);
+ const id=C.id(body?.student_id),vector=descriptor(body);
+ await db.beginTransaction();
+ try{
+  const [rows]=await db.execute(
+   "SELECT sample_sha256 FROM face_enrollments WHERE student_id=? "+
+   "AND status='approved' AND expires_on>=? AND sample_cipher IS NOT NULL "+
+   "AND sample_nonce IS NOT NULL AND sample_tag IS NOT NULL LIMIT 1 FOR UPDATE",
+   [id,C.bkkNow().day]);
+  const sourceHash=rows?.[0]?.sample_sha256;
+  if(!hex64(sourceHash))throw C.err(409,'face_approval_required');
+  const box=seal(vector,id,sourceHash,env);
+  await db.execute(
+   "INSERT INTO face_recognition_templates(student_id,descriptor_cipher,descriptor_nonce,"+
+   "descriptor_tag,source_sample_sha256,model_version,dimensions,created_by) VALUES(?,?,?,?,?,?,?,?) "+
+   "ON DUPLICATE KEY UPDATE descriptor_cipher=VALUES(descriptor_cipher),"+
+   "descriptor_nonce=VALUES(descriptor_nonce),descriptor_tag=VALUES(descriptor_tag),"+
+   "source_sample_sha256=VALUES(source_sample_sha256),"+
+   "model_version=VALUES(model_version),dimensions=VALUES(dimensions),"+
+   "created_by=VALUES(created_by)",
+   [id,box.ciphertext,box.nonce,box.tag,sourceHash,MODEL,DIMS,actor.id]);
+  await db.execute(
+   'INSERT INTO face_enrollment_audit(student_id,actor_id,event_name) VALUES(?,?,?)',
+   [id,actor.id,'descriptor_registered']);
+  await db.commit();
+ }catch(error){await db.rollback();throw error}
+ return {ok:true,student_id:id,model_version:MODEL,trained:true,
+  attendance_write:false,recognition_enabled:true};
+}
+async function match(db,actor,body,env){
+ guard(actor,env);
+ const probe=descriptor(body),{threshold,margin}=gateThresholds(env);
+ // Do not accept arbitrary identity hints in the scan payload.
+ if(body.student_id!=null||body.person_id!=null)throw C.err(400,'face_scan_identity_disallowed');
+ // Privacy/security: a single process guard limits work from one Admin account.
+ const key=String(actor.id),now=Date.now(),previous=lastMatchByActor.get(key)||0;
+ if(now-previous<2500)throw C.err(429,'face_scan_rate_limited');
+ if(lastMatchByActor.size>200)lastMatchByActor.clear();
+ lastMatchByActor.set(key,now);
+ const [rows]=await db.execute(
+  "SELECT t.student_id,t.descriptor_cipher,t.descriptor_nonce,t.descriptor_tag,"+
+  "t.source_sample_sha256,s.student_no,s.full_name,s.roll_no,c.label AS classroom_label "+
+  "FROM face_recognition_templates t "+
+  "JOIN face_enrollments f ON f.student_id=t.student_id "+
+  "AND f.sample_sha256=t.source_sample_sha256 AND f.status='approved' "+
+  "AND f.expires_on>=? AND f.sample_cipher IS NOT NULL "+
+  "JOIN students s ON s.id=t.student_id AND s.active=1 "+
+  "JOIN classrooms c ON c.id=s.classroom_id AND c.active=1 "+
+  "WHERE t.model_version=? AND t.dimensions=? "+
+  "ORDER BY t.student_id LIMIT "+(MAX_GALLERY+1),
+  [C.bkkNow().day,MODEL,DIMS]);
+ if(rows.length>MAX_GALLERY)throw C.err(409,'face_gallery_too_large');
+ let best=null,second=null;
+ for(const row of rows){
+  let score=0;
+  try{score=similarity(probe,unseal(row,env))}
+  catch{continue} // corrupt enrollment never qualifies
+  const point={row,score};
+  if(!best||score>best.score){second=best;best=point}
+  else if(!second||score>second.score)second=point;
+ }
+ // A single best result is not enough. Require a conservative advantage
+ // over the next candidate; identical and poorly separated results are unknown.
+ const score=best?.score||0,gap=best?(score-(second?.score||0)):0;
+ const credible=score>=threshold&&gap>=margin;
+ const student=credible?best.row:null;
+ return {ok:true,model_version:MODEL,
+  outcome:credible?'candidate':'unknown',requires_staff_confirmation:true,
+  attendance_written:false,students_compared:rows.length,
+  similarity:Math.round(score*1000)/1000,
+  second_similarity:Math.round((second?.score||0)*1000)/1000,
+  candidate:student?{id:Number(student.student_id),student_no:student.student_no,
+   full_name:student.full_name,classroom_label:student.classroom_label,
+   roll_no:student.roll_no}:null};
+}
+async function reference(db,actor,env,studentId){
+ guard(actor,env);
+ const id=C.id(studentId);
+ const [rows]=await db.execute(
+  "SELECT sample_cipher,sample_nonce,sample_tag,sample_sha256 "+
+  "FROM face_enrollments WHERE student_id=? AND status='approved' "+
+  "AND expires_on>=? LIMIT 1",[id,C.bkkNow().day]);
+ const row=rows?.[0];
+ if(!row?.sample_cipher||!row?.sample_nonce||!row?.sample_tag||!hex64(row.sample_sha256))
+  throw C.err(409,'face_approval_required');
+ let jpeg;
+ try{
+  const decipher=crypto.createDecipheriv('aes-256-gcm',
+   Buffer.from(env.RD_FACE_ENROLLMENT_KEY,'hex'),row.sample_nonce);
+  decipher.setAAD(Buffer.from('rd-care-face-enrollment-v1:'+id));
+  decipher.setAuthTag(row.sample_tag);
+  jpeg=Buffer.concat([decipher.update(row.sample_cipher),decipher.final()]);
+ }catch{throw C.err(409,'face_sample_decryption_failed')}
+ const hash=crypto.createHash('sha256').update(jpeg).digest('hex');
+ if(hash!==row.sample_sha256||jpeg.length<3000||jpeg.length>180*1024||
+    jpeg[0]!==255||jpeg[1]!==216||jpeg.at(-2)!==255||jpeg.at(-1)!==217)
+  throw C.err(409,'face_sample_corrupt');
+ const image=jpeg.toString('base64');
+ jpeg.fill(0);
+ return {student_id:id,mime:'image/jpeg',sample_base64:image,temporary:true};
+}
+module.exports={MODEL,DIMS,MAX_GALLERY,enabled,guard,descriptor,
+ similarity,seal,unseal,status,enroll,match,reference};
