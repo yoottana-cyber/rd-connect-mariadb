@@ -380,3 +380,136 @@
   display:none!important;
  }
 }
+
+
+/* RD_CARE_V3_GLOBAL_STUDENT_SEARCH_RESPONSIVE_20261130
+ * The DMC and photo add-ons append their live authorized buttons to
+ * .rd-global-search after #rdSearchResults. The older dashboard-only selector
+ * left buttons below the feedback on the attendance and other staff pages.
+ * This grid works on every V3 staff page without moving/rebinding DOM nodes.
+ * Break on available WORKSPACE width, not the window width (sidebar varies).
+ */
+:root[data-rd-ui="v3"] body .rd-shell .rd-workspace{
+ container-name:rd-v3-workspace;
+ container-type:inline-size;
+}
+:root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search{
+ display:grid!important;
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ grid-template-areas:
+  "label label"
+  "input input"
+  "dmc photo"
+  "feedback feedback"
+  "results results"!important;
+ align-items:center!important;
+ gap:9px 10px!important;
+ min-width:0!important;max-width:100%!important;
+ margin-bottom:16px!important;
+ padding:13px 15px!important;
+}
+:root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search > label[for="rdGlobalSearch"]{
+ grid-area:label!important;min-width:0!important;
+ margin:0!important;line-height:1.45!important;
+ color:var(--ui-ink)!important;font-size:14px!important;font-weight:800!important;
+}
+:root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search > #rdGlobalSearch{
+ grid-area:input!important;
+ width:100%!important;min-width:0!important;max-width:100%!important;
+ min-height:43px!important;margin:0!important;
+}
+:root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search > #rdSearchFeedback{
+ grid-area:feedback!important;
+ margin:0!important;min-width:0!important;max-width:100%!important;
+ color:var(--ui-muted)!important;font-size:12px!important;
+ line-height:1.5!important;overflow-wrap:anywhere;
+}
+:root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search > #rdSearchResults{
+ grid-area:results!important;min-width:0!important;max-width:100%!important;
+}
+:root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search > #rdSearchResults[hidden]{
+ display:none!important;
+}
+:root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search > .rd-dmc-shortcut{
+ grid-area:dmc!important;
+}
+:root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search > .rd-photo-top-shortcut{
+ grid-area:photo!important;
+}
+:root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search >
+ :is(.rd-dmc-shortcut,.rd-photo-top-shortcut){
+ display:inline-flex!important;align-items:center!important;
+ justify-content:center!important;
+ gap:7px!important;
+ width:100%!important;max-width:100%!important;min-width:0!important;
+ min-height:44px!important;height:auto!important;
+ margin:0!important;padding:9px 12px!important;
+ border-radius:11px!important;
+ font-family:inherit!important;font-size:13px!important;
+ font-weight:750!important;line-height:1.4!important;
+ white-space:normal!important;text-align:center!important;
+ overflow-wrap:anywhere!important;
+ box-shadow:none!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body .rd-shell .rd-workspace
+ > .rd-global-search > .rd-dmc-shortcut{
+ background:#eff6ff!important;
+ color:#1d4ed8!important;border:1px solid #bfdbfe!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body .rd-shell .rd-workspace
+ > .rd-global-search > .rd-photo-top-shortcut{
+ background:#2563eb!important;
+ color:#fff!important;border:1px solid #2563eb!important;
+}
+:root[data-rd-ui="v3"] body .rd-shell .rd-workspace
+ > .rd-global-search > :is(.rd-dmc-shortcut,.rd-photo-top-shortcut):focus-visible{
+ outline:3px solid var(--ui-primary)!important;outline-offset:2px!important;
+}
+:root[data-rd-ui="v3"][data-theme="dark"] body .rd-shell .rd-workspace
+ > .rd-global-search > .rd-dmc-shortcut{
+ background:#253d5c!important;color:#eaf3ff!important;
+ border:1px solid #5d7ba5!important;
+}
+:root[data-rd-ui="v3"][data-theme="dark"] body .rd-shell .rd-workspace
+ > .rd-global-search > .rd-photo-top-shortcut{
+ background:#345fd8!important;color:#fff!important;
+ border:1px solid #5777e5!important;
+}
+:root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search:not(:has(.rd-photo-top-shortcut))
+ > .rd-dmc-shortcut,
+:root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search:not(:has(.rd-dmc-shortcut))
+ > .rd-photo-top-shortcut{
+ grid-column:1 / -1!important;
+}
+/* At >= 800 CSS pixels of usable workspace, keep title + input + actions
+   together, with feedback and results on distinct full-width rows. */
+@container rd-v3-workspace (min-width:800px){
+ :root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search{
+  grid-template-columns:max-content minmax(0,1fr) max-content max-content!important;
+  grid-template-areas:
+   "label input dmc photo"
+   "feedback feedback feedback feedback"
+   "results results results results"!important;
+  gap:8px 12px!important;
+ }
+ :root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search >
+  :is(.rd-dmc-shortcut,.rd-photo-top-shortcut){
+  width:auto!important;min-width:0!important;
+  white-space:nowrap!important;
+ }
+ :root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search:not(:has(.rd-photo-top-shortcut))
+  > .rd-dmc-shortcut,
+ :root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search:not(:has(.rd-dmc-shortcut))
+  > .rd-photo-top-shortcut{
+  grid-column:auto!important;
+ }
+}
+@container rd-v3-workspace (max-width:370px){
+ :root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search{
+  padding:12px!important;gap:8px!important;
+ }
+ :root[data-rd-ui="v3"] body .rd-shell .rd-workspace > .rd-global-search >
+  :is(.rd-dmc-shortcut,.rd-photo-top-shortcut){
+  font-size:12px!important;padding:9px 6px!important;
+ }
+}
