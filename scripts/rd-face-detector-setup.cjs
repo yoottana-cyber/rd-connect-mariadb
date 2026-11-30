@@ -63,7 +63,7 @@ async function main(){
   fs.writeFileSync(path.join(temp,'manifest.json'),JSON.stringify({
    version,model:'BlazeFace Short Range FP16',files,created_at:new Date().toISOString()
   },null,2)+'\n');
-  const backup=dest+'.previous';
+  const backup=path.resolve(path.dirname(dest),'.rd-care-face-assets-previous');
   // Do not wipe a previous backup: accidental repeated runs are safer stopped.
   if(fs.existsSync(backup))throw Error('Please move previous backup before retry: '+backup);
   const prior=fs.existsSync(dest);
