@@ -41,7 +41,7 @@ test('feature ON serves only opt-in recognition UI with same-origin model names'
  assert.equal(html.status,200);
  assert.equal(client.status,200);
  assert.equal(app.status,200);
- assert.match(html.body,/face-recognition\.js\?rd_face=recognition_01_human/);
+ assert.match(html.body,/face-recognition\.js\?rd_face=recognition_02_readiness_face128/);
  assert.match(client.body,/RDFaceRecognitionUI/);
  assert.match(client.body,/face-human\/human\.js/);
  assert.match(app.body,/face-recognition\/match/);
