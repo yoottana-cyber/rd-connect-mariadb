@@ -85,7 +85,7 @@ test('Safari fallback attempts local-only import and can fail without blocking c
  assert.match(pilot,/active\.faceEngine='mediapipe'/);
  assert.match(pilot,/active\.detector\.detect\(video\)/);
  assert.match(pilot,/state\.detector\?\.close\?\.\(\)/);
- assert.match(pilot,/active\.faceEngine==='mediapipe'\?360:850/);
+ assert.match(pilot,/active\.faceEngine==='mediapipe'\?360:480/);
  assert.match(pilot,/โมเดลด้วย npm\.cmd run face:setup/);
  assert.doesNotMatch(pilot,/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|localStorage|sessionStorage|MediaRecorder|toDataURL|toBlob|createImageBitmap|faceDescriptor|generateEmbedding|extractEmbedding/i);
  assert.doesNotMatch(bridge,/fetch\s*\(|XMLHttpRequest|WebSocket|localStorage|sessionStorage|MediaRecorder/);
