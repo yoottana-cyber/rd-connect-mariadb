@@ -6,7 +6,9 @@ const crypto=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path');
 const C=require('./core.cjs');
 const FaceEnroll=require('./rd-care-face-enrollment.cjs');
-const MODEL='human-faceres-3.3.6-v1',DIMS=128,MAX_GALLERY=2500;
+// Bump descriptor version: older 128-D records must never mix with the actual
+// 1024-D HSE FaceRes embeddings emitted by Human 3.3.6.
+const MODEL='human-faceres-3.3.6-1024-v2',DIMS=1024,MAX_GALLERY=2500;
 const lastMatchByActor=new Map();
 const hex64=x=>/^[a-f0-9]{64}$/i.test(String(x||''));
 function enabled(env){return env?.RD_FACE_RECOGNITION_ENABLED==='1'&&env?.RD_FACE_ENROLLMENT_ENABLED==='1'}
