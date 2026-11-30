@@ -6,6 +6,7 @@
 (function(){
  'use strict';
  const rootApi=Object.freeze({open,stop});
+ const MANUAL_LABEL_MS=4500; // No biometric recognition or persistent identity.
  let state=null;
  function el(tag,className,content){
   const item=document.createElement(tag);
@@ -38,6 +39,7 @@
    '<div class="rd-face-pilot-stage">',
    '<video data-face-video autoplay muted playsinline aria-label="ภาพจากกล้องท้องถิ่น"></video>',
    '<canvas data-face-overlay aria-hidden="true"></canvas>',
+   '<div class="rd-face-pilot-camera-caption" data-face-camera-caption hidden aria-live="polite"></div>',
    '<div class="rd-face-pilot-placeholder" data-face-placeholder>',
    '<span aria-hidden="true">◎</span><strong>ยังไม่เปิดกล้อง</strong>',
    '<small>กล้องจะเริ่มทำงานเมื่อเจ้าหน้าที่กดเปิดเท่านั้น</small></div>',
@@ -63,7 +65,7 @@
    '<p>ยังไม่ได้เลือกนักเรียน</p></div>',
    '<button class="button rd-face-pilot-verify" type="button" data-face-verify disabled>',
    'จำลองการยืนยัน (ไม่บันทึกจริง)</button>',
-   '<p class="rd-face-pilot-hint">การสแกนหน้าไม่ได้ยืนยันว่าคนหน้ากล้องเป็นบุคคลที่เลือก กรุณาตรวจด้วยตนเอง</p>',
+   '<p class="rd-face-pilot-hint">ป้ายชื่อในกล้องเป็นชื่อที่เจ้าหน้าที่เลือกและกดยืนยันเท่านั้น ไม่ใช่ AI ระบุตัวบุคคล ป้ายจะหายเมื่อใบหน้าหายไป มีมากกว่าหนึ่งคน หรือครบเวลา</p>',
    '</section></div>',
    '<section class="rd-face-pilot-card rd-face-pilot-session" aria-label="รายการทดสอบชั่วคราว">',
    '<div class="rd-face-pilot-card-head"><h3>ผลจำลองในหน้านี้</h3>',
@@ -84,9 +86,30 @@
   if(canvas){canvas.width=canvas.clientWidth||1;canvas.height=canvas.clientHeight||1}
  }
  function cancelTimer(){if(state?.tick){clearTimeout(state.tick);state.tick=null}}
+ function clearManualLabel(active){
+  if(!active)return;
+  active.confirmed=null;
+  if(active.labelTimer){clearTimeout(active.labelTimer);active.labelTimer=null}
+  const caption=active.host?.querySelector('[data-face-camera-caption]');
+  if(caption){caption.replaceChildren();caption.hidden=true}
+ }
+ function showManualCaption(active,selected){
+  const caption=active.host?.querySelector('[data-face-camera-caption]');
+  if(!caption)return;
+  caption.replaceChildren(
+   el('strong','','เจ้าหน้าที่เลือก: '+selected.name),
+   el('small','','ยังไม่ตรวจจับใบหน้า • ไม่ใช่ระบบระบุตัวบุคคล')
+  );
+  caption.hidden=false;
+  active.labelTimer=setTimeout(()=>{
+   if(state===active)clearManualLabel(active);
+  },MANUAL_LABEL_MS);
+ }
  function cameraStopped(reason){
   if(!state)return;
   cancelTimer();
+  clearManualLabel(state);
+  state.faceCount=0;state.lastFaceAt=0;state.lastFaces=[];
   for(const track of state.stream?.getTracks?.()||[])track.stop();
   state.stream=null;state.detector=null;
   const video=within('[data-face-video]');
@@ -142,6 +165,12 @@
     'ไม่สามารถเปิดกล้องได้ กรุณาตรวจการเชื่อมต่อและการใช้งานกล้อง');
   }
  }
+ function fitCanvasText(ctx,value,maxWidth){
+  let str=String(value||'');
+  if(ctx.measureText(str).width<=maxWidth)return str;
+  while(str.length>1&&ctx.measureText(str+'…').width>maxWidth)str=str.slice(0,-1);
+  return str+'…';
+ }
  function drawBoxes(faces,video){
   const canvas=within('[data-face-overlay]');
   if(!canvas||!video.videoWidth||!video.videoHeight)return;
@@ -152,12 +181,42 @@
   if(!ctx)return;
   const scale=Math.max(w/video.videoWidth,h/video.videoHeight);
   const xoff=(w-video.videoWidth*scale)/2,yoff=(h-video.videoHeight*scale)/2;
+  const active=state;
+  // No face matching: display a name only after an explicit staff confirmation,
+  // for a short window, and only while precisely one face is visible.
+  if(active?.confirmed&&(faces.length!==1||
+      active.confirmed.id!==active.selected?.id||
+      Date.now()>active.confirmed.expiresAt)){
+   clearManualLabel(active);
+  }
+  const confirmed=faces.length===1?active?.confirmed:null;
   for(const face of faces){
    const box=face.boundingBox;if(!box)continue;
-   const x=w-(box.x*scale+xoff)-box.width*scale; // mirrored video
-   const y=box.y*scale+yoff;
-   ctx.strokeStyle='#26e6ab';ctx.lineWidth=3;
-   ctx.strokeRect(x,y,box.width*scale,box.height*scale);
+   const rawX=w-(box.x*scale+xoff)-box.width*scale; // mirrored video
+   const rawY=box.y*scale+yoff;
+   const bw=box.width*scale,bh=box.height*scale;
+   const x=Math.max(1,Math.min(w-1,rawX));
+   const y=Math.max(1,Math.min(h-1,rawY));
+   ctx.strokeStyle=confirmed?'#34e9a7':'#75cfff';
+   ctx.lineWidth=3;ctx.strokeRect(rawX,rawY,bw,bh);
+   const maxWidth=Math.max(80,w-16);
+   const title=confirmed?'เจ้าหน้าที่ยืนยัน: '+confirmed.name:'พบใบหน้า · ไม่ทราบชื่อ';
+   const hint=confirmed?'ตรวจด้วยเจ้าหน้าที่ · ทดลองเท่านั้น':'ยังไม่ยืนยันตัวตน';
+   ctx.font='bold 14px Sarabun, sans-serif';
+   const width=Math.min(maxWidth,Math.max(170,
+     Math.max(ctx.measureText(title).width,ctx.measureText(hint).width)+22));
+   const lx=Math.max(8,Math.min(w-width-8,x));
+   const ly=y>58?y-53:Math.min(h-51,y+bh+6);
+   const top=Math.max(4,ly);
+   if(top+49>h)continue;
+   ctx.fillStyle=confirmed?'rgba(2,74,55,.94)':'rgba(20,36,61,.91)';
+   ctx.fillRect(lx,top,width,47);
+   ctx.fillStyle='#ffffff';
+   ctx.font='bold 14px Sarabun, sans-serif';
+   ctx.fillText(fitCanvasText(ctx,title,width-16),lx+8,top+19);
+   ctx.font='12px Sarabun, sans-serif';
+   ctx.fillStyle=confirmed?'#d4ffe9':'#deebfa';
+   ctx.fillText(fitCanvasText(ctx,hint,width-16),lx+8,top+36);
   }
  }
  async function detect(active){
@@ -167,12 +226,16 @@
   try{
    const faces=await active.detector.detect(video);
    if(state!==active||!cameraActive())return;
+   active.faceCount=faces.length;active.lastFaceAt=Date.now();
+   active.lastFaces=faces;
+   if(faces.length!==1)clearManualLabel(active);
    drawBoxes(faces,video);
    if(faces.length>1)show('พบหลายใบหน้า • โปรดให้ยืนหน้ากล้องทีละคน (ยังไม่ได้ยืนยันตัวตน)','warn');
    else if(faces.length===1)show('พบตำแหน่งใบหน้า 1 คน • ต้องตรวจตัวตนด้วยเจ้าหน้าที่','ok');
    else show('เปิดกล้องแล้ว • ยังไม่พบใบหน้าในภาพ','info');
   }catch{
-   if(state===active){active.detector=null;clearFrame();
+   if(state===active){active.detector=null;active.faceCount=0;active.lastFaces=[];
+    clearManualLabel(active);clearFrame();
     show('ระบบตรวจจับใบหน้าของเบราว์เซอร์ไม่พร้อม ใช้โหมดตรวจด้วยเจ้าหน้าที่แทน','warn')}
   }
   if(active.detector)scheduleDetect(active);
@@ -208,6 +271,7 @@
  }
  function selectStudent(row){
   if(!state)return;
+  clearManualLabel(state);
   state.selected={id:Number(row.id),studentNo:String(row.student_no||''),
    name:String(row.full_name||''),room:String(row.classroom_label||'')};
   const panel=within('[data-face-selected]');panel.replaceChildren();
@@ -224,6 +288,7 @@
  function search(event){
   const active=state;if(!active)return;
   clearTimeout(active.searchTimer);active.requestId++;
+  clearManualLabel(active);
   active.selected=null;
   const verify=within('[data-face-verify]');if(verify)verify.disabled=true;
   const selected=within('[data-face-selected]');if(selected)selected.replaceChildren(el('p','','ยังไม่ได้เลือกนักเรียน'));
@@ -250,6 +315,21 @@
   if(!state?.selected)return;
   // Deliberately no POST, no persisted storage and no recognition-based identity.
   const current=state.selected;
+  clearManualLabel(state);
+  const singleFace=cameraActive()&&!!state.detector&&state.faceCount===1&&
+   Date.now()-state.lastFaceAt<1800;
+  if(singleFace){
+   state.confirmed={id:current.id,name:current.name,
+    expiresAt:Date.now()+MANUAL_LABEL_MS};
+   const video=within('[data-face-video]');
+   if(video)drawBoxes(state.lastFaces,video);
+   show('ขึ้นชื่อที่เจ้าหน้าที่ยืนยันบนกรอบชั่วคราว • ไม่ใช่การรู้จำใบหน้าอัตโนมัติ','ok');
+  }else if(cameraActive()&&!state.detector){
+   showManualCaption(state,current);
+   show('แสดงชื่อที่เจ้าหน้าที่เลือกในภาพกล้อง • เบราว์เซอร์นี้ยังตรวจจับใบหน้าไม่ได้','warn');
+  }else{
+   show('จำลองการยืนยันแล้ว แต่ยังไม่มีใบหน้าเดี่ยวที่ตรวจจับได้ จึงไม่แสดงชื่อบนกรอบ','warn');
+  }
   const now=new Intl.DateTimeFormat('th-TH',{
    timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',second:'2-digit'
   }).format(new Date());
@@ -259,13 +339,14 @@
   const list=within('[data-face-sessions]');
   list.prepend(entry);
   while(list.children.length>10)list.lastChild.remove();
-  show('จำลองการตรวจสอบแล้ว (ไม่มีการบันทึกเข้าฐานข้อมูล)','ok');
+  // The preview is intentionally not an attendance event or biometric match.
  }
  function open(options){
   stop();
   if(!options?.host||typeof options.search!=='function')return;
   const active={host:options.host,search:options.search,stream:null,detector:null,
-   tick:null,searchTimer:null,requestId:0,selected:null,history:[],observer:null};
+   tick:null,searchTimer:null,labelTimer:null,requestId:0,selected:null,
+   confirmed:null,faceCount:0,lastFaceAt:0,lastFaces:[],history:[],observer:null};
   state=active;
   render(active.host);
   active.visibility=()=>{
