@@ -4,12 +4,14 @@
  * Patch the served LIVE app, never legacy-original-web/app.js on disk. */
 const MARK='/* RD_CARE_FACE_CAMERA_PILOT_V1 */';
 const ACCESS="(state.user?.role==='admin'||state.user?.role==='affairs'||Number(state.user?.student_affairs)===1)";
+const ADMIN_ACCESS="(state.user?.role==='admin')";
 const NAV="const navs=[['dashboard','หน้าหลัก','🏠'],";
 const SHOW=" if(tab==='dashboard')return loadDashboard();";
 const CLEANUP=" if(!confirmAttendanceExit())return; // Even re-opening the current tab must not discard edits.";
 function patch(name,input,enabled=false){
  const source=String(input);
  if(name!=='app.js'||!enabled||source.includes(MARK))return source;
+ const access=enabled==='admin'?ADMIN_ACCESS:ACCESS;
  const anchors=[NAV,SHOW,CLEANUP];
  const missing=anchors.filter(x=>source.split(x).length!==2);
  if(missing.length){
@@ -17,12 +19,12 @@ function patch(name,input,enabled=false){
   return source;
  }
  let out=source.replace(NAV,NAV+
-  "...("+ACCESS+"?[['facePilot','ทดลองกล้องสแกนใบหน้า','📷']]:[]),");
+  "...("+access+"?[['facePilot','ทดลองกล้องสแกนใบหน้า','📷']]:[]),");
  out=out.replace(CLEANUP,CLEANUP+
   "\n window.RDFacePilot?.stop?.(); // Release camera before switching staff pages.");
  out=out.replace(SHOW,[
  " if(tab==='facePilot'){",
- "  if(!"+ACCESS+"){",
+ "  if(!"+access+"){",
  "   state.tab='dashboard';toast('เฉพาะเจ้าหน้าที่ที่ได้รับสิทธิ์',true);return loadDashboard();",
  "  }",
  "  mount('<section id=\"rdFacePilotRoot\" class=\"rd-face-pilot\" aria-label=\"ทดลองกล้องตรวจจับใบหน้า\"></section>');",
@@ -37,4 +39,4 @@ function patch(name,input,enabled=false){
  ].join('\n'));
  return out+'\n'+MARK+'\n';
 }
-module.exports={patch,MARK,ACCESS,NAV,SHOW,CLEANUP};
+module.exports={patch,MARK,ACCESS,ADMIN_ACCESS,NAV,SHOW,CLEANUP};
