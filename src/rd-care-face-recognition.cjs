@@ -5,6 +5,7 @@
 const crypto=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path');
 const C=require('./core.cjs');
+const FaceEnroll=require('./rd-care-face-enrollment.cjs');
 const MODEL='human-faceres-3.3.6-v1',DIMS=128,MAX_GALLERY=2500;
 const lastMatchByActor=new Map();
 const hex64=x=>/^[a-f0-9]{64}$/i.test(String(x||''));
@@ -145,6 +146,70 @@ async function status(db,actor,env,studentId=null){
  return {...ready,
   approved:row?.status==='approved'&&String(row?.expires_on).slice(0,10)>=C.bkkNow().day,
   trained:Number(row?.trained)===1};
+}
+// Single Admin action: validate a fresh, explicitly reviewed face and BOTH
+// consent purposes, then atomically register the photo + encrypted descriptor.
+// A missing model, consent or DB table prevents a half-registered record.
+async function registerReady(db,actor,body,env){
+ guard(actor,env);
+ const enrollment=FaceEnroll.validate(body);
+ const vector=descriptor(body),permission=consent(body);
+ if(body?.operator_identity_verified!==true)
+  throw C.err(400,'face_operator_identity_confirmation_required');
+ // One document can cover both purposes only if the operator verifies that it
+ // explicitly covers biometric recognition; photo-only consent never suffices.
+ if(body?.combined_purpose_document_verified!==true||
+    permission.ref!==enrollment.ref||permission.signed!==enrollment.signed||
+    permission.expires!==enrollment.expires)
+  throw C.err(400,'face_recognition_consent_not_linked');
+ const readiness=await checkReadiness(db,env);
+ if(!readiness.enabled)throw C.err(409,'face_recognition_not_ready');
+ const id=enrollment.studentId;
+ await db.beginTransaction();
+ try{
+  const [students]=await db.execute(
+   'SELECT id FROM students WHERE id=? AND active=1 LIMIT 1 FOR UPDATE',[id]);
+  if(!students?.length)throw C.err(404,'student_not_active');
+  const photo=FaceEnroll.seal(enrollment.sample,id,env);
+  const template=seal(vector,id,photo.sha256,env);
+  await db.execute(
+   "INSERT INTO face_enrollments (student_id,sample_cipher,sample_nonce,sample_tag,"+
+   "sample_sha256,consent_reference,consent_date,expires_on,policy_version,status,"+
+   "created_by,updated_by,revoked_at) VALUES(?,?,?,?,?,?,?,?,?,'approved',?,?,NULL) "+
+   "ON DUPLICATE KEY UPDATE sample_cipher=VALUES(sample_cipher),"+
+   "sample_nonce=VALUES(sample_nonce),sample_tag=VALUES(sample_tag),"+
+   "sample_sha256=VALUES(sample_sha256),consent_reference=VALUES(consent_reference),"+
+   "consent_date=VALUES(consent_date),expires_on=VALUES(expires_on),"+
+   "policy_version=VALUES(policy_version),status='approved',"+
+   "updated_by=VALUES(updated_by),revoked_at=NULL",
+   [id,photo.ciphertext,photo.nonce,photo.tag,photo.sha256,
+    enrollment.ref,enrollment.signed,enrollment.expires,FaceEnroll.POLICY,
+    actor.id,actor.id]);
+  await db.execute(
+   "INSERT INTO face_recognition_templates(student_id,descriptor_cipher,descriptor_nonce,"+
+   "descriptor_tag,source_sample_sha256,model_version,dimensions,"+
+   "recognition_consent_reference,recognition_consent_date,recognition_expires_on,"+
+   "consent_policy_version,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) "+
+   "ON DUPLICATE KEY UPDATE descriptor_cipher=VALUES(descriptor_cipher),"+
+   "descriptor_nonce=VALUES(descriptor_nonce),descriptor_tag=VALUES(descriptor_tag),"+
+   "source_sample_sha256=VALUES(source_sample_sha256),"+
+   "model_version=VALUES(model_version),dimensions=VALUES(dimensions),"+
+   "recognition_consent_reference=VALUES(recognition_consent_reference),"+
+   "recognition_consent_date=VALUES(recognition_consent_date),"+
+   "recognition_expires_on=VALUES(recognition_expires_on),"+
+   "consent_policy_version=VALUES(consent_policy_version),"+
+   "created_by=VALUES(created_by)",
+   [id,template.ciphertext,template.nonce,template.tag,photo.sha256,MODEL,DIMS,
+    permission.ref,permission.signed,permission.expires,'face-recognition-v1',actor.id]);
+  for(const event of ['sample_registered','sample_approved','descriptor_registered']){
+   await db.execute('INSERT INTO face_enrollment_audit(student_id,actor_id,event_name) VALUES(?,?,?)',
+    [id,actor.id,event]);
+  }
+  await db.commit();
+ }catch(error){await db.rollback();throw error}
+ finally{enrollment.sample.fill(0)}
+ return {ok:true,student_id:id,status:'approved',trained:true,
+  model_version:MODEL,attendance_written:false,requires_staff_confirmation:true};
 }
 async function enroll(db,actor,body,env){
  guard(actor,env);
@@ -305,4 +370,4 @@ async function pruneExpired(db,limit=200){
  }catch(error){await db.rollback();throw error}
 }
 module.exports={MODEL,DIMS,MAX_GALLERY,enabled,guard,descriptor,consent,
- similarity,seal,unseal,checkReadiness,status,enroll,match,reference,revoke,pruneExpired};
+ similarity,seal,unseal,checkReadiness,status,registerReady,enroll,match,reference,revoke,pruneExpired};
