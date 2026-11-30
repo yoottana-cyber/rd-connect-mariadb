@@ -9,11 +9,14 @@ const NAV="const navs=[['dashboard','หน้าหลัก','🏠'],";
 const SHOW=" if(tab==='dashboard')return loadDashboard();";
 const CLEANUP=" if(!confirmAttendanceExit())return; // Even re-opening the current tab must not discard edits.";
 const BOOT=" if(requested==='notifications'||requested==='advisorCenter'||requested==='lateGate'){";
+// The Executive LIVE adapter extends the authorized startup tabs first.
+const BOOT_EXEC=" if(requested==='notifications'||requested==='advisorCenter'||requested==='lateGate'||\n (requested==='executive'&&state.executiveAllowed)){";
 function patch(name,input,enabled=false){
  const source=String(input);
  if(name!=='app.js'||!enabled||source.includes(MARK))return source;
  const access=enabled==='admin'?ADMIN_ACCESS:ACCESS;
- const anchors=[NAV,SHOW,CLEANUP,BOOT];
+ const boot=source.includes(BOOT_EXEC)?BOOT_EXEC:BOOT;
+ const anchors=[NAV,SHOW,CLEANUP,boot];
  const missing=anchors.filter(x=>source.split(x).length!==2);
  if(missing.length){
   console.warn('RD_FACE_PILOT_ADAPTER_SKIPPED',missing.map(x=>x.slice(0,44)).join('|'));
@@ -23,7 +26,9 @@ function patch(name,input,enabled=false){
   "...("+access+"?[['facePilot','ทดลองกล้องสแกนใบหน้า','📷']]:[]),");
  out=out.replace(CLEANUP,CLEANUP+
   "\n window.RDFacePilot?.stop?.(); // Release camera before switching staff pages.");
- out=out.replace(BOOT,BOOT.replace("lateGate'){", "lateGate'||requested==='facePilot'){"));
+ out=out.replace(boot,boot===BOOT_EXEC?
+  boot.replace("requested==='lateGate'||", "requested==='lateGate'||requested==='facePilot'||"):
+  boot.replace("lateGate'){", "lateGate'||requested==='facePilot'){"));
  out=out.replace(SHOW,[
  " if(tab==='facePilot'){",
  "  if(!"+access+"){",
@@ -41,4 +46,4 @@ function patch(name,input,enabled=false){
  ].join('\n'));
  return out+'\n'+MARK+'\n';
 }
-module.exports={patch,MARK,ACCESS,ADMIN_ACCESS,NAV,SHOW,CLEANUP,BOOT};
+module.exports={patch,MARK,ACCESS,ADMIN_ACCESS,NAV,SHOW,CLEANUP,BOOT,BOOT_EXEC};
