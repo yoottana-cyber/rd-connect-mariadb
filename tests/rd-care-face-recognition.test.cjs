@@ -1,0 +1,153 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const crypto=require('node:crypto');
+const fs=require('node:fs');
+const path=require('node:path');
+const R=require('../src/rd-care-face-recognition.cjs');
+const F=require('../src/rd-care-face-enrollment.cjs');
+const source=name=>fs.readFileSync(path.resolve(__dirname,'../src',name),'utf8');
+const MODEL='human-faceres-3.3.6-v1';
+const env={RD_FACE_ENROLLMENT_ENABLED:'1',RD_FACE_RECOGNITION_ENABLED:'1',
+ RD_FACE_ENROLLMENT_KEY:crypto.randomBytes(32).toString('hex')};
+const admin={id:900001,role:'admin'},teacher={id:900002,role:'teacher'};
+const hash='c'.repeat(64);
+const valid=()=>Array.from({length:1024},(_,i)=>Math.sin(i*0.07)*0.04+i*0.00001);
+const request=v=>({model_version:MODEL,embedding:v});
+function gallery(rows){
+ const calls=[];
+ const db={calls,async execute(sql,args){calls.push({sql,args});return [rows]}};
+ return db;
+}
+test('strict model/dimensions/finite values, and never treat an arbitrary identifier as a scan',()=>{
+ assert.equal(R.MODEL,MODEL);
+ assert.equal(R.DIMS,1024);
+ assert.equal(R.descriptor(request(valid())).length,1024);
+ for(const x of [
+  {model_version:'face-api-128',embedding:valid()},
+  {model_version:MODEL,embedding:[1,2,3]},
+  request(Array(1024).fill(0)),
+  request(valid().map((n,i)=>i===20?Number.NaN:n)),
+  request(valid().map((n,i)=>i===20?99999:n))
+ ])assert.throws(()=>R.descriptor(x),/face_descriptor_invalid/);
+});
+test('descriptor encryption roundtrip is key- and student-bound; no plaintext in the blob',()=>{
+ const v=valid();
+ const box=R.seal(v,'42',hash,env);
+ assert.notEqual(box.ciphertext.toString('utf8'),JSON.stringify(v));
+ assert.equal(box.nonce.length,12);
+ assert.equal(box.tag.length,16);
+ const row={student_id:'42',source_sample_sha256:hash,
+  descriptor_cipher:box.ciphertext,descriptor_nonce:box.nonce,descriptor_tag:box.tag};
+ assert.deepEqual(R.unseal(row,env),v);
+ assert.throws(()=>R.unseal({...row,student_id:'43'},env));
+ assert.throws(()=>R.unseal(row,{...env,RD_FACE_ENROLLMENT_KEY:crypto.randomBytes(32).toString('hex')}));
+});
+test('unapproved pictures never become templates and reject teacher access',async()=>{
+ const db={
+  begun:0,committed:0,rolledBack:0,
+  async beginTransaction(){this.begun++},
+  async commit(){this.committed++},
+  async rollback(){this.rolledBack++},
+  async execute(sql){if(sql.includes('SELECT sample_sha256'))return [[]];throw Error('unexpected write')}
+ };
+ await assert.rejects(()=>R.enroll(db,teacher,{student_id:42,...request(valid())},env),
+  e=>e.status===403);
+ await assert.rejects(()=>R.enroll(db,admin,{student_id:42,...request(valid())},env),
+  e=>e.status===409);
+ assert.equal(db.begun,1);
+ assert.equal(db.committed,0);assert.equal(db.rolledBack,1);
+});
+test('Admin trains only from an approved, unexpired source and audits the encrypted template',async()=>{
+ const calls=[];
+ const db={beginTransaction:async()=>calls.push('begin'),
+  commit:async()=>calls.push('commit'),rollback:async()=>calls.push('rollback'),
+  execute:async(sql,args)=>{
+   calls.push({sql,args});
+   if(sql.includes('SELECT sample_sha256 FROM face_enrollments'))
+    return [[{sample_sha256:hash}]];
+   return [{affectedRows:1}];
+  }};
+ const res=await R.enroll(db,admin,{student_id:42,...request(valid())},env);
+ assert.equal(res.trained,true);
+ assert.equal(res.attendance_write,false);
+ const statement=calls.find(x=>x.sql?.startsWith('INSERT INTO face_recognition_templates'));
+ assert.ok(statement);
+ assert.equal(statement.args[0],'42');
+ assert.equal(statement.args[4],hash);
+ assert.equal(statement.args[5],MODEL);
+ assert.ok(Buffer.isBuffer(statement.args[1]));
+ assert.ok(!statement.sql.includes('attendance'));
+ assert.ok(calls.some(x=>x.sql?.includes('face_enrollment_audit')&&x.args[2]==='descriptor_registered'));
+ assert.equal(calls.at(-1),'commit');
+});
+test('schoolwide read-only match returns only candidate, never writes attendance',async()=>{
+ const v=valid(),box=R.seal(v,'42',hash,env);
+ const row={
+  student_id:'42',descriptor_cipher:box.ciphertext,descriptor_nonce:box.nonce,
+  descriptor_tag:box.tag,source_sample_sha256:hash,
+  student_no:'19460',full_name:'นักเรียนตัวอย่าง',roll_no:3,classroom_label:'ม.3/8'
+ };
+ const db=gallery([row]);
+ const result=await R.match(db,{id:910001,role:'admin'},request(v),env);
+ assert.equal(result.outcome,'candidate');
+ assert.equal(result.candidate.id,42);
+ assert.equal(result.candidate.full_name,'นักเรียนตัวอย่าง');
+ assert.equal(result.requires_staff_confirmation,true);
+ assert.equal(result.attendance_written,false);
+ assert.equal(db.calls.length,1);
+ assert.match(db.calls[0].sql,/f\.status='approved'/);
+ assert.match(db.calls[0].sql,/f\.sample_sha256=t\.source_sample_sha256/);
+ assert.doesNotMatch(db.calls[0].sql,/INSERT|UPDATE|DELETE/i);
+});
+test('ambiguous identical templates are unknown; no name leaks for ties',async()=>{
+ const v=valid(),box42=R.seal(v,'42',hash,env),box43=R.seal(v,'43',hash,env);
+ const db=gallery([
+  {student_id:'42',descriptor_cipher:box42.ciphertext,descriptor_nonce:box42.nonce,
+   descriptor_tag:box42.tag,source_sample_sha256:hash,
+   full_name:'หนึ่ง',student_no:'1',classroom_label:'ม.3/1'},
+  {student_id:'43',descriptor_cipher:box43.ciphertext,descriptor_nonce:box43.nonce,
+   descriptor_tag:box43.tag,source_sample_sha256:hash,
+   full_name:'สอง',student_no:'2',classroom_label:'ม.3/1'}
+ ]);
+ const result=await R.match(db,{id:910002,role:'admin'},request(v),env);
+ assert.equal(result.outcome,'unknown');
+ assert.equal(result.candidate,null);
+});
+test('recognition disabled never reads biometric data; unknown teacher blocked',async()=>{
+ const db=gallery([]);
+ await assert.rejects(()=>R.match(db,teacher,request(valid()),env),e=>e.status===403);
+ await assert.rejects(()=>R.match(db,admin,request(valid()),
+  {...env,RD_FACE_RECOGNITION_ENABLED:'0'}),e=>e.status===403);
+ assert.equal(db.calls.length,0);
+});
+test('preview of an approved source is Admin-only and validates authenticated JPEG',async()=>{
+ const id='42',bytes=crypto.randomBytes(5000);
+ bytes[0]=255;bytes[1]=216;bytes[bytes.length-2]=255;bytes[bytes.length-1]=217;
+ const box=F.seal(bytes,id,env);
+ const row={sample_cipher:box.ciphertext,sample_nonce:box.nonce,
+  sample_tag:box.tag,sample_sha256:box.sha256};
+ const db=gallery([row]);
+ await assert.rejects(()=>R.reference(db,teacher,env,id),e=>e.status===403);
+ const response=await R.reference(db,admin,env,id);
+ assert.equal(response.temporary,true);
+ assert.deepEqual(Buffer.from(response.sample_base64,'base64'),bytes);
+ assert.match(db.calls[0].sql,/status='approved'/);
+});
+test('gallery model not linked to regular student check-in or pushed to public browsers',()=>{
+ const server=source('server.cjs'),bridge=source('legacy-compat-preview.js');
+ const pilot=source('rd-care-face-pilot.js'),client=source('rd-care-face-recognition-ui.js');
+ const adapter=source('rd-care-face-pilot-adapter.cjs');
+ assert.match(server,/R\.match\(db,u/);
+ assert.match(server,/R\.enroll\(db,u/);
+ assert.match(server,/R\.reference\(db,u/);
+ assert.match(bridge,/face-recognition\/match/);
+ assert.match(bridge,/face-recognition\/enroll/);
+ assert.match(adapter,/productionRecognition/);
+ assert.match(pilot,/RDFaceRecognitionUI/);
+ assert.match(client,/requires_staff_confirmation|ยังไม่ได้บันทึกการมาเรียน|ต้องให้เจ้าหน้าที่ยืนยัน/);
+ assert.doesNotMatch(client,/\/api\/attendance\/|\/api\/late\/|MediaRecorder|localStorage|sessionStorage/);
+ const migration=fs.readFileSync(path.resolve(__dirname,'../db/020_face_recognition_optin.sql'),'utf8');
+ assert.match(migration,/CREATE TABLE IF NOT EXISTS face_recognition_templates/);
+ assert.match(migration,/tr_rd_face_recognition_clear/);
+});
