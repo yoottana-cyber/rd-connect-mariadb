@@ -54,3 +54,20 @@ The menu "เช็กชื่อรายวัน" is the standard daily atte
 If the browser navigates back to the Dashboard, verify the actual role returned by `/api/auth/me`, the `RD_CARE_UI_VERSION=v3` setting, and whether `RD_FACE_PILOT_ENABLED` is explicitly set to `0`. The LIVE route `/original-ui/app.js` must contain `RD_CARE_FACE_CAMERA_PILOT_V1`, or the latest adapter has not been deployed. The file `/original-ui/face-pilot.js` should respond successfully when the pilot is enabled.
 
 Administrators already have authorization to access all rooms for daily attendance. The V3 daily attendance title and room dropdown now explain this schoolwide scope; ordinary teachers' classroom restrictions and the saved draft guard have not been changed.
+
+## Camera overlay: staff-confirmed names (Pilot V2)
+
+The pilot now shows a label **inside the camera preview**, but this is deliberately **not automatic face recognition**:
+
+1. Open camera and allow the browser's camera permission. The native browser `FaceDetector` must be available for a face bounding box.
+2. Ask one appropriately authorized participant to stand in front of the camera. The status should say one face was detected.
+3. Staff search the existing student directory, select the correct student, personally verify their identity, then press **จำลองการยืนยัน (ไม่บันทึกจริง)**.
+4. For about 4.5 seconds the face box shows **เจ้าหน้าที่ยืนยัน: [name]** and **ตรวจด้วยเจ้าหน้าที่ · ทดลองเท่านั้น**.
+5. The overlay is immediately invalidated on no face, multiple faces, a different student selection, camera close or expiry. This is a short demo label only, not continuous tracking, proof of identity, or attendance.
+6. On browsers without the experimental `window.FaceDetector` API, the confirmation may display a short **เจ้าหน้าที่เลือก** caption *on the video* explicitly stating face detection is not available. It must not draw a fake face box.
+
+**Important:** Native browser `FaceDetector` is not broadly supported on Chrome/Safari without experimental features or underlying device support. A genuine cross-browser face-detection stage should use a separately installed, locally hosted MediaPipe Face Detector model (WASM/JS). The current version does not bundle this model. A face detector by itself never yields a student's name. Production-grade automatic name recognition would additionally require separately authorized biometric enrollment and identification, validation across lighting/multiple people, spoof checks, secure retention/deletion and a usable non-biometric alternative.
+
+**No changes** to MariaDB, daily attendance, late records, notifications or the student's photo schema. No facial measurements or frames are persisted or transferred to the server. The temporary label comes only from the school student record manually selected by the staff member.
+
+To test the new overlay, deploy `src/rd-care-face-pilot.js`, `src/rd-care-face-pilot.css` and `src/legacy-preview.cjs` together; restart Node.js and reload the page. Asset query key: `rd_face=pilot_02_name_overlay`.
