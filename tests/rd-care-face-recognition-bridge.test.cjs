@@ -33,7 +33,7 @@ function browser(role='admin'){
 }
 test('Admin enrollment and match use cookie session + current CSRF without legacy bearer',async()=>{
  const b=browser();
- for(const action of ['enroll','match','revoke']){
+ for(const action of ['enroll','match','revoke','register-ready']){
   const res=await b.fetch('./api/face-recognition/'+action,{
    method:'POST',
    headers:{'Content-Type':'application/json',Authorization:'Bearer OLD'},
@@ -69,7 +69,8 @@ test('teachers may not forward any recognition or reference request',async()=>{
   ['./api/face-recognition/reference',{method:'POST',body:'{}'}],
   ['./api/face-recognition/enroll',{method:'POST',body:'{}'}],
   ['./api/face-recognition/match',{method:'POST',body:'{}'}],
-  ['./api/face-recognition/revoke',{method:'POST',body:'{}'}]
+  ['./api/face-recognition/revoke',{method:'POST',body:'{}'}],
+  ['./api/face-recognition/register-ready',{method:'POST',body:'{}'}]
  ]){
   const res=await b.fetch(uri,init);
   assert.equal(res.status,403);
