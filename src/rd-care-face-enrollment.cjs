@@ -26,7 +26,7 @@ function validate(body){
  const ref=String(body.consent_reference||'').trim();
  if(!/^[a-zA-Z0-9ก-๙ _./-]{6,100}$/.test(ref))throw C.err(400,'consent_reference_required');
  const signed=strictDate(body.consent_date),expires=strictDate(body.expires_on);
- const now=new Date().toISOString().slice(0,10);
+ const now=C.bkkNow().day; // School-local calendar date, not UTC rollover.
  if(signed.text>now||expires.text<=now||expires.ms-signed.ms<=0||
     expires.ms-signed.ms>366*86400000)throw C.err(400,'consent_window_invalid');
  const value=body.sample_base64;
