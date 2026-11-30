@@ -29,7 +29,13 @@ function harness(){
  const DateFake={now:()=>2000};
  const fn=new Function('state','within','clearManualLabel','setFaceCounter',
   'Date','window','document','cameraActive','requestAnimationFrame','cancelAnimationFrame',
-  script.slice(start,end)+'\nreturn {reconcileVisualBoxes,sameVisualFace,studentSchoolLine,drawBoxes,animateOverlay,startOverlayAnimation,stopOverlayAnimation};');
+  ['BOX_STALE_MS','DRAW_INTERVAL_MS','BOX_EASING']
+   .map(key=>{
+    const found=script.match(new RegExp(' const '+key+'=([0-9.]+);'));
+    assert.ok(found,'Missing '+key+' from browser pilot');
+    return 'const '+key+'='+found[1]+';';
+   }).join('\n')+
+   script.slice(start,end)+'\nreturn {reconcileVisualBoxes,sameVisualFace,studentSchoolLine,drawBoxes,animateOverlay,startOverlayAnimation,stopOverlayAnimation};');
  const runtime=fn(state,selector=>selector==='[data-face-overlay]'?canvas:selector==='[data-face-video]'?video:null,
   ()=>{state.confirmed=null;events.push(['cleared'])},
   n=>events.push(['count',n]),DateFake,{devicePixelRatio:2},{hidden:false},
