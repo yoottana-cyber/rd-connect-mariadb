@@ -223,6 +223,22 @@ async function reference(db,actor,env,body){
  jpeg.fill(0);
  return {student_id:id,mime:'image/jpeg',sample_base64:image,temporary:true};
 }
+async function revoke(db,actor,body){
+ if(actor?.role!=='admin')throw C.err(403,'face_recognition_admin_required');
+ const id=C.id(body?.student_id);
+ await db.beginTransaction();
+ try{
+  const [result]=await db.execute(
+   'DELETE FROM face_recognition_templates WHERE student_id=?',[id]);
+  if(result?.affectedRows){
+   await db.execute(
+    'INSERT INTO face_enrollment_audit(student_id,actor_id,event_name) VALUES(?,?,?)',
+    [id,actor.id,'descriptor_revoked']);
+  }
+  await db.commit();
+ }catch(error){await db.rollback();throw error}
+ return {ok:true,student_id:id,trained:false,attendance_write:false};
+}
 // Manual retention task: expire templates independently of source-image expiry.
 async function pruneExpired(db,limit=200){
  const size=Math.max(1,Math.min(200,Number(limit)||200));
@@ -249,4 +265,4 @@ async function pruneExpired(db,limit=200){
  }catch(error){await db.rollback();throw error}
 }
 module.exports={MODEL,DIMS,MAX_GALLERY,enabled,guard,descriptor,consent,
- similarity,seal,unseal,status,enroll,match,reference,pruneExpired};
+ similarity,seal,unseal,status,enroll,match,reference,revoke,pruneExpired};
