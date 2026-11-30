@@ -18,3 +18,13 @@ CREATE TABLE IF NOT EXISTS face_recognition_templates (
   FOREIGN KEY(created_by) REFERENCES accounts(id) ON DELETE RESTRICT,
  KEY ix_face_recognition_model(model_version)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Remove descriptors immediately if a pupil's approved source image changes,
+-- a registration becomes pending again, consent is revoked, or it expires.
+-- This is necessary even when recognition is temporarily disabled in Node.js.
+-- Requires the MariaDB TRIGGER privilege. Migration is not automatic.
+CREATE TRIGGER tr_rd_face_recognition_clear
+AFTER UPDATE ON face_enrollments FOR EACH ROW
+DELETE FROM face_recognition_templates
+ WHERE student_id=NEW.student_id
+   AND (NEW.status<>'approved' OR NOT(NEW.sample_sha256 <=> OLD.sample_sha256));
