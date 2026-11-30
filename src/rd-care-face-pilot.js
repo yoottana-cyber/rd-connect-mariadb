@@ -271,7 +271,6 @@
     'ไม่สามารถเปิดกล้องได้ กรุณาตรวจการเชื่อมต่อและการใช้งานกล้อง');
   }
  }
- function clamp01(value){return Math.max(0,Math.min(1,value))}
  function squared(value){return value*value}
  function safeBox(face){
   const box=face?.boundingBox;
@@ -340,10 +339,14 @@
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h)return;
   const dpr=Math.min(2,Math.max(1,Number(window.devicePixelRatio)||1));
-  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+  const pixelW=Math.round(w*dpr),pixelH=Math.round(h*dpr);
+  // Resizing canvas allocates a new backing buffer; don't resize 30 times/sec.
+  if(canvas.width!==pixelW)canvas.width=pixelW;
+  if(canvas.height!==pixelH)canvas.height=pixelH;
   const ctx=canvas.getContext('2d');
   if(!ctx)return;
   if(typeof ctx.setTransform==='function')ctx.setTransform(dpr,0,0,dpr,0,0);
+  if(typeof ctx.clearRect==='function')ctx.clearRect(0,0,w,h);
   const scale=Math.max(w/video.videoWidth,h/video.videoHeight);
   const xoff=(w-video.videoWidth*scale)/2,yoff=(h-video.videoHeight*scale)/2;
   const active=state;
