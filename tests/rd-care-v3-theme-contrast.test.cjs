@@ -57,9 +57,12 @@ test('V3 welcome hero beats previously configured burgundy, ocean and green them
  }
 });
 test('LIVE staff serves fresh V3 contrast CSS without enabling V2 visual layers',()=>{
- for(const name of ['app-shell-v3.css','dashboard-v3.css']){
-  assert.ok(preview.includes('./'+name+'?rd_design=20261130_v3_02_contrast'),
-   name+' must use a new cache key');
+ for(const [name,version] of [
+  ['app-shell-v3.css','20261130_v3_03_sidebar'],
+  ['dashboard-v3.css','20261130_v3_02_contrast']
+ ]){
+  assert.ok(preview.includes('./'+name+'?rd_design='+version),
+   name+' must use the matching versioned CSS cache key');
  }
  assert.match(preview,/const v3=live&&!portalRoute&&!staffSafe&&/);
  assert.match(preview,/live&&!v3&&!staffSafe\?'<link rel="stylesheet" href="\.\/modern-school-v2\.css/);
