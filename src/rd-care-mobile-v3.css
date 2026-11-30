@@ -171,3 +171,9 @@
  :root[data-rd-ui="v3"] body > :is(.rd-mobile-bar,.rd-mobile-sheet,.rd-mobile-shade){
   display:none!important}
 }
+
+/* Hidden controls must win over legacy author-level display rules. */
+:root[data-rd-ui="v3"] body > .rd-mobile-sheet[hidden],
+:root[data-rd-ui="v3"] body > .rd-mobile-shade[hidden],
+:root[data-rd-ui="v3"] body > .rd-mobile-sheet [hidden],
+:root[data-rd-ui="v3"] .rd-sidebar-nav [hidden]{display:none!important}
