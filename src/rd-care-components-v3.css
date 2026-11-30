@@ -106,3 +106,99 @@
 @media(prefers-reduced-motion:reduce){
  :root[data-rd-ui="v3"] .rd-v3-skeleton{animation:none!important}
 }
+
+/* Staff login V3: compact blue/white two-pane screen, original loginForm intact. */
+:root[data-rd-ui="v3"] .login-wrap:has(#loginForm){
+ display:grid!important;place-items:center!important;min-height:100dvh;
+ padding:17px!important;background:linear-gradient(145deg,#f3f7ff,#edf4f9)!important}
+:root[data-rd-ui="v3"] .login-wrap>.login-card:has(#loginForm){
+ display:grid!important;grid-template-columns:minmax(0,.8fr) minmax(0,1fr)!important;
+ grid-template-areas:"brand form" "brand foot";width:min(970px,100%)!important;
+ max-width:970px!important;min-width:0!important;
+ margin:0!important;padding:0!important;border:1px solid #dbe5f4!important;
+ border-radius:20px!important;overflow:hidden!important;
+ background:#fff!important;box-shadow:0 20px 55px rgba(30,55,94,.10)!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm)>.login-brand{
+ grid-area:brand!important;min-height:530px!important;display:flex!important;
+ flex-direction:column!important;align-items:center;justify-content:center;
+ padding:35px!important;background:linear-gradient(138deg,#1d4a8e,#2261c7 65%,#1b9bba)!important;
+ color:#fff!important;text-align:center!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm)>.login-brand :is(h1,p,.brand-code){
+ color:#fff!important;text-shadow:none!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm)>.login-brand h1{
+ font-size:34px!important;font-weight:850!important;line-height:1.25!important;margin:12px 0!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm)>.login-brand p{
+ line-height:1.65!important;font-size:13px!important;max-width:310px!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm)>.login-brand .brand-code{
+ font-size:11px!important;font-weight:850!important;letter-spacing:.05em}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm)>.login-brand .login-crest{
+ width:83px!important;height:83px!important;object-fit:contain!important;
+ border:0!important;border-radius:20px!important;background:#fff!important;padding:8px!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm)>.login-content{
+ grid-area:form!important;padding:30px clamp(19px,3vw,40px) 7px!important;
+ min-width:0!important;background:#fff!important;color:#17243b!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm)>.login-content .login-heading{
+ font-size:22px!important;font-weight:850!important;color:#17243b!important;margin:0 0 19px!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm) #loginForm{display:grid;gap:12px}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm) #loginForm .field{margin:0!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm) #loginForm .field label{
+ font-size:13px!important;font-weight:800!important;color:#273b57!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm) #loginForm :is(#username,#password){
+ min-height:46px!important;background:#f8faff!important;color:#17243b!important;
+ border:1px solid #d5e0ee!important;border-radius:10px!important;font-size:15px!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm) #loginForm :is(#username,#password):focus-visible{
+ outline:3px solid #a8c5ff!important;outline-offset:1px}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm) .remember-login{
+ display:flex!important;gap:9px;align-items:flex-start;
+ background:#f3f8fd!important;color:#274466!important;border:1px solid #dbe7f6!important;
+ border-radius:10px!important;padding:11px!important;margin:0!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm) .remember-login small{
+ font-size:11px!important;line-height:1.5!important;color:#566d86!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm) #loginForm>button[type="submit"]{
+ min-height:46px!important;background:#2563eb!important;color:#fff!important;
+ border:1px solid #2563eb!important;border-radius:10px!important;font-weight:850!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm) .rd-portal-role-links{
+ display:flex!important;gap:8px!important;justify-content:center!important;
+ margin:13px 0!important;flex-wrap:wrap!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm) .rd-portal-role-links a{
+ border:1px solid #d9e7f4!important;border-radius:40px!important;
+ color:#175f9f!important;background:#f6faff!important;
+ padding:7px 12px!important;text-decoration:none!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm) .login-links .button{
+ min-height:33px!important;padding:5px 9px!important;font-size:12px!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm) .login-install button{
+ min-height:37px!important;padding:7px 12px!important;font-size:12px!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm) .login-install small{
+ color:#64748b!important;font-size:11px!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm) .login-message{
+ color:#64748b!important;font-size:11px!important;line-height:1.5!important}
+:root[data-rd-ui="v3"] .login-card:has(#loginForm)>.login-credit{
+ grid-area:foot!important;background:#fff!important;color:#64748b!important;
+ font-size:11px!important;text-align:center!important;padding:9px 15px!important}
+@media(max-width:820px){
+ :root[data-rd-ui="v3"] .login-wrap>.login-card:has(#loginForm){
+  max-width:480px!important;grid-template-columns:minmax(0,1fr)!important;
+  grid-template-areas:"brand" "form" "foot"!important}
+ :root[data-rd-ui="v3"] .login-card:has(#loginForm)>.login-brand{
+  min-height:0!important;padding:18px 20px!important}
+ :root[data-rd-ui="v3"] .login-card:has(#loginForm)>.login-brand h1{
+  font-size:26px!important;margin:6px!important}
+ :root[data-rd-ui="v3"] .login-card:has(#loginForm)>.login-brand .login-crest{
+  width:58px!important;height:58px!important;border-radius:13px!important}
+ :root[data-rd-ui="v3"] .login-card:has(#loginForm)>.login-brand p{
+  font-size:12px!important;line-height:1.45!important}
+ :root[data-rd-ui="v3"] .login-card:has(#loginForm)>.login-content{
+  padding:19px 20px 4px!important}
+ :root[data-rd-ui="v3"] .login-card:has(#loginForm) .login-heading{
+  font-size:19px!important}
+}
+:root[data-rd-ui="v3"][data-theme="dark"] .login-wrap:has(#loginForm){
+ background:#101b2d!important}
+:root[data-rd-ui="v3"][data-theme="dark"] .login-card:has(#loginForm)>.login-content,
+:root[data-rd-ui="v3"][data-theme="dark"] .login-card:has(#loginForm)>.login-credit{
+ background:#1b2940!important;color:#eaf3ff!important}
+:root[data-rd-ui="v3"][data-theme="dark"] .login-card:has(#loginForm) .login-heading,
+:root[data-rd-ui="v3"][data-theme="dark"] .login-card:has(#loginForm) #loginForm .field label{
+ color:#f1f5ff!important}
+:root[data-rd-ui="v3"][data-theme="dark"] .login-card:has(#loginForm) #loginForm :is(#username,#password){
+ background:#273953!important;color:#fff!important;border-color:#435a76!important}
