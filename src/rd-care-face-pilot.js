@@ -107,7 +107,7 @@
    '<p>ยังไม่ได้เลือกนักเรียน</p></div>',
    '<button class="button rd-face-pilot-verify" type="button" data-face-verify disabled>',
    'ยืนยันและแสดงชื่อบนกล้อง (ทดลอง)</button>',
-   '<p class="rd-face-pilot-hint">ป้ายชื่อในกล้องเป็นชื่อที่เจ้าหน้าที่เลือกและกดยืนยันเท่านั้น ไม่ใช่ AI ระบุตัวบุคคล ป้ายจะหายเมื่อใบหน้าหายไป มีมากกว่าหนึ่งคน หรือครบเวลา</p>',
+   '<p class="rd-face-pilot-hint">ป้ายบนกรอบแสดงชื่อ ชั้น และเลขที่จากทะเบียน เมื่อเจ้าหน้าที่ตรวจสอบและยืนยันแล้วเท่านั้น ไม่ใช่ AI ระบุตัวตน หากใบหน้าหาย มีหลายคน หรือกรอบเปลี่ยนกะทันหัน ป้ายจะถูกยกเลิก</p>',
    '</section></div>',
    '<section class="rd-face-pilot-card rd-face-pilot-session" aria-label="รายการทดสอบชั่วคราว">',
    '<div class="rd-face-pilot-card-head"><h3>ผลจำลองในหน้านี้</h3>',
@@ -146,7 +146,8 @@
   if(!caption)return;
   caption.replaceChildren(
    el('strong','','เจ้าหน้าที่เลือก: '+selected.name),
-   el('small','','ยังไม่ตรวจจับใบหน้า • ไม่ใช่ระบบระบุตัวบุคคล')
+   el('small','',studentSchoolLine(selected)||'ชั้น/เลขที่ไม่ระบุ'),
+   el('small','','ไม่พบกรอบใบหน้า • ไม่ใช่การรู้จำบุคคล')
   );
   caption.hidden=false;
   active.labelTimer=setTimeout(()=>{
@@ -475,8 +476,10 @@
   for(const row of items.slice(0,12)){
    if(!row||!Number.isSafeInteger(Number(row.id))||!row.full_name)continue;
    const button=el('button','rd-face-pilot-result');button.type='button';
+   const roll=Number(row.roll_no);
+   const number=Number.isSafeInteger(roll)&&roll>0&&roll<=200?' · เลขที่ '+roll:'';
    button.append(el('strong','',String(row.full_name)),
-    el('small','',String(row.student_no||'')+' · '+String(row.classroom_label||'')));
+    el('small','',String(row.student_no||'')+' · '+String(row.classroom_label||'')+number));
    button.addEventListener('click',()=>selectStudent(row));
    list.appendChild(button);
   }
@@ -484,8 +487,10 @@
  function selectStudent(row){
   if(!state)return;
   clearManualLabel(state);
+  const number=Number(row.roll_no);
   state.selected={id:Number(row.id),studentNo:String(row.student_no||''),
-   name:String(row.full_name||''),room:String(row.classroom_label||'')};
+   name:String(row.full_name||''),room:String(row.classroom_label||''),
+   rollNo:Number.isSafeInteger(number)&&number>0&&number<=200?number:null};
   const panel=within('[data-face-selected]');panel.replaceChildren();
   const portrait=el('img','rd-face-pilot-portrait');
   portrait.alt='รูปนักเรียนที่เจ้าหน้าที่เลือก';
@@ -493,7 +498,8 @@
   portrait.onerror=()=>portrait.remove();
   const info=el('div','rd-face-pilot-selected-info');
   info.append(el('strong','',state.selected.name),
-   el('small','','รหัส '+state.selected.studentNo+' · '+state.selected.room));
+   el('small','','รหัส '+state.selected.studentNo),
+   el('small','',studentSchoolLine(state.selected)||'ชั้น/เลขที่ไม่ระบุ'));
   panel.append(portrait,info);
   within('[data-face-verify]').disabled=false;
  }
@@ -531,8 +537,8 @@
   const singleFace=cameraActive()&&!!state.detector&&state.faceCount===1&&
    Date.now()-state.lastFaceAt<1800;
   if(singleFace){
-   state.confirmed={id:current.id,name:current.name,
-    expiresAt:Date.now()+MANUAL_LABEL_MS};
+   state.confirmed={id:current.id,name:current.name,room:current.room,
+    rollNo:current.rollNo,expiresAt:Date.now()+MANUAL_LABEL_MS};
    const video=within('[data-face-video]');
    if(video)drawBoxes(state.lastFaces,video);
    show('ขึ้นชื่อที่เจ้าหน้าที่ยืนยันบนกรอบชั่วคราว • ไม่ใช่การรู้จำใบหน้าอัตโนมัติ','ok');
@@ -547,7 +553,7 @@
   }).format(new Date());
   const entry=el('li','');
   entry.append(el('strong','',current.name),el('span','',
-   current.studentNo+' · '+current.room+' · '+now+' · ทดลอง (ไม่ได้บันทึก)'));
+   current.studentNo+' · '+studentSchoolLine(current)+' · '+now+' · ทดลอง (ไม่ได้บันทึก)'));
   const list=within('[data-face-sessions]');
   list.prepend(entry);
   while(list.children.length>10)list.lastChild.remove();
