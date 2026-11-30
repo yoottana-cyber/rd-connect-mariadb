@@ -246,7 +246,7 @@
  }
  function verify(){
   if(!state?.selected)return;
-  // Deliberately no POST, no localStorage and no recognition-based identity.
+  // Deliberately no POST, no persisted storage and no recognition-based identity.
   const current=state.selected;
   const now=new Intl.DateTimeFormat('th-TH',{
    timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',second:'2-digit'
