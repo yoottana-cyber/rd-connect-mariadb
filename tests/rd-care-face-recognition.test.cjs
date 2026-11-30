@@ -7,7 +7,7 @@ const path=require('node:path');
 const R=require('../src/rd-care-face-recognition.cjs');
 const F=require('../src/rd-care-face-enrollment.cjs');
 const source=name=>fs.readFileSync(path.resolve(__dirname,'../src',name),'utf8');
-const MODEL='human-faceres-3.3.6-v1';
+const MODEL='human-faceres-3.3.6-1024-v2';
 const env={RD_FACE_ENROLLMENT_ENABLED:'1',RD_FACE_RECOGNITION_ENABLED:'1',
  RD_FACE_ENROLLMENT_KEY:crypto.randomBytes(32).toString('hex')};
 const admin={id:900001,role:'admin'},teacher={id:900002,role:'teacher'};
@@ -24,7 +24,7 @@ const permission=()=>{
   recognition_purpose_acknowledged:true};
 };
 
-const valid=()=>Array.from({length:128},(_,i)=>Math.sin(i*0.07)*0.04+i*0.00001);
+const valid=()=>Array.from({length:1024},(_,i)=>Math.sin(i*0.07)*0.04+i*0.00001);
 const request=v=>({model_version:MODEL,embedding:v});
 function gallery(rows){
  const calls=[];
@@ -33,12 +33,12 @@ function gallery(rows){
 }
 test('strict model/dimensions/finite values, and never treat an arbitrary identifier as a scan',()=>{
  assert.equal(R.MODEL,MODEL);
- assert.equal(R.DIMS,128);
- assert.equal(R.descriptor(request(valid())).length,128);
+ assert.equal(R.DIMS,1024);
+ assert.equal(R.descriptor(request(valid())).length,1024);
  for(const x of [
   {model_version:'face-api-128',embedding:valid()},
   {model_version:MODEL,embedding:[1,2,3]},
-  request(Array(128).fill(0)),
+  request(Array(1024).fill(0)),
   request(valid().map((n,i)=>i===20?Number.NaN:n)),
   request(valid().map((n,i)=>i===20?99999:n))
  ])assert.throws(()=>R.descriptor(x),/face_descriptor_invalid/);
