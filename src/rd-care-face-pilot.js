@@ -609,6 +609,7 @@
   if(options.enrollment&&typeof window.RDFaceEnrollmentUI?.mount==='function'){
    window.RDFaceEnrollmentUI.mount({
     host:active.host,...options.enrollment,
+    recognitionStatus:options.recognition?.status,
     getCandidate:()=>state===active?{
      student:active.selected,video:within('[data-face-video]'),
      faces:active.lastFaces,count:active.faceCount,detectedAt:active.lastFaceAt
@@ -622,6 +623,7 @@
   if(options.recognition&&typeof window.RDFaceRecognitionUI?.mount==='function'){
    window.RDFaceRecognitionUI.mount({
     host:active.host,...options.recognition,
+    integratedRegistration:!!options.enrollment?.registerReady,
     getCandidate:()=>state===active?{
      student:active.selected,video:within('[data-face-video]'),
      faces:active.lastFaces,count:active.faceCount,detectedAt:active.lastFaceAt
