@@ -324,6 +324,10 @@
    if(method==='POST'&&!csrf)return problem('csrf_required',403);
    return upstream(route+(method==='GET'?url.search:''),method,init);
   }
+  // Face Pilot picker: forward only the existing authenticated student search GET.
+  // MariaDB enforces the signed-in staff role and bounds every lookup; no writes.
+  if(method==='GET'&&route==='legacy-preview/student-search')
+   return upstream('legacy-preview/student-search'+url.search,'GET',{signal:init.signal});
   // Restore the original PWA's sliding 30-day remembered sessions.
   // Server validates remembered-session age before extending its cookie.
   if(method==='POST'&&['auth/keep-alive','portal/auth/keep-alive'].includes(route)){
