@@ -217,3 +217,21 @@
 :root[data-rd-ui="v3"][data-theme="dark"] .rd-face-enroll .rd-face-enroll-record{
  background:#183f38; color:#c6f4d8; border-color:#3d7669
 }
+
+/* Admin-only sensitive biometric review — private preview is never persisted here. */
+:root[data-rd-ui="v3"] .rd-face-enroll-review{
+ margin:12px 0; padding:14px; border:1px solid #a3c9b3; border-radius:14px;
+ background:#f1faf5; color:#164331; display:grid; gap:10px;
+}
+:root[data-rd-ui="v3"] .rd-face-enroll-review[hidden],
+:root[data-rd-ui="v3"] [data-enroll-preview-result][hidden]{display:none!important}
+:root[data-rd-ui="v3"] .rd-face-enroll-review h4{margin:0;color:inherit}
+:root[data-rd-ui="v3"] .rd-face-enroll-review p{margin:0;color:inherit;line-height:1.55}
+:root[data-rd-ui="v3"] [data-enroll-preview-result]{display:grid;gap:10px;justify-items:start}
+:root[data-rd-ui="v3"] [data-enroll-preview-image]{
+ display:block;max-width:240px;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;
+ border-radius:12px;border:2px solid #477f66;background:#e1f0e8
+}
+:root[data-rd-ui="v3"][data-theme="dark"] .rd-face-enroll-review{
+ background:#183f38;color:#d8f4e4;border-color:#568c7b
+}
