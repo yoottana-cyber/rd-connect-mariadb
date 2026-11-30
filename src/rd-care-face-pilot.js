@@ -20,6 +20,38 @@
   if(status){status.textContent=message;status.dataset.kind=kind}
  }
  function cameraActive(){return !!state?.stream?.getTracks().some(track=>track.readyState==='live')}
+ function safeErrorText(value){
+  return String(value??'ไม่ทราบสาเหตุ')
+   .replace(/https?:\/\/[^\s'"<>]+/gi,'[URL ของระบบ]')
+   .replace(/[A-Z]:\\[^\s'"<>]+/gi,'[ตำแหน่งไฟล์]')
+   .replace(/[\r\n\t]+/g,' ')
+   .slice(0,220);
+ }
+ function faceErrorCategory(error){
+  const message=String(error?.message||error||'');
+  if(/content.security.policy|csp|unsafe.eval|refused.to.compile/i.test(message))return 'CSP_BLOCK';
+  if(/mime|module script/i.test(message))return 'MODULE_OR_MIME';
+  if(/fetch|network|404|not.found|load.failed/i.test(message))return 'ASSET_REQUEST';
+  if(/webassembly|wasm|compile|instantiate/i.test(message))return 'WASM_INIT';
+  return 'INITIALIZATION';
+ }
+ function showFaceError(active,error,stage){
+  const card=active?.host?.querySelector('[data-face-diagnostics]');
+  const node=active?.host?.querySelector('[data-face-diagnostic-text]');
+  const attempts=Array.isArray(error?.attempts)?error.attempts:[];
+  const lines=[
+   'ขั้นตอน: '+safeErrorText(stage||error?.stage||'unknown'),
+   'ประเภท: '+faceErrorCategory(error?.cause||error),
+   'ข้อผิดพลาด: '+safeErrorText(error?.cause?.message||error?.message||error)
+  ];
+  for(const attempt of attempts){
+   lines.push(safeErrorText(attempt.loader)+' / '+
+    safeErrorText(attempt.stage)+' / '+safeErrorText(attempt.name)+' : '+
+    safeErrorText(attempt.message));
+  }
+  if(card&&node){card.hidden=false;node.textContent=lines.join('\n')}
+  return faceErrorCategory(error?.cause||error);
+ }
  function render(host){
   host.innerHTML=[
    '<header class="rd-face-pilot-head"><div>',
@@ -45,6 +77,11 @@
    '<small>กล้องจะเริ่มทำงานเมื่อเจ้าหน้าที่กดเปิดเท่านั้น</small></div>',
    '</div>',
    '<p class="rd-face-pilot-status" data-face-status role="status" aria-live="polite">พร้อมเริ่มทดลอง</p>',
+   '<details class="rd-face-pilot-diagnostics" data-face-diagnostics hidden>',
+   '<summary>รายละเอียดสำหรับแก้ไขระบบตรวจจับใบหน้า</summary>',
+   '<pre data-face-diagnostic-text aria-label="รายละเอียดข้อผิดพลาด"></pre>',
+   '<a target="_blank" rel="noopener noreferrer" href="./face-pilot-ready.json">ตรวจไฟล์โมเดลบนเซิร์ฟเวอร์</a>',
+   '</details>',
    '<label class="rd-face-pilot-agree"><input type="checkbox" data-face-agree>',
    'ยืนยันว่าการสาธิตนี้ได้รับอนุญาต และจะไม่ใช้ผลทดสอบเป็นหลักฐานการมาเรียน</label>',
    '<div class="rd-face-pilot-controls">',
@@ -148,6 +185,8 @@
    }
    within('[data-face-placeholder]').hidden=true;
    active.detector=null;active.faceEngine=null;active.faceInitError=null;
+   const diagnosticCard=within('[data-face-diagnostics]');
+   if(diagnosticCard){diagnosticCard.hidden=true;diagnosticCard.open=false}
    if(typeof window.FaceDetector==='function'){
     try{
      active.detector=new window.FaceDetector({fastMode:true,maxDetectedFaces:3});
@@ -158,10 +197,12 @@
    // version-pinned, same-origin MediaPipe bundle + BlazeFace WASM instead.
    if(!active.detector){
     show('กำลังเริ่มระบบตรวจจับใบหน้าบนอุปกรณ์…');
+    let initStage='module_import';
     try{
-     const local=await import('./face-pilot-mediapipe.mjs?rd_face=mp01');
+     const local=await import('./face-pilot-mediapipe.mjs?rd_face=mp03');
      if(state!==active||!cameraActive()||document.hidden)return;
-     const detector=await local.createDetector();
+     initStage='wasm_resolver';
+     const detector=await local.createDetector({onStage:phase=>{initStage=phase}});
      if(state!==active||!cameraActive()||document.hidden){
       detector.close();return;
      }
@@ -169,7 +210,8 @@
     }catch(error){
      if(state!==active||!cameraActive())return;
      active.detector=null;active.faceEngine=null;
-     let detail='ไฟล์โมเดลอาจไม่ครบหรือเริ่มระบบตรวจจับไม่ได้';
+     const category=showFaceError(active,error,initStage);
+     let detail='ระบบเริ่มตรวจจับไม่ได้ ('+category+')';
      try{
       const probe=await import('./face-pilot-ready.mjs?rd_face=mp02');
       if(state!==active||!cameraActive())return;
@@ -181,7 +223,7 @@
        detail=list.length?'ไฟล์โมเดลบนเซิร์ฟเวอร์ขาดหรือไม่ถูกต้อง: '+list.slice(0,4).join(', '):
         'ไฟล์โมเดลบนเซิร์ฟเวอร์ยังไม่พร้อม';
       }else{
-       detail='ไฟล์โมเดลครบ แต่ Safari เริ่มระบบไม่ได้ • ตรวจ JavaScript/WASM และ CSP ของหน้าเว็บ';
+       detail='ไฟล์โมเดลครบ แต่ Safari เริ่มระบบไม่ได้ ('+category+') • ดูรายละเอียดข้อผิดพลาดใต้กล้อง';
       }
      }catch{
       if(state!==active||!cameraActive())return;
