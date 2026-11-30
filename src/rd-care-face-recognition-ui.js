@@ -18,6 +18,15 @@
   section.innerHTML=[
    '<h3>จำแนกใบหน้าและเสนอชื่อนักเรียน</h3>',
    '<p class="rd-face-ai-notice">ใช้ข้อมูลใบหน้าของนักเรียนที่อนุมัติแล้วเท่านั้น ผลจาก AI เป็นเพียงชื่อที่เสนอให้เจ้าหน้าที่ตรวจสอบ ไม่ใช่หลักฐานยืนยันตัวตนและไม่เช็กชื่ออัตโนมัติ</p>',
+   '<p class="rd-face-ai-notice">ความยินยอมลงทะเบียนรูปใบหน้าเดิมไม่ครอบคลุมการรู้จำ ต้องมีความยินยอมเฉพาะสำหรับการเสนอชื่อจากใบหน้า และมีวิธีเช็กชื่อทางเลือก</p>',
+   '<div class="rd-face-ai-consent">',
+   '<label>เลขอ้างอิงเอกสารยินยอมสำหรับการรู้จำใบหน้า<input type="text" data-face-ai-consent-ref maxlength="100" placeholder="RECOG-2026-001"></label>',
+   '<label>วันที่ลงนาม<input type="date" data-face-ai-consent-date></label>',
+   '<label>วันสิ้นสุดความยินยอม<input type="date" data-face-ai-consent-expiry></label>',
+   '<label><input type="checkbox" data-face-ai-guardian> ได้ตรวจเอกสารยินยอมเฉพาะการรู้จำจากผู้ปกครองแล้ว</label>',
+   '<label><input type="checkbox" data-face-ai-student> นักเรียนรับทราบและยินยอมเฉพาะการรู้จำใบหน้าแล้ว</label>',
+   '<label><input type="checkbox" data-face-ai-purpose> ยืนยันว่าการใช้เวกเตอร์เพื่อเสนอชื่อเป็นวัตถุประสงค์ที่แยกจากการลงทะเบียนรูปภาพ</label>',
+   '</div>',
    '<p data-face-ai-status role="status" aria-live="polite">ยังไม่เปิดโมดูลจำหน้า</p>',
    '<div class="rd-face-ai-controls">',
    '<button type="button" class="button secondary" data-face-ai-enroll>สร้างข้อมูลจำหน้าจากภาพที่อนุมัติ</button>',
@@ -112,6 +121,24 @@
     return embedding;
    }finally{state.inferenceBusy=false}
   }
+  function explicitRecognitionConsent(){
+   const value={
+    recognition_consent_reference:q('[data-face-ai-consent-ref]').value.trim(),
+    recognition_consent_date:q('[data-face-ai-consent-date]').value,
+    recognition_expires_on:q('[data-face-ai-consent-expiry]').value,
+    recognition_guardian_consent_verified:q('[data-face-ai-guardian]').checked,
+    recognition_student_assent_verified:q('[data-face-ai-student]').checked,
+    recognition_purpose_acknowledged:q('[data-face-ai-purpose]').checked
+   };
+   if(value.recognition_consent_reference.length<6||
+      !/^\\d{4}-\\d{2}-\\d{2}$/.test(value.recognition_consent_date)||
+      !/^\\d{4}-\\d{2}-\\d{2}$/.test(value.recognition_expires_on)||
+      !value.recognition_guardian_consent_verified||
+      !value.recognition_student_assent_verified||
+      !value.recognition_purpose_acknowledged)
+    throw Error('recognition_specific_consent_required');
+   return value;
+  }
   async function init(){
    try{
     const data=await state.status();
@@ -133,10 +160,11 @@
    q('[data-face-ai-enroll]').disabled=true;
    let image=null;
    try{
-    message('กำลังตรวจสถานะอนุมัติและโหลดโมเดลจำหน้า...');
+    const permission=explicitRecognitionConsent();
+    message('กำลังตรวจความยินยอมเฉพาะการรู้จำ สถานะอนุมัติ และโหลดโมเดล...');
     const record=await state.status(student.id);
     if(record?.approved!==true)throw Error('face_approval_required');
-    const result=await state.reference(student.id);
+    const result=await state.reference({student_id:student.id,...permission});
     if(instance!==state||String(state.getCandidate()?.student?.id)!==String(student.id))return;
     if(result?.student_id!=student.id||result.mime!=='image/jpeg'||
        typeof result.sample_base64!=='string'||result.sample_base64.length>260000)
@@ -150,7 +178,7 @@
     if(instance!==state||String(state.getCandidate()?.student?.id)!==String(student.id))
      throw Error('student_changed');
     const saved=await state.enroll({
-     student_id:student.id,model_version:MODEL,embedding
+     student_id:student.id,model_version:MODEL,embedding,...permission
     });
     if(saved?.ok!==true||saved?.trained!==true)throw Error('face_descriptor_not_saved');
     const verified=await state.status(student.id);
@@ -159,7 +187,9 @@
    }catch(error){
     if(instance===state)message(
      error?.message==='face_approval_required'?'ต้องให้ Admin อนุมัติภาพใบหน้านักเรียนก่อน':
-     'สร้างข้อมูลจำหน้าไม่สำเร็จ กรุณาตรวจรูปที่อนุมัติและไฟล์โมเดล Human ที่ติดตั้ง','warn');
+     error?.message==='recognition_specific_consent_required'?
+      'ต้องกรอกเอกสารยินยอมสำหรับการรู้จำใบหน้า พร้อมวันลงนาม วันสิ้นสุด และยืนยันทั้ง 3 ช่องก่อน':
+     'สร้างข้อมูลจำหน้าไม่สำเร็จ กรุณาตรวจความยินยอมเฉพาะการรู้จำ ภาพอนุมัติ และโมเดล Human','warn');
    }finally{
     if(image){image.removeAttribute('src');image=null}
     state.busy=false;
