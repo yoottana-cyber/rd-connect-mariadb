@@ -45,9 +45,7 @@ test('V3 accepts the real earlier Tailwind staff shell without dropping its clas
  const extra=prior.replace('<div class="rd-workspace">','<div class="rd-workspace tw:!min-w-0">');
  const adapted=v3.patch(extra);
  assert.match(adapted,/class="rd-workspace rd-v3-content tw:!min-w-0" id="rdWorkspace"/);
- const duplicate=extra.replace('<main class="shell rd-shell rd-tw-polished',
-  '<main class="shell rd-shell rd-tw-polished').replace('const state=',
-  'const rdDuplicated="<main class=\\"shell rd-shell fake\\">";\nconst state=');
+ const duplicate=extra+'\n// intentionally ambiguous source <main class="shell rd-shell duplicate">';
  assert.equal(v3.patch(duplicate),duplicate,'ambiguous shell variants must not partially patch');
 });
 test('V3 bridge fails closed if a served template anchor changes',()=>{
