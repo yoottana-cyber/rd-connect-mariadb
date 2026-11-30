@@ -41,7 +41,8 @@ function patch(name,input,enabled=false,productionEnrollment=false,productionRec
  "     status:id=>api('/api/face-recognition/status'+(id==null?'':'?student_id='+encodeURIComponent(id))),",
  "     reference:body=>api('/api/face-recognition/reference',{method:'POST',body}),",
  "     enroll:body=>api('/api/face-recognition/enroll',{method:'POST',body}),",
- "     match:body=>api('/api/face-recognition/match',{method:'POST',body})",
+ "     match:body=>api('/api/face-recognition/match',{method:'POST',body}),",
+ "     revoke:body=>api('/api/face-recognition/revoke',{method:'POST',body})",
  "    }:null,"
  ]:[];
  out=out.replace(SHOW,[
