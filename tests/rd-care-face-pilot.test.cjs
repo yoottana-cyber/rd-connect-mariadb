@@ -101,3 +101,18 @@ test('staff nav categorizes pilot; CSS adapts to desktop and mobile without medi
  assert.match(css,/\[data-rd-ui="v3"\]/);
  assert.equal((css.match(/{/g)||[]).length,(css.match(/}/g)||[]).length);
 });
+
+test('LIVE production Face Pilot callback injection produces parsable staff app JavaScript',()=>{
+ // Test the actual generated JS: source adapters can be syntactically valid
+ // while the app.js they inject is invalid (e.g. missing callback commas).
+ const fixture='function facePilotProductionPage(){\n '+
+  Adapter.NAV+"['attendance','เช็กชื่อ','📋']];\n"+
+  Adapter.ALLOWED_STAFF_TAB+'\n'+Adapter.CLEANUP+'\n'+Adapter.SHOW+
+  '\n'+Adapter.BOOT+'}\n}';
+ const patched=Adapter.patch('app.js',fixture,'admin',true);
+ assert.match(patched,/RD_CARE_FACE_CAMERA_PILOT_V1/);
+ assert.match(patched,/preview:id=>api/);
+ assert.match(patched,/approve:body=>api/);
+ assert.match(patched,/revoke:body=>api/);
+ assert.doesNotThrow(()=>new vm.Script(patched,{filename:'served-live-face-pilot-app.js'}));
+});
