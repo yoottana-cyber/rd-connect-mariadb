@@ -73,6 +73,6 @@ test('opt-in camera pilot retains its manual confirmation and clear list control
 });
 
 test('LIVE registration loads the corrected camera script rather than the previous cached URL',()=>{
- assert.ok(preview.includes('face-pilot.js?rd_face=pilot_08_live_enrollment_openfix02_manual_name'),
+ assert.ok(preview.includes('face-pilot.js?rd_face=pilot_09_recognition_candidates'),
   'the LIVE HTML must include the exact cache-busted pilot URL');
 });
