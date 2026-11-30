@@ -130,5 +130,5 @@ test('the page captures one fresh face and checks both DB readbacks',()=>{
  assert.match(adapter,/registerReady:body=>api/);
  const preview=read('legacy-preview.cjs');
  assert.match(preview,/enroll_04_one_step_ready/);
- assert.match(preview,/recognition_03_one_step_ready/);
+ assert.match(preview,/recognition_04_human_iife_fix/);
 });
