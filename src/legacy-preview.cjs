@@ -652,7 +652,9 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   const mime=name.endsWith('.wasm')?'application/wasm':
    name.endsWith('.tflite')?'application/octet-stream':'text/javascript; charset=utf-8';
   res.writeHead(200,{...baseHeaders(),'Content-Type':mime,
-   'Cache-Control':'no-store','Content-Length':bytes.length});
+   // These version-pinned public model/runtime bytes contain no school data.
+   'Cache-Control':name.startsWith('face-vision/')?'public, max-age=86400':'no-store',
+   'Content-Length':bytes.length});
   res.end(req.method==='HEAD'?undefined:bytes);return true;
  }
  // Explicit opt-in, read-only camera pilot: no biometric storage or write APIs.
