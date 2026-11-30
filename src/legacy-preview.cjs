@@ -423,6 +423,15 @@ function patchScorePolicyApp(source,available=true,live=false){
  return {text:out,enabled:true,reason:'installed'};
 }
 
+// Face camera is a camera-only, read-only demo. Administrators receive the
+// V3 pilot by default; other authorized affairs staff require explicit opt-in.
+// Set RD_FACE_PILOT_ENABLED=0 to disable the pilot completely (rollback).
+function facePilotMode(env={}){
+ const value=env.RD_FACE_PILOT_ENABLED;
+ if(value===undefined||value==='')return 'admin';
+ if(value==='1')return 'all';
+ return 'off'; // unknown values fail closed
+}
 function preview(req,res,uri,cfg,baseHeaders,answer){
  if(cfg.env.RD_LEGACY_UI_PREVIEW!=='1')return answer(res,404,{ok:false,error:'not_found'});
  if(req.method!=='GET'&&req.method!=='HEAD')return answer(res,405,{ok:false,error:'method_not_allowed'});
@@ -627,7 +636,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  };
  if(Object.prototype.hasOwnProperty.call(facePilotFiles,name)){
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live'||cfg.env.RD_CARE_UI_VERSION!=='v3'||
-     cfg.env.RD_FACE_PILOT_ENABLED!=='1')return answer(res,404,{ok:false,error:'not_found'});
+     facePilotMode(cfg.env)==='off')return answer(res,404,{ok:false,error:'not_found'});
   let bytes;
   try{bytes=fs.readFileSync(path.resolve(__dirname,facePilotFiles[name]))}
   catch{return answer(res,404,{ok:false,error:'not_found'})}
@@ -881,7 +890,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    new URL(req.url,'https://local.invalid').searchParams.get('rd_safe')==='1';
   // V3 is explicitly enabled per deployment. No public query-string override.
   const v3=live&&!portalRoute&&!staffSafe&&cfg.env.RD_CARE_UI_VERSION==='v3';
-  const facePilot=v3&&cfg.env.RD_FACE_PILOT_ENABLED==='1';
+  const facePilot=v3&&facePilotMode(cfg.env)!=='off';
   const professionalCss=live&&fs.existsSync(path.resolve(__dirname,'legacy-professional-ui.css'))?
    '<link rel="stylesheet" href="./professional-ui.css?rd_visual=20261109_dashboard_v3">':'';
   let output=html.replace('</head>',overlay+'\n'+professionalCss+'\n'+(live?'<link rel="stylesheet" href="./student-photo-addon.css?rd_photo=20261115_page80">':'')+
@@ -1229,9 +1238,9 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  // The pilot is deliberately opt-in and only patches the authenticated staff
  // navigation page, leaving original source, database and all write APIs intact.
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&
-    cfg.env.RD_CARE_UI_VERSION==='v3'&&cfg.env.RD_FACE_PILOT_ENABLED==='1'&&name==='app.js'){
+    cfg.env.RD_CARE_UI_VERSION==='v3'&&facePilotMode(cfg.env)!=='off'&&name==='app.js'){
   data=Buffer.from(require('./rd-care-face-pilot-adapter.cjs')
-   .patch(name,data.toString('utf8'),true));
+   .patch(name,data.toString('utf8'),facePilotMode(cfg.env)));
  }
  // Apply display branding AFTER the original UI compatibility patches.
  // Internal IDs/cookies/manifest scopes remain unchanged.
