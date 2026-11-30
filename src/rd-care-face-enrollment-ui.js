@@ -3,7 +3,7 @@
  * intentionally manual and requires a single fresh detected face + consent. */
 (function(){
  'use strict';
- const VERSION='face-enrollment-v3-review';
+ const VERSION='face-enrollment-v4-one-step';
  let instance=null;
  const el=(tag,cls,value)=>{
   const node=document.createElement(tag);
@@ -11,15 +11,18 @@
   if(value!==undefined)node.textContent=value;
   return node;
  };
- function mount({host,getCandidate,status,register,preview,approve,revoke}={}){
+ function mount({host,getCandidate,status,register,registerReady,recognitionStatus,preview,approve,revoke}={}){
   if(!host||typeof getCandidate!=='function'||typeof status!=='function'||
      typeof register!=='function'||typeof preview!=='function'||
      typeof approve!=='function'||typeof revoke!=='function')return;
+  const oneStep=typeof registerReady==='function'&&typeof recognitionStatus==='function';
   const section=el('section','rd-face-enroll rd-face-pilot-card');
   section.setAttribute('aria-label','ลงทะเบียนใบหน้าแบบได้รับความยินยอม');
   section.innerHTML=[
    '<h3>บันทึกข้อมูลใบหน้านักเรียน — เฉพาะผู้ดูแลระบบ</h3>',
-   '<p class="rd-face-enroll-warning">ข้อมูลใบหน้าเป็นข้อมูลอ่อนไหวของนักเรียน การบันทึกนี้จะจัดเก็บในฐานข้อมูลจริง ต้องมีหลักฐานความยินยอมที่ตรวจสอบได้จากผู้ปกครองและนักเรียนก่อนบันทึก และต้องมีช่องทางทางเลือกที่ไม่ใช้ใบหน้า ระบบนี้ยังไม่ใช่การรู้จำใบหน้าหรือเช็กชื่ออัตโนมัติ</p>',
+   '<p class="rd-face-enroll-warning">'+(oneStep?
+    'ลงทะเบียนครั้งเดียวแล้วเปิดใช้การเสนอชื่อจากกล้องได้ทันที: ต้องมีเอกสารยินยอมครอบคลุมทั้งการเก็บภาพและการรู้จำใบหน้า เจ้าหน้าที่ตรวจว่าคนหน้ากล้องตรงกับทะเบียนก่อนบันทึก AI จะไม่เช็กชื่อเข้าเรียนอัตโนมัติ':
+    'ข้อมูลใบหน้าเป็นข้อมูลอ่อนไหวของนักเรียน การบันทึกนี้จะจัดเก็บในฐานข้อมูลจริง ต้องมีหลักฐานความยินยอมที่ตรวจสอบได้จากผู้ปกครองและนักเรียนก่อนบันทึก และต้องมีช่องทางทางเลือกที่ไม่ใช้ใบหน้า ระบบนี้ยังไม่ใช่การรู้จำใบหน้าหรือเช็กชื่ออัตโนมัติ')+'</p>',
    '<p role="status" aria-live="polite" data-enroll-state>กำลังตรวจสิทธิ์และสถานะการบันทึก…</p>',
    '<p class="rd-face-enroll-record" data-enroll-record aria-live="polite"></p>',
    '<section class="rd-face-enroll-review" data-enroll-review hidden aria-label="ตรวจสอบและอนุมัติภาพใบหน้า">',
@@ -41,14 +44,15 @@
    '</div>',
    '<label class="rd-face-enroll-check"><input type="checkbox" data-enroll-guardian required> ได้ตรวจหลักฐานความยินยอมของผู้ปกครองและสิทธิถอนความยินยอมแล้ว</label>',
    '<label class="rd-face-enroll-check"><input type="checkbox" data-enroll-student required> นักเรียนรับทราบและยินยอมต่อการจัดเก็บข้อมูลใบหน้าตามความเหมาะสม</label>',
-   '<label class="rd-face-enroll-check"><input type="checkbox" data-enroll-purpose required> ยืนยันว่าใช้เพื่อบันทึกใบหน้าตามความยินยอม ไม่ใช้เช็กชื่อหรือระบุตัวตนโดยอัตโนมัติ</label>',
+   '<label class="rd-face-enroll-check"><input type="checkbox" data-enroll-purpose required> '+(oneStep?'ยืนยันว่าใช้เพื่อเก็บภาพและช่วยเสนอชื่อนักเรียนจากใบหน้า โดย AI ไม่ทำการเช็กชื่อเข้าเรียนอัตโนมัติ':'ยืนยันว่าใช้เพื่อบันทึกใบหน้าตามความยินยอม ไม่ใช้เช็กชื่อหรือระบุตัวตนโดยอัตโนมัติ')+'</label>',
+   '<label class="rd-face-enroll-check" data-enroll-ready-label hidden><input type="checkbox" data-enroll-ready-confirm> ฉันตรวจสอบใบหน้าคนที่อยู่หน้ากล้องตรงกับนักเรียนที่เลือก และหนังสือยินยอมฉบับนี้ครอบคลุมการเก็บภาพและใช้ AI เสนอชื่อจากใบหน้าโดยเฉพาะ</label>',
    '<div class="rd-face-enroll-actions">',
-   '<button class="button" type="submit" data-enroll-save>ถ่ายภาพและบันทึกลงฐานข้อมูล</button>',
+   '<button class="button" type="submit" data-enroll-save>'+(oneStep?'ลงทะเบียนครั้งเดียว พร้อมใช้สแกนหน้า':'ถ่ายภาพและบันทึกลงฐานข้อมูล')+'</button>',
    '<button class="button secondary" type="button" data-enroll-revoke>ถอนทะเบียนและลบข้อมูลใบหน้า</button>',
    '</div>',
    '</form>',
    '<button class="button secondary rd-face-enroll-check-status" type="button" data-enroll-check>ตรวจสอบสถานะที่บันทึก</button>',
-   '<small>ภาพตัวอย่างจะถูกครอปเฉพาะบริเวณใบหน้าที่ตรวจพบ 1 คน แล้วส่งผ่าน HTTPS เพื่อเข้ารหัสและจัดเก็บด้วยสถานะรอตรวจสอบ ไม่แสดงหรือดาวน์โหลดภาพจาก API</small>'
+   '<small>'+(oneStep?'ถ่ายภาพใบหน้า 1 คน แล้วสร้างข้อมูลจำหน้าภายในอุปกรณ์และบันทึกทั้งสองอย่างเข้ารหัสในธุรกรรม MariaDB เดียว • พร้อมใช้เสนอชื่อหลังยืนยันสถานะ แต่ไม่ได้เช็กชื่อเข้าเรียนอัตโนมัติ':'ภาพตัวอย่างจะถูกครอปเฉพาะบริเวณใบหน้าที่ตรวจพบ 1 คน แล้วส่งผ่าน HTTPS เพื่อเข้ารหัสและจัดเก็บด้วยสถานะรอตรวจสอบ ไม่แสดงหรือดาวน์โหลดภาพจาก API')+'</small>'
   ].join('');
   const old=host.querySelector('[data-face-enroll-host]');
   old?.remove();
@@ -56,10 +60,13 @@
   holder.setAttribute('data-face-enroll-host','');
   holder.append(section);
   host.append(holder);
-  const current={host,section,getCandidate,status,register,preview,approve,revoke,
+  const current={host,section,getCandidate,status,register,registerReady,recognitionStatus,
+    preview,approve,revoke,oneStep,recognitionReady:false,
     request:0,enabled:false,busy:false,studentId:null,reviewToken:null,reviewStudentId:null};
   instance=current;
   const q=x=>section.querySelector(x);
+  q('[data-enroll-ready-label]').hidden=!oneStep;
+  q('[data-enroll-ready-confirm]').required=oneStep;
   const message=(text,kind='info')=>{const n=q('[data-enroll-state]');n.textContent=text;n.dataset.kind=kind};
   function selected(){
    if(instance!==current)return null;
