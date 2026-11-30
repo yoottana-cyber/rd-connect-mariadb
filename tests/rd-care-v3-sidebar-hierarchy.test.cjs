@@ -31,8 +31,11 @@ test('V3 hierarchy supports accessible contrast and dark backgrounds',()=>{
  assert.equal((css.match(/{/g)||[]).length,(css.match(/}/g)||[]).length);
 });
 test('Category label surfaces stay hidden on compact iPad rail and collapsed desktop sidebar',()=>{
- const section=css.split('Match heading specificity when hiding labels in the compact iPad rail.')[1];
+ const section=css.split('Match heading specificity when hiding labels in the compact iPad rail.')[1]
+  ?.split('/* RD_CARE_V3_GLOBAL_STUDENT_SEARCH_RESPONSIVE_20261130')[0];
  assert.ok(section,'tablet specificity repair exists');
+ // Inspect only the compact-sidebar block, not later styles such as hidden
+ // student-search results. Appending other V3 modules must not break this test.
  assert.match(section,/@media\(min-width:781px\) and \(max-width:1023px\)/);
  assert.match(section,/@media\(min-width:1024px\)/);
  assert.match(section,/\.rd-sidebar-group\[data-nav-group\] > \.rd-sidebar-group-heading\{/);
