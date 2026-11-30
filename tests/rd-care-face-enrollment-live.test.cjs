@@ -84,7 +84,16 @@ test('revoked and incomplete encrypted records are never marked persisted',async
 });
 test('UI verifies POST via protected GET, never automatically retries an uncertain POST',()=>{
  assert.match(ui,/await current\.register\(payload\)/);
- assert.match(ui,/await refresh\(\{kind:'register'/);
+ // Both paths must verify the POST result by a fresh protected GET:
+ // legacy photo-only registration -> register; one-step photo+descriptor -> ready.
+ assert.match(ui,/await current\.registerReady\(payload\)/);
+ assert.match(ui,/await current\.register\(payload\)/);
+ assert.match(ui,/await refresh\(\{kind:oneStep\?'ready':'register'/);
+ assert.match(ui,/expected\?\.kind==='ready'/);
+ assert.match(ui,/expected\?\.kind==='register'/);
+ assert.match(ui,/ai\?\.trained===true/);
+ assert.match(ui,/sent=true/);
+ assert.doesNotMatch(ui,/catch\s*\([^)]*\)\s*\{[^}]*await current\.registerReady\(/s);
  assert.match(ui,/record\?\.sample_present===true/);
  assert.match(ui,/String\(record\.consent_reference\)===expected\.ref/);
  assert.match(ui,/await current\.revoke\(\{student_id:id\}\)/);
