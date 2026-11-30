@@ -141,6 +141,18 @@ async function api(req,uri,p,res,cfg){
  }
  const db=await p.getConnection();try{
  const u=await activeAccount(db,req);if(req.method==='POST')csrf(req,u);
+ // Separate biometric enrollment feature: ADMIN ONLY, explicit opt-in,
+ // authenticated HttpOnly session and the existing CSRF protection.
+ if(uri.pathname.startsWith('/api/face-enrollment/')){
+  const F=require('./rd-care-face-enrollment.cjs');
+  if(req.method==='GET'&&uri.pathname==='/api/face-enrollment/status')
+   return F.status(db,u,cfg.env,uri.searchParams.get('student_id'));
+  if(req.method==='POST'&&uri.pathname==='/api/face-enrollment/register')
+   return F.register(db,u,await reqBody(req,400000),cfg.env);
+  if(req.method==='POST'&&uri.pathname==='/api/face-enrollment/revoke')
+   return F.revoke(db,u,await reqBody(req),cfg.env);
+  throw C.err(404,'unknown_api');
+ }
  // Authenticated read-only truancy report: database verifies both schoolwide
  // personnel duties and classroom-adviser membership for every request.
  if(uri.pathname==='/api/legacy-preview/truancy-report/count'&&req.method==='GET')
