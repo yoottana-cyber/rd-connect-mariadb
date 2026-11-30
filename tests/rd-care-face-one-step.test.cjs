@@ -8,7 +8,7 @@ const C=require('../src/core.cjs');
 const env={RD_FACE_ENROLLMENT_ENABLED:'1',RD_FACE_RECOGNITION_ENABLED:'1',
  RD_FACE_ENROLLMENT_KEY:crypto.randomBytes(32).toString('hex')};
 const actor={id:8,role:'admin'};
-const ready=async()=>({enabled:true,dimensions:128,model_version:R.MODEL});
+const ready=async()=>({enabled:true,dimensions:1024,model_version:R.MODEL});
 function validBody(){
  const today=C.bkkNow().day;
  const day=ms=>new Date(ms).toISOString().slice(0,10);
@@ -16,7 +16,7 @@ function validBody(){
  const signed=day(start-86400000),expires=day(start+30*86400000);
  const photo=crypto.randomBytes(6500);
  photo[0]=255;photo[1]=216;photo[photo.length-2]=255;photo[photo.length-1]=217;
- const vector=Array.from({length:128},(_,i)=>i*0.001+0.001);
+ const vector=Array.from({length:1024},(_,i)=>i*0.001+0.001);
  return {
   student_id:42,sample_base64:photo.toString('base64'),
   consent_reference:'COMBINED-2026-001',consent_date:signed,expires_on:expires,
@@ -62,7 +62,7 @@ test('one Admin submit persists approved photo and descriptor atomically with au
  assert.match(template.sql,/ON DUPLICATE KEY UPDATE/);
  assert.equal(template.args[0],'42');
  assert.equal(template.args[5],R.MODEL);
- assert.equal(template.args[6],128);
+ assert.equal(template.args[6],1024);
  assert.equal(template.args[7],body.recognition_consent_reference);
  assert.equal(template.args[9],body.recognition_expires_on);
  assert.ok(Buffer.isBuffer(photo.args[1]));
