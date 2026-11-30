@@ -688,6 +688,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   'face-enrollment.js':'rd-care-face-enrollment-ui.js'
  };
  if(Object.prototype.hasOwnProperty.call(facePilotFiles,name)){
+  if(name==='face-enrollment.js'&&cfg.env.RD_FACE_ENROLLMENT_ENABLED!=='1')
+   return answer(res,404,{ok:false,error:'not_found'});
   if(!compat||cfg.env.RD_OPERATION_MODE!=='live'||cfg.env.RD_CARE_UI_VERSION!=='v3'||
      facePilotMode(cfg.env)==='off')return answer(res,404,{ok:false,error:'not_found'});
   let bytes;
