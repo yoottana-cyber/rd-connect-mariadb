@@ -26,7 +26,7 @@ test('readiness checks the migration and separate recognition-consent column',as
  const result=await R.checkReadiness(d,goodEnv,completeModel);
  assert.equal(result.enabled,true);
  assert.equal(result.model_version,R.MODEL);
- assert.equal(result.dimensions,128);
+ assert.equal(result.dimensions,1024);
  assert.equal(result.attendance_write,false);
  assert.match(d.executed[0].sql,/recognition_expires_on/);
 });
