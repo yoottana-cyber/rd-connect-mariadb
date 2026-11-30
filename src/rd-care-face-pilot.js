@@ -114,7 +114,7 @@
   // Dispose the WASM engine as soon as the camera stops. Do not leave video frames,
   // a WebGL context or a student name attached to another navigation session.
   try{state.detector?.close?.()}catch{}
-  state.stream=null;state.detector=null;state.faceEngine=null;
+  state.stream=null;state.detector=null;state.faceEngine=null;state.faceInitError=null;
   const video=within('[data-face-video]');
   if(video){video.pause();video.srcObject=null}
   const placeholder=within('[data-face-placeholder]');
@@ -147,7 +147,7 @@
     return;
    }
    within('[data-face-placeholder]').hidden=true;
-   active.detector=null;active.faceEngine=null;
+   active.detector=null;active.faceEngine=null;active.faceInitError=null;
    if(typeof window.FaceDetector==='function'){
     try{
      active.detector=new window.FaceDetector({fastMode:true,maxDetectedFaces:3});
@@ -169,6 +169,25 @@
     }catch(error){
      if(state!==active||!cameraActive())return;
      active.detector=null;active.faceEngine=null;
+     let detail='ไฟล์โมเดลอาจไม่ครบหรือเริ่มระบบตรวจจับไม่ได้';
+     try{
+      const probe=await import('./face-pilot-ready.mjs?rd_face=mp02');
+      if(state!==active||!cameraActive())return;
+      const ready=probe.default;
+      if(!ready?.ready){
+       const missing=Array.isArray(ready?.missing)?ready.missing:[];
+       const invalid=Array.isArray(ready?.invalid)?ready.invalid:[];
+       const list=[...missing,...invalid];
+       detail=list.length?'ไฟล์โมเดลบนเซิร์ฟเวอร์ขาดหรือไม่ถูกต้อง: '+list.slice(0,4).join(', '):
+        'ไฟล์โมเดลบนเซิร์ฟเวอร์ยังไม่พร้อม';
+      }else{
+       detail='ไฟล์โมเดลครบ แต่ Safari เริ่มระบบไม่ได้ • ตรวจ JavaScript/WASM และ CSP ของหน้าเว็บ';
+      }
+     }catch{
+      if(state!==active||!cameraActive())return;
+      detail='ไม่สามารถตรวจความพร้อมของไฟล์โมเดลจากเซิร์ฟเวอร์';
+     }
+     active.faceInitError=detail;
     }
    }
    if(state!==active||!cameraActive()||document.hidden)return;
@@ -176,7 +195,8 @@
     (active.faceEngine==='mediapipe'?
      'กล้องเปิดอยู่ • MediaPipe ตรวจจับตำแหน่งใบหน้าในเครื่อง (ไม่ระบุตัวบุคคล)':
      'กล้องเปิดอยู่ • ตรวจจับตำแหน่งใบหน้าในเครื่อง (ไม่ระบุตัวบุคคล)'):
-    'กล้องเปิดอยู่ แต่ระบบตรวจจับใบหน้าไม่พร้อม • ให้ผู้ดูแลติดตั้งโมเดลด้วย npm.cmd run face:setup แล้วอัปโหลดไฟล์ src/rd-care-face-assets',
+    'กล้องเปิดอยู่ แต่ระบบตรวจจับใบหน้าไม่พร้อม • '+(active.faceInitError||
+     'ให้ผู้ดูแลรัน npm.cmd run face:setup และอัปโหลด src/rd-care-face-assets ทั้งโฟลเดอร์'),
     active.detector?'ok':'warn');
    setButtons();
    stream.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>{
@@ -373,7 +393,7 @@
  function open(options){
   stop();
   if(!options?.host||typeof options.search!=='function')return;
-  const active={host:options.host,search:options.search,stream:null,detector:null,faceEngine:null,
+  const active={host:options.host,search:options.search,stream:null,detector:null,faceEngine:null,faceInitError:null,
    tick:null,searchTimer:null,labelTimer:null,requestId:0,selected:null,
    confirmed:null,faceCount:0,lastFaceAt:0,lastFaces:[],history:[],observer:null};
   state=active;
