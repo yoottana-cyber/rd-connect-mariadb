@@ -82,4 +82,20 @@ async function revoke(db,u,body,env){
  }catch(error){await db.rollback();throw error}
  return {ok:true,student_id:sid,status:'revoked'};
 }
-module.exports={enabled,guard,validate,seal,status,register,revoke,POLICY};
+// Server-side expiry cleanup. The original ciphertext is irreversibly removed
+// from the live table; organizations must also apply backup retention policy.
+async function pruneExpired(db,limit=200){
+ const n=Math.min(200,Math.max(1,Number(limit)||200));
+ await db.beginTransaction();
+ try{
+  const [rows]=await db.execute('SELECT student_id FROM face_enrollments WHERE expires_on<UTC_DATE() AND status=\'pending_review\' ORDER BY expires_on LIMIT '+n+' FOR UPDATE');
+  const ids=rows.map(r=>Number(r.student_id));
+  for(const sid of ids){
+   await db.execute('UPDATE face_enrollments SET sample_cipher=NULL,sample_nonce=NULL,sample_tag=NULL,sample_sha256=NULL,status=\'expired\',revoked_at=UTC_TIMESTAMP() WHERE student_id=?',[sid]);
+   await db.execute('INSERT INTO face_enrollment_audit(student_id,actor_id,event_name) VALUES(?,NULL,?)',[sid,'sample_expired']);
+  }
+  await db.commit();
+  return {expired:ids.length};
+ }catch(error){await db.rollback();throw error}
+}
+module.exports={enabled,guard,validate,seal,status,register,revoke,pruneExpired,POLICY};
