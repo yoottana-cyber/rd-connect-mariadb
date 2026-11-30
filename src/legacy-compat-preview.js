@@ -327,7 +327,7 @@
   // Biometric descriptor APIs: Admin-only; forwarded with HttpOnly cookie and
   // CSRF for writes. Never forward legacy bearer tokens.
   if((method==='GET'&&route==='face-recognition/status')||
-     (method==='POST'&&['face-recognition/reference','face-recognition/enroll','face-recognition/match'].includes(route))){
+     (method==='POST'&&['face-recognition/reference','face-recognition/enroll','face-recognition/match','face-recognition/revoke'].includes(route))){
    const me=await upstream('me');
    if(!me.ok)return me;
    const data=await me.json().catch(()=>({}));
