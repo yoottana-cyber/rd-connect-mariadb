@@ -46,7 +46,7 @@ test('admin live enrollment menu is a real registration screen and not a simulat
  assert.match(app.body,/enrollment:state\.user\?\.role==='admin'\?/);
  assert.doesNotMatch(app.body,/\['facePilot','ทดลองกล้องสแกนใบหน้า','📷'\]/);
  assert.match(pilot,/if\(realEnrollment\)\{/);
- assert.match(pilot,/host\.querySelector\('\[data-face-verify\]'\)\?\.remove\(\)/);
+ assert.match(pilot,/manual\.textContent='แสดงชื่อที่เจ้าหน้าที่เลือกบนกล้อง'/);
  assert.match(pilot,/host\.querySelector\('\.rd-face-pilot-session'\)\?\.remove\(\)/);
  assert.match(preview,/RD_FACE_ENROLLMENT_ENABLED==='1'/);
 });
