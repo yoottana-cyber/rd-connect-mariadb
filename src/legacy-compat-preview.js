@@ -310,6 +310,20 @@
   });
  }
  const issue=async(route,method,init,url)=>{
+  // Opt-in face enrollment: pass only the three exact endpoints through the
+  // legacy SPA bridge. Re-read the cookie-based session, verify Admin, and
+  // refresh its CSRF token before any POST. Backend independently rechecks.
+  if((method==='GET'&&route==='face-enrollment/status')||
+     (method==='POST'&&['face-enrollment/register','face-enrollment/revoke'].includes(route))){
+   const me=await upstream('me');
+   if(!me.ok)return me;
+   const body=await me.json().catch(()=>({}));
+   const user=asStaff(body.account);
+   if(user?.role!=='admin')return problem('face_enrollment_admin_required',403);
+   csrf=body.csrf||null;
+   if(method==='POST'&&!csrf)return problem('csrf_required',403);
+   return upstream(route+(method==='GET'?url.search:''),method,init);
+  }
   // Restore the original PWA's sliding 30-day remembered sessions.
   // Server validates remembered-session age before extending its cookie.
   if(method==='POST'&&['auth/keep-alive','portal/auth/keep-alive'].includes(route)){
