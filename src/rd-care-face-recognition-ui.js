@@ -8,9 +8,9 @@
  let loading=null;
  let model=null;
  const text=(node,value)=>{if(node)node.textContent=value};
- function mount({host,getCandidate,isCameraActive,confirmCandidate,status,reference,enroll,match}={}){
+ function mount({host,getCandidate,isCameraActive,confirmCandidate,status,reference,enroll,match,revoke}={}){
   if(!host||![getCandidate,isCameraActive,confirmCandidate,status,reference,enroll,match]
-   .every(fn=>typeof fn==='function'))return;
+   .concat([revoke]).every(fn=>typeof fn==='function'))return;
   const section=document.createElement('section');
   section.className='rd-face-pilot-card rd-face-ai-card';
   section.setAttribute('data-face-ai-root','');
@@ -30,6 +30,7 @@
    '<p data-face-ai-status role="status" aria-live="polite">ยังไม่เปิดโมดูลจำหน้า</p>',
    '<div class="rd-face-ai-controls">',
    '<button type="button" class="button secondary" data-face-ai-enroll>สร้างข้อมูลจำหน้าจากภาพที่อนุมัติ</button>',
+   '<button type="button" class="button secondary" data-face-ai-revoke>ถอนข้อมูลจำหน้า (คงรูปลงทะเบียนเดิม)</button>',
    '<button type="button" class="button" data-face-ai-start>เริ่มเสนอชื่อจากกล้อง</button>',
    '<button type="button" class="button secondary" data-face-ai-stop disabled>หยุดเสนอชื่อ</button>',
    '</div>',
@@ -45,7 +46,7 @@
   host.append(section);
   const q=sel=>section.querySelector(sel);
   const state={section,getCandidate,isCameraActive,confirmCandidate,
-   status,reference,enroll,match,active:false,abort:false,timer:null,
+   status,reference,enroll,match,revoke,active:false,abort:false,timer:null,
    busy:false,inferenceBusy:false,token:0,pending:null,lastId:null,stable:0};
   instance=state;
   const message=(msg,kind='info')=>{
@@ -239,6 +240,24 @@
      state.timer=setTimeout(()=>scanOnce(token),4500);
    }
   }
+  q('[data-face-ai-revoke]').addEventListener('click',async()=>{
+   if(instance!==state||state.busy)return;
+   const student=state.getCandidate()?.student;
+   if(!student?.id){message('เลือกนักเรียนก่อนถอนข้อมูลจำหน้า','warn');return}
+   if(!window.confirm('ถอนข้อมูลจำหน้าเฉพาะการรู้จำของ '+student.name+
+     ' โดยยังเก็บภาพลงทะเบียนเดิมไว้หรือไม่?'))return;
+   stopScan();state.busy=true;q('[data-face-ai-revoke]').disabled=true;
+   try{
+    const result=await state.revoke({student_id:student.id});
+    if(result?.ok!==true||result?.trained!==false)throw Error('recognition_revoke_not_confirmed');
+    message('ถอนข้อมูลจำหน้าที่เข้ารหัสแล้ว • รูปลงทะเบียนเดิมยังอยู่','ok');
+   }catch{
+    message('ถอนข้อมูลจำหน้าไม่สำเร็จ กรุณาตรวจสิทธิ์และฐานข้อมูล','warn');
+   }finally{
+    state.busy=false;
+    if(instance===state)q('[data-face-ai-revoke]').disabled=false;
+   }
+  });
   q('[data-face-ai-start]').addEventListener('click',async()=>{
    if(instance!==state||state.active||state.busy)return;
    if(!state.isCameraActive()){message('เปิดกล้องและยืนทีละคนก่อนเริ่มจำหน้า','warn');return}
