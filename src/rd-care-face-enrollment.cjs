@@ -77,9 +77,9 @@ async function register(db,u,body,env){
 }
 // An Admin must explicitly view the current encrypted sample before approving.
 // The browser receives no persistent raw image URL and no enrollment key.
-function reviewProof(id,hash,actor,until,env){
+function reviewProof(id,hash,nonce,actor,until,env){
  return crypto.createHmac('sha256',Buffer.from(env.RD_FACE_ENROLLMENT_KEY,'hex'))
-  .update('rd-face-review-v1:'+id+':'+hash+':'+actor+':'+until).digest('hex');
+  .update('rd-face-review-v1:'+id+':'+hash+':'+nonce.toString('hex')+':'+actor+':'+until).digest('hex');
 }
 async function preview(db,u,env,studentId){
  guard(u,env);
@@ -105,7 +105,7 @@ async function preview(db,u,env,studentId){
  if(crypto.createHash('sha256').update(jpeg).digest('hex')!==record.sample_sha256)
   throw C.err(409,'face_sample_integrity_failed');
  const until=Math.floor(Date.now()/1000)+300;
- const review_token=until+'.'+reviewProof(id,record.sample_sha256,u.id,until,env);
+ const review_token=until+'.'+reviewProof(id,record.sample_sha256,record.sample_nonce,u.id,until,env);
  return {student_id:id,mime:'image/jpeg',sample_base64:jpeg.toString('base64'),
   review_token,expires_in_seconds:300};
 }
@@ -122,11 +122,12 @@ async function approve(db,u,body,env){
  await db.beginTransaction();
  try{
   const [rows]=await db.execute(
-   "SELECT sample_sha256 FROM face_enrollments WHERE student_id=? AND status='pending_review' AND expires_on>=? AND sample_cipher IS NOT NULL AND sample_nonce IS NOT NULL AND sample_tag IS NOT NULL LIMIT 1 FOR UPDATE",
+   "SELECT sample_sha256,sample_nonce FROM face_enrollments WHERE student_id=? AND status='pending_review' AND expires_on>=? AND sample_cipher IS NOT NULL AND sample_nonce IS NOT NULL AND sample_tag IS NOT NULL LIMIT 1 FOR UPDATE",
    [id,C.bkkNow().day]);
   const hash=rows?.[0]?.sample_sha256;
-  if(!/^[0-9a-f]{64}$/i.test(String(hash||'')))throw C.err(409,'face_review_stale');
-  const expected=reviewProof(id,hash,u.id,until,env);
+  if(!/^[0-9a-f]{64}$/i.test(String(hash||''))||!Buffer.isBuffer(rows[0].sample_nonce)||
+     rows[0].sample_nonce.length!==12)throw C.err(409,'face_review_stale');
+  const expected=reviewProof(id,hash,rows[0].sample_nonce,u.id,until,env);
   if(!crypto.timingSafeEqual(Buffer.from(sig,'hex'),Buffer.from(expected,'hex')))
    throw C.err(409,'face_review_stale');
   const [result]=await db.execute(
