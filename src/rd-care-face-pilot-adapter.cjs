@@ -6,6 +6,7 @@ const MARK='/* RD_CARE_FACE_CAMERA_PILOT_V1 */';
 const ACCESS="(state.user?.role==='admin'||state.user?.role==='affairs'||Number(state.user?.student_affairs)===1)";
 const ADMIN_ACCESS="(state.user?.role==='admin')";
 const NAV="const navs=[['dashboard','หน้าหลัก','🏠'],";
+const ALLOWED_STAFF_TAB=" return staffNavigationItems().some(([id])=>id===normalized);";
 const SHOW=" if(tab==='dashboard')return loadDashboard();";
 const CLEANUP=" if(!confirmAttendanceExit())return; // Even re-opening the current tab must not discard edits.";
 const BOOT=" if(requested==='notifications'||requested==='advisorCenter'||requested==='lateGate'){";
@@ -16,7 +17,7 @@ function patch(name,input,enabled=false){
  if(name!=='app.js'||!enabled||source.includes(MARK))return source;
  const access=enabled==='admin'?ADMIN_ACCESS:ACCESS;
  const boot=source.includes(BOOT_EXEC)?BOOT_EXEC:BOOT;
- const anchors=[NAV,SHOW,CLEANUP,boot];
+ const anchors=[NAV,SHOW,CLEANUP,boot,ALLOWED_STAFF_TAB];
  const missing=anchors.filter(x=>source.split(x).length!==2);
  if(missing.length){
   console.warn('RD_FACE_PILOT_ADAPTER_SKIPPED',missing.map(x=>x.slice(0,44)).join('|'));
@@ -24,6 +25,11 @@ function patch(name,input,enabled=false){
  }
  let out=source.replace(NAV,NAV+
   "...("+access+"?[['facePilot','ทดลองกล้องสแกนใบหน้า','📷']]:[]),");
+ // The earlier role-aware navigation guard snapshots the menu before this
+ // optional pilot entry is appended. Permit only this route using the same
+ // role expression used by the visible menu and pilot page handler.
+ out=out.replace(ALLOWED_STAFF_TAB,
+  " if(tab==='facePilot')return "+access+";\n"+ALLOWED_STAFF_TAB);
  out=out.replace(CLEANUP,CLEANUP+
   "\n window.RDFacePilot?.stop?.(); // Release camera before switching staff pages.");
  out=out.replace(boot,boot===BOOT_EXEC?
@@ -46,4 +52,4 @@ function patch(name,input,enabled=false){
  ].join('\n'));
  return out+'\n'+MARK+'\n';
 }
-module.exports={patch,MARK,ACCESS,ADMIN_ACCESS,NAV,SHOW,CLEANUP,BOOT,BOOT_EXEC};
+module.exports={patch,MARK,ACCESS,ADMIN_ACCESS,NAV,SHOW,CLEANUP,BOOT,BOOT_EXEC,ALLOWED_STAFF_TAB};
