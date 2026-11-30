@@ -458,7 +458,7 @@
  }
  function scheduleDetect(active){
   if(state===active&&cameraActive()&&!document.hidden)
-   active.tick=setTimeout(()=>detect(active),active.faceEngine==='mediapipe'?360:850);
+   active.tick=setTimeout(()=>detect(active),active.faceEngine==='mediapipe'?360:480);
  }
  function stop(){
   const current=state;if(!current)return;
