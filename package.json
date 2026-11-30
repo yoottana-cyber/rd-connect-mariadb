@@ -29,7 +29,8 @@
     "ui:parity-audit": "node scripts/legacy-ui-contract-audit.cjs",
     "menu:api-audit": "node scripts/rd-menu-api-audit.cjs",
     "menu:api-check": "node scripts/rd-menu-api-audit.cjs --check",
-    "face:setup": "node scripts/rd-face-detector-setup.cjs"
+    "face:setup": "node scripts/rd-face-detector-setup.cjs",
+    "face:prune": "node scripts/rd-face-enrollment-prune.cjs"
   },
   "dependencies": {
     "mysql2": "^3.15.3",
