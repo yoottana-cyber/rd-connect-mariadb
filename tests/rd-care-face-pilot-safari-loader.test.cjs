@@ -88,8 +88,8 @@ test('camera stays local-only; new module and stylesheet are cache-refreshed in 
  assert.match(uiSource,/face-pilot-mediapipe\.mjs\?rd_face=mp03/);
  assert.match(uiSource,/onStage:phase=>\{initStage=phase\}/);
  assert.match(uiSource,/showFaceError\(active,error,initStage\)/);
- assert.match(preview,/face-pilot\.js\?rd_face=pilot_05_safari_loader/);
- assert.match(preview,/face-pilot\.css\?rd_face=pilot_05_safari_loader/);
+ assert.match(preview,/face-pilot\.js\?rd_face=pilot_06_smooth_track/);
+ assert.match(preview,/face-pilot\.css\?rd_face=pilot_06_smooth_track/);
  assert.doesNotMatch(uiSource,/\bfetch\s*\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|MediaRecorder|toDataURL|toBlob|createImageBitmap/i);
  assert.doesNotMatch(moduleSource,/\bfetch\s*\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|MediaRecorder|toDataURL|toBlob|createImageBitmap/i);
 });
