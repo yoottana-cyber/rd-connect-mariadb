@@ -84,7 +84,7 @@ test('Admin trains only from an approved, unexpired source and audits the encryp
   commit:async()=>calls.push('commit'),rollback:async()=>calls.push('rollback'),
   execute:async(sql,args)=>{
    calls.push({sql,args});
-   if(sql.includes('SELECT sample_sha256 FROM face_enrollments'))
+   if(sql.includes('SELECT sample_sha256,DATE_FORMAT(expires_on'))
     return [[{sample_sha256:hash,expires_on:'2099-12-31'}]];
    return [{affectedRows:1}];
   }};
