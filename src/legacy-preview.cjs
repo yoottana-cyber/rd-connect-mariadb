@@ -629,6 +629,21 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    'Cache-Control':'no-store','Content-Length':bytes.length});
   res.end(req.method==='HEAD'?undefined:bytes);return true;
  }
+ // Staff-only detector readiness; no school/student data is accessed.
+ // JSON is useful for operator troubleshooting, ESM lets the pilot diagnose a
+ // failed local WASM import without introducing any outbound camera requests.
+ if(name==='face-pilot-ready.json'||name==='face-pilot-ready.mjs'){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live'||cfg.env.RD_CARE_UI_VERSION!=='v3'||
+     facePilotMode(cfg.env)==='off')return answer(res,404,{ok:false,error:'not_found'});
+  const ready=require('./rd-care-face-readiness.cjs').inspect(__dirname);
+  const moduleMode=name.endsWith('.mjs');
+  const body=Buffer.from(moduleMode?'export default Object.freeze('+JSON.stringify(ready)+');\n':
+   JSON.stringify(ready)+'\n');
+  res.writeHead(200,{...baseHeaders(),
+   'Content-Type':moduleMode?'text/javascript; charset=utf-8':'application/json; charset=utf-8',
+   'Cache-Control':'no-store','Content-Length':body.length});
+  res.end(req.method==='HEAD'?undefined:body);return true;
+ }
  // Explicit allowlist for the locally prepared MediaPipe runtime. Browser never
  // loads JS, WASM or the face model from a CDN or sends camera frames to a server.
  const faceVisionAssets={
