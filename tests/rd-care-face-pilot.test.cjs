@@ -35,6 +35,7 @@ test('face pilot adapter is opt-in and preserves live attendance navigation and 
  assert.match(patched,/state\.user\?\.student_affairs/);
  assert.match(patched,/\['facePilot','ทดลองกล้องสแกนใบหน้า','📷'\]/);
  assert.match(patched,/if\(tab==='facePilot'\)/);
+ assert.match(patched,/requested==='lateGate'\|\|requested==='facePilot'/);
  assert.match(patched,/window\.RDFacePilot\?\.stop\?\.\(\)/);
  assert.match(patched,/confirmAttendanceExit\(\)/);
  assert.match(patched,/api\('\/api\/legacy-preview\/student-search\?query='/);
@@ -68,7 +69,7 @@ test('pilot uses only local video, browser-supported face boxes and manual read-
  assert.doesNotMatch(script,/\/api\/attendance\/|\/api\/late\/|\/api\/behavior\/|\/api\/push\//);
 });
 test('staff nav categorizes pilot; CSS adapts to desktop and mobile without media storage',()=>{
- const group=Groups.GROUPS.find(x=>x.id==='lateness');
+ const group=Groups.GROUPS.find(x=>x.id==='attendance');
  assert.ok(group.pages.includes('facePilot'));
  assert.match(css,/\.rd-face-pilot-layout/);
  assert.match(css,/@media\(max-width:1100px\)/);
