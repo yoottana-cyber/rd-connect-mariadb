@@ -169,6 +169,8 @@ async function api(req,uri,p,res,cfg){
    return R.enroll(db,u,await reqBody(req,160000),cfg.env);
   if(req.method==='POST'&&uri.pathname==='/api/face-recognition/match')
    return R.match(db,u,await reqBody(req,160000),cfg.env);
+  if(req.method==='POST'&&uri.pathname==='/api/face-recognition/revoke')
+   return R.revoke(db,u,await reqBody(req,12000));
   throw C.err(404,'unknown_api');
  }
  // Authenticated read-only truancy report: database verifies both schoolwide
