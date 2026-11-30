@@ -1,0 +1,263 @@
+/* RD Care — opt-in local face embeddings + server-side encrypted gallery.
+ * Never treats an AI suggestion as an identity or attendance event.
+ * Models run in-browser from SAME-ORIGIN assets prepared by school IT. */
+(function(){
+ 'use strict';
+ const MODEL='human-faceres-3.3.6-v1';
+ let instance=null;
+ let loading=null;
+ let model=null;
+ const text=(node,value)=>{if(node)node.textContent=value};
+ function mount({host,getCandidate,isCameraActive,confirmCandidate,status,reference,enroll,match}={}){
+  if(!host||![getCandidate,isCameraActive,confirmCandidate,status,reference,enroll,match]
+   .every(fn=>typeof fn==='function'))return;
+  const section=document.createElement('section');
+  section.className='rd-face-pilot-card rd-face-ai-card';
+  section.setAttribute('data-face-ai-root','');
+  section.setAttribute('aria-label','ระบบเสนอชื่อจากใบหน้า');
+  section.innerHTML=[
+   '<h3>จำแนกใบหน้าและเสนอชื่อนักเรียน</h3>',
+   '<p class="rd-face-ai-notice">ใช้ข้อมูลใบหน้าของนักเรียนที่อนุมัติแล้วเท่านั้น ผลจาก AI เป็นเพียงชื่อที่เสนอให้เจ้าหน้าที่ตรวจสอบ ไม่ใช่หลักฐานยืนยันตัวตนและไม่เช็กชื่ออัตโนมัติ</p>',
+   '<p data-face-ai-status role="status" aria-live="polite">ยังไม่เปิดโมดูลจำหน้า</p>',
+   '<div class="rd-face-ai-controls">',
+   '<button type="button" class="button secondary" data-face-ai-enroll>สร้างข้อมูลจำหน้าจากภาพที่อนุมัติ</button>',
+   '<button type="button" class="button" data-face-ai-start>เริ่มเสนอชื่อจากกล้อง</button>',
+   '<button type="button" class="button secondary" data-face-ai-stop disabled>หยุดเสนอชื่อ</button>',
+   '</div>',
+   '<div data-face-ai-result hidden aria-live="polite">',
+   '<p><strong>ชื่อที่ AI เสนอ (ต้องยืนยันด้วยเจ้าหน้าที่)</strong></p>',
+   '<p data-face-ai-name></p>',
+   '<p data-face-ai-score></p>',
+   '<button type="button" class="button" data-face-ai-confirm>เจ้าหน้าที่ยืนยันว่าเป็นคนนี้</button>',
+   '</div>',
+   '<small>ไม่ใช้เกณฑ์ 0.55 ของ face-api; โมเดลนี้ใช้ Human FaceRes และต้องประเมินความแม่นยำกับอุปกรณ์โรงเรียนก่อนใช้เช็กชื่อจริง</small>'
+  ].join('');
+  host.querySelector('[data-face-ai-root]')?.remove();
+  host.append(section);
+  const q=sel=>section.querySelector(sel);
+  const state={section,getCandidate,isCameraActive,confirmCandidate,
+   status,reference,enroll,match,active:false,abort:false,timer:null,
+   busy:false,inferenceBusy:false,token:0,pending:null,lastId:null,stable:0};
+  instance=state;
+  const message=(msg,kind='info')=>{
+   if(instance!==state)return;
+   const node=q('[data-face-ai-status]');
+   text(node,msg);node.dataset.kind=kind;
+  };
+  function hideCandidate(){
+   state.pending=null;state.lastId=null;state.stable=0;
+   q('[data-face-ai-result]').hidden=true;
+   text(q('[data-face-ai-name]'),'');
+   text(q('[data-face-ai-score]'),'');
+  }
+  function stopScan(){
+   state.active=false;state.token++;
+   if(state.timer){clearTimeout(state.timer);state.timer=null}
+   q('[data-face-ai-start]').disabled=false;
+   q('[data-face-ai-stop]').disabled=true;
+   hideCandidate();
+  }
+  async function ensureEngine(){
+   if(model)return model;
+   if(loading)return loading;
+   loading=(async()=>{
+    if(typeof window.Human!=='function'){
+     await new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src='./face-human/human.js?rd_face=human_3_3_6';
+      script.async=true;
+      script.onload=resolve;
+      script.onerror=()=>reject(Error('face_recognition_assets_missing'));
+      document.head.append(script);
+     });
+    }
+    if(typeof window.Human!=='function')throw Error('face_recognition_library_invalid');
+    const h=new window.Human({
+     backend:'webgl',
+     modelBasePath:'./face-human/models/',
+     cacheModels:false,cacheSensitivity:0,debug:false,
+     filter:{enabled:false},
+     face:{
+      enabled:true,
+      detector:{enabled:true,modelPath:'blazeface.json',maxDetected:2,
+       minConfidence:0.6,skipFrames:0,skipTime:0},
+      mesh:{enabled:true,modelPath:'facemesh.json'},
+      attention:{enabled:false},iris:{enabled:false},
+      description:{enabled:true,modelPath:'faceres.json',
+       minConfidence:0.1,skipFrames:0,skipTime:0},
+      emotion:{enabled:false},antispoof:{enabled:false},
+      liveness:{enabled:false}
+     },
+     body:{enabled:false},hand:{enabled:false},object:{enabled:false},
+     gesture:{enabled:false}
+    });
+    await h.load();
+    model=h;
+    return h;
+   })();
+   try{return await loading}
+   catch(error){loading=null;throw error}
+  }
+  async function getVector(source){
+   if(state.inferenceBusy)throw Error('face_inference_busy');
+   state.inferenceBusy=true;
+   try{
+    const h=await ensureEngine();
+    const detected=await h.detect(source);
+    const faces=detected?.face||[];
+    if(faces.length!==1)throw Error('face_count_not_one');
+    const embedding=Array.from(faces[0]?.embedding||[]);
+    if(embedding.length!==1024||embedding.some(n=>!Number.isFinite(n)))
+     throw Error('face_descriptor_unavailable');
+    return embedding;
+   }finally{state.inferenceBusy=false}
+  }
+  async function init(){
+   try{
+    const data=await state.status();
+    if(instance!==state)return;
+    if(data?.enabled!==true||data.model_version!==MODEL){
+     message('เซิร์ฟเวอร์ยังไม่เปิดระบบจำหน้ารุ่นที่รองรับ','warn');return
+    }
+    message('ระบบพร้อม: สร้างข้อมูลจำหน้าจากรูปที่ Admin อนุมัติ หรือเริ่มเสนอชื่อจากกล้อง');
+   }catch{
+    message('ยังไม่พร้อมใช้งาน: ตรวจตาราง face_recognition_templates และตัวแปร RD_FACE_RECOGNITION_ENABLED','warn');
+   }
+  }
+  q('[data-face-ai-enroll]').addEventListener('click',async()=>{
+   if(instance!==state||state.busy)return;
+   const student=state.getCandidate()?.student;
+   if(!student?.id){message('เลือกนักเรียนในช่องค้นหาก่อนสร้างข้อมูลจำหน้า','warn');return}
+   stopScan();
+   state.busy=true;
+   q('[data-face-ai-enroll]').disabled=true;
+   let image=null;
+   try{
+    message('กำลังตรวจสถานะอนุมัติและโหลดโมเดลจำหน้า...');
+    const record=await state.status(student.id);
+    if(record?.approved!==true)throw Error('face_approval_required');
+    const result=await state.reference(student.id);
+    if(instance!==state||String(state.getCandidate()?.student?.id)!==String(student.id))return;
+    if(result?.student_id!=student.id||result.mime!=='image/jpeg'||
+       typeof result.sample_base64!=='string'||result.sample_base64.length>260000)
+     throw Error('invalid_face_reference');
+    image=new Image();
+    await new Promise((resolve,reject)=>{
+     image.onload=resolve;image.onerror=reject;
+     image.src='data:image/jpeg;base64,'+result.sample_base64;
+    });
+    const embedding=await getVector(image);
+    if(instance!==state||String(state.getCandidate()?.student?.id)!==String(student.id))
+     throw Error('student_changed');
+    const saved=await state.enroll({
+     student_id:student.id,model_version:MODEL,embedding
+    });
+    if(saved?.ok!==true||saved?.trained!==true)throw Error('face_descriptor_not_saved');
+    const verified=await state.status(student.id);
+    if(verified?.trained!==true)throw Error('face_descriptor_not_confirmed');
+    message('บันทึกข้อมูลจำหน้าที่เข้ารหัสใน MariaDB สำเร็จ • พร้อมใช้งานเพื่อเสนอชื่อ','ok');
+   }catch(error){
+    if(instance===state)message(
+     error?.message==='face_approval_required'?'ต้องให้ Admin อนุมัติภาพใบหน้านักเรียนก่อน':
+     'สร้างข้อมูลจำหน้าไม่สำเร็จ กรุณาตรวจรูปที่อนุมัติและไฟล์โมเดล Human ที่ติดตั้ง','warn');
+   }finally{
+    if(image){image.removeAttribute('src');image=null}
+    state.busy=false;
+    if(instance===state)q('[data-face-ai-enroll]').disabled=false;
+   }
+  });
+  async function scanOnce(token){
+   if(instance!==state||!state.active||token!==state.token)return;
+   try{
+    if(!state.isCameraActive())throw Error('face_camera_not_running');
+    const info=state.getCandidate();
+    // Reuse the already running local video; never send raw frames.
+    const video=info?.video;
+    if(!video||!video.videoWidth)throw Error('face_camera_not_ready');
+    const embedding=await getVector(video);
+    if(instance!==state||!state.active||token!==state.token)return;
+    const matched=await state.match({model_version:MODEL,embedding});
+    if(instance!==state||!state.active||token!==state.token)return;
+    const suggested=matched?.outcome==='candidate'?matched.candidate:null;
+    if(!suggested?.id||!suggested.full_name){
+     hideCandidate();
+     message('ยังไม่พบชื่อที่น่าเชื่อถือจากข้อมูลที่ลงทะเบียน • เจ้าหน้าที่ยืนยันด้วยวิธีอื่น','info');
+    }else{
+     const id=Number(suggested.id);
+     if(state.lastId===id)state.stable++;
+     else{state.lastId=id;state.stable=1}
+     if(state.stable>=2){
+      state.pending={...suggested,score:matched.similarity};
+      q('[data-face-ai-result]').hidden=false;
+      text(q('[data-face-ai-name]'),String(suggested.full_name)+' • '+
+       String(suggested.classroom_label||'')+' • เลขที่ '+String(suggested.roll_no||'-'));
+      text(q('[data-face-ai-score]'),'คะแนนความใกล้เคียง '+String(matched.similarity)+
+       ' (ไม่ใช่ความน่าจะเป็นว่าเป็นคนเดียวกัน)');
+      message('AI เสนอชื่อจากกล้องแล้ว • ต้องให้เจ้าหน้าที่ยืนยันก่อนใช้งาน','ok');
+     }else{
+      message('พบข้อมูลใกล้เคียง กำลังตรวจความสอดคล้องของเฟรมถัดไป...');
+     }
+    }
+   }catch(error){
+    if(instance!==state||token!==state.token)return;
+    hideCandidate();
+    message(error?.message==='face_camera_not_running'?'โปรดเปิดกล้องก่อนเริ่มจำหน้า':
+     error?.message==='face_count_not_one'?'ต้องอยู่หน้ากล้องเพียง 1 คน':
+     'ยังไม่สามารถเสนอชื่อได้ โปรดตรวจกล้อง/โมเดล หรือใช้การยืนยันด้วยเจ้าหน้าที่','warn');
+   }finally{
+    if(instance===state&&state.active&&token===state.token)
+     state.timer=setTimeout(()=>scanOnce(token),4500);
+   }
+  }
+  q('[data-face-ai-start]').addEventListener('click',async()=>{
+   if(instance!==state||state.active||state.busy)return;
+   if(!state.isCameraActive()){message('เปิดกล้องและยืนทีละคนก่อนเริ่มจำหน้า','warn');return}
+   state.busy=true;
+   q('[data-face-ai-start]').disabled=true;
+   try{
+    const info=await state.status();
+    if(info?.enabled!==true||info.model_version!==MODEL)throw Error('face_recognition_disabled');
+    message('กำลังโหลดโมเดลจำหน้าในอุปกรณ์…');
+    await ensureEngine();
+    if(instance!==state)return;
+    state.active=true;const token=++state.token;
+    q('[data-face-ai-stop]').disabled=false;
+    message('เริ่มสแกนแล้ว • การแสดงชื่อจำเป็นต้องพบความสอดคล้องใน 2 ครั้ง');
+    void scanOnce(token);
+   }catch{
+    if(instance===state)message('เริ่มจำหน้าไม่ได้ ตรวจไฟล์ Human และการเปิดสิทธิ์โมดูลก่อน','warn');
+    q('[data-face-ai-start]').disabled=false;
+   }finally{state.busy=false}
+  });
+  q('[data-face-ai-stop]').addEventListener('click',()=>{
+   stopScan();message('หยุดเสนอชื่อจากใบหน้าแล้ว');
+  });
+  q('[data-face-ai-confirm]').addEventListener('click',()=>{
+   if(instance!==state||!state.pending||!state.isCameraActive())return;
+   const chosen=state.pending;
+   if(!window.confirm('เจ้าหน้าที่ตรวจสอบแล้วว่าเป็น '+chosen.full_name+
+      ' จริงหรือไม่? ผล AI อย่างเดียวไม่ใช่หลักฐานระบุตัวบุคคล'))return;
+   const student={
+    id:chosen.id,student_no:chosen.student_no,
+    full_name:chosen.full_name,classroom_label:chosen.classroom_label,
+    roll_no:chosen.roll_no
+   };
+   stopScan();
+   state.confirmCandidate(student);
+   message('เจ้าหน้าที่ยืนยันชื่อที่ระบบเสนอแล้ว • ยังไม่ได้บันทึกการมาเรียน','ok');
+  });
+  void init();
+  return {stop:stopScan};
+ }
+ function stop(){
+  if(!instance)return;
+  const s=instance;
+  s.active=false;s.token++;
+  if(s.timer)clearTimeout(s.timer);
+  s.pending=null;
+  const section=s.section;
+  if(section){section.querySelector('[data-face-ai-result]')?.setAttribute('hidden','')}
+  instance=null;
+ }
+ window.RDFaceRecognitionUI=Object.freeze({mount,stop,MODEL});
+})();
