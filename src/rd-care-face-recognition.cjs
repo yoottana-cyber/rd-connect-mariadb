@@ -3,6 +3,7 @@
 // The model runs locally in an authorized browser. Server stores ONLY AES-GCM
 // encrypted descriptors and does bounded comparison. Result is never identity proof.
 const crypto=require('node:crypto');
+const fs=require('node:fs'),path=require('node:path');
 const C=require('./core.cjs');
 const MODEL='human-faceres-3.3.6-v1',DIMS=128,MAX_GALLERY=2500;
 const lastMatchByActor=new Map();
@@ -83,16 +84,55 @@ function gateThresholds(env){
   throw C.err(503,'face_recognition_threshold_invalid');
  return {threshold,margin};
 }
-async function status(db,actor,env,studentId=null){
- guard(actor,env);
- const limits=gateThresholds(env);
- if(studentId==null){
-  // Readiness must report a missing database migration instead of pretending
-  // that the scanner can recognize pupils.
-  await db.execute('SELECT student_id FROM face_recognition_templates LIMIT 1');
-  return {enabled:true,model_version:MODEL,dimensions:DIMS,
-   attendance_write:false,requires_staff_confirmation:true,threshold:limits.threshold};
+// Admin-only, read-only readiness API: classify recoverable installation
+// issues without sending stack traces, encryption key, or database details.
+const MODEL_FILES=[
+ ['human.js',100000],
+ ['blazeface.json',500],['blazeface.bin',1000],
+ ['facemesh.json',500],['facemesh.bin',1000],
+ ['faceres.json',500],['faceres.bin',1000]
+];
+async function checkReadiness(db,env){
+ if(!enabled(env))return {enabled:false,reason:'feature_disabled'};
+ if(!hex64(env.RD_FACE_ENROLLMENT_KEY))
+  return {enabled:false,reason:'encryption_key_missing'};
+ let limits;
+ try{limits=gateThresholds(env)}
+ catch(error){
+  if(error.code==='face_recognition_threshold_invalid')
+   return {enabled:false,reason:'threshold_invalid'};
+  throw error;
  }
+ try{
+  // Tests both the table and the independent consent expiry column.
+  // A table that was only partially migrated is not considered ready.
+  await db.execute(
+   'SELECT student_id,recognition_expires_on,descriptor_cipher,model_version '+
+   'FROM face_recognition_templates LIMIT 0');
+ }catch(error){
+  if(error?.code==='ER_NO_SUCH_TABLE')
+   return {enabled:false,reason:'schema_missing'};
+  if(error?.code==='ER_BAD_FIELD_ERROR')
+   return {enabled:false,reason:'schema_outdated'};
+  throw error;
+ }
+ const root=path.resolve(__dirname,'rd-care-human-assets');
+ const missing=MODEL_FILES.filter(([filename,minBytes])=>{
+  try{
+   const file=fs.statSync(path.join(root,filename));
+   return !file.isFile()||file.size<minBytes;
+  }catch{return true}
+ }).map(([filename])=>filename);
+ if(missing.length)
+  return {enabled:false,reason:'model_assets_missing',missing_files:missing};
+ return {enabled:true,model_version:MODEL,dimensions:DIMS,
+  attendance_write:false,requires_staff_confirmation:true,
+  threshold:limits.threshold};
+}
+async function status(db,actor,env,studentId=null){
+ if(actor?.role!=='admin')throw C.err(403,'face_recognition_admin_required');
+ const ready=await checkReadiness(db,env);
+ if(!ready.enabled||studentId==null)return ready;
  const id=C.id(studentId);
  const [rows]=await db.execute(
   "SELECT f.status,DATE_FORMAT(f.expires_on,'%Y-%m-%d') AS expires_on,"+
@@ -102,9 +142,9 @@ async function status(db,actor,env,studentId=null){
   "AND t.recognition_expires_on>=? "+
   "WHERE f.student_id=? LIMIT 1",[MODEL,C.bkkNow().day,id]);
  const row=rows?.[0];
- return {enabled:true,model_version:MODEL,dimensions:DIMS,
+ return {...ready,
   approved:row?.status==='approved'&&String(row?.expires_on).slice(0,10)>=C.bkkNow().day,
-  trained:Number(row?.trained)===1,attendance_write:false};
+  trained:Number(row?.trained)===1};
 }
 async function enroll(db,actor,body,env){
  guard(actor,env);
@@ -265,4 +305,4 @@ async function pruneExpired(db,limit=200){
  }catch(error){await db.rollback();throw error}
 }
 module.exports={MODEL,DIMS,MAX_GALLERY,enabled,guard,descriptor,consent,
- similarity,seal,unseal,status,enroll,match,reference,revoke,pruneExpired};
+ similarity,seal,unseal,checkReadiness,status,enroll,match,reference,revoke,pruneExpired};
