@@ -189,6 +189,8 @@
   current.selected=null;
   current.history.length=0;
   document.removeEventListener('visibilitychange',current.visibility);
+  window.removeEventListener('pagehide',current.pagehide);
+  current.observer?.disconnect();
   state=null;
  }
  function listResults(items){
@@ -263,13 +265,22 @@
   stop();
   if(!options?.host||typeof options.search!=='function')return;
   const active={host:options.host,search:options.search,stream:null,detector:null,
-   tick:null,searchTimer:null,requestId:0,selected:null,history:[]};
+   tick:null,searchTimer:null,requestId:0,selected:null,history:[],observer:null};
   state=active;
   render(active.host);
   active.visibility=()=>{
    if(document.hidden&&state===active)cameraStopped('หยุดกล้องเมื่อออกจากหน้าแอป');
   };
   document.addEventListener('visibilitychange',active.visibility);
+  active.pagehide=()=>{if(state===active)stop()};
+  window.addEventListener('pagehide',active.pagehide);
+  const app=document.getElementById('app');
+  if(app&&typeof MutationObserver==='function'){
+   active.observer=new MutationObserver(()=>{
+    if(state===active&&!active.host.isConnected)stop();
+   });
+   active.observer.observe(app,{childList:true});
+  }
   within('[data-face-start]').addEventListener('click',start);
   within('[data-face-stop]').addEventListener('click',()=>cameraStopped('ปิดกล้องแล้ว'));
   within('[data-face-search]').addEventListener('input',search);
