@@ -30,6 +30,7 @@ const GROUPS=[
   "pages": [
    "late",
    "lateGate",
+   "facePilot",
    "lateStatistics",
    "lateFollowups"
   ]
