@@ -44,6 +44,8 @@ test('administrator receives pilot in V3 by default without a separate environme
  assert.doesNotMatch(nav,/role==='affairs'|student_affairs/);
  assert.match(app.body,/if\(tab==='facePilot'\)/);
  assert.match(app.body,/if\(!\(state\.user\?\.role==='admin'\)\)/);
+ assert.match(app.body,/if\(tab==='facePilot'\)return \(state\.user\?\.role==='admin'\)/);
+ assert.match(app.body,/return staffNavigationItems\(\)\.some\(\(\[id\]\)=>id===normalized\)/);
 });
 test('explicitly disabled pilot has no staff link, scripts or exposed assets',async()=>{
  const cfg=config(false);
@@ -73,6 +75,7 @@ test('explicit pilot flag serves isolated CSS/JS and an authorized staff-only ro
  assert.match(app.body,/facePilot/);
  assert.match(app.body,/RD_CARE_APP_SHELL_V3/);
  assert.match(app.body,/confirmAttendanceExit\(\)/);
+ assert.match(app.body,/if\(tab==='facePilot'\)return \(state\.user\?\.role==='admin'\|\|state\.user\?\.role==='affairs'\|\|Number\(state\.user\?\.student_affairs\)===1\)/);
 });
 test('student, guardian, safe mode and non-V3 staff never load pilot UI',async()=>{
  const on=config(true);
