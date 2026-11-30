@@ -1,0 +1,65 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const root=path.resolve(__dirname,'..');
+const source=p=>fs.readFileSync(path.join(root,p),'utf8');
+const Adapter=require('../src/rd-care-face-pilot-adapter.cjs');
+const Dashboard=require('../src/rd-care-dashboard-ui.cjs');
+const Tailwind=require('../src/rd-care-tailwind-shell.cjs');
+const V3=require('../src/rd-care-app-shell-v3.cjs');
+const Groups=require('../src/rd-care-navigation-categories.cjs');
+const original=source('legacy-original-web/app.js');
+const script=source('src/rd-care-face-pilot.js');
+const css=source('src/rd-care-face-pilot.css');
+
+test('face pilot adapter is opt-in and preserves live attendance navigation and roles',()=>{
+ const base=V3.patch(Tailwind.patch('app.js',Dashboard.patchDashboard(original)));
+ assert.match(base,/RD_CARE_APP_SHELL_V3/);
+ assert.equal(Adapter.patch('app.js',base,false),base);
+ assert.equal(Adapter.patch('portal-entry.js',base,true),base);
+ const patched=Adapter.patch('app.js',base,true);
+ assert.match(patched,/RD_CARE_FACE_CAMERA_PILOT_V1/);
+ assert.match(patched,/state\.user\?\.role==='admin'/);
+ assert.match(patched,/state\.user\?\.student_affairs/);
+ assert.match(patched,/\['facePilot','ทดลองกล้องสแกนใบหน้า','📷'\]/);
+ assert.match(patched,/if\(tab==='facePilot'\)/);
+ assert.match(patched,/window\.RDFacePilot\?\.stop\?\.\(\)/);
+ assert.match(patched,/confirmAttendanceExit\(\)/);
+ assert.match(patched,/api\('\/api\/legacy-preview\/student-search\?query='/);
+ assert.match(patched,/loadAttendance\(\)/);
+ assert.equal(Adapter.patch('app.js',patched,true),patched,'no duplicate menu or handler');
+ assert.equal((patched.match(/if\(tab==='facePilot'\)/g)||[]).length,1);
+ assert.doesNotMatch(original,/RD_CARE_FACE_CAMERA_PILOT_V1/);
+});
+test('missing anchors fail closed without changing an existing application module',()=>{
+ const sourceWithChangedNav=original.replace(Adapter.NAV,'const navs=[other];');
+ assert.equal(Adapter.patch('app.js',sourceWithChangedNav,true),sourceWithChangedNav);
+});
+test('pilot uses only local video, browser-supported face boxes and manual read-only lookup',()=>{
+ new vm.Script(script,{filename:'rd-care-face-pilot.js'});
+ assert.match(script,/navigator\.mediaDevices\.getUserMedia/);
+ assert.match(script,/audio:false/);
+ assert.match(script,/typeof window\.FaceDetector==='function'/);
+ assert.match(script,/\.detector\.detect\(video\)/);
+ assert.match(script,/\.boundingBox/);
+ assert.match(script,/getTracks\(\)\.forEach\(track=>track\.stop\(\)\)/);
+ assert.match(script,/visibilitychange/);
+ assert.match(script,/document\.hidden/);
+ assert.match(script,/search\(q\)/);
+ assert.match(script,/ไม่บันทึกการมาเรียน/);
+ assert.match(script,/ไม่บันทึกจริง/);
+ assert.doesNotMatch(script,/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|localStorage|sessionStorage|MediaRecorder|toDataURL|toBlob|createImageBitmap|faceDescriptor|embedding/i);
+ assert.doesNotMatch(script,/\/api\/attendance\/|\/api\/late\/|\/api\/behavior\/|\/api\/push\//);
+});
+test('staff nav categorizes pilot; CSS adapts to desktop and mobile without media storage',()=>{
+ const group=Groups.GROUPS.find(x=>x.id==='lateness');
+ assert.ok(group.pages.includes('facePilot'));
+ assert.match(css,/\.rd-face-pilot-layout/);
+ assert.match(css,/@media\(max-width:1100px\)/);
+ assert.match(css,/@media\(max-width:780px\)/);
+ assert.match(css,/\[data-rd-ui="v3"\]/);
+ assert.equal((css.match(/{/g)||[]).length,(css.match(/}/g)||[]).length);
+});
