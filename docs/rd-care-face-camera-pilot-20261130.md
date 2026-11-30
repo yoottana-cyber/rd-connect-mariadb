@@ -71,3 +71,99 @@ The pilot now shows a label **inside the camera preview**, but this is deliberat
 **No changes** to MariaDB, daily attendance, late records, notifications or the student's photo schema. No facial measurements or frames are persisted or transferred to the server. The temporary label comes only from the school student record manually selected by the staff member.
 
 To test the new overlay, deploy `src/rd-care-face-pilot.js`, `src/rd-care-face-pilot.css` and `src/legacy-preview.cjs` together; restart Node.js and reload the page. Asset query key: `rd_face=pilot_02_name_overlay`.
+
+
+## Safari / iPhone / iPad: self-hosted MediaPipe Face Detector (Pilot V3)
+
+**Screenshot diagnosis:** Safari can open the camera but usually has no native
+\`window.FaceDetector\`. The pilot previously displayed "เบราว์เซอร์นี้ไม่มีระบบตรวจจับใบหน้าในตัว"
+and could not draw a real face rectangle. This upgrade uses **MediaPipe Tasks Vision 1.2.3**
+with Google's BlazeFace Short Range FP16 detector, prepared once on the operator PC and
+then served from the RD Care origin. **No CDN is used in the browser**, and no face
+recognition/matching or attendance write is added. Face detection is not identity.
+
+### One-time preparation on the operator Windows PC
+
+\`\`\`powershell
+# First: GitHub Desktop > Pull origin on the existing branch
+npm.cmd test
+npm.cmd run face:setup
+\`\`\`
+
+The setup downloads exactly six pinned, allowlisted files over HTTPS, checks the
+official model SHA-256 and published WASM SHA-256 values, checks WASM and TFLite file
+signatures, and stages them safely. The model and runtime are approximately 30 MB total.
+This download requires internet **once on the operator PC**, not when RD Care is opened.
+
+If the setup fails, **do not upload an incomplete model folder**. Investigate
+network access or the checksum mismatch. Do not disable integrity checks to force it.
+
+A successful setup creates:
+
+\`\`\`text
+src/rd-care-face-assets/
+  manifest.json
+  vision_bundle.mjs
+  vision_wasm_internal.js
+  vision_wasm_internal.wasm
+  vision_wasm_module_internal.js
+  vision_wasm_module_internal.wasm
+  blaze_face_short_range.tflite
+\`\`\`
+
+**Important deployment difference:** these are **binary/generated** model assets and
+are intentionally excluded from GitHub. The git Pull alone **does not** deploy them.
+Upload the **entire** \`src/rd-care-face-assets/\` folder alongside the updated
+\`src/legacy-preview.cjs\`, \`src/rd-care-face-pilot.js\` and
+\`src/rd-care-face-pilot-mediapipe.mjs\`, then restart Node.js. Keep
+\`RD_CARE_UI_VERSION=v3\`. Do not edit or upload \`.env\`.
+
+The normal full-runtime release bundle includes the generated directory from
+\`src/\` **if setup was run before building the bundle**; otherwise it cannot
+contain the model. On the real Node.js server, never install from CDN at runtime.
+
+### How the iPhone test should behave
+
+1. Open Face Pilot on the installed PWA or HTTPS browser. Explicitly allow the
+   camera. Point it towards a **consenting test participant's face** (not the ceiling).
+2. The system tries the existing native FaceDetector where supported. On Safari it
+   loads the local MediaPipe/WASM model (CPU delegate); the page shows
+   "กำลังเริ่มระบบตรวจจับใบหน้าบนอุปกรณ์…" while loading.
+3. Once initialized, the camera can show a **real blue face rectangle** and a
+   status message "พบตำแหน่งใบหน้า 1 คน". If several people are detected, it
+   warns and the manually selected student label is cleared.
+4. If you select a student in the school's authorized read-only directory and
+   tap **ยืนยันและแสดงชื่อบนกล้อง (ทดลอง)**, a temporary, explicitly
+   staff-confirmed name can appear. **The software does not infer identity
+   from the face.** It never writes attendance, late or Push.
+5. Closing the page, moving to another screen, backgrounding Safari or
+   tapping Stop disposes the camera and the WASM detector.
+
+If the frame does not appear after the model was installed:
+- Check the actual site route
+  \`/web/rd-care/original-ui/face-pilot-mediapipe.mjs\` and the
+  \`/original-ui/face-vision/\` files for HTTP 200 (substitute your actual app mount).
+- A missing model file returns HTTP 404 with the code \`face_model_not_installed\`.
+- Check the page's LIVE staff Content-Security-Policy for the narrow
+  \`'wasm-unsafe-eval'\` permission; neither general \`'unsafe-eval'\` nor an
+  external network exception is needed.
+- Verify camera permission and try with adequate frontal light. On older iPhones
+  first initialization and CPU detection may be slower than on a desktop.
+- If the camera shows a manual-only warning, staff can still use the existing
+  manual search and confirmation with **no false face detection**.
+
+### Privacy and legal boundaries
+
+Only JS, WASM and the publicly redistributable model are served from the RD Care
+origin. Camera frames are processed in the client browser, and no app-side
+frames/embeddings/matches are submitted or stored. The existing private student
+lookup remains behind its cookie/role authorization. The model is **detection only**;
+it cannot identify a student and has no anti-spoof/liveness decision.
+
+MediaPipe is Apache-2.0 licensed; review the vendor's release notices and legal
+requirements before distribution. In particular, true facial identity recognition
+of minors would require independent consent/lawful-basis review and a non-biometric
+alternative. The pilot's operator checkbox is not biometric consent.
+
+Rollback this optional feature by setting \`RD_FACE_PILOT_ENABLED=0\` and restarting
+Node.js. No classroom or student data requires rollback.
