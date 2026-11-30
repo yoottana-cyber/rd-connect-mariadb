@@ -62,7 +62,8 @@ test('V2 sign-in styles are loaded last in LIVE, with staff safe fallback suppor
  assert.ok(preview.indexOf('modern-school-v2.css?rd_design=20261130_v2_login2') >
   preview.indexOf('modern-school.css?rd_design=20261130_v1'));
  assert.match(preview,/const staffSafe=live&&!portalRoute&&/);
- assert.match(preview,/live&&!staffSafe\?'<link rel="stylesheet" href="\.\/modern-school-v2\.css/);
+ assert.match(preview,/const v3=live&&!portalRoute&&!staffSafe&&/);
+ assert.match(preview,/live&&!v3&&!staffSafe\?'<link rel="stylesheet" href="\.\/modern-school-v2\.css/);
 });
 
 function luminance(hex){
