@@ -207,3 +207,13 @@
  :root[data-rd-ui="v3"] .rd-face-enroll-dates{grid-template-columns:1fr}
  :root[data-rd-ui="v3"] .rd-face-enroll-actions button{flex-basis:100%}
 }
+
+/* Verified real-record metadata; deliberately no image/biometric preview. */
+:root[data-rd-ui="v3"] .rd-face-enroll .rd-face-enroll-record{
+ margin:0; padding:9px 11px; border-radius:10px;
+ background:#eef7f3; color:#15583f; border:1px solid #b8d8c6;
+ overflow-wrap:anywhere; line-height:1.6; font-weight:600
+}
+:root[data-rd-ui="v3"][data-theme="dark"] .rd-face-enroll .rd-face-enroll-record{
+ background:#183f38; color:#c6f4d8; border-color:#3d7669
+}
