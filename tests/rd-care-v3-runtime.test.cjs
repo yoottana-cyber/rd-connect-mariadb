@@ -42,6 +42,8 @@ test('V3 LIVE serves one active design with real staff JS and local assets',asyn
  const app=await get('app.js');
  assert.equal(app.status,200);
  assert.match(app.body,/RD_CARE_APP_SHELL_V3/);
+ assert.match(app.body,/class="shell rd-shell rd-v3-app rd-tw-polished tw:font-sarabun tw:min-w-0" data-rd-ui="v3"/);
+ assert.match(app.body,/class="rd-workspace rd-v3-content" id="rdWorkspace"/);
  assert.match(app.body,/RD_CARE_MOBILE_NAV_MOUNT_V3/);
  assert.match(app.body,/data-rd-ui="v3"/);
  assert.match(app.body,/rd-v3-dashboard-grid/);
@@ -58,5 +60,7 @@ test('V3 staff safe and V2 default are independent and work without DB',async()=
  assert.equal(previous.status,200);
  assert.doesNotMatch(previous.body,/data-rd-ui="v3"|app-shell-v3\.css|ui-v3\.js/);
  assert.match(previous.body,/modern-school-v2\.css/);
+ assert.match(previous.body,/kpi-reference-ui\.css/);
+ assert.doesNotMatch(html.body,/kpi-reference-ui\.css/);
  assert.equal((await v2.get('ui-v3.js')).status,404);
 });
