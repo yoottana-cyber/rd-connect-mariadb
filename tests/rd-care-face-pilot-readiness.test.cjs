@@ -76,7 +76,7 @@ test('pilot differentiates unavailable files from Safari WASM startup errors wit
  assert.match(script,/ไฟล์โมเดลบนเซิร์ฟเวอร์ขาดหรือไม่ถูกต้อง/);
  assert.match(script,/ไฟล์โมเดลครบ แต่ Safari เริ่มระบบไม่ได้/);
  assert.match(script,/src\/rd-care-face-assets ทั้งโฟลเดอร์/);
- assert.match(preview,/face-pilot\.js\?rd_face=pilot_09_recognition_candidates/);
- assert.match(preview,/face-pilot\.css\?rd_face=pilot_09_recognition_candidates/);
+ assert.match(preview,/face-pilot\.js\?rd_face=pilot_10_one_step_ready/);
+ assert.match(preview,/face-pilot\.css\?rd_face=pilot_10_one_step_ready/);
  assert.doesNotMatch(script,/\bfetch\s*\(|XMLHttpRequest|sendBeacon|MediaRecorder|toDataURL|toBlob/);
 });
