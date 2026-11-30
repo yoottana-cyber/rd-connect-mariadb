@@ -17,7 +17,7 @@ function browser(role='admin'){
     {status:200,headers:{'Content-Type':'application/json'}});
   }
   if(raw.includes('/api/face-recognition/')){
-   return new Response(JSON.stringify({ok:true,enabled:true,model_version:'human-faceres-3.3.6-v1'}),
+   return new Response(JSON.stringify({ok:true,enabled:true,model_version:'human-faceres-3.3.6-1024-v2'}),
     {status:200,headers:{'Content-Type':'application/json'}});
   }
   throw Error('unexpected upstream '+raw);
@@ -37,7 +37,7 @@ test('Admin enrollment and match use cookie session + current CSRF without legac
   const res=await b.fetch('./api/face-recognition/'+action,{
    method:'POST',
    headers:{'Content-Type':'application/json',Authorization:'Bearer OLD'},
-   body:JSON.stringify({model_version:'human-faceres-3.3.6-v1',embedding:[]})
+   body:JSON.stringify({model_version:'human-faceres-3.3.6-1024-v2',embedding:[]})
   });
   assert.equal(res.status,200);
   const forwarded=b.calls.find(x=>x.url.endsWith('/api/face-recognition/'+action));
