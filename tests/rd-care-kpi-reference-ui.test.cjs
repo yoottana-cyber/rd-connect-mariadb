@@ -11,11 +11,12 @@ test('reference-inspired KPI layer is LIVE-only, last among existing styles, and
  assert.match(css,/RD_CARE_KPI_REFERENCE_V1/);
  assert.match(preview,/if\(name==='kpi-reference-ui\.css'\)/);
  assert.match(preview,/RD_OPERATION_MODE!=='live'/);
- assert.match(preview,/live&&!staffSafe\?'<link rel="stylesheet" href="\.\/kpi-reference-ui\.css\?/);
+ assert.match(preview,/live&&!v3&&!staffSafe\?'<link rel="stylesheet" href="\.\/kpi-reference-ui\.css\?/);
  assert.ok(preview.indexOf('kpi-reference-ui.css?rd_visual=20261129_kpi_v1')>
   preview.indexOf('launch-screen.css?rd_launch=20261127_v1'));
  assert.ok(preview.indexOf('kpi-reference-ui.css?rd_visual=20261129_kpi_v1')<
   preview.indexOf('ui-svg-icons.js?rd_icons='));
+ assert.match(preview,/const v3=live&&!portalRoute&&!staffSafe&&/);
  assert.match(preview,/get\('rd_safe'\)==='1'/);
  assert.match(preview,/Cache-Control':'no-store'/);
 });
