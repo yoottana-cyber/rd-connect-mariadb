@@ -54,7 +54,7 @@ test('LIVE V3 staff root document allows WASM in header AND in original HTML met
  const cfg=config();
  const doc=await request(cfg,'?login=staff&tab=facePilot');
  hasWasmCsp(doc,doc.body);
- assert.match(doc.body,/face-pilot\.js\?rd_face=pilot_09_recognition_candidates/);
+ assert.match(doc.body,/face-pilot\.js\?rd_face=pilot_10_one_step_ready/);
  const fromDashboard=await request(cfg,'?login=staff');
  hasWasmCsp(fromDashboard,fromDashboard.body);
  // Existing session can load without an explicit ?login query parameter.
