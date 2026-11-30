@@ -162,6 +162,8 @@
   }
   async function extractFromJpeg(sample){
    if(instance!==state||!state.ready)throw Error('face_recognition_not_ready');
+   // Avoid competing webcam inference while the Admin is registering a pupil.
+   stopScan();
    if(typeof sample!=='string'||sample.length>260000||
       sample.length<4000||!(/^[A-Za-z0-9+/]+={0,2}$/.test(sample)))
     throw Error('invalid_face_sample');
