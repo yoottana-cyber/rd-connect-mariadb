@@ -8,7 +8,7 @@
  let loading=null;
  let model=null;
  const text=(node,value)=>{if(node)node.textContent=value};
- function mount({host,getCandidate,isCameraActive,confirmCandidate,status,reference,enroll,match,revoke}={}){
+ function mount({host,getCandidate,isCameraActive,confirmCandidate,status,reference,enroll,match,revoke,integratedRegistration=false}={}){
   if(!host||![getCandidate,isCameraActive,confirmCandidate,status,reference,enroll,match]
    .concat([revoke]).every(fn=>typeof fn==='function'))return;
   const section=document.createElement('section');
@@ -18,7 +18,9 @@
   section.innerHTML=[
    '<h3>จำแนกใบหน้าและเสนอชื่อนักเรียน</h3>',
    '<p class="rd-face-ai-notice">ใช้ข้อมูลใบหน้าของนักเรียนที่อนุมัติแล้วเท่านั้น ผลจาก AI เป็นเพียงชื่อที่เสนอให้เจ้าหน้าที่ตรวจสอบ ไม่ใช่หลักฐานยืนยันตัวตนและไม่เช็กชื่ออัตโนมัติ</p>',
-   '<p class="rd-face-ai-notice">ความยินยอมลงทะเบียนรูปใบหน้าเดิมไม่ครอบคลุมการรู้จำ ต้องมีความยินยอมเฉพาะสำหรับการเสนอชื่อจากใบหน้า และมีวิธีเช็กชื่อทางเลือก</p>',
+   '<p class="rd-face-ai-notice">เมื่อบันทึกใบหน้าและความยินยอมในแบบฟอร์มด้านบนสำเร็จ จะพร้อมให้กล้องเสนอชื่อได้เลย • AI ไม่ได้เช็กชื่อเข้าเรียนโดยอัตโนมัติ</p>',
+   '<details data-face-ai-existing'+(integratedRegistration?'':' open')+'>',
+   '<summary>สำหรับรูปที่ลงทะเบียนไว้ก่อนหน้านี้: สร้างข้อมูลจำหน้าเพิ่มเติม</summary>',
    '<div class="rd-face-ai-consent">',
    '<label>เลขอ้างอิงเอกสารยินยอมสำหรับการรู้จำใบหน้า<input type="text" data-face-ai-consent-ref maxlength="100" placeholder="RECOG-2026-001"></label>',
    '<label>วันที่ลงนาม<input type="date" data-face-ai-consent-date></label>',
@@ -30,6 +32,8 @@
    '<p data-face-ai-status role="status" aria-live="polite">ยังไม่เปิดโมดูลจำหน้า</p>',
    '<div class="rd-face-ai-controls">',
    '<button type="button" class="button secondary" data-face-ai-enroll>สร้างข้อมูลจำหน้าจากภาพที่อนุมัติ</button>',
+   '</div></details>',
+   '<div class="rd-face-ai-controls">',
    '<button type="button" class="button secondary" data-face-ai-revoke>ถอนข้อมูลจำหน้า (คงรูปลงทะเบียนเดิม)</button>',
    '<button type="button" class="button" data-face-ai-start>เริ่มเสนอชื่อจากกล้อง</button>',
    '<button type="button" class="button secondary" data-face-ai-stop disabled>หยุดเสนอชื่อ</button>',
@@ -156,6 +160,24 @@
    if(reason==='threshold_invalid')return 'ค่าคะแนนเสนอชื่อ RD_FACE_MATCH_SUGGEST_THRESHOLD หรือ MARGIN ไม่อยู่ในช่วงที่อนุญาต';
    return 'ตรวจสถานะโมดูลจำหน้าไม่สำเร็จ • ตรวจการเชื่อมต่อ API และบันทึกข้อผิดพลาดของ Node.js';
   }
+  async function extractFromJpeg(sample){
+   if(instance!==state||!state.ready)throw Error('face_recognition_not_ready');
+   if(typeof sample!=='string'||sample.length>260000||
+      sample.length<4000||!(/^[A-Za-z0-9+/]+={0,2}$/.test(sample)))
+    throw Error('invalid_face_sample');
+   const photo=new Image();
+   try{
+    await new Promise((resolve,reject)=>{
+     photo.onload=resolve;photo.onerror=()=>reject(Error('face_image_decode_failed'));
+     photo.src='data:image/jpeg;base64,'+sample;
+    });
+    if(instance!==state)throw Error('camera_page_changed');
+    return await getVector(photo);
+   }finally{
+    photo.removeAttribute('src');
+   }
+  }
+  state.extractFromJpeg=extractFromJpeg;
   async function init(){
    state.ready=false;
    try{
@@ -330,5 +352,10 @@
   if(section){section.querySelector('[data-face-ai-result]')?.setAttribute('hidden','')}
   instance=null;
  }
- window.RDFaceRecognitionUI=Object.freeze({mount,stop,MODEL});
+ window.RDFaceRecognitionUI=Object.freeze({mount,stop,MODEL,
+  extractFromJpeg:sample=>{
+   if(!instance?.ready||typeof instance.extractFromJpeg!=='function')
+    throw Error('face_recognition_not_ready');
+   return instance.extractFromJpeg(sample);
+  }});
 })();
