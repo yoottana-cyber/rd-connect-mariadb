@@ -24,6 +24,28 @@ const PAIRS=[
  ['<aside class="rd-care-dash-column" aria-label="งานติดตามและตัวกรอง">',
   '<aside class="rd-care-dash-column rd-v3-dashboard-aside" aria-label="งานติดตามและตัวกรอง">']
 ];
+function findAnchor(source,anchor,replacement){
+ if(source.split(anchor).length===2)return {from:anchor,to:replacement};
+ // The existing Tailwind LIVE adapter adds classes to main before V3.
+ // Keep the original markup, classes and event bindings unchanged.
+ if(anchor==='<main class="shell rd-shell">'){
+  const options=[...source.matchAll(/<main class="shell rd-shell(?: [^"]*)?"[^>]*>/g)];
+  if(options.length!==1)return null;
+  const from=options[0][0];
+  if(/\brd-v3-app\b/.test(from)||/\bdata-rd-ui=/.test(from))return null;
+  return {from,to:from.replace('class="shell rd-shell',
+   'class="shell rd-shell rd-v3-app').replace(/>$/,' data-rd-ui="v3">')};
+ }
+ if(anchor==='<div class="rd-workspace">'){
+  const options=[...source.matchAll(/<div class="rd-workspace(?: [^"]*)?"[^>]*>/g)];
+  if(options.length!==1)return null;
+  const from=options[0][0];
+  if(/\brd-v3-content\b/.test(from)||/\bid=/.test(from))return null;
+  return {from,to:from.replace('class="rd-workspace',
+   'class="rd-workspace rd-v3-content').replace(/>$/,' id="rdWorkspace">')};
+ }
+ return null;
+}
 function patch(input){
  const original=String(input);
  if(original.includes(SIGNATURE))return original;
@@ -31,14 +53,14 @@ function patch(input){
   console.warn('RD_CARE_V3_DASHBOARD_BASE_MISSING');
   return original;
  }
- const missing=PAIRS.filter(([before])=>original.split(before).length!==2)
-  .map(([before])=>before.slice(0,72));
+ const changes=PAIRS.map(([anchor,replacement])=>findAnchor(original,anchor,replacement));
+ const missing=changes.map((change,i)=>change?null:PAIRS[i][0].slice(0,72)).filter(Boolean);
  if(missing.length){
   console.warn('RD_CARE_V3_ANCHOR_MISMATCH: '+missing.join(' | '));
   return original;
  }
  let result=original;
- for(const [before,after] of PAIRS)result=result.replace(before,after);
+ for(const {from,to} of changes)result=result.replace(from,to);
  return result+'\n'+SIGNATURE+'\n';
 }
-module.exports={patch,SIGNATURE,PAIRS};
+module.exports={patch,SIGNATURE,PAIRS,findAnchor};
