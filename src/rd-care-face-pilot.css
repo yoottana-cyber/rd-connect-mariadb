@@ -50,6 +50,31 @@
  border-radius:10px;font-size:13px;line-height:1.55}
 :root[data-rd-ui="v3"] .rd-face-pilot-status[data-kind="ok"]{background:#eafaf1;color:#065f46}
 :root[data-rd-ui="v3"] .rd-face-pilot-status[data-kind="warn"]{background:#fff7df;color:#92400e}
+
+/* Local-only Safari loader diagnostic; visible only on a failed detector init. */
+:root[data-rd-ui="v3"] .rd-face-pilot-diagnostics{
+ min-width:0;max-width:100%;border:1px solid #f0ce8a;
+ border-radius:12px;background:#fff8e9;color:#713f12;padding:10px 12px;
+ font-size:13px;line-height:1.5;overflow-wrap:anywhere;
+}
+:root[data-rd-ui="v3"] .rd-face-pilot-diagnostics[hidden]{display:none!important}
+:root[data-rd-ui="v3"] .rd-face-pilot-diagnostics summary{
+ cursor:pointer;font-weight:800;min-height:32px;
+}
+:root[data-rd-ui="v3"] .rd-face-pilot-diagnostics pre{
+ padding:11px;margin:8px 0;border-radius:9px;white-space:pre-wrap;
+ word-break:break-word;background:#fff;color:#3f3530;
+ font-size:12px;line-height:1.6;max-width:100%;overflow:auto;
+}
+:root[data-rd-ui="v3"] .rd-face-pilot-diagnostics a{
+ color:#1d4ed8;text-decoration:underline;font-weight:700;
+}
+:root[data-rd-ui="v3"][data-theme="dark"] .rd-face-pilot-diagnostics{
+ background:#3b2c18;color:#ffdfad;border-color:#71522e;
+}
+:root[data-rd-ui="v3"][data-theme="dark"] .rd-face-pilot-diagnostics pre{
+ background:#1c2736;color:#e5edf9;
+}
 :root[data-rd-ui="v3"] .rd-face-pilot-agree{display:flex;gap:10px;align-items:flex-start;color:var(--ui-ink,#17243b);
  font-size:13px;line-height:1.6}
 :root[data-rd-ui="v3"] .rd-face-pilot-agree input{flex:0 0 19px;width:19px;height:19px;accent-color:#2563eb}
