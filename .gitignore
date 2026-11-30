@@ -22,3 +22,8 @@ RD-Care-FULL-Runtime.zip
 # Prepared locally by npm run face:setup; bundled as runtime binaries, never commit to Git.
 src/rd-care-face-assets/
 src/.rd-care-face-assets-previous/
+
+# Locally prepared Human FaceRes models: do not push vendor binary weights into Git.
+src/rd-care-human-assets/
+src/rd-care-human-assets-previous/
+src/.human-install-*/
