@@ -13,8 +13,10 @@
  font-family:"Sarabun","TH Sarabun PSK",Tahoma,sans-serif;
  color:var(--ui-ink);background:var(--ui-canvas);
 }
-:root[data-rd-ui="v3"][data-rd-school-theme="ocean"]{--ui-primary:#0c72c9;--ui-primary-hover:#095ca5;--ui-primary-soft:#e9f6ff}
-:root[data-rd-ui="v3"][data-rd-school-theme="burgundy"]{--ui-primary:#92516b;--ui-primary-hover:#743952;--ui-primary-soft:#f9eef3}
+/* Staff V3 follows the user-approved blue/white reference regardless of the
+   separately configured school-wide theme. Student and guardian portals retain
+   their configured preset and semantic status colors. */
+:root[data-rd-ui="v3"][data-rd-school-theme]{--ui-primary:#2563eb;--ui-primary-hover:#1d4ed8;--ui-primary-soft:#eff6ff}
 :root[data-rd-ui="v3"][data-theme="dark"]{
  --ui-primary:#8baaff;--ui-primary-hover:#6e96ff;--ui-primary-soft:#273e65;
  --ui-canvas:#101b2d;--ui-card:#1b2940;--ui-sidebar:#162439;
@@ -182,4 +184,88 @@
   display:none!important}
  :root[data-rd-ui="v3"] .rd-layout.sidebar-collapsed .rd-sidebar-nav .rd-sidebar-link{
   justify-content:center!important;padding:8px!important;min-height:46px!important}
+}
+
+
+/* V3 contrast contract — theme CSS still loads for student/guardian and school
+   settings; staff's WHITE rail must not inherit its old white-on-dark text.
+   Scope every override to the V3 document to leave legacy roles untouched. */
+:root[data-rd-ui="v3"]:not([data-theme="dark"]){
+ --rd-access-nav-ink:#233b5b;
+ --rd-access-ink:#ffffff;
+ --ui-primary:#2563eb;
+ --ui-primary-soft:#eff6ff;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-layout .rd-sidebar{
+ background:#fff!important;background-image:none!important;
+ color:#233b5b!important;border-right:1px solid #e2e8f0!important;
+ opacity:1!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-sidebar .rd-sidebar-group-heading{
+ color:#475569!important;opacity:1!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-sidebar .rd-sidebar-group-heading :is(span,svg,.rd-lucide,.rd-svg-icon-box){
+ color:#475569!important;opacity:1!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link:not(.active):not([aria-current="page"]){
+ background:transparent!important;color:#233b5b!important;
+ opacity:1!important;border-color:transparent!important;
+ text-shadow:none!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link:not(.active):not([aria-current="page"])
+ :is(.rd-sidebar-label,.rd-sidebar-symbol,.rd-lucide,.rd-svg-icon-box,svg.rd-svg-icon){
+ color:#233b5b!important;opacity:1!important;stroke:currentColor;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link:not(.active):not([aria-current="page"]):hover{
+ color:#1d4ed8!important;background:#eff6ff!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link:not(.active):not([aria-current="page"]):hover
+ :is(.rd-sidebar-label,.rd-sidebar-symbol,.rd-lucide,svg.rd-svg-icon){
+ color:#1d4ed8!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link:is(.active,[aria-current="page"]){
+ background:#2563eb!important;color:#fff!important;border:1px solid #2563eb!important;
+ opacity:1!important;box-shadow:0 4px 12px rgba(37,99,235,.18)!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link:is(.active,[aria-current="page"])
+ :is(.rd-sidebar-label,.rd-sidebar-symbol,.rd-lucide,.rd-svg-icon-box,svg.rd-svg-icon){
+ color:#fff!important;opacity:1!important;stroke:currentColor;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-sidebar .rd-sidebar-search,
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-sidebar .rd-sidebar-search input{
+ color:#233b5b!important;background:#f8fafc!important;
+}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-sidebar .rd-sidebar-search input::placeholder{color:#64748b!important}
+:root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+ .rd-shell .rd-sidebar .rd-side-brand :is(strong,small){
+ color:#17243b!important;opacity:1!important;
+}
+@media(min-width:1024px){
+ :root[data-rd-ui="v3"]:not([data-theme="dark"]) body
+  .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link{
+  min-height:43px!important;
+ }
+}
+/* Dark mode is an explicit alternative, never white ink on a white rail. */
+:root[data-rd-ui="v3"][data-theme="dark"] body
+ .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link:not(.active):not([aria-current="page"])
+ :is(.rd-sidebar-label,.rd-sidebar-symbol,.rd-lucide,svg.rd-svg-icon){
+ color:#e5eefa!important;opacity:1!important;
+}
+:root[data-rd-ui="v3"][data-theme="dark"] body
+ .rd-shell .rd-sidebar .rd-sidebar-nav .rd-sidebar-link:is(.active,[aria-current="page"])
+ :is(.rd-sidebar-label,.rd-sidebar-symbol,.rd-lucide,svg.rd-svg-icon){
+ color:#fff!important;
 }
