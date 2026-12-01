@@ -128,6 +128,8 @@
     face_descriptor_invalid_values:'โมเดลคืนข้อมูลจำหน้าผิดปกติ • ปิดกล้องแล้วเปิดใหม่',
     face_inference_busy:'โมเดลกำลังประมวลผลภาพก่อนหน้า • รอการสแกนครั้งถัดไป',
     face_scan_rate_limited:'คำขอสแกนถี่เกินไป • ระบบจะตรวจอีกครั้งโดยอัตโนมัติ',
+    face_scan_too_many:'กล้องพบใบหน้าเกิน 4 คน • ให้สแกนครั้งละไม่เกิน 4 คน',
+    face_batch_response_invalid:'เซิร์ฟเวอร์ส่งผลจับคู่หลายคนไม่ครบ • ตรวจว่า Deploy หน้าเว็บและ API รุ่นเดียวกัน',
     face_gallery_too_large:'จำนวนข้อมูลจำหน้าเกินขีดจำกัดระบบ • ให้ Admin ตรวจการตั้งค่าจุดสแกน',
     face_recognition_disabled:'ระบบจำหน้ายังไม่เปิดใช้งานบนเซิร์ฟเวอร์',
     face_recognition_not_ready:'เซิร์ฟเวอร์ยังไม่พร้อมจำหน้า กรุณาตรวจการติดตั้งและสถานะโมเดล'
@@ -501,6 +503,49 @@
    }finally{
     if(instance===state&&state.active&&token===state.token)
      state.timer=setTimeout(()=>scanOnce(token),4500);
+   }
+  }
+  async function scanManyOnce(token){
+   if(instance!==state||!state.active||token!==state.token)return;
+   try{
+    if(!state.isCameraActive())throw Error('face_camera_not_running');
+    const video=state.getCandidate()?.video;
+    if(!video||!video.videoWidth)throw Error('face_camera_not_ready');
+    const faces=await getVectors(video);
+    if(instance!==state||!state.active||token!==state.token)return;
+    if(!faces.length){
+     clearMulti();
+     q('[data-face-ai-result]').hidden=true;
+     message('ไม่พบใบหน้าในกล้อง • กำลังสแกนต่อเนื่อง…');
+     return;
+    }
+    const eligible=faces.filter(face=>Array.isArray(face.embedding));
+    let results=[];
+    if(eligible.length){
+     message('ตรวจพบ '+faces.length+' ใบหน้า • กำลังเปรียบเทียบกับข้อมูลที่ยินยอมลงทะเบียน…');
+     const response=await state.matchBatch({
+      model_version:MODEL,faces:eligible.map(face=>({embedding:face.embedding}))
+     });
+     if(instance!==state||!state.active||token!==state.token)return;
+     if(!Array.isArray(response?.matches)||response.matches.length!==eligible.length)
+      throw Error('face_batch_response_invalid');
+     results=response.matches;
+    }
+    let cursor=0;
+    const aligned=faces.map(face=>Array.isArray(face.embedding)?
+     results[cursor++]:{outcome:'unknown',reason:'face_descriptor_missing'});
+    const visible=renderMulti(faces,aligned,video);
+    message('กล้องพบ '+faces.length+' ใบหน้า • แสดงชื่อ '+visible+
+     ' ราย (ผ่านเกณฑ์และตรวจซ้ำ 2 ครั้ง) • ไม่บันทึกการมาเรียน',
+     visible?'ok':'info');
+   }catch(error){
+    if(instance!==state||token!==state.token)return;
+    clearMulti();
+    q('[data-face-ai-result]').hidden=true;
+    message(explainScanError(error),'warn');
+   }finally{
+    if(instance===state&&state.active&&token===state.token)
+     state.timer=setTimeout(()=>scanManyOnce(token),2900);
    }
   }
   q('[data-face-ai-revoke]').addEventListener('click',async()=>{
