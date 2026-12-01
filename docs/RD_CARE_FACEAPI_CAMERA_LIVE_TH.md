@@ -14,3 +14,6 @@
 ## ถ้าเปิดกล้องไม่ได้
 กด **ตรวจไฟล์โมเดล** ในหน้า RD Face Key หรือเปิด faceapi-ready.json ภายใต้ URL ของแอป. ต้องได้ ready:true และ missing/invalid เป็น array ว่าง. ถ้าไฟล์ไม่ครบ รัน --live-setup บนเครื่องที่มีอินเทอร์เน็ตแล้วอัปโหลดโฟลเดอร์ src/rd-care-faceapi-assets ทั้งโฟลเดอร์; Git Pull อย่างเดียวไม่ดาวน์โหลด vendor binary. ถ้าโฟลเดอร์เดิมครบ installer จะข้ามโดยปลอดภัย. ถ้าไม่ครบ เปลี่ยนชื่อโฟลเดอร์เดิมก่อนติดตั้งซ้ำ.
 ข้อความใหม่แยก camera_permission, video_play, asset_check, model_init, inference. WebGL ไม่พร้อมจะลอง CPU โดยไม่เพิ่ม unsafe-eval. ไม่ต้องเปิด RD_FACE_ENROLLMENT_ENABLED หรือ RD_FACE_RECOGNITION_ENABLED สำหรับกล้องตรวจจับนี้.
+
+## หน้ากล้อง V3
+กล้องหน้า/หลัง ความละเอียด 640/1280/1920 (ideal; แสดงค่าที่ได้รับจริง) โหมดเร็ว/สมดุล/ละเอียด input 224/320/416 ช่วงตรวจเป้าหมาย 170/250/350 ms. แยกการวาดกรอบออกจากการประมวลผล ไม่เชื่อมตำแหน่งกับตัวบุคคล. Fullscreen native หรือ CSS fallback ที่ย้าย stage ออกจาก app shell ชั่วคราว. ไม่ต้องติดตั้งโมเดลใหม่หรือแก้ SQL. FPS วัดจากรอบตรวจที่เสร็จจริง ไม่รับประกันความเร็วบน iPad.

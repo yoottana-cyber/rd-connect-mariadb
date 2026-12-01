@@ -21,20 +21,25 @@ function loadLibrary(){
  }).catch(e=>{library=null;throw e});
  return library;
 }
-function stop(){if(cleanup){const close=cleanup;cleanup=null;close()}}
-function open({host}={}){stop();if(!host)return;host.classList.add('rd-faceapi-camera');host.innerHTML="<header><h1>RD Face Key</h1><p>ตรวจจับตำแหน่งใบหน้าเท่านั้น ไม่ระบุตัวบุคคล ไม่บันทึกภาพหรือเวลาเรียน</p></header><div data-rd-camera=\"stage\"><video data-rd-camera=\"video\" autoplay muted playsinline></video><canvas data-rd-camera=\"overlay\"></canvas><div data-rd-camera=\"hud\"><span data-rd-camera=\"count\">0 ใบหน้า</span> · <span data-rd-camera=\"fps\">0 FPS</span> · <span data-rd-camera=\"clock\"></span></div><div class=\"controls\"><button data-rd-camera=\"start\">เปิดกล้อง</button><button data-rd-camera=\"stop\" disabled>หยุดกล้อง</button><button data-rd-camera=\"full\">เต็มหน้าจอ</button></div></div><p role=\"status\" data-rd-camera=\"status\">พร้อมเริ่ม • กรุณาเปิดกล้องเมื่อได้รับอนุญาต</p>";cleanup=mount(host)}
-function mount(host){
 
-'use strict';
-const $=id=>host.querySelector('[data-rd-camera="'+id+'"]'), video=$('video'),stage=$('stage'),canvas=$('overlay');
-let stream=null,timer=null,generation=0,busy=false,backend='';
-const status=t=>$('status').textContent=t;
-function clear(){canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);$('count').textContent='0 ใบหน้า';$('fps').textContent='0 FPS'}
-function stop(){
- generation++;clearTimeout(timer);timer=null;
- for(const track of stream?.getTracks()||[])track.stop();
- stream=null;video.srcObject=null;clear();
- $('start').disabled=false;$('stop').disabled=true;status('ปิดกล้องแล้ว');
+const PRESETS={fast:{size:224,ms:170},balanced:{size:320,ms:250},detail:{size:416,ms:350}};
+let inferenceBusy=false;
+function project(b,w,h,vw,vh,mirror,contain){
+ const s=contain?Math.min(w/vw,h/vh):Math.max(w/vw,h/vh);
+ return {x:(w-vw*s)/2+(mirror?1-b.x-b.w:b.x)*vw*s,y:(h-vh*s)/2+b.y*vh*s,w:b.w*vw*s,h:b.h*vh*s};
+}
+// Short-lived screen rectangles only; no identity or persistent tracking.
+function mergeRects(previous,next,now){
+ const pool=previous.slice();
+ return next.map(target=>{
+  let best=-1,dist=.12;
+  for(let i=0;i<pool.length;i++){
+   const q=pool[i].target,d=Math.hypot(q.x+q.w/2-target.x-target.w/2,q.y+q.h/2-target.y-target.h/2);
+   if(d<dist){best=i;dist=d}
+  }
+  const prior=best<0?null:pool.splice(best,1)[0];
+  return {current:prior?{...prior.current}:{...target},target:{...target},at:now};
+ });
 }
 async function model(){
  if(!modelPromise)modelPromise=(async()=>{
@@ -60,89 +65,186 @@ async function model(){
  })().catch(e=>{modelPromise=null;throw e});
  return modelPromise;
 }
-function draw(boxes){
- const w=stage.clientWidth,h=stage.clientHeight,ratio=Math.min(devicePixelRatio||1,2);
- canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
- const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);
- const scale=Math.max(w/video.videoWidth,h/video.videoHeight);
- const xoff=(w-video.videoWidth*scale)/2,yoff=(h-video.videoHeight*scale)/2;
- ctx.strokeStyle='#42dfac';ctx.lineWidth=3;
- for(const hit of boxes){
-  const b=hit.box;if(!b)continue;
-  ctx.strokeRect(w-(b.x+b.width)*scale-xoff,b.y*scale+yoff,b.width*scale,b.height*scale);
+
+const icons={
+ camera:'<path d="M14 4h-4L8 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-4z"/><circle cx="12" cy="13" r="3"/>',
+ stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',
+ switch:'<path d="M4 7h15l-4-4m4 4-4 4M20 17H5l4 4m-4-4 4-4"/>',
+ full:'<path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/>',
+ exit:'<path d="M8 3v3a2 2 0 0 1-2 2H3m13-5v3a2 2 0 0 0 2 2h3m0 8h-3a2 2 0 0 0-2 2v3M3 16h3a2 2 0 0 1 2 2v3"/>',
+ check:'<path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/>'
+};
+function icon(name){return '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg>'}
+function btn(id,name,label,disabled=false){return '<button type="button" data-rd-camera="'+id+'"'+(disabled?' disabled':'')+'>'+icon(name)+'<span>'+label+'</span></button>'}
+function stop(){if(cleanup){const close=cleanup;cleanup=null;close()}}
+function open({host}={}){
+ stop();if(!host)return;
+ host.classList.add('rd-faceapi-camera');
+ host.innerHTML='<header class="rd-faceapi-header"><div><h1>RD Face Key</h1><p>ตรวจจับตำแหน่งใบหน้าในอุปกรณ์เท่านั้น • ไม่ระบุตัวบุคคล ไม่บันทึกภาพหรือเวลาเรียน</p></div><span class="rd-faceapi-engine">FaceAPI 1.7.15</span></header>'+
+ '<div class="rd-faceapi-settings"><label>กล้อง<select data-rd-camera="facing"><option value="user">กล้องหน้า</option><option value="environment">กล้องหลัง</option></select></label>'+
+ '<label>ความละเอียด<select data-rd-camera="resolution"><option value="640">640 × 360</option><option value="1280" selected>1280 × 720</option><option value="1920">1920 × 1080</option></select></label>'+
+ '<label>โหมดตรวจจับ<select data-rd-camera="preset"><option value="fast">เร็ว</option><option value="balanced" selected>สมดุล</option><option value="detail">ละเอียด</option></select></label></div>'+
+ '<div data-rd-camera="stage"><video data-rd-camera="video" autoplay muted playsinline aria-label="ภาพจากกล้อง"></video><canvas data-rd-camera="overlay" aria-hidden="true"></canvas>'+
+ '<div data-rd-camera="hud"><span data-rd-camera="count">0 ใบหน้า</span><span data-rd-camera="fps">0 FPS</span><span data-rd-camera="clock"></span><span data-rd-camera="quality">กล้องปิด</span></div>'+
+ '<div class="rd-faceapi-empty" data-rd-camera="empty">'+icon('camera')+'<strong>พร้อมเปิดกล้อง</strong><small>กรุณาตรวจสอบว่าผู้ที่อยู่ในพื้นที่ได้รับแจ้งก่อนเปิดกล้อง</small></div>'+
+ '<div class="rd-faceapi-bottom"><p role="status" aria-live="polite" data-rd-camera="status">พร้อมเริ่ม</p><div class="controls">'+btn('start','camera','เปิดกล้อง')+btn('stop','stop','หยุดกล้อง',true)+btn('switch','switch','สลับกล้อง')+btn('full','full','เต็มหน้าจอ')+btn('probe','check','ตรวจไฟล์โมเดล')+'</div></div></div>'+
+ '<p class="rd-faceapi-note">ความละเอียดเป็นค่าที่ร้องขอ อุปกรณ์อาจให้ค่าต่างกัน • FPS คืออัตราการตรวจจับ ไม่ใช่อัตราวิดีโอ</p>';
+ cleanup=mount(host);
+}
+function mount(host){
+ const stage=host.querySelector('[data-rd-camera="stage"]');
+ const $=id=>stage.querySelector('[data-rd-camera="'+id+'"]')||host.querySelector('[data-rd-camera="'+id+'"]');
+ const video=$('video'),canvas=$('overlay'),ctx=canvas.getContext('2d');
+ let stream=null,timer=null,raf=null,generation=0,starting=false,closed=false,backend='';
+ let boxes=[],lastCompleted=0,fps=0,lastPaint=0,mirror=true,actualFacing='user';
+ const status=t=>$('status').textContent=t;
+ const preset=()=>PRESETS[$('preset').value]||PRESETS.balanced;
+ function buttons(){
+  $('start').disabled=starting||!!stream;
+  $('stop').disabled=!starting&&!stream;
+  for(const id of ['switch','facing','resolution'])$(id).disabled=starting;
  }
- $('count').textContent=boxes.length+' ใบหน้า';
-}
-async function scan(token){
- if(token!==generation||!stream)return;
- if(busy||!video.videoWidth||!video.videoHeight){timer=setTimeout(()=>scan(token),100);return}
- busy=true;const start=performance.now();
- try{
-  const hits=await faceapi.detectAllFaces(video,new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:0.5}));
-  if(token!==generation||!stream)return;
-  draw(hits);
-  $('fps').textContent=(1000/Math.max(250,performance.now()-start)).toFixed(1)+' FPS (ประมาณ)';
- }catch(e){
-  if(token===generation){stop();status('ตรวจจับไม่สำเร็จ [inference] '+detail(e))}
- }finally{busy=false}
- if(token===generation&&stream)timer=setTimeout(()=>scan(token),Math.max(20,250-(performance.now()-start)));
-}
-$('start').addEventListener('click',async()=>{
- if(stream)return;
- const token=++generation;$('start').disabled=true;$('stop').disabled=false;
- let phase='camera_permission';
- try{
-  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('ต้องเปิดผ่าน HTTPS และอนุญาตกล้อง');
-  status('กำลังขออนุญาตกล้อง...');
-  const incoming=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}}});
-  if(token!==generation){incoming.getTracks().forEach(t=>t.stop());return}
-  phase='video_play';stream=incoming;video.srcObject=stream;await video.play();
-  if(token!==generation)return;
-  phase='asset_check';status('กำลังตรวจไฟล์ FaceAPI บนเซิร์ฟเวอร์...');
-  await inspectAssets();
-  if(token!==generation)return;
-  phase='model_init';status('กำลังโหลดโมเดล Tiny Face Detector...');
-  backend=await model();
-  if(token!==generation)return;
-  status('กำลังตรวจจับตำแหน่งใบหน้าในอุปกรณ์ • '+backend.toUpperCase());scan(token);
- }catch(e){
-  if(token===generation){
-   stop();
-   const hints={camera_permission:'เปิดกล้องไม่ได้ • ตรวจสิทธิ์กล้อง/HTTPS',video_play:'เปิดภาพวิดีโอไม่ได้',asset_check:'ไฟล์ FaceAPI บนโฮสต์ไม่พร้อม • ตรวจการอัปโหลด src/rd-care-faceapi-assets',model_init:'เริ่มโมเดลไม่ได้'};
-   status(hints[phase]+' ['+phase+'] '+String(e?.name||'Error')+': '+detail(e));
+ function clear(){
+  boxes=[];lastCompleted=0;fps=0;lastPaint=0;
+  if(ctx){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height)}
+  $('count').textContent='0 ใบหน้า';$('fps').textContent='0 FPS';
+ }
+ function stopCamera(message='ปิดกล้องแล้ว'){
+  generation++;starting=false;clearTimeout(timer);timer=null;
+  if(raf!==null)cancelAnimationFrame(raf);raf=null;
+  for(const track of stream?.getTracks()||[])track.stop();
+  stream=null;video.srcObject=null;clear();
+  $('quality').textContent='กล้องปิด';$('empty').hidden=false;buttons();status(message);
+ }
+ function expanded(){return document.fullscreenElement===stage||stage.classList.contains('expanded')}
+ function paint(now){
+  raf=null;if(closed||!stream)return;
+  const w=stage.clientWidth,h=stage.clientHeight,vw=video.videoWidth,vh=video.videoHeight;
+  if(w&&h&&vw&&vh&&ctx){
+   const ratio=Math.min(window.devicePixelRatio||1,2),cw=Math.round(w*ratio),ch=Math.round(h*ratio);
+   if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
+   ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
+   const ease=1-Math.exp(-Math.min(100,lastPaint?now-lastPaint:16)/85);lastPaint=now;
+   boxes=boxes.filter(b=>now-b.at<=Math.max(700,preset().ms*3));
+   if(!boxes.length)$('count').textContent='0 ใบหน้า';
+   ctx.strokeStyle='#46e4b0';ctx.lineWidth=2.5;
+   for(const b of boxes){
+    for(const k of ['x','y','w','h'])b.current[k]+=(b.target[k]-b.current[k])*ease;
+    const p=project(b.current,w,h,vw,vh,mirror,expanded());
+    const l=Math.max(4,Math.min(22,p.w*.22,p.h*.22));
+    ctx.beginPath();
+    ctx.moveTo(p.x,p.y+l);ctx.lineTo(p.x,p.y);ctx.lineTo(p.x+l,p.y);
+    ctx.moveTo(p.x+p.w-l,p.y);ctx.lineTo(p.x+p.w,p.y);ctx.lineTo(p.x+p.w,p.y+l);
+    ctx.moveTo(p.x,p.y+p.h-l);ctx.lineTo(p.x,p.y+p.h);ctx.lineTo(p.x+l,p.y+p.h);
+    ctx.moveTo(p.x+p.w-l,p.y+p.h);ctx.lineTo(p.x+p.w,p.y+p.h);ctx.lineTo(p.x+p.w,p.y+p.h-l);ctx.stroke();
+   }
+  }
+  raf=requestAnimationFrame(paint);
+ }
+ async function scan(token){
+  if(closed||token!==generation||!stream)return;
+  if(inferenceBusy||!video.videoWidth||!video.videoHeight){timer=setTimeout(()=>scan(token),80);return}
+  inferenceBusy=true;const start=performance.now(),p=preset(),vw=video.videoWidth,vh=video.videoHeight;
+  try{
+   const hits=await window.faceapi.detectAllFaces(video,new window.faceapi.TinyFaceDetectorOptions({inputSize:p.size,scoreThreshold:0.5}));
+   if(closed||token!==generation||!stream)return;
+   if(video.videoWidth!==vw||video.videoHeight!==vh){boxes=[];return}
+   const now=performance.now(),valid=[];
+   for(const hit of hits){
+    const b=hit.box;if(!b||![b.x,b.y,b.width,b.height].every(Number.isFinite)||b.width<=0||b.height<=0)continue;
+    valid.push({x:b.x/vw,y:b.y/vh,w:b.width/vw,h:b.height/vh});
+   }
+   boxes=mergeRects(boxes.filter(b=>now-b.at<1000),valid,now);
+   $('count').textContent=valid.length+' ใบหน้า';
+   if(lastCompleted){const rate=1000/Math.max(1,now-lastCompleted);fps=fps?fps*.7+rate*.3:rate;$('fps').textContent=fps.toFixed(1)+' FPS'}
+   lastCompleted=now;
+  }catch(e){if(token===generation&&!closed)stopCamera('ตรวจจับไม่สำเร็จ [inference] '+detail(e))}
+  finally{
+   inferenceBusy=false;
+   if(!closed&&token===generation&&stream)timer=setTimeout(()=>scan(token),Math.max(20,preset().ms-(performance.now()-start)));
   }
  }
-});
-$('stop').addEventListener('click',stop);
-$('full').addEventListener('click',async()=>{
- if(document.fullscreenElement){await document.exitFullscreen();return}
- if(stage.classList.contains('expanded')){stage.classList.remove('expanded');return}
- try{if(stage.requestFullscreen){await stage.requestFullscreen();return}}catch{}
- stage.classList.add('expanded');
-});
-const onVisibility=()=>{if(document.hidden&&stream)stop()};
-window.addEventListener('pagehide',stop);
-document.addEventListener('visibilitychange',onVisibility);
-function clock(){$('clock').textContent=new Date().toLocaleTimeString('th-TH',{timeZone:'Asia/Bangkok'})}
-clock();const clockTimer=setInterval(clock,1000);
-const probe=document.createElement('button');probe.type='button';probe.textContent='ตรวจไฟล์โมเดล';
-host.querySelector('.controls').append(probe);
-probe.addEventListener('click',async()=>{
- const token=generation;
- try{const result=await inspectAssets();if(token===generation)status('ไฟล์โมเดลครบ • FaceAPI '+result.version)}
- catch(e){if(token===generation)status('ตรวจไฟล์ไม่ผ่าน [asset_check] '+detail(e))}
-});
-const observer=new MutationObserver(()=>{if(!host.isConnected)close()});
-observer.observe(document.body,{childList:true,subtree:true});
-function close(){
- stop();clearInterval(clockTimer);observer.disconnect();
- window.removeEventListener('pagehide',stop);
- document.removeEventListener('visibilitychange',onVisibility);
- stage.classList.remove('expanded');
- if(document.fullscreenElement===stage)document.exitFullscreen().catch(()=>{});
-}
-return close;
-
+ async function startCamera(){
+  if(closed||starting||stream)return;
+  const token=++generation;starting=true;buttons();let phase='camera_permission';
+  try{
+   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('ต้องเปิดผ่าน HTTPS และอนุญาตกล้อง');
+   const requested=$('facing').value==='environment'?'environment':'user',width=Number($('resolution').value)||1280;
+   status('กำลังขออนุญาตกล้อง...');
+   const incoming=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:requested},width:{ideal:width},height:{ideal:Math.round(width*9/16)}}});
+   if(closed||token!==generation||document.hidden){incoming.getTracks().forEach(t=>t.stop());if(!closed&&token===generation)stopCamera();return}
+   phase='video_play';stream=incoming;
+   const track=incoming.getVideoTracks()[0],settings=track?.getSettings?.()||{};
+   actualFacing=settings.facingMode||requested;mirror=actualFacing!=='environment';
+   video.classList.toggle('is-mirrored',mirror);video.srcObject=stream;
+   track?.addEventListener?.('ended',()=>{if(token===generation&&!closed)stopCamera('กล้องถูกหยุดจากอุปกรณ์')},{once:true});
+   await video.play();if(closed||token!==generation)return;
+   $('empty').hidden=true;
+   $('quality').textContent=(video.videoWidth||settings.width||0)+' × '+(video.videoHeight||settings.height||0)+(settings.facingMode?' • '+(settings.facingMode==='environment'?'กล้องหลัง':'กล้องหน้า'):' • ไม่ยืนยันด้านกล้อง');
+   phase='asset_check';status('กำลังตรวจไฟล์ FaceAPI บนเซิร์ฟเวอร์...');
+   await inspectAssets();if(closed||token!==generation)return;
+   phase='model_init';status('กำลังโหลด Tiny Face Detector...');
+   backend=await model();if(closed||token!==generation)return;
+   starting=false;buttons();status('กำลังตรวจจับตำแหน่งใบหน้า • '+backend.toUpperCase());
+   raf=requestAnimationFrame(paint);scan(token);
+  }catch(e){
+   if(!closed&&token===generation){
+    const hints={camera_permission:'เปิดกล้องไม่ได้ • ตรวจสิทธิ์กล้อง/HTTPS',video_play:'เปิดภาพวิดีโอไม่ได้',asset_check:'ไฟล์ FaceAPI บนโฮสต์ไม่พร้อม',model_init:'เริ่มโมเดลไม่ได้'};
+    stopCamera(hints[phase]+' ['+phase+'] '+String(e?.name||'Error')+': '+detail(e));
+   }
+  }
+ }
+ function restart(){if(stream||starting){stopCamera();startCamera()}}
+ $('start').addEventListener('click',startCamera);$('stop').addEventListener('click',()=>stopCamera());
+ $('switch').addEventListener('click',()=>{
+  $('facing').value=(stream?actualFacing:$('facing').value)==='environment'?'user':'environment';
+  if(stream)restart();else startCamera();
+ });
+ $('facing').addEventListener('change',restart);$('resolution').addEventListener('change',restart);
+ $('preset').addEventListener('change',()=>{boxes=[];lastCompleted=0;fps=0;$('fps').textContent='0 FPS'});
+ $('probe').addEventListener('click',async()=>{
+  const token=generation;
+  try{const result=await inspectAssets();if(!closed&&token===generation)status('ไฟล์โมเดลครบ • FaceAPI '+result.version)}
+  catch(e){if(!closed&&token===generation)status('ตรวจไฟล์ไม่ผ่าน [asset_check] '+detail(e))}
+ });
+ const placeholder=document.createComment('rd-faceapi-stage');
+ let shell=null;
+ function leaveFallback(){
+  if(!shell)return;
+  if(placeholder.parentNode)placeholder.replaceWith(stage);else stage.remove();
+  shell.remove();shell=null;document.body.classList.remove('rd-faceapi-scroll-lock');stage.classList.remove('expanded');
+ }
+ const fullButton=$('full');
+ function fullLabel(){
+  fullButton.setAttribute('aria-pressed',String(expanded()));
+  fullButton.innerHTML=icon(expanded()?'exit':'full')+'<span>'+(expanded()?'ออกจากเต็มจอ':'เต็มหน้าจอ')+'</span>';
+ }
+ fullButton.addEventListener('click',async()=>{
+  if(document.fullscreenElement===stage){try{await document.exitFullscreen()}catch{}fullLabel();return}
+  if(shell){leaveFallback();fullLabel();return}
+  try{if(stage.requestFullscreen){await stage.requestFullscreen();if(closed&&document.fullscreenElement===stage)await document.exitFullscreen();fullLabel();return}}catch{}
+  if(closed||!host.isConnected)return;
+  stage.before(placeholder);shell=document.createElement('div');shell.className='rd-faceapi-camera rd-faceapi-full-shell';
+  document.body.append(shell);shell.append(stage);stage.classList.add('expanded');
+  document.body.classList.add('rd-faceapi-scroll-lock');fullLabel();
+ });
+ const onFullscreen=()=>fullLabel();
+ const onKey=e=>{if(e.key==='Escape'&&shell){leaveFallback();fullLabel();fullButton.focus()}};
+ const onVisibility=()=>{if(document.hidden&&(stream||starting))stopCamera('หยุดกล้องเมื่อออกจากหน้า')};
+ const onPagehide=()=>stopCamera('หยุดกล้องเมื่อออกจากหน้า');
+ document.addEventListener('fullscreenchange',onFullscreen);document.addEventListener('keydown',onKey);
+ document.addEventListener('visibilitychange',onVisibility);window.addEventListener('pagehide',onPagehide);
+ function clock(){$('clock').textContent=new Date().toLocaleTimeString('th-TH',{timeZone:'Asia/Bangkok'})}
+ clock();const clockTimer=setInterval(clock,1000);
+ const observer=new MutationObserver(()=>{if(!host.isConnected)close()});
+ observer.observe(document.body,{childList:true,subtree:true});
+ function close(){
+  if(closed)return;closed=true;stopCamera();clearInterval(clockTimer);observer.disconnect();
+  document.removeEventListener('fullscreenchange',onFullscreen);document.removeEventListener('keydown',onKey);
+  document.removeEventListener('visibilitychange',onVisibility);window.removeEventListener('pagehide',onPagehide);
+  leaveFallback();if(document.fullscreenElement===stage)document.exitFullscreen().catch(()=>{});
+ }
+ buttons();fullLabel();return close;
 }
 window.RDFacePilot=Object.freeze({open,stop});
 })();
