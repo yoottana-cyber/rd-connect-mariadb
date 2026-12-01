@@ -134,6 +134,52 @@ test('ambiguous identical templates are unknown; no name leaks for ties',async()
  assert.equal(result.outcome,'unknown');
  assert.equal(result.candidate,null);
 });
+test('Admin learns why an empty gallery cannot propose any student (without name leaks)',async()=>{
+ const cases=[
+  {approved_photos:1,incompatible_templates:1,expected:'model_migration_needed'},
+  {approved_photos:1,incompatible_templates:0,expected:'descriptor_not_registered'},
+  {approved_photos:0,incompatible_templates:0,expected:'no_approved_faces'}
+ ];
+ for(const x of cases){
+  let calls=0;
+  const db={async execute(sql,args){
+   calls++;
+   if(sql.includes('COUNT(*) AS approved_photos')){
+    assert.match(sql,/AND s.active=1/);
+    assert.match(sql,/source_sample_sha256=f.sample_sha256/);
+    return [[{approved_photos:x.approved_photos,
+     incompatible_templates:x.incompatible_templates}]];
+   }
+   assert.match(sql,/t.model_version=\?/);
+   return [[]];
+  }};
+  const result=await R.match(db,{
+   id:912000+calls+x.approved_photos+x.incompatible_templates+Math.floor(Math.random()*1000000),
+   role:'admin'},request(valid()),env);
+  assert.equal(result.reason,x.expected);
+  assert.equal(result.outcome,'unknown');
+  assert.equal(result.candidate,null,'never disclose a name without a match');
+  assert.equal(result.students_compared,0);
+  assert.equal(result.approved_photos,x.approved_photos);
+  assert.equal(result.incompatible_templates,x.incompatible_templates);
+  assert.equal(result.attendance_written,false);
+  assert.equal(calls,2);
+ }
+});
+test('even a nonempty gallery cannot reveal a name if score is below threshold',async()=>{
+ const probe=valid(),far=probe.map(n=>n+10),box=R.seal(far,'52',hash,env);
+ const db=gallery([{
+  student_id:'52',descriptor_cipher:box.ciphertext,descriptor_nonce:box.nonce,
+  descriptor_tag:box.tag,source_sample_sha256:hash,
+  student_no:'52',full_name:'ห้ามเปิดเผย',roll_no:1,classroom_label:'ม.1/1'
+ }]);
+ const result=await R.match(db,{id:999911,role:'admin'},request(probe),env);
+ assert.equal(result.outcome,'unknown');
+ assert.equal(result.reason,'below_threshold');
+ assert.equal(result.candidate,null);
+ assert.equal(result.students_compared,1);
+ assert.equal(result.attendance_written,false);
+});
 test('recognition disabled never reads biometric data; unknown teacher blocked',async()=>{
  const db=gallery([]);
  await assert.rejects(()=>R.match(db,teacher,request(valid()),env),e=>e.status===403);
