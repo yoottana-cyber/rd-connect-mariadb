@@ -60,6 +60,44 @@
    const node=q('[data-face-ai-status]');
    text(node,msg);node.dataset.kind=kind;
   };
+  function explainUnknown(result){
+   const checked=Number(result?.students_compared)||0;
+   switch(result?.reason){
+    case 'model_migration_needed':
+     return 'ยังไม่มีข้อมูลจำหน้ารุ่นใหม่ 1,024 ค่า • พบนักเรียนที่ลงทะเบียนด้วยโมเดลเก่า ให้เลือกนักเรียน แล้วสร้างข้อมูลจำหน้าจากภาพที่อนุมัติในหัวข้อสำหรับรูปเดิม';
+    case 'descriptor_not_registered':
+     return 'มีภาพใบหน้าที่อนุมัติแล้ว '+String(result.approved_photos||0)+
+      ' ราย แต่ยังไม่มีข้อมูลจำหน้ารุ่นที่ใช้สแกน • เลือกนักเรียนแล้วสร้างข้อมูลจำหน้าจากภาพเดิม';
+    case 'no_approved_faces':
+     return 'ยังไม่มีนักเรียนที่พร้อมจับคู่ในฐานข้อมูล • ลงทะเบียนให้สำเร็จจนขึ้นว่า พร้อมสแกนเพื่อเสนอชื่อ ก่อน';
+    case 'below_threshold':
+     return 'เปรียบเทียบกับข้อมูลที่ลงทะเบียน '+checked+
+      ' รายแล้ว แต่คะแนนความใกล้เคียงยังไม่ถึงเกณฑ์ • ปรับแสง มองตรง และตรวจภาพลงทะเบียนเดิม ไม่ควรลดเกณฑ์เพื่อบังคับให้ขึ้นชื่อ';
+    case 'ambiguous_match':
+     return 'เปรียบเทียบกับ '+checked+
+      ' รายแล้ว แต่มีผลใกล้เคียงกันมากจนไม่สามารถเลือกชื่อได้อย่างปลอดภัย • ให้เจ้าหน้าที่ตรวจสอบตัวบุคคลด้วยวิธีอื่น';
+    default:
+     return 'ยังไม่พบชื่อที่น่าเชื่อถือจากข้อมูลที่ลงทะเบียน ('+checked+
+      ' ราย) • โปรดตรวจสถานะการลงทะเบียนหรือใช้วิธียืนยันอื่น';
+   }
+  }
+  function explainScanError(error){
+   const reason=String(error?.message||error?.code||'');
+   const guidance={
+    face_camera_not_running:'กรุณากด เปิดกล้อง ก่อน แล้วค่อยกด เริ่มเสนอชื่อจากกล้อง',
+    face_camera_not_ready:'กล้องยังไม่แสดงภาพ กรุณารอให้ภาพปรากฏก่อน',
+    face_count_not_one:'กล้องจำหน้าได้เมื่อมีใบหน้าเพียง 1 คนในภาพ ให้ยืนตรงและมีแสงเพียงพอ',
+    face_descriptor_missing:'ตรวจพบใบหน้า แต่ Human FaceRes ยังสร้างข้อมูลจำหน้าไม่ได้ • ตรวจไฟล์ faceres.json/bin',
+    face_descriptor_dimension_mismatch:'ข้อมูลจำหน้าไม่ตรงกับโมเดล 1,024 ค่า • Deploy ทั้งหน้าเว็บและ Node.js เวอร์ชันล่าสุด',
+    face_descriptor_invalid_values:'โมเดลคืนข้อมูลจำหน้าผิดปกติ • ปิดกล้องแล้วเปิดใหม่',
+    face_inference_busy:'โมเดลกำลังประมวลผลภาพก่อนหน้า • รอการสแกนครั้งถัดไป',
+    face_scan_rate_limited:'คำขอสแกนถี่เกินไป • ระบบจะตรวจอีกครั้งโดยอัตโนมัติ',
+    face_gallery_too_large:'จำนวนข้อมูลจำหน้าเกินขีดจำกัดระบบ • ให้ Admin ตรวจการตั้งค่าจุดสแกน',
+    face_recognition_disabled:'ระบบจำหน้ายังไม่เปิดใช้งานบนเซิร์ฟเวอร์',
+    face_recognition_not_ready:'เซิร์ฟเวอร์ยังไม่พร้อมจำหน้า กรุณาตรวจการติดตั้งและสถานะโมเดล'
+   };
+   return guidance[reason]||'สแกนหรือจับคู่ไม่สำเร็จ • ตรวจการเชื่อมต่อ API และไฟล์โมเดล ห้ามถือว่าระบุตัวบุคคลได้';
+  }
   function hideCandidate(){
    state.pending=null;state.lastId=null;state.stable=0;
    q('[data-face-ai-result]').hidden=true;
@@ -266,12 +304,13 @@
     if(!video||!video.videoWidth)throw Error('face_camera_not_ready');
     const embedding=await getVector(video);
     if(instance!==state||!state.active||token!==state.token)return;
+    message('กล้องตรวจพบใบหน้าแล้ว • กำลังเปรียบเทียบกับข้อมูลจำหน้าใน MariaDB...');
     const matched=await state.match({model_version:MODEL,embedding});
     if(instance!==state||!state.active||token!==state.token)return;
     const suggested=matched?.outcome==='candidate'?matched.candidate:null;
     if(!suggested?.id||!suggested.full_name){
      hideCandidate();
-     message('ยังไม่พบชื่อที่น่าเชื่อถือจากข้อมูลที่ลงทะเบียน • เจ้าหน้าที่ยืนยันด้วยวิธีอื่น','info');
+     message(explainUnknown(matched),'info');
     }else{
      const id=Number(suggested.id);
      if(state.lastId===id)state.stable++;
@@ -291,9 +330,7 @@
    }catch(error){
     if(instance!==state||token!==state.token)return;
     hideCandidate();
-    message(error?.message==='face_camera_not_running'?'โปรดเปิดกล้องก่อนเริ่มจำหน้า':
-     error?.message==='face_count_not_one'?'ต้องอยู่หน้ากล้องเพียง 1 คน':
-     'ยังไม่สามารถเสนอชื่อได้ โปรดตรวจกล้อง/โมเดล หรือใช้การยืนยันด้วยเจ้าหน้าที่','warn');
+    message(explainScanError(error),'warn');
    }finally{
     if(instance===state&&state.active&&token===state.token)
      state.timer=setTimeout(()=>scanOnce(token),4500);
