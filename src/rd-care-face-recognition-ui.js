@@ -8,8 +8,8 @@
  let loading=null;
  let model=null;
  const text=(node,value)=>{if(node)node.textContent=value};
- function mount({host,getCandidate,isCameraActive,confirmCandidate,status,reference,enroll,match,revoke,integratedRegistration=false}={}){
-  if(!host||![getCandidate,isCameraActive,confirmCandidate,status,reference,enroll,match]
+ function mount({host,getCandidate,isCameraActive,status,reference,enroll,match,revoke,integratedRegistration=false}={}){
+  if(!host||![getCandidate,isCameraActive,status,reference,enroll,match]
    .concat([revoke]).every(fn=>typeof fn==='function'))return;
   const section=document.createElement('section');
   section.className='rd-face-pilot-card rd-face-ai-card';
@@ -39,19 +39,39 @@
    '<button type="button" class="button secondary" data-face-ai-stop disabled>หยุดเสนอชื่อ</button>',
    '</div>',
    '<div data-face-ai-result hidden aria-live="polite">',
-   '<p><strong>ชื่อที่ AI เสนอ (ต้องยืนยันด้วยเจ้าหน้าที่)</strong></p>',
+   '<p><strong>ชื่อที่ AI เสนอจากใบหน้า (แสดงอัตโนมัติ)</strong></p>',
    '<p data-face-ai-name></p>',
    '<p data-face-ai-score></p>',
-   '<button type="button" class="button" data-face-ai-confirm>เจ้าหน้าที่ยืนยันว่าเป็นคนนี้</button>',
+   '<small>ชื่อที่ AI เสนอ ไม่ใช่หลักฐานยืนยันตัวตน และไม่ได้บันทึกการมาเรียน</small>',
    '</div>',
    '<small>ไม่ใช้เกณฑ์ 0.55 ของ face-api; โมเดลนี้ใช้ Human FaceRes และต้องประเมินความแม่นยำกับอุปกรณ์โรงเรียนก่อนใช้เช็กชื่อจริง</small>'
   ].join('');
   host.querySelector('[data-face-ai-root]')?.remove();
   host.append(section);
   const q=sel=>section.querySelector(sel);
-  const state={section,getCandidate,isCameraActive,confirmCandidate,
+  // The name stays inside the local Admin camera view: no photos,
+  // embeddings, browser storage or attendance are written by this overlay.
+  const cameraStage=host.querySelector('.rd-face-pilot-stage');
+  host.querySelector('[data-face-ai-auto-overlay]')?.remove();
+  const overlay=document.createElement('div');
+  overlay.className='rd-face-ai-auto-overlay';
+  overlay.setAttribute('data-face-ai-auto-overlay','');
+  overlay.setAttribute('role','status');
+  overlay.setAttribute('aria-live','polite');
+  overlay.hidden=true;
+  const overlayLabel=document.createElement('small');
+  overlayLabel.textContent='AI เสนอชื่อจากใบหน้า';
+  const overlayName=document.createElement('strong');
+  overlayName.setAttribute('data-face-ai-auto-name','');
+  const overlayMeta=document.createElement('span');
+  overlayMeta.setAttribute('data-face-ai-auto-meta','');
+  const overlayNote=document.createElement('small');
+  overlayNote.textContent='ไม่ใช่การยืนยันตัวตน • ไม่บันทึกการมาเรียน';
+  overlay.append(overlayLabel,overlayName,overlayMeta,overlayNote);
+  cameraStage?.append(overlay);
+  const state={section,getCandidate,isCameraActive,
    status,reference,enroll,match,revoke,active:false,abort:false,timer:null,
-   busy:false,inferenceBusy:false,token:0,pending:null,lastId:null,stable:0,ready:false};
+   busy:false,inferenceBusy:false,token:0,pending:null,lastId:null,stable:0,ready:false,overlay};
   instance=state;
   q('[data-face-ai-enroll]').disabled=true;
   q('[data-face-ai-start]').disabled=true;
@@ -112,11 +132,30 @@
    q('[data-face-ai-result]').hidden=true;
    text(q('[data-face-ai-name]'),'');
    text(q('[data-face-ai-score]'),'');
+   overlay.hidden=true;
+   text(overlayName,'');
+   text(overlayMeta,'');
+  }
+  function showCandidate(suggested,score){
+   if(instance!==state||!state.active||!state.isCameraActive())return;
+   const name=String(suggested.full_name||'');
+   const classroom=String(suggested.classroom_label||'');
+   const roll=Number(suggested.roll_no);
+   const schoolLine=[classroom?'ชั้น '+classroom:'',
+     Number.isSafeInteger(roll)&&roll>0&&roll<=200?'เลขที่ '+roll:'']
+     .filter(Boolean).join(' · ');
+   text(q('[data-face-ai-name]'),name+(schoolLine?' • '+schoolLine:''));
+   text(q('[data-face-ai-score]'),'คะแนนความใกล้เคียง '+String(score)+
+    ' (ไม่ใช่ความน่าจะเป็นว่าเป็นคนเดียวกัน)');
+   q('[data-face-ai-result]').hidden=false;
+   text(overlayName,name);
+   text(overlayMeta,schoolLine);
+   overlay.hidden=false;
   }
   function stopScan(){
    state.active=false;state.token++;
    if(state.timer){clearTimeout(state.timer);state.timer=null}
-   q('[data-face-ai-start]').disabled=false;
+   q('[data-face-ai-start]').disabled=!state.ready;
    q('[data-face-ai-stop]').disabled=true;
    hideCandidate();
   }
@@ -240,6 +279,7 @@
    }
   }
   state.extractFromJpeg=extractFromJpeg;
+  state.stopScan=stopScan;
   async function init(){
    state.ready=false;
    try{
@@ -316,24 +356,26 @@
     message('กล้องตรวจพบใบหน้าแล้ว • กำลังเปรียบเทียบกับข้อมูลจำหน้าใน MariaDB...');
     const matched=await state.match({model_version:MODEL,embedding});
     if(instance!==state||!state.active||token!==state.token)return;
-    const suggested=matched?.outcome==='candidate'?matched.candidate:null;
-    if(!suggested?.id||!suggested.full_name){
+    // A candidate must pass the server's threshold; no click to display,
+    // but two consecutive positive matches are still required for stability.
+    const score=Number(matched?.similarity),threshold=Number(matched?.threshold);
+    const passed=matched?.outcome==='candidate'&&
+     Number.isFinite(score)&&Number.isFinite(threshold)&&
+     score>=threshold&&matched?.candidate;
+    const suggested=passed?matched.candidate:null;
+    if(!suggested?.id||!suggested.full_name||!state.isCameraActive()){
      hideCandidate();
      message(explainUnknown(matched),'info');
     }else{
      const id=Number(suggested.id);
+     if(!Number.isSafeInteger(id)||id<=0){hideCandidate();return}
      if(state.lastId===id)state.stable++;
-     else{state.lastId=id;state.stable=1}
+     else{hideCandidate();state.lastId=id;state.stable=1}
      if(state.stable>=2){
-      state.pending={...suggested,score:matched.similarity};
-      q('[data-face-ai-result]').hidden=false;
-      text(q('[data-face-ai-name]'),String(suggested.full_name)+' • '+
-       String(suggested.classroom_label||'')+' • เลขที่ '+String(suggested.roll_no||'-'));
-      text(q('[data-face-ai-score]'),'คะแนนความใกล้เคียง '+String(matched.similarity)+
-       ' (ไม่ใช่ความน่าจะเป็นว่าเป็นคนเดียวกัน)');
-      message('AI เสนอชื่อจากกล้องแล้ว • ต้องให้เจ้าหน้าที่ยืนยันก่อนใช้งาน','ok');
+      showCandidate(suggested,score);
+      message('AI แสดงชื่อบนภาพกล้องอัตโนมัติแล้ว • ไม่บันทึกการมาเรียน','ok');
      }else{
-      message('พบข้อมูลใกล้เคียง กำลังตรวจความสอดคล้องของเฟรมถัดไป...');
+      message('พบใบหน้าที่ผ่านเกณฑ์ครั้งแรก • กำลังตรวจซ้ำเพื่อแสดงชื่อบนกล้อง...');
      }
     }
    }catch(error){
@@ -386,34 +428,20 @@
   q('[data-face-ai-stop]').addEventListener('click',()=>{
    stopScan();message('หยุดเสนอชื่อจากใบหน้าแล้ว');
   });
-  q('[data-face-ai-confirm]').addEventListener('click',()=>{
-   if(instance!==state||!state.pending||!state.isCameraActive())return;
-   const chosen=state.pending;
-   if(!window.confirm('เจ้าหน้าที่ตรวจสอบแล้วว่าเป็น '+chosen.full_name+
-      ' จริงหรือไม่? ผล AI อย่างเดียวไม่ใช่หลักฐานระบุตัวบุคคล'))return;
-   const student={
-    id:chosen.id,student_no:chosen.student_no,
-    full_name:chosen.full_name,classroom_label:chosen.classroom_label,
-    roll_no:chosen.roll_no
-   };
-   stopScan();
-   state.confirmCandidate(student);
-   message('เจ้าหน้าที่ยืนยันชื่อที่ระบบเสนอแล้ว • ยังไม่ได้บันทึกการมาเรียน','ok');
-  });
   void init();
   return {stop:stopScan};
+ }
+ function cameraStopped(){
+  if(instance)instance.stopScan?.();
  }
  function stop(){
   if(!instance)return;
   const s=instance;
-  s.active=false;s.token++;
-  if(s.timer)clearTimeout(s.timer);
-  s.pending=null;
-  const section=s.section;
-  if(section){section.querySelector('[data-face-ai-result]')?.setAttribute('hidden','')}
+  s.stopScan?.();
+  s.overlay?.remove();
   instance=null;
  }
- window.RDFaceRecognitionUI=Object.freeze({mount,stop,MODEL,
+ window.RDFaceRecognitionUI=Object.freeze({mount,stop,cameraStopped,MODEL,
   extractFromJpeg:sample=>{
    if(!instance?.ready||typeof instance.extractFromJpeg!=='function')
     throw Error('face_recognition_not_ready');
