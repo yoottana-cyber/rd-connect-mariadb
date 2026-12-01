@@ -247,6 +247,7 @@
   }
   function stopScan(){
    state.active=false;state.token++;
+   cameraStage?.classList.remove('rd-face-ai-recognizing');
    if(state.timer){clearTimeout(state.timer);state.timer=null}
    q('[data-face-ai-start]').disabled=!state.ready;
    q('[data-face-ai-stop]').disabled=true;
@@ -587,6 +588,9 @@
     await ensureEngine();
     if(instance!==state)return;
     state.active=true;const token=++state.token;
+    // The modern face-name overlay replaces the legacy MediaPipe caption and
+    // blue box only while the AI scan is active. Enrollment still gets guides.
+    cameraStage?.classList.add('rd-face-ai-recognizing');
     q('[data-face-ai-stop]').disabled=false;
     message('กล้องเริ่มสแกนแล้ว • พบหลายคนได้พร้อมกันและแสดงชื่ออัตโนมัติเมื่อจับคู่ผ่าน 2 ครั้ง');
     if(typeof state.matchBatch==='function')void scanManyOnce(token);
