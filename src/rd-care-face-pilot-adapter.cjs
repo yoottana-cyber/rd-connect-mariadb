@@ -42,6 +42,7 @@ function patch(name,input,enabled=false,productionEnrollment=false,productionRec
  "     reference:body=>api('/api/face-recognition/reference',{method:'POST',body}),",
  "     enroll:body=>api('/api/face-recognition/enroll',{method:'POST',body}),",
  "     match:body=>api('/api/face-recognition/match',{method:'POST',body}),",
+ "     matchBatch:body=>api('/api/face-recognition/match-batch',{method:'POST',body}),",
  "     revoke:body=>api('/api/face-recognition/revoke',{method:'POST',body})",
  "    }:null,"
  ]:[];
