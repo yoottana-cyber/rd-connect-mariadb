@@ -97,8 +97,8 @@ test('live camera UI keeps enrollment search but removes only the obsolete manua
  assert.match(server,/R\.matchBatch\(db,u/);
  assert.match(bridge,/face-recognition\/match-batch/);
  assert.match(css,/\.rd-face-ai-track\.is-recognized/);
- assert.match(html,/pilot_12_multiface_video/);
- assert.match(html,/recognition_09_multiface_video/);
+ assert.match(html,/pilot_13_multiface_clock/);
+ assert.match(html,/recognition_10_multiface_clock/);
  assert.doesNotMatch(client,/data-face-ai-confirm|window\.confirm\('เจ้าหน้าที่ตรวจสอบแล้ว/);
  assert.doesNotMatch(client,/\/api\/attendance\/|\/api\/late\/|localStorage\.setItem/);
 });
