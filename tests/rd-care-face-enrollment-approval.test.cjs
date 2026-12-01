@@ -99,5 +99,5 @@ test('Production routing provides protected preview and approval; no public decr
  assert.match(ui,/await refresh\(\{kind:'approve',studentId:sid\}\)/);
  assert.match(ui,/removeAttribute\('src'\)/);
  assert.doesNotMatch(server,/\/api\/face-enrollment\/image|\/api\/face-enrollment\/decrypt/);
- assert.match(src('legacy-preview.cjs'),/face-enrollment\.js\?rd_face=enroll_05_faceres_1024/);
+ assert.match(src('legacy-preview.cjs'),/face-enrollment\.js\?rd_face=enroll_06_compact/);
 });
