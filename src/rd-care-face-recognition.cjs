@@ -263,10 +263,30 @@ async function enroll(db,actor,body,env){
   attendance_write:false,recognition_enabled:true};
 }
 async function match(db,actor,body,env){
+ // Preserve the original single-face API for existing Admin clients.
+ const batch=await matchBatch(db,actor,{
+  model_version:body?.model_version,
+  faces:[{embedding:body?.embedding}],
+  student_id:body?.student_id,person_id:body?.person_id
+ },env);
+ return batch.matches[0];
+}
+// A single bounded request compares up to four visible faces against ONE
+// consent-filtered encrypted gallery. This avoids bypassing the per-Admin
+// rate limit and loading the gallery multiple times for the same video frame.
+async function matchBatch(db,actor,body,env){
  guard(actor,env);
- const probe=descriptor(body),{threshold,margin}=gateThresholds(env);
- // Do not accept arbitrary identity hints in the scan payload.
- if(body.student_id!=null||body.person_id!=null)throw C.err(400,'face_scan_identity_disallowed');
+ if(body?.student_id!=null||body?.person_id!=null)
+  throw C.err(400,'face_scan_identity_disallowed');
+ if(body?.model_version!==MODEL||!Array.isArray(body.faces)||
+    body.faces.length<1||body.faces.length>4)
+  throw C.err(400,'face_scan_batch_invalid');
+ const probes=body.faces.map(item=>{
+  if(!item||item.student_id!=null||item.person_id!=null)
+   throw C.err(400,'face_scan_identity_disallowed');
+  return descriptor({model_version:MODEL,embedding:item.embedding});
+ });
+ const {threshold,margin}=gateThresholds(env);
  // Privacy/security: a single process guard limits work from one Admin account.
  const key=String(actor.id),now=Date.now(),previous=lastMatchByActor.get(key)||0;
  if(now-previous<2500)throw C.err(429,'face_scan_rate_limited');
@@ -309,47 +329,61 @@ async function match(db,actor,body,env){
    incompatible_templates:Math.max(0,Number(counts?.[0]?.incompatible_templates)||0)
   };
  }
- let best=null,second=null;
- for(const row of rows){
-  let score=0,distance=Number.POSITIVE_INFINITY;
-  try{
-   const saved=unseal(row,env);
-   distance=distanceSquared(probe,saved);
-   if(!Number.isFinite(distance))continue;
-   score=similarity(probe,saved);
-  }catch{continue} // corrupt enrollment never qualifies
-  const point={row,score,distance};
-  // Rank by unrounded distance rather than normalized/clamped similarity.
-  if(!best||distance<best.distance){second=best;best=point}
-  else if(!second||distance<second.distance)second=point;
+ const matches=probes.map(probe=>{
+  let best=null,second=null;
+  for(const row of rows){
+   let score=0,distance=Number.POSITIVE_INFINITY;
+   try{
+    const saved=unseal(row,env);
+    distance=distanceSquared(probe,saved);
+    if(!Number.isFinite(distance))continue;
+    score=similarity(probe,saved);
+   }catch{continue} // corrupt enrollment never qualifies
+   const point={row,score,distance};
+   // Rank by unrounded distance rather than normalized/clamped similarity.
+   if(!best||distance<best.distance){second=best;best=point}
+   else if(!second||distance<second.distance)second=point;
+  }
+  const score=best?.score||0;
+  // Relative L2 separation avoids rejecting an unmistakable closest match
+  // merely because both Human display scores clamp to 1.0. This does not
+  // replace the minimum matching threshold or human confirmation.
+  const gap=best?second?
+   (Math.sqrt(second.distance)-Math.sqrt(best.distance))/
+    Math.max(Math.sqrt(second.distance),1e-9):1:0;
+  const credible=score>=threshold&&gap>=margin;
+  const student=credible?best.row:null;
+  // Never return the identity or descriptor of a weak/ambiguous match.
+  const reason=credible?'candidate':
+   !rows.length?(emptyGallery?.incompatible_templates?'model_migration_needed':
+    emptyGallery?.approved_photos?'descriptor_not_registered':'no_approved_faces'):
+   score<threshold?'below_threshold':'ambiguous_match';
+  return {ok:true,model_version:MODEL,
+   outcome:credible?'candidate':'unknown',reason,
+   requires_staff_confirmation:true,
+   attendance_written:false,students_compared:rows.length,
+   approved_photos:emptyGallery?.approved_photos??null,
+   incompatible_templates:emptyGallery?.incompatible_templates??null,
+   threshold,required_margin:margin,
+   relative_distance_margin:Math.round(gap*1000)/1000,
+   similarity:Math.round(score*1000)/1000,
+   second_similarity:Math.round((second?.score||0)*1000)/1000,
+   candidate:student?{id:Number(student.student_id),student_no:student.student_no,
+    full_name:student.full_name,classroom_label:student.classroom_label,
+    roll_no:student.roll_no}:null};
+ });
+ // Two visible faces MUST NOT receive the same pupil identity. Without this
+ // rule a single template could label two different people simultaneously.
+ const occurrence=new Map();
+ for(const item of matches)if(item.candidate?.id!=null)
+  occurrence.set(item.candidate.id,(occurrence.get(item.candidate.id)||0)+1);
+ for(const item of matches){
+  if(item.candidate&&occurrence.get(item.candidate.id)>1){
+   item.candidate=null;item.outcome='unknown';item.reason='duplicate_face_assignment';
+  }
  }
- const score=best?.score||0;
- // Relative L2 separation avoids rejecting an unmistakable closest match
- // merely because both Human display scores clamp to 1.0. This does not
- // replace the minimum matching threshold or human confirmation.
- const gap=best?second?
-  (Math.sqrt(second.distance)-Math.sqrt(best.distance))/
-   Math.max(Math.sqrt(second.distance),1e-9):1:0;
- const credible=score>=threshold&&gap>=margin;
- const student=credible?best.row:null;
- // Never return the identity or descriptor of a weak/ambiguous match.
- const reason=credible?'candidate':
-  !rows.length?(emptyGallery?.incompatible_templates?'model_migration_needed':
-   emptyGallery?.approved_photos?'descriptor_not_registered':'no_approved_faces'):
-  score<threshold?'below_threshold':'ambiguous_match';
- return {ok:true,model_version:MODEL,
-  outcome:credible?'candidate':'unknown',reason,
-  requires_staff_confirmation:true,
-  attendance_written:false,students_compared:rows.length,
-  approved_photos:emptyGallery?.approved_photos??null,
-  incompatible_templates:emptyGallery?.incompatible_templates??null,
-  threshold,required_margin:margin,
-  relative_distance_margin:Math.round(gap*1000)/1000,
-  similarity:Math.round(score*1000)/1000,
-  second_similarity:Math.round((second?.score||0)*1000)/1000,
-  candidate:student?{id:Number(student.student_id),student_no:student.student_no,
-   full_name:student.full_name,classroom_label:student.classroom_label,
-   roll_no:student.roll_no}:null};
+ return {ok:true,model_version:MODEL,faces_processed:probes.length,
+  matches,attendance_written:false};
 }
 async function reference(db,actor,env,body){
  guard(actor,env);
@@ -423,4 +457,4 @@ async function pruneExpired(db,limit=200){
  }catch(error){await db.rollback();throw error}
 }
 module.exports={MODEL,DIMS,MAX_GALLERY,enabled,guard,descriptor,consent,
- distanceSquared,similarity,seal,unseal,checkReadiness,status,registerReady,enroll,match,reference,revoke,pruneExpired};
+ distanceSquared,similarity,seal,unseal,checkReadiness,status,registerReady,enroll,match,matchBatch,reference,revoke,pruneExpired};
