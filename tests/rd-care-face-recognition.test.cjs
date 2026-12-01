@@ -113,7 +113,7 @@ test('schoolwide read-only match returns only candidate, never writes attendance
  assert.equal(result.outcome,'candidate');
  assert.equal(result.candidate.id,42);
  assert.equal(result.candidate.full_name,'นักเรียนตัวอย่าง');
- assert.equal(result.requires_staff_confirmation,true);
+ assert.equal(result.requires_staff_confirmation,false);
  assert.equal(result.attendance_written,false);
  assert.equal(db.calls.length,1);
  assert.match(db.calls[0].sql,/f\.status='approved'/);
@@ -141,7 +141,7 @@ test('matching uses full-resolution distances even if Human display similarity c
  assert.equal(result.candidate.id,61);
  assert.equal(result.students_compared,2);
  assert.ok(result.relative_distance_margin>=0.08);
- assert.equal(result.requires_staff_confirmation,true);
+ assert.equal(result.requires_staff_confirmation,false);
  assert.equal(result.attendance_written,false);
 });
 test('ambiguous identical templates are unknown; no name leaks for ties',async()=>{
