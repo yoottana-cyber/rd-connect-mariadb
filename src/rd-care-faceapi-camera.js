@@ -98,6 +98,45 @@ function mount(host,{openDaily,openLateQr,search,enrollment}={}){
  let stream=null,timer=null,raf=null,generation=0,starting=false,closed=false,backend='';
  let boxes=[],lastCompleted=0,fps=0,lastPaint=0,mirror=true,actualFacing='user';
  let sampleFaces=[],sampleAt=0,sampleSize=null,selected=null,searchSeq=0,searchTimer=null,manualAck=null,recordRoot=null;
+ let captureMode=null,captureBar=null,ackHome=null;
+ function captureMessage(text,kind){
+  if(!captureMode)return;
+  captureBar.querySelector('[data-capture-message]').textContent=text;
+  if(kind==='ok'||(kind==='warn'&&!text.startsWith('ไม่สามารถเตรียมภาพ'))){
+   stopCamera();exitCapture();recordRoot?.scrollIntoView({block:'start'});
+  }
+ }
+ function prepareCapture({submit,student}){
+  if(closed||captureMode||!selected||student?.id!==selected.id)return;
+  captureMode={submit,studentId:student.id};manualAck.checked=false;clearSample();
+  captureBar=document.createElement('div');captureBar.className='rd-faceapi-capture-bar';
+  const name=document.createElement('strong');name.textContent='ถ่ายภาพ: '+selected.name;
+  const message=document.createElement('p');message.dataset.captureMessage='';message.textContent='ให้มีใบหน้าเพียง 1 คน';
+  const take=document.createElement('button');take.type='button';take.textContent='ถ่ายและบันทึก';take.disabled=true;take.dataset.captureTake='';
+  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='กลับ';
+  const reopen=document.createElement('button');reopen.type='button';reopen.textContent='เปิดกล้องใหม่';
+  const label=manualAck.closest('label');ackHome=document.createComment('rd-faceapi-ack');label.before(ackHome);
+  captureBar.append(name,message,label,take,reopen,cancel);stage.append(captureBar);stage.classList.add('rd-faceapi-capture-mode');
+  take.addEventListener('click',()=>{
+   if(!captureMode||candidate().count!==1)return;
+   take.disabled=true;captureBar.dataset.busy='1';captureMode.submit();updateCapture();
+  });
+  cancel.addEventListener('click',()=>{if(captureBar?.dataset.busy==='1')return;stopCamera();exitCapture();recordRoot?.scrollIntoView({block:'start'})});
+  reopen.addEventListener('click',()=>{if(!stream&&!starting)startCamera()});
+  enterFallback();if(!stream&&!starting)startCamera();updateCapture();
+ }
+ function exitCapture(){
+  if(!captureMode)return;
+  if(ackHome?.parentNode)ackHome.replaceWith(manualAck.closest('label'));
+  captureBar?.remove();captureBar=null;captureMode=null;ackHome=null;
+  stage.classList.remove('rd-faceapi-capture-mode');leaveFallback();fullLabel();
+ }
+ function updateCapture(){
+  if(!captureBar)return;
+  const saving=recordRoot.querySelector('[data-enroll-save]')?.disabled;
+  if(captureBar.dataset.busy==='1'&&!saving)captureBar.dataset.busy='0';
+  captureBar.querySelector('[data-capture-take]').disabled=candidate().count!==1||captureBar.dataset.busy==='1';
+ }
  function clearSample(){sampleFaces=[];sampleAt=0;sampleSize=null}
  function candidate(){
   const live=!closed&&!starting&&!document.hidden&&stream?.getVideoTracks().some(t=>t.readyState==='live')&&!video.paused;
@@ -109,13 +148,13 @@ function mount(host,{openDaily,openLateQr,search,enrollment}={}){
   if(!recordRoot)return;
   recordRoot.replaceChildren();
   if(!selected)return;
-  window.RDFaceEnrollmentUI.mount({host:recordRoot,getCandidate:candidate,...enrollment});
+  window.RDFaceEnrollmentUI.mount({host:recordRoot,getCandidate:candidate,...enrollment,prepareCapture,onCaptureMessage:captureMessage});
  }
  function mountEnrollment(){
   if(typeof search!=='function'||!enrollment)return;
   const section=document.createElement('section');section.className='rd-faceapi-enrollment';
   section.innerHTML='<h2>ลงทะเบียนภาพใบหน้านักเรียน</h2><p>เลือกจากทะเบียนด้วยตนเอง ตรวจสอบตัวนักเรียนและเอกสารยินยอมก่อนบันทึกภาพเข้ารหัส ไม่สร้างรหัสจำหน้าและไม่เช็กชื่ออัตโนมัติ</p><label>ค้นหาด้วยชื่อหรือรหัสนักเรียน <input type="search" data-faceapi-search autocomplete="off" placeholder="พิมพ์อย่างน้อย 2 ตัวอักษร"></label><p role="status" data-faceapi-search-status>ยังไม่ได้เลือกนักเรียน</p><div data-faceapi-results class="rd-faceapi-results"></div><p data-faceapi-selected></p><label class="rd-faceapi-manual-check"><input type="checkbox" data-faceapi-manual-ack disabled> ตรวจสอบด้วยตนเองแล้วว่าคนหน้ากล้องตรงกับนักเรียนที่เลือก</label><div data-faceapi-record></div>';
-  host.append(section);
+  host.insertBefore(section,host.querySelector('.rd-faceapi-settings'));
   const q=id=>section.querySelector('[data-faceapi-'+id+']');
   manualAck=q('manual-ack');recordRoot=q('record');
   const input=q('search'),results=q('results'),label=q('search-status'),name=q('selected');
@@ -155,7 +194,7 @@ function mount(host,{openDaily,openLateQr,search,enrollment}={}){
    },300);
   });
  }
- const status=t=>$('status').textContent=t;
+ const status=t=>{$('status').textContent=t;if(captureBar&&captureBar.dataset.busy!=='1')captureBar.querySelector('[data-capture-message]').textContent=t};
  // These shortcuts open the existing authorized attendance pages. Camera
  // detections never create an attendance event or identify a student.
  const work=document.createElement('section');
@@ -203,12 +242,12 @@ function mount(host,{openDaily,openLateQr,search,enrollment}={}){
   if(raf!==null)cancelAnimationFrame(raf);raf=null;
   for(const track of stream?.getTracks()||[])track.stop();
   stream=null;video.srcObject=null;clear();
-  $('quality').textContent='กล้องปิด';$('empty').hidden=false;buttons();status(message);
+  $('quality').textContent='กล้องปิด';$('empty').hidden=false;buttons();status(message);updateCapture();
  }
  function expanded(){return document.fullscreenElement===stage||stage.classList.contains('expanded')}
  function paint(now){
   raf=null;if(closed||!stream)return;
-  const w=stage.clientWidth,h=stage.clientHeight,vw=video.videoWidth,vh=video.videoHeight;
+  const w=video.clientWidth,h=video.clientHeight,vw=video.videoWidth,vh=video.videoHeight;
   if(w&&h&&vw&&vh&&ctx){
    const ratio=Math.min(window.devicePixelRatio||1,2),cw=Math.round(w*ratio),ch=Math.round(h*ratio);
    if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
@@ -228,7 +267,7 @@ function mount(host,{openDaily,openLateQr,search,enrollment}={}){
     ctx.moveTo(p.x+p.w-l,p.y+p.h);ctx.lineTo(p.x+p.w,p.y+p.h);ctx.lineTo(p.x+p.w,p.y+p.h-l);ctx.stroke();
    }
   }
-  raf=requestAnimationFrame(paint);
+  updateCapture();raf=requestAnimationFrame(paint);
  }
  async function scan(token){
   if(closed||token!==generation||!stream)return;
@@ -307,6 +346,11 @@ function mount(host,{openDaily,openLateQr,search,enrollment}={}){
   if(placeholder.parentNode)placeholder.replaceWith(stage);else stage.remove();
   shell.remove();shell=null;document.body.classList.remove('rd-faceapi-scroll-lock');stage.classList.remove('expanded');
  }
+ function enterFallback(){
+  if(shell||closed||!host.isConnected)return;
+  stage.before(placeholder);shell=document.createElement('div');shell.className='rd-faceapi-camera rd-faceapi-full-shell';
+  document.body.append(shell);shell.append(stage);stage.classList.add('expanded');document.body.classList.add('rd-faceapi-scroll-lock');fullLabel();
+ }
  const fullButton=$('full');
  function fullLabel(){
   fullButton.setAttribute('aria-pressed',String(expanded()));
@@ -317,12 +361,10 @@ function mount(host,{openDaily,openLateQr,search,enrollment}={}){
   if(shell){leaveFallback();fullLabel();return}
   try{if(stage.requestFullscreen){await stage.requestFullscreen();if(closed&&document.fullscreenElement===stage)await document.exitFullscreen();fullLabel();return}}catch{}
   if(closed||!host.isConnected)return;
-  stage.before(placeholder);shell=document.createElement('div');shell.className='rd-faceapi-camera rd-faceapi-full-shell';
-  document.body.append(shell);shell.append(stage);stage.classList.add('expanded');
-  document.body.classList.add('rd-faceapi-scroll-lock');fullLabel();
+  enterFallback();
  });
  const onFullscreen=()=>fullLabel();
- const onKey=e=>{if(e.key==='Escape'&&shell){leaveFallback();fullLabel();fullButton.focus()}};
+ const onKey=e=>{if(e.key==='Escape'&&shell){if(captureMode){if(captureBar?.dataset.busy==='1')return;stopCamera();exitCapture()}else{leaveFallback();fullLabel();fullButton.focus()}}};
  const onVisibility=()=>{if(document.hidden&&(stream||starting))stopCamera('หยุดกล้องเมื่อออกจากหน้า')};
  const onPagehide=()=>stopCamera('หยุดกล้องเมื่อออกจากหน้า');
  document.addEventListener('fullscreenchange',onFullscreen);document.addEventListener('keydown',onKey);
@@ -333,7 +375,7 @@ function mount(host,{openDaily,openLateQr,search,enrollment}={}){
  observer.observe(document.body,{childList:true,subtree:true});
  function close(){
   if(closed)return;closed=true;stopCamera();clearInterval(clockTimer);observer.disconnect();
-  clearTimeout(searchTimer);++searchSeq;selected=null;window.RDFaceEnrollmentUI?.stop?.();recordRoot?.replaceChildren();
+  exitCapture();clearTimeout(searchTimer);++searchSeq;selected=null;window.RDFaceEnrollmentUI?.stop?.();recordRoot?.replaceChildren();
   document.removeEventListener('fullscreenchange',onFullscreen);document.removeEventListener('keydown',onKey);
   document.removeEventListener('visibilitychange',onVisibility);window.removeEventListener('pagehide',onPagehide);
   leaveFallback();if(document.fullscreenElement===stage)document.exitFullscreen().catch(()=>{});

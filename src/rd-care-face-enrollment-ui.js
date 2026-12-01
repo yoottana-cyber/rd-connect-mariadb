@@ -11,11 +11,20 @@
   if(value!==undefined)node.textContent=value;
   return node;
  };
- function mount({host,getCandidate,status,register,registerReady,recognitionStatus,preview,approve,revoke}={}){
+ function reusableConsent(r,today){
+  if(!r||!['approved','pending_review'].includes(r.status)||r.sample_present!==true)return null;
+  const ref=String(r.consent_reference||'').trim(),signed=String(r.consent_date||'').slice(0,10),expires=String(r.expires_on||'').slice(0,10);
+  if(!/^[a-zA-Z0-9ก-๙ _./-]{6,100}$/.test(ref)||!/^\d{4}-\d{2}-\d{2}$/.test(signed)||!/^\d{4}-\d{2}-\d{2}$/.test(expires)||signed>today||expires<=today||expires<=signed)return null;
+  const a=Date.parse(signed),b=Date.parse(expires);
+  if(!Number.isFinite(a)||!Number.isFinite(b)||b-a>366*86400000)return null;
+  return {ref,signed,expires};
+ }
+ function mount({host,getCandidate,status,register,registerReady,recognitionStatus,preview,approve,revoke,prepareCapture,onCaptureMessage}={}){
   if(!host||typeof getCandidate!=='function'||typeof status!=='function'||
      typeof register!=='function'||typeof preview!=='function'||
      typeof approve!=='function'||typeof revoke!=='function')return;
   const oneStep=typeof registerReady==='function'&&typeof recognitionStatus==='function';
+  const compact=!oneStep&&typeof prepareCapture==='function';
   const section=el('section','rd-face-enroll rd-face-pilot-card');
   section.setAttribute('aria-label','ลงทะเบียนใบหน้าแบบได้รับความยินยอม');
   section.innerHTML=[
@@ -67,7 +76,31 @@
   const q=x=>section.querySelector(x);
   q('[data-enroll-ready-label]').hidden=!oneStep;
   q('[data-enroll-ready-confirm]').required=oneStep;
-  const message=(text,kind='info')=>{const n=q('[data-enroll-state]');n.textContent=text;n.dataset.kind=kind};
+  const message=(text,kind='info')=>{const n=q('[data-enroll-state]');n.textContent=text;n.dataset.kind=kind;if(compact&&typeof onCaptureMessage==='function')onCaptureMessage(text,kind)};
+  let details=null,prepare=null,loadedConsent=false;
+  if(compact){
+   section.classList.add('rd-face-enroll-compact');
+   q('.rd-face-enroll-warning').textContent='เก็บภาพเข้ารหัสเฉพาะผู้มีหลักฐานยินยอมจริง ไม่ใช้ระบุตัวบุคคลหรือเช็กชื่ออัตโนมัติ';
+   const form=q('[data-enroll-form]');
+   details=el('details','rd-faceapi-consent-details');details.open=true;
+   details.append(el('summary','','ข้อมูลเอกสารยินยอม'));
+   const ref=q('[data-enroll-ref]').closest('label');ref.before(details);details.append(ref,q('.rd-face-enroll-dates'));
+   const fields=['guardian','student','purpose'].map(x=>q('[data-enroll-'+x+']'));
+   const label=el('label','rd-face-enroll-check'),ack=el('input');ack.type='checkbox';ack.required=true;
+   label.append(ack,document.createTextNode(' ตรวจหลักฐานยินยอมผู้ปกครองและนักเรียน แจ้งสิทธิถอน และยืนยันการเก็บภาพตามวัตถุประสงค์แล้ว'));
+   fields[0].closest('label').before(label);
+   for(const f of fields){f.required=false;f.closest('label').hidden=true}
+   ack.addEventListener('change',()=>{for(const f of fields)f.checked=ack.checked});
+   const save=q('[data-enroll-save]');save.hidden=true;
+   prepare=el('button','button','เปิดกล้องเพื่อถ่ายและบันทึก');prepare.type='button';save.before(prepare);
+   prepare.addEventListener('click',()=>{
+    if(instance!==current||!current.enabled||current.busy)return;
+    if(!form.checkValidity()){details.open=true;form.reportValidity();return}
+    if(current.stored&&!window.confirm('ยืนยันถ่ายภาพใหม่แทนภาพเดิมหรือไม่?'))return;
+    current.replaceConfirmed=current.stored;
+    prepareCapture({student:selected(),submit:()=>{if(instance===current&&current.enabled&&!current.busy)form.requestSubmit()}});
+   });
+  }
   function selected(){
    if(instance!==current)return null;
    return current.getCandidate()?.student||null;
@@ -109,6 +142,13 @@
     const deleted=record?.status==='revoked'&&record?.sample_present===false;
     q('[data-enroll-review]').hidden=!pending;
     current.stored=stored;
+    if(compact&&!loadedConsent){
+     loadedConsent=true;
+     const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+     const date=Object.fromEntries(parts.map(p=>[p.type,p.value]));
+     const saved=reusableConsent(record,date.year+'-'+date.month+'-'+date.day);
+     if(saved){q('[data-enroll-ref]').value=saved.ref;q('[data-enroll-signed]').value=saved.signed;q('[data-enroll-expires]').value=saved.expires;details.open=false;details.querySelector('summary').textContent='ใช้ข้อมูลเอกสารเดิม • แตะเพื่อดูหรือแก้ไข'}
+    }
     q('[data-enroll-revoke]').disabled=!stored||current.busy;
     q('[data-enroll-record]').textContent=stored?
      'มีภาพใบหน้าเข้ารหัสใน MariaDB • '+(approved?'อนุมัติแล้ว':'รอตรวจสอบ')+' • อ้างอิง '+String(record.consent_reference||'')+
@@ -252,10 +292,11 @@
       (oneStep&&!current.recognitionReady))return;
    const before=current.getCandidate(),person=before?.student;
    if(!person||person.id!==current.studentId){message('ข้อมูลนักเรียนเปลี่ยน กรุณาเลือกใหม่','warn');return}
-   if(current.stored&&!window.confirm('นักเรียนมีข้อมูลใบหน้าบันทึกอยู่แล้ว ยืนยันบันทึกภาพใหม่แทนข้อมูลเดิมหรือไม่?'))return;
+   if(current.stored&&(compact?!current.replaceConfirmed:!window.confirm('นักเรียนมีข้อมูลใบหน้าบันทึกอยู่แล้ว ยืนยันบันทึกภาพใหม่แทนข้อมูลเดิมหรือไม่?')))return;
    current.busy=true;
    q('[data-enroll-save]').disabled=true;
    q('[data-enroll-revoke]').disabled=true;
+   if(prepare)prepare.disabled=true;
    let sent=false;
    try{
     const sample_base64=capture(before);
@@ -318,6 +359,7 @@
     }
    }finally{
     current.busy=false;
+    if(prepare)prepare.disabled=false;
     if(instance===current){
      q('[data-enroll-save]').disabled=!current.enabled||(oneStep&&!current.recognitionReady);
      q('[data-enroll-revoke]').disabled=!current.enabled||!current.stored;
@@ -343,6 +385,7 @@
     if(instance===current)message('ยังไม่ยืนยันการถอนทะเบียน กรุณาตรวจสอบสถานะก่อนทำซ้ำ','warn');
    }finally{
     current.busy=false;
+    if(prepare)prepare.disabled=false;
     if(instance===current){
      q('[data-enroll-save]').disabled=!current.enabled||(oneStep&&!current.recognitionReady);
      q('[data-enroll-revoke]').disabled=!current.enabled||!current.stored;
