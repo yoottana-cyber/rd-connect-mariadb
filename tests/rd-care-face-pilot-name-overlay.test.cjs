@@ -153,7 +153,7 @@ test('camera overlay, removal, and current asset version are user-visible',()=>{
  assert.match(script,/data-face-camera-caption/);
  assert.match(script,/ยืนยันและแสดงชื่อบนกล้อง \(ทดลอง\)/);
  assert.match(css,/\.rd-face-pilot-camera-caption\[hidden\]\{display:none!important\}/);
- assert.match(preview,/face-pilot\.js\?rd_face=pilot_11_auto_name/);
- assert.match(preview,/face-pilot\.css\?rd_face=pilot_11_auto_name/);
+ assert.match(preview,/face-pilot\.js\?rd_face=pilot_12_multiface_video/);
+ assert.match(preview,/face-pilot\.css\?rd_face=pilot_12_multiface_video/);
  assert.equal((css.match(/{/g)||[]).length,(css.match(/}/g)||[]).length);
 });
