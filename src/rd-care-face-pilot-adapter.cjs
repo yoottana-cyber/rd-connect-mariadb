@@ -41,7 +41,16 @@ function patch(name,input,enabled=false,productionEnrollment=false,productionRec
    " if(tab==='facePilot'){",
    "  if(!"+ADMIN_ACCESS+"){state.tab='dashboard';toast('เฉพาะผู้ดูแลระบบ',true);return loadDashboard()}",
    "  mount('<section id=\"rdFacePilotRoot\" aria-label=\"RD Face Key\"></section>');",
-   "  if(typeof window.RDFacePilot?.open==='function')return window.RDFacePilot.open({host:document.getElementById('rdFacePilotRoot'),openDaily:()=>safeRun(()=>showTab('attendance')),openLateQr:()=>safeRun(()=>showTab('lateGate'))});",
+   "  if(typeof window.RDFacePilot?.open==='function')return window.RDFacePilot.open({host:document.getElementById('rdFacePilotRoot'),openDaily:()=>safeRun(()=>showTab('attendance')),openLateQr:()=>safeRun(()=>showTab('lateGate')),"+
+   (productionEnrollment?[
+    "search:query=>api('/api/legacy-preview/student-search?query='+encodeURIComponent(query)),",
+    "enrollment:{status:id=>api('/api/face-enrollment/status?student_id='+encodeURIComponent(id)),",
+    "register:body=>api('/api/face-enrollment/register',{method:'POST',body}),",
+    "preview:id=>api('/api/face-enrollment/preview?student_id='+encodeURIComponent(id)),",
+    "approve:body=>api('/api/face-enrollment/approve',{method:'POST',body}),",
+    "revoke:body=>api('/api/face-enrollment/revoke',{method:'POST',body})}"
+   ].join(''):"")+
+   "});",
    "  toast('ไม่พบไฟล์กล้อง FaceAPI',true);return;",
    " }",SHOW
   ].join('\n'));

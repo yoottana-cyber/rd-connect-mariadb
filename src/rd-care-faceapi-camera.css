@@ -39,3 +39,12 @@ body.rd-faceapi-scroll-lock{overflow:hidden!important}
 .rd-faceapi-work-actions{display:flex;flex-wrap:wrap;gap:8px}
 .rd-faceapi-work-actions button{background:#164d3c;color:#fff;border:1px solid #579b83;border-radius:8px;font:inherit;padding:8px 14px;min-height:44px}
 .rd-faceapi-work-actions button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+
+.rd-faceapi-enrollment{display:grid;gap:10px;margin-top:18px;border:1px solid var(--ui-border,#cbd5e1);border-radius:14px;padding:16px}
+.rd-faceapi-enrollment h2,.rd-faceapi-enrollment p{margin:0;line-height:1.5}
+.rd-faceapi-enrollment label{display:grid;gap:6px}
+.rd-faceapi-enrollment input[type=search]{font:inherit;min-height:44px;width:100%;padding:8px 12px;border-radius:8px}
+.rd-faceapi-results{display:grid;gap:6px}
+.rd-faceapi-results button{font:inherit;text-align:left;padding:10px;border:1px solid var(--ui-border,#cbd5e1);border-radius:8px;background:var(--ui-card,#fff);color:var(--ui-ink,#17243b)}
+.rd-faceapi-enrollment .rd-faceapi-manual-check{display:flex;align-items:flex-start;gap:8px;padding:8px 0}
+.rd-faceapi-enrollment [data-faceapi-selected]{font-weight:700}
