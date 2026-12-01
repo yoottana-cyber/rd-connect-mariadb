@@ -19,6 +19,8 @@
    '<h3>กล้องสแกนใบหน้าและแสดงชื่อนักเรียนอัตโนมัติ</h3>',
    '<p class="rd-face-ai-notice">กล้องตรวจจับและแสดงชื่อนักเรียนที่ระบบจับคู่ผ่านเกณฑ์โดยอัตโนมัติ ไม่ต้องกดยืนยันทีละคน • ผลจาก AI ไม่ใช่หลักฐานยืนยันตัวตนและไม่บันทึกการมาเรียน</p>',
    '<p class="rd-face-ai-notice">เมื่อบันทึกใบหน้าและความยินยอมในแบบฟอร์มด้านบนสำเร็จ จะพร้อมให้กล้องเสนอชื่อได้เลย • AI ไม่ได้เช็กชื่อเข้าเรียนโดยอัตโนมัติ</p>',
+   '<div class="rd-face-ai-clock" role="group" aria-label="เวลาจุดสแกน">',
+   '<small>เวลาจุดสแกน • ประเทศไทย</small><strong data-face-ai-clock-time>--:--:--</strong></div>',
    '<p data-face-ai-status role="status" aria-live="polite">กำลังตรวจความพร้อมของระบบจำหน้า…</p>',
    '<details data-face-ai-existing'+(integratedRegistration?'':' open')+'>',
    '<summary>สำหรับรูปที่ลงทะเบียนไว้ก่อนหน้านี้: สร้างข้อมูลจำหน้าเพิ่มเติม</summary>',
@@ -49,6 +51,13 @@
   host.querySelector('[data-face-ai-root]')?.remove();
   host.append(section);
   const q=sel=>section.querySelector(sel);
+  // This local Thai clock is a display, not a recorded attendance event.
+  const updateClock=()=>text(q('[data-face-ai-clock-time]'),
+   new Date().toLocaleTimeString('th-TH',{
+    timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false
+   }));
+  updateClock();
+  const clockTimer=setInterval(updateClock,1000);
   // The name stays inside the local Admin camera view: no photos,
   // embeddings, browser storage or attendance are written by this overlay.
   const cameraStage=host.querySelector('.rd-face-pilot-stage');
@@ -78,7 +87,7 @@
   cameraStage?.append(multiLayer);
   const state={section,getCandidate,isCameraActive,
    status,reference,enroll,match,matchBatch,revoke,active:false,abort:false,timer:null,
-   busy:false,inferenceBusy:false,token:0,pending:null,lastId:null,stable:0,ready:false,overlay,multiLayer,tracks:[]};
+   busy:false,inferenceBusy:false,token:0,pending:null,lastId:null,stable:0,ready:false,overlay,multiLayer,tracks:[],clockTimer};
   instance=state;
   q('[data-face-ai-enroll]').disabled=true;
   q('[data-face-ai-start]').disabled=true;
@@ -189,7 +198,7 @@
     const rawY=box[1]*displayH+yoff;
     const width=box[2]*displayW,height=box[3]*displayH;
     const marker=document.createElement('div');
-    marker.className='rd-face-ai-track'+(visible?' is-recognized':'');
+    marker.className='rd-face-ai-track'+(visible?' is-recognized':safe?' is-pending':' is-unknown');
     marker.style.left=rawX+'px';marker.style.top=rawY+'px';
     marker.style.width=width+'px';marker.style.height=height+'px';
     const label=document.createElement('span');
@@ -600,6 +609,7 @@
   if(!instance)return;
   const s=instance;
   s.stopScan?.();
+  if(s.clockTimer)clearInterval(s.clockTimer);
   s.overlay?.remove();
   s.multiLayer?.remove();
   instance=null;
