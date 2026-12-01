@@ -608,6 +608,27 @@
    history:[],observer:null};
   state=active;
   render(active.host,!!options.enrollment);
+  if(options.recognition&&typeof options.recognition.matchBatch==='function'){
+   // Recognition has its own real-name overlay. The old manual verify button
+   // must not be presented as a second mandatory step to Admin operators.
+   const card=active.host.querySelector('[aria-label="ตรวจสอบนักเรียนด้วยเจ้าหน้าที่"]');
+   if(card){
+    card.setAttribute('aria-label','ค้นหานักเรียนสำหรับลงทะเบียน');
+    const heading=card.querySelector('h3');
+    if(heading)heading.textContent='ค้นหานักเรียนเพื่อลงทะเบียน';
+    const tag=card.querySelector('.rd-face-pilot-manual');
+    if(tag)tag.textContent='ใช้เมื่อลงทะเบียนเท่านั้น';
+    const hint=card.querySelector('.rd-face-pilot-hint:last-child');
+    if(hint)hint.textContent='ไม่ต้องค้นหาหรือเลือกชื่อก่อนสแกน • ช่องนี้ใช้เลือกนักเรียนเพื่อลงทะเบียนใบหน้าใหม่เท่านั้น';
+   }
+   active.host.querySelector('[data-face-verify]')?.remove();
+   const title=active.host.querySelector('.rd-face-pilot-head h2');
+   if(title)title.textContent='สแกนใบหน้าและแสดงชื่ออัตโนมัติ';
+   const desc=active.host.querySelector('.rd-face-pilot-head p:not(.rd-face-pilot-kicker)');
+   if(desc)desc.textContent='เปิดกล้องเพื่อตรวจจับนักเรียนหลายคนพร้อมกัน ระบบจะแสดงชื่อเหนือกรอบใบหน้าเมื่อจับคู่ผ่านเกณฑ์ ไม่ต้องกดยืนยัน';
+   const warn=active.host.querySelector('.rd-face-pilot-alert');
+   if(warn)warn.textContent='การรู้จำใบหน้าใช้ข้อมูลนักเรียนที่ได้รับความยินยอมเท่านั้น ชื่อที่ AI เสนอไม่ใช่หลักฐานการมาเรียน และไม่มีการบันทึกเช็กชื่ออัตโนมัติ';
+  }
   if(options.enrollment&&typeof window.RDFaceEnrollmentUI?.mount==='function'){
    window.RDFaceEnrollmentUI.mount({
     host:active.host,...options.enrollment,
