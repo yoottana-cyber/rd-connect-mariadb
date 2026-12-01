@@ -278,6 +278,29 @@ async function match(db,actor,body,env){
   "ORDER BY t.student_id LIMIT "+(MAX_GALLERY+1),
   [C.bkkNow().day,C.bkkNow().day,MODEL,DIMS]);
  if(rows.length>MAX_GALLERY)throw C.err(409,'face_gallery_too_large');
+ // A common operational problem is that photo enrollment completed, but
+ // templates belong to the old 128D model (or were never generated). Do not
+ // guess identities. Return aggregate Admin-only counts to explain the reason.
+ let emptyGallery=null;
+ if(rows.length===0){
+  const [counts]=await db.execute(
+   "SELECT COUNT(*) AS approved_photos,"+
+   "COALESCE(SUM(CASE WHEN t.student_id IS NOT NULL AND "+
+   "(t.model_version<>? OR t.dimensions<>?) THEN 1 ELSE 0 END),0) AS incompatible_templates "+
+   "FROM face_enrollments f "+
+   "JOIN students s ON s.id=f.student_id AND s.active=1 "+
+   "JOIN classrooms c ON c.id=s.classroom_id AND c.active=1 "+
+   "LEFT JOIN face_recognition_templates t ON t.student_id=f.student_id "+
+   "AND t.source_sample_sha256=f.sample_sha256 "+
+   "AND t.recognition_expires_on>=? "+
+   "WHERE f.status='approved' AND f.expires_on>=? "+
+   "AND f.sample_cipher IS NOT NULL",
+   [MODEL,DIMS,C.bkkNow().day,C.bkkNow().day]);
+  emptyGallery={
+   approved_photos:Math.max(0,Number(counts?.[0]?.approved_photos)||0),
+   incompatible_templates:Math.max(0,Number(counts?.[0]?.incompatible_templates)||0)
+  };
+ }
  let best=null,second=null;
  for(const row of rows){
   let score=0;
@@ -292,9 +315,18 @@ async function match(db,actor,body,env){
  const score=best?.score||0,gap=best?(score-(second?.score||0)):0;
  const credible=score>=threshold&&gap>=margin;
  const student=credible?best.row:null;
+ // Never return the identity or descriptor of a weak/ambiguous match.
+ const reason=credible?'candidate':
+  !rows.length?(emptyGallery?.incompatible_templates?'model_migration_needed':
+   emptyGallery?.approved_photos?'descriptor_not_registered':'no_approved_faces'):
+  score<threshold?'below_threshold':'ambiguous_match';
  return {ok:true,model_version:MODEL,
-  outcome:credible?'candidate':'unknown',requires_staff_confirmation:true,
+  outcome:credible?'candidate':'unknown',reason,
+  requires_staff_confirmation:true,
   attendance_written:false,students_compared:rows.length,
+  approved_photos:emptyGallery?.approved_photos??null,
+  incompatible_templates:emptyGallery?.incompatible_templates??null,
+  threshold,required_margin:margin,
   similarity:Math.round(score*1000)/1000,
   second_similarity:Math.round((second?.score||0)*1000)/1000,
   candidate:student?{id:Number(student.student_id),student_no:student.student_no,
