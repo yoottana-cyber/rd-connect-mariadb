@@ -41,7 +41,7 @@ function patch(name,input,enabled=false,productionEnrollment=false,productionRec
    " if(tab==='facePilot'){",
    "  if(!"+ADMIN_ACCESS+"){state.tab='dashboard';toast('เฉพาะผู้ดูแลระบบ',true);return loadDashboard()}",
    "  mount('<section id=\"rdFacePilotRoot\" aria-label=\"RD Face Key\"></section>');",
-   "  if(typeof window.RDFacePilot?.open==='function')return window.RDFacePilot.open({host:document.getElementById('rdFacePilotRoot')});",
+   "  if(typeof window.RDFacePilot?.open==='function')return window.RDFacePilot.open({host:document.getElementById('rdFacePilotRoot'),openDaily:()=>safeRun(()=>showTab('attendance')),openLateQr:()=>safeRun(()=>showTab('lateGate'))});",
    "  toast('ไม่พบไฟล์กล้อง FaceAPI',true);return;",
    " }",SHOW
   ].join('\n'));

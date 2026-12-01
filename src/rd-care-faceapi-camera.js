@@ -77,7 +77,7 @@ const icons={
 function icon(name){return '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg>'}
 function btn(id,name,label,disabled=false){return '<button type="button" data-rd-camera="'+id+'"'+(disabled?' disabled':'')+'>'+icon(name)+'<span>'+label+'</span></button>'}
 function stop(){if(cleanup){const close=cleanup;cleanup=null;close()}}
-function open({host}={}){
+function open({host,openDaily,openLateQr}={}){
  stop();if(!host)return;
  host.classList.add('rd-faceapi-camera');
  host.innerHTML='<header class="rd-faceapi-header"><div><h1>RD Face Key</h1><p>ตรวจจับตำแหน่งใบหน้าในอุปกรณ์เท่านั้น • ไม่ระบุตัวบุคคล ไม่บันทึกภาพหรือเวลาเรียน</p></div><span class="rd-faceapi-engine">FaceAPI 1.7.15</span></header>'+
@@ -89,15 +89,45 @@ function open({host}={}){
  '<div class="rd-faceapi-empty" data-rd-camera="empty">'+icon('camera')+'<strong>พร้อมเปิดกล้อง</strong><small>กรุณาตรวจสอบว่าผู้ที่อยู่ในพื้นที่ได้รับแจ้งก่อนเปิดกล้อง</small></div>'+
  '<div class="rd-faceapi-bottom"><p role="status" aria-live="polite" data-rd-camera="status">พร้อมเริ่ม</p><div class="controls">'+btn('start','camera','เปิดกล้อง')+btn('stop','stop','หยุดกล้อง',true)+btn('switch','switch','สลับกล้อง')+btn('full','full','เต็มหน้าจอ')+btn('probe','check','ตรวจไฟล์โมเดล')+'</div></div></div>'+
  '<p class="rd-faceapi-note">ความละเอียดเป็นค่าที่ร้องขอ อุปกรณ์อาจให้ค่าต่างกัน • FPS คืออัตราการตรวจจับ ไม่ใช่อัตราวิดีโอ</p>';
- cleanup=mount(host);
+ cleanup=mount(host,{openDaily,openLateQr});
 }
-function mount(host){
+function mount(host,{openDaily,openLateQr}={}){
  const stage=host.querySelector('[data-rd-camera="stage"]');
  const $=id=>stage.querySelector('[data-rd-camera="'+id+'"]')||host.querySelector('[data-rd-camera="'+id+'"]');
  const video=$('video'),canvas=$('overlay'),ctx=canvas.getContext('2d');
  let stream=null,timer=null,raf=null,generation=0,starting=false,closed=false,backend='';
  let boxes=[],lastCompleted=0,fps=0,lastPaint=0,mirror=true,actualFacing='user';
  const status=t=>$('status').textContent=t;
+ // These shortcuts open the existing authorized attendance pages. Camera
+ // detections never create an attendance event or identify a student.
+ const work=document.createElement('section');
+ work.className='rd-faceapi-work';work.setAttribute('aria-label','งานเช็กชื่อ');
+ work.innerHTML='<div><strong>งานเช็กชื่อของโรงเรียน</strong><p>ใช้รายชื่อนักเรียนหรือ QR เพื่อบันทึกการมาเรียนจริง กล้องนี้ไม่บันทึกการมาเรียน</p></div>';
+ const actions=document.createElement('div');actions.className='rd-faceapi-work-actions';
+ for(const [label,callback] of [['เช็กชื่อรายวัน',openDaily],['QR มาสาย',openLateQr]]){
+  if(typeof callback!=='function')continue;
+  const action=document.createElement('button');action.type='button';action.textContent=label;
+  action.addEventListener('click',()=>{if(!closed&&host.isConnected)callback()});
+  actions.append(action);
+ }
+ if(actions.childElementCount){work.append(actions);host.append(work)}
+ const readiness=document.createElement('p');readiness.className='rd-faceapi-readiness';
+ readiness.setAttribute('role','status');readiness.textContent='กำลังตรวจไฟล์โมเดล...';
+ host.querySelector('.rd-faceapi-settings').before(readiness);
+ let readinessSeq=0;
+ async function refreshReadiness(){
+  const request=++readinessSeq;
+  readiness.dataset.state='checking';readiness.textContent='กำลังตรวจไฟล์โมเดล...';
+  try{
+   const result=await inspectAssets();
+   if(closed||request!==readinessSeq)return;
+   readiness.dataset.state='ready';readiness.textContent='โมเดลพร้อมใช้งาน • FaceAPI '+result.version;
+  }catch(e){
+   if(closed||request!==readinessSeq)return;
+   readiness.dataset.state='error';readiness.textContent='โมเดลไม่พร้อม • '+detail(e);
+  }
+ }
+ refreshReadiness();
  const preset=()=>PRESETS[$('preset').value]||PRESETS.balanced;
  function buttons(){
   $('start').disabled=starting||!!stream;
@@ -203,9 +233,8 @@ function mount(host){
  $('facing').addEventListener('change',restart);$('resolution').addEventListener('change',restart);
  $('preset').addEventListener('change',()=>{boxes=[];lastCompleted=0;fps=0;$('fps').textContent='0 FPS'});
  $('probe').addEventListener('click',async()=>{
-  const token=generation;
-  try{const result=await inspectAssets();if(!closed&&token===generation)status('ไฟล์โมเดลครบ • FaceAPI '+result.version)}
-  catch(e){if(!closed&&token===generation)status('ตรวจไฟล์ไม่ผ่าน [asset_check] '+detail(e))}
+  refreshReadiness();
+  if(expanded()){const token=generation;try{const result=await inspectAssets();if(!closed&&token===generation)status('ไฟล์โมเดลครบ • FaceAPI '+result.version)}catch(e){if(!closed&&token===generation)status('ตรวจไฟล์ไม่ผ่าน [asset_check] '+detail(e))}}
  });
  const placeholder=document.createComment('rd-faceapi-stage');
  let shell=null;
