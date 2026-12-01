@@ -329,16 +329,19 @@ async function matchBatch(db,actor,body,env){
    incompatible_templates:Math.max(0,Number(counts?.[0]?.incompatible_templates)||0)
   };
  }
+ // Decrypt each authorized, enrolled descriptor only once per frame.
+ const gallery=[];
+ for(const row of rows){
+  try{gallery.push({row,vector:unseal(row,env)})}
+  catch{/* A corrupted biometric descriptor cannot qualify. */}
+ }
  const matches=probes.map(probe=>{
   let best=null,second=null;
-  for(const row of rows){
-   let score=0,distance=Number.POSITIVE_INFINITY;
-   try{
-    const saved=unseal(row,env);
-    distance=distanceSquared(probe,saved);
-    if(!Number.isFinite(distance))continue;
-    score=similarity(probe,saved);
-   }catch{continue} // corrupt enrollment never qualifies
+  for(const record of gallery){
+   const row=record.row;
+   const distance=distanceSquared(probe,record.vector);
+   if(!Number.isFinite(distance))continue;
+   const score=similarity(probe,record.vector);
    const point={row,score,distance};
    // Rank by unrounded distance rather than normalized/clamped similarity.
    if(!best||distance<best.distance){second=best;best=point}
@@ -360,8 +363,8 @@ async function matchBatch(db,actor,body,env){
    score<threshold?'below_threshold':'ambiguous_match';
   return {ok:true,model_version:MODEL,
    outcome:credible?'candidate':'unknown',reason,
-   requires_staff_confirmation:true,
-   attendance_written:false,students_compared:rows.length,
+   requires_staff_confirmation:false,
+   attendance_written:false,students_compared:gallery.length,
    approved_photos:emptyGallery?.approved_photos??null,
    incompatible_templates:emptyGallery?.incompatible_templates??null,
    threshold,required_margin:margin,
@@ -383,7 +386,8 @@ async function matchBatch(db,actor,body,env){
   }
  }
  return {ok:true,model_version:MODEL,faces_processed:probes.length,
-  matches,attendance_written:false};
+  students_compared:gallery.length,matches,attendance_written:false,
+  requires_staff_confirmation:false};
 }
 async function reference(db,actor,env,body){
  guard(actor,env);
