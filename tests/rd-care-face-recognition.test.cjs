@@ -120,6 +120,30 @@ test('schoolwide read-only match returns only candidate, never writes attendance
  assert.match(db.calls[0].sql,/f\.sample_sha256=t\.source_sample_sha256/);
  assert.doesNotMatch(db.calls[0].sql,/INSERT|UPDATE|DELETE/i);
 });
+test('matching uses full-resolution distances even if Human display similarity clips both to one',async()=>{
+ const probe=valid();
+ const near=probe.map(v=>v+0.001);
+ const far=probe.map(v=>v+0.01);
+ assert.equal(R.similarity(probe,near),1);
+ assert.equal(R.similarity(probe,far),1);
+ assert.ok(R.distanceSquared(probe,near)<R.distanceSquared(probe,far));
+ const one=R.seal(near,'61',hash,env),two=R.seal(far,'62',hash,env);
+ const db=gallery([
+  {student_id:'62',descriptor_cipher:two.ciphertext,descriptor_nonce:two.nonce,
+   descriptor_tag:two.tag,source_sample_sha256:hash,
+   full_name:'ตัวเลือกที่ไกลกว่า',student_no:'62',roll_no:2,classroom_label:'ม.3/1'},
+  {student_id:'61',descriptor_cipher:one.ciphertext,descriptor_nonce:one.nonce,
+   descriptor_tag:one.tag,source_sample_sha256:hash,
+   full_name:'ตัวเลือกที่ใกล้กว่า',student_no:'61',roll_no:1,classroom_label:'ม.3/1'}
+ ]);
+ const result=await R.match(db,{id:910055,role:'admin'},request(probe),env);
+ assert.equal(result.outcome,'candidate');
+ assert.equal(result.candidate.id,61);
+ assert.equal(result.students_compared,2);
+ assert.ok(result.relative_distance_margin>=0.08);
+ assert.equal(result.requires_staff_confirmation,true);
+ assert.equal(result.attendance_written,false);
+});
 test('ambiguous identical templates are unknown; no name leaks for ties',async()=>{
  const v=valid(),box42=R.seal(v,'42',hash,env),box43=R.seal(v,'43',hash,env);
  const db=gallery([
