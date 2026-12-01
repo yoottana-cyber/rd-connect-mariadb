@@ -137,7 +137,7 @@ async function checkReadiness(db,env,statFile=fs.statSync){
  if(missing.length)
   return {enabled:false,reason:'model_assets_missing',missing_files:missing};
  return {enabled:true,model_version:MODEL,dimensions:DIMS,
-  attendance_write:false,requires_staff_confirmation:true,
+  attendance_write:false,display_only:true,requires_staff_confirmation:false,
   threshold:limits.threshold};
 }
 async function status(db,actor,env,studentId=null){
@@ -350,7 +350,7 @@ async function matchBatch(db,actor,body,env){
   const score=best?.score||0;
   // Relative L2 separation avoids rejecting an unmistakable closest match
   // merely because both Human display scores clamp to 1.0. This does not
-  // replace the minimum matching threshold or human confirmation.
+  // replace the minimum matching threshold or the need for independent identity checks.
   const gap=best?second?
    (Math.sqrt(second.distance)-Math.sqrt(best.distance))/
     Math.max(Math.sqrt(second.distance),1e-9):1:0;
