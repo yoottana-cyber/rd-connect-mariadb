@@ -32,6 +32,23 @@ test('a poor match and ambiguous gallery never leak identities',()=>{
  }
  assert.match(explainUnknown({reason:'below_threshold',students_compared:4}),/ไม่ควรลดเกณฑ์/);
 });
+test('below-threshold status shows the actual score and chosen threshold, not a pupil name',()=>{
+ const msg=explainUnknown({
+  reason:'below_threshold',students_compared:1,
+  similarity:0.65341,threshold:0.78,
+  candidate:null,full_name:'ห้ามแสดงชื่อนักเรียน'
+ });
+ assert.match(msg,/1 ราย/);
+ assert.match(msg,/0\.653 \/ เกณฑ์ 0\.780/);
+ assert.match(msg,/ไม่ใช่ความน่าจะเป็น/);
+ assert.doesNotMatch(msg,/ห้ามแสดงชื่อนักเรียน/);
+ assert.doesNotMatch(msg,/undefined|NaN/);
+});
+test('never invent a numeric similarity when the API response is old or incomplete',()=>{
+ const msg=explainUnknown({reason:'below_threshold',students_compared:1});
+ assert.match(msg,/1 ราย/);
+ assert.doesNotMatch(msg,/คะแนนล่าสุด|NaN|undefined/);
+});
 test('scanner errors explain camera, model and rate-limit problems in Thai',()=>{
  for(const reason of ['face_camera_not_running','face_camera_not_ready',
   'face_count_not_one','face_descriptor_missing','face_descriptor_dimension_mismatch',
