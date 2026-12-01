@@ -278,7 +278,9 @@ test('gallery model not linked to regular student check-in or pushed to public b
  assert.match(bridge,/face-recognition\/enroll/);
  assert.match(adapter,/productionRecognition/);
  assert.match(pilot,/RDFaceRecognitionUI/);
- assert.match(client,/requires_staff_confirmation|ยังไม่ได้บันทึกการมาเรียน|ต้องให้เจ้าหน้าที่ยืนยัน/);
+ assert.match(client,/ไม่ใช่หลักฐานยืนยันตัวตน/);
+ assert.match(client,/ไม่บันทึกการมาเรียน/);
+ assert.doesNotMatch(client,/data-face-ai-confirm|confirmCandidate/);
  assert.doesNotMatch(client,/\/api\/attendance\/|\/api\/late\/|MediaRecorder|localStorage|sessionStorage/);
  const migration=fs.readFileSync(path.resolve(__dirname,'../db/020_face_recognition_optin.sql'),'utf8');
  assert.match(migration,/CREATE TABLE IF NOT EXISTS face_recognition_templates/);
