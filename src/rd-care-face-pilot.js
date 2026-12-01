@@ -470,9 +470,18 @@
    if(faces.length!==1)clearManualLabel(active);
    if(active.reduceMotion||typeof requestAnimationFrame!=='function')
     drawBoxes(faces,video);
-   if(faces.length>1)show('พบหลายใบหน้า • โปรดให้ยืนหน้ากล้องทีละคน (ยังไม่ได้ยืนยันตัวตน)','warn');
-   else if(faces.length===1)show('พบตำแหน่งใบหน้า 1 คน • ต้องตรวจตัวตนด้วยเจ้าหน้าที่','ok');
-   else show('เปิดกล้องแล้ว • ยังไม่พบใบหน้าในภาพ','info');
+   const aiRunning=!!active.host?.querySelector('.rd-face-pilot-stage.rd-face-ai-recognizing');
+   if(aiRunning){
+    // MediaPipe only updates the live counter. The Human FaceRes layer is
+    // responsible for names; never imply that staff must click to confirm.
+    if(faces.length>1)show('พบใบหน้า '+faces.length+' คน • ดูผลจับคู่จากกรอบ AI บนภาพกล้อง','ok');
+    else if(faces.length===1)show('พบใบหน้า 1 คน • กำลังตรวจชื่อด้วยระบบ AI','ok');
+    else show('กล้องเปิดอยู่ • รอใบหน้าที่ได้รับอนุญาต','info');
+   }else{
+    if(faces.length>1)show('พบหลายใบหน้า • สำหรับลงทะเบียนต้องอยู่หน้ากล้องทีละคน','warn');
+    else if(faces.length===1)show('พบตำแหน่งใบหน้า 1 คน • พร้อมลงทะเบียนใบหน้า','ok');
+    else show('เปิดกล้องแล้ว • ยังไม่พบใบหน้าในภาพ','info');
+   }
   }catch{
    if(state===active){
     try{active.detector?.close?.()}catch{}
