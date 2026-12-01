@@ -143,6 +143,81 @@
    text(overlayName,'');
    text(overlayMeta,'');
   }
+  function clearMulti(){
+   state.tracks=[];
+   multiLayer.replaceChildren();
+   multiLayer.hidden=true;
+  }
+  function renderMulti(faces,matches,video){
+   if(instance!==state||!state.active||!state.isCameraActive())return 0;
+   const stageWidth=cameraStage?.clientWidth||0,stageHeight=cameraStage?.clientHeight||0;
+   if(!stageWidth||!stageHeight||!video?.videoWidth||!video?.videoHeight){
+    clearMulti();return 0;
+   }
+   const scale=Math.max(stageWidth/video.videoWidth,stageHeight/video.videoHeight);
+   const displayW=video.videoWidth*scale,displayH=video.videoHeight*scale;
+   const xoff=(stageWidth-displayW)/2,yoff=(stageHeight-displayH)/2;
+   const before=state.tracks,after=[],nodes=[],recognized=[];
+   const validCounts=new Map();
+   for(const m of matches){
+    const id=Number(m?.candidate?.id);
+    if(m?.outcome==='candidate'&&Number.isSafeInteger(id)&&id>0)
+     validCounts.set(id,(validCounts.get(id)||0)+1);
+   }
+   for(let i=0;i<faces.length;i++){
+    const face=faces[i],response=matches[i];
+    const score=Number(response?.similarity),threshold=Number(response?.threshold);
+    const identity=response?.candidate;
+    const id=Number(identity?.id);
+    const safe=response?.outcome==='candidate'&&
+     Number.isSafeInteger(id)&&id>0&&validCounts.get(id)===1&&
+     !!identity?.full_name&&Number.isFinite(score)&&Number.isFinite(threshold)&&
+     score>=threshold;
+    const box=face.box;
+    let streak=0;
+    if(safe){
+     const center=[box[0]+box[2]/2,box[1]+box[3]/2];
+     const prior=before.find(x=>x.id===id&&
+      Math.hypot(x.center[0]-center[0],x.center[1]-center[1])<=0.19);
+     streak=prior?Math.min(3,prior.streak+1):1;
+     after.push({id,center,streak});
+    }
+    const visible=!!safe&&streak>=2;
+    const rawX=stageWidth-(box[0]*displayW+xoff+box[2]*displayW);
+    const rawY=box[1]*displayH+yoff;
+    const width=box[2]*displayW,height=box[3]*displayH;
+    const marker=document.createElement('div');
+    marker.className='rd-face-ai-track'+(visible?' is-recognized':'');
+    marker.style.left=rawX+'px';marker.style.top=rawY+'px';
+    marker.style.width=width+'px';marker.style.height=height+'px';
+    const label=document.createElement('span');
+    label.className='rd-face-ai-track-label';
+    if(visible){
+     label.textContent=String(identity.full_name);
+     const detail=document.createElement('small');
+     const roll=Number(identity.roll_no);
+     detail.textContent=[String(identity.classroom_label||''),
+      Number.isSafeInteger(roll)&&roll>0&&roll<=200?'เลขที่ '+roll:''].filter(Boolean).join(' · ');
+     marker.append(label,detail);
+     recognized.push({name:String(identity.full_name),detail:detail.textContent});
+    }else{
+     label.textContent=safe?'กำลังตรวจซ้ำ':'ไม่พบชื่อที่ผ่านเกณฑ์';
+     marker.append(label);
+    }
+    nodes.push(marker);
+   }
+   state.tracks=after;
+   multiLayer.replaceChildren(...nodes);
+   multiLayer.hidden=!nodes.length;
+   // Do not leave the single-face result overlay over a multi-person frame.
+   overlay.hidden=true;
+   q('[data-face-ai-result]').hidden=!recognized.length;
+   text(q('[data-face-ai-name]'),recognized.map(x=>
+    x.name+(x.detail?' • '+x.detail:'')).join(' | '));
+   text(q('[data-face-ai-score]'),'แสดงชื่ออัตโนมัติ '+recognized.length+
+    ' จาก '+faces.length+' ใบหน้า • ไม่ได้เช็กชื่อเข้าเรียน');
+   return recognized.length;
+  }
   function showCandidate(suggested,score){
    if(instance!==state||!state.active||!state.isCameraActive())return;
    const name=String(suggested.full_name||'');
@@ -233,6 +308,39 @@
     if(embedding.some(n=>typeof n!=='number'||!Number.isFinite(n)))
      throw Error('face_descriptor_invalid_values');
     return embedding;
+   }finally{state.inferenceBusy=false}
+  }
+  // FaceResult.boxRaw is [x,y,width,height] normalized to the source video.
+  // The box is client-side only; no positions or video frames leave the browser.
+  function safeRawBox(face){
+   const values=face?.boxRaw;
+   if(!Array.isArray(values)||values.length!==4||values.some(x=>
+      typeof x!=='number'||!Number.isFinite(x)))return null;
+   const [x,y,w,h]=values;
+   if(w<0.025||h<0.025||w>1.5||h>1.5||x<-.5||y<-.5||x>1.5||y>1.5)
+    return null;
+   const left=Math.max(0,x),top=Math.max(0,y);
+   const right=Math.min(1,x+w),bottom=Math.min(1,y+h);
+   if(right-left<0.025||bottom-top<0.025)return null;
+   return [left,top,right-left,bottom-top];
+  }
+  async function getVectors(source){
+   if(state.inferenceBusy)throw Error('face_inference_busy');
+   state.inferenceBusy=true;
+   try{
+    const h=await ensureEngine();
+    const detected=await h.detect(source);
+    const visible=Array.isArray(detected?.face)?detected.face:[];
+    if(visible.length>4)throw Error('face_scan_too_many');
+    return visible.map(face=>{
+     const box=safeRawBox(face);
+     if(!box)return null;
+     const values=face?.embedding;
+     const embedding=values&&typeof values.length==='number'&&values.length===1024?
+      Array.from(values):null;
+     const valid=embedding&&embedding.every(x=>typeof x==='number'&&Number.isFinite(x));
+     return {box,embedding:valid?embedding:null};
+    }).filter(Boolean);
    }finally{state.inferenceBusy=false}
   }
   function explicitRecognitionConsent(){
