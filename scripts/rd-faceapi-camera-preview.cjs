@@ -11,6 +11,11 @@ const assets={
 };
 async function setup(root=ROOT){
  fs.mkdirSync(path.dirname(root),{recursive:true});
+ if(fs.existsSync(root)){
+  const checked=require('../src/rd-care-faceapi-readiness.cjs').inspect(root);
+  if(checked.ready){console.log('Camera detection assets already ready: '+root);return}
+  throw Error('Existing directory incomplete. Rename it before reinstall: '+root+' | '+[...checked.missing,...checked.invalid].join(', '));
+ }
  const tmp=fs.mkdtempSync(root+'-');
  try{
   for(const [name,[remote,,min,max]] of Object.entries(assets)){

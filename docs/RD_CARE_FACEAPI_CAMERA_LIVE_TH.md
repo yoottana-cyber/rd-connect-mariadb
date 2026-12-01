@@ -10,3 +10,7 @@
 5. Admin → RD Face Key • กล้อง → เปิดกล้อง. ใช้ HTTPS. Full Screen ใช้ native หรือ CSS fallback. กล้องหยุดเมื่อออกจากหน้า/ซ่อนแท็บ.
 
 ปิด RD_FACE_API_CAMERA_ENABLED=0 หรือถอด flag เพื่อกลับ UI เดิม; ไม่ลบข้อมูลเดิม. ไม่เปิด flags ชีวมิติเดิมโดยไม่มีการอนุมัติ. ตรวจกล้องจริงบน iPad ก่อนใช้กับนักเรียน; FPS เป็นค่าประมาณ ไม่ใช่การรับรองความเร็ว.
+
+## ถ้าเปิดกล้องไม่ได้
+กด **ตรวจไฟล์โมเดล** ในหน้า RD Face Key หรือเปิด faceapi-ready.json ภายใต้ URL ของแอป. ต้องได้ ready:true และ missing/invalid เป็น array ว่าง. ถ้าไฟล์ไม่ครบ รัน --live-setup บนเครื่องที่มีอินเทอร์เน็ตแล้วอัปโหลดโฟลเดอร์ src/rd-care-faceapi-assets ทั้งโฟลเดอร์; Git Pull อย่างเดียวไม่ดาวน์โหลด vendor binary. ถ้าโฟลเดอร์เดิมครบ installer จะข้ามโดยปลอดภัย. ถ้าไม่ครบ เปลี่ยนชื่อโฟลเดอร์เดิมก่อนติดตั้งซ้ำ.
+ข้อความใหม่แยก camera_permission, video_play, asset_check, model_init, inference. WebGL ไม่พร้อมจะลอง CPU โดยไม่เพิ่ม unsafe-eval. ไม่ต้องเปิด RD_FACE_ENROLLMENT_ENABLED หรือ RD_FACE_RECOGNITION_ENABLED สำหรับกล้องตรวจจับนี้.

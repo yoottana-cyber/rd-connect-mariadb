@@ -683,6 +683,14 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  }
  // Human browser model files are served from this installation ONLY.
  // Never fall back to public CDN at runtime or permit traversal/dynamic paths.
+ if(name==='faceapi-ready.json'){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live'||cfg.env.RD_CARE_UI_VERSION!=='v3'||
+     facePilotMode(cfg.env)==='off'||cfg.env.RD_FACE_API_CAMERA_ENABLED!=='1')
+   return answer(res,404,{ok:false,error:'not_found'});
+  const bytes=Buffer.from(JSON.stringify(require('./rd-care-faceapi-readiness.cjs').inspect()));
+  res.writeHead(200,{...baseHeaders(),'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Content-Length':bytes.length});
+  res.end(req.method==='HEAD'?undefined:bytes);return true;
+ }
  const faceApiAssets={
   'faceapi-camera.js':['rd-care-faceapi-camera.js','text/javascript; charset=utf-8'],
   'faceapi-camera.css':['rd-care-faceapi-camera.css','text/css; charset=utf-8'],
@@ -1030,7 +1038,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live&&!v3&&!staffSafe?'<script defer src="./modern-school-ui.js?rd_design=20261130_v1"></script>':'')+
    (live&&!v3&&!staffSafe?'<script defer src="./modern-school-v2.js?rd_design=20261130_v2"></script>':'')+
    (v3?'<script defer src="./ui-v3.js?rd_design=20261130_v3_01"></script>':'')+
-   (faceApiCamera?'<script defer src="./faceapi-camera.js?rd_faceapi=1"></script>':facePilot?'<script defer src="./face-pilot.js?rd_face=pilot_14_single_overlay"></script>':'')+
+   (faceApiCamera?'<script defer src="./faceapi-camera.js?rd_faceapi=2"></script>':facePilot?'<script defer src="./face-pilot.js?rd_face=pilot_14_single_overlay"></script>':'')+
    (facePilot&&!faceApiCamera&&cfg.env.RD_FACE_ENROLLMENT_ENABLED==='1'?'<script defer src="./face-enrollment.js?rd_face=enroll_05_faceres_1024"></script>':'')+
    (facePilot&&!faceApiCamera&&cfg.env.RD_FACE_ENROLLMENT_ENABLED==='1'&&cfg.env.RD_FACE_RECOGNITION_ENABLED==='1'?'<script defer src="./face-recognition.js?rd_face=recognition_11_single_overlay"></script>':'')+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')

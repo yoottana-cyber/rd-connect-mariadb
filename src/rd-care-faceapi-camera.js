@@ -1,11 +1,22 @@
 /* RD Care local position-only camera. No identity, image storage or attendance. */
 (function(){
 'use strict';
-let cleanup=null,library=null;
+let cleanup=null,library=null,modelPromise=null;
+const scriptBase=new URL('.',document.currentScript?.src||document.baseURI);
+const assetBase=new URL('faceapi-assets/',scriptBase);
+const readinessUrl=new URL('faceapi-ready.json',scriptBase);
+function detail(e){return String(e?.message||e||'unknown').replace(/https?:\/\/[^\s]+/g,'[URL]').replace(/[\r\n\t]/g,' ').slice(0,180)}
+async function inspectAssets(){
+ const r=await fetch(readinessUrl,{cache:'no-store',credentials:'same-origin'});
+ if(!r.ok)throw Error('faceapi-ready.json HTTP '+r.status);
+ const data=await r.json();
+ if(data.ready!==true)throw Error('ไฟล์ไม่ครบหรือไม่ถูกต้อง: '+[...(data.missing||[]),...(data.invalid||[])].join(', '));
+ return data;
+}
 function loadLibrary(){
  if(window.faceapi)return Promise.resolve();
  if(!library)library=new Promise((resolve,reject)=>{
-  const script=document.createElement('script');script.src=new URL('./faceapi-assets/face-api.js',document.baseURI).href;
+  const script=document.createElement('script');script.src=new URL('face-api.js',assetBase).href;
   script.onload=resolve;script.onerror=()=>{script.remove();reject(Error('faceapi_asset_missing'))};document.head.append(script);
  }).catch(e=>{library=null;throw e});
  return library;
@@ -16,7 +27,7 @@ function mount(host){
 
 'use strict';
 const $=id=>host.querySelector('[data-rd-camera="'+id+'"]'), video=$('video'),stage=$('stage'),canvas=$('overlay');
-let stream=null,timer=null,generation=0,ready=null,busy=false;
+let stream=null,timer=null,generation=0,busy=false,backend='';
 const status=t=>$('status').textContent=t;
 function clear(){canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);$('count').textContent='0 ใบหน้า';$('fps').textContent='0 FPS'}
 function stop(){
@@ -26,13 +37,28 @@ function stop(){
  $('start').disabled=false;$('stop').disabled=true;status('ปิดกล้องแล้ว');
 }
 async function model(){
- if(!ready)ready=(async()=>{
+ if(!modelPromise)modelPromise=(async()=>{
   await loadLibrary();
-  if(!window.faceapi)throw Error('library_missing');
-  await faceapi.tf.ready();
-  await faceapi.nets.tinyFaceDetector.loadFromUri(new URL('./faceapi-assets/',document.baseURI).href.replace(/\/$/,''));
- })().catch(e=>{ready=null;throw e});
- return ready;
+  const api=window.faceapi;
+  if(!api?.tf||!api?.nets?.tinyFaceDetector||typeof api.detectAllFaces!=='function')throw Error('faceapi_library_invalid');
+  const failures=[];
+  for(const candidate of ['webgl','cpu']){
+   try{
+    if(await api.tf.setBackend(candidate)!==true)throw Error('backend_unavailable');
+    await api.tf.ready();
+    if(!api.nets.tinyFaceDetector.isLoaded)await api.nets.tinyFaceDetector.loadFromUri(assetBase.href.replace(/\/$/,''));
+    // Warm up on a blank canvas, never upload or retain a camera frame.
+    const blank=document.createElement('canvas');blank.width=160;blank.height=160;
+    await api.detectAllFaces(blank,new api.TinyFaceDetectorOptions({inputSize:160,scoreThreshold:0.5}));
+    return candidate;
+   }catch(e){
+    failures.push(candidate+': '+detail(e));
+    try{if(api.nets.tinyFaceDetector.isLoaded)api.nets.tinyFaceDetector.dispose(false)}catch{}
+   }
+  }
+  throw Error(failures.join(' | '));
+ })().catch(e=>{modelPromise=null;throw e});
+ return modelPromise;
 }
 function draw(boxes){
  const w=stage.clientWidth,h=stage.clientHeight,ratio=Math.min(devicePixelRatio||1,2);
@@ -56,24 +82,35 @@ async function scan(token){
   if(token!==generation||!stream)return;
   draw(hits);
   $('fps').textContent=(1000/Math.max(250,performance.now()-start)).toFixed(1)+' FPS (ประมาณ)';
- }catch{
-  if(token===generation){stop();status('ตรวจจับไม่สำเร็จ กรุณาเปิดกล้องใหม่')}
+ }catch(e){
+  if(token===generation){stop();status('ตรวจจับไม่สำเร็จ [inference] '+detail(e))}
  }finally{busy=false}
  if(token===generation&&stream)timer=setTimeout(()=>scan(token),Math.max(20,250-(performance.now()-start)));
 }
 $('start').addEventListener('click',async()=>{
  if(stream)return;
  const token=++generation;$('start').disabled=true;$('stop').disabled=false;
+ let phase='camera_permission';
  try{
-  if(!navigator.mediaDevices?.getUserMedia)throw Error('camera_unavailable');
-  status('กำลังโหลดโมเดลและขออนุญาตกล้อง');
+  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('ต้องเปิดผ่าน HTTPS และอนุญาตกล้อง');
+  status('กำลังขออนุญาตกล้อง...');
   const incoming=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}}});
   if(token!==generation){incoming.getTracks().forEach(t=>t.stop());return}
-  stream=incoming;video.srcObject=stream;await video.play();await model();
+  phase='video_play';stream=incoming;video.srcObject=stream;await video.play();
   if(token!==generation)return;
-  status('กำลังตรวจจับตำแหน่งใบหน้าในอุปกรณ์');scan(token);
- }catch{
-  if(token===generation){stop();status('เปิดกล้องหรือโหลดโมเดลไม่ได้ ตรวจสิทธิ์กล้องและไฟล์ติดตั้ง')}
+  phase='asset_check';status('กำลังตรวจไฟล์ FaceAPI บนเซิร์ฟเวอร์...');
+  await inspectAssets();
+  if(token!==generation)return;
+  phase='model_init';status('กำลังโหลดโมเดล Tiny Face Detector...');
+  backend=await model();
+  if(token!==generation)return;
+  status('กำลังตรวจจับตำแหน่งใบหน้าในอุปกรณ์ • '+backend.toUpperCase());scan(token);
+ }catch(e){
+  if(token===generation){
+   stop();
+   const hints={camera_permission:'เปิดกล้องไม่ได้ • ตรวจสิทธิ์กล้อง/HTTPS',video_play:'เปิดภาพวิดีโอไม่ได้',asset_check:'ไฟล์ FaceAPI บนโฮสต์ไม่พร้อม • ตรวจการอัปโหลด src/rd-care-faceapi-assets',model_init:'เริ่มโมเดลไม่ได้'};
+   status(hints[phase]+' ['+phase+'] '+String(e?.name||'Error')+': '+detail(e));
+  }
  }
 });
 $('stop').addEventListener('click',stop);
@@ -83,11 +120,18 @@ $('full').addEventListener('click',async()=>{
  try{if(stage.requestFullscreen){await stage.requestFullscreen();return}}catch{}
  stage.classList.add('expanded');
 });
-const onVisibility=()=>{if(document.hidden)stop()};
+const onVisibility=()=>{if(document.hidden&&stream)stop()};
 window.addEventListener('pagehide',stop);
 document.addEventListener('visibilitychange',onVisibility);
 function clock(){$('clock').textContent=new Date().toLocaleTimeString('th-TH',{timeZone:'Asia/Bangkok'})}
 clock();const clockTimer=setInterval(clock,1000);
+const probe=document.createElement('button');probe.type='button';probe.textContent='ตรวจไฟล์โมเดล';
+host.querySelector('.controls').append(probe);
+probe.addEventListener('click',async()=>{
+ const token=generation;
+ try{const result=await inspectAssets();if(token===generation)status('ไฟล์โมเดลครบ • FaceAPI '+result.version)}
+ catch(e){if(token===generation)status('ตรวจไฟล์ไม่ผ่าน [asset_check] '+detail(e))}
+});
 const observer=new MutationObserver(()=>{if(!host.isConnected)close()});
 observer.observe(document.body,{childList:true,subtree:true});
 function close(){
