@@ -339,3 +339,30 @@
  .rd-face-pilot-stage .rd-face-ai-track-label{padding:2px 5px;font-size:10px;max-width:165px}
  .rd-face-pilot-stage .rd-face-ai-track small{top:18px;font-size:9px;max-width:165px}
 }
+
+/* The video-reference scanner: green verified suggestion, amber first pass,
+   muted red unknown. No identity is displayed when below safety threshold. */
+.rd-face-pilot-stage .rd-face-ai-track.is-pending{
+ border-color:#ffc761;background:rgba(99,69,0,.09)
+}
+.rd-face-pilot-stage .rd-face-ai-track.is-pending .rd-face-ai-track-label{
+ background:rgba(113,76,9,.96);color:#fff9e7
+}
+.rd-face-pilot-stage .rd-face-ai-track.is-unknown{
+ border-color:#ff7085;background:rgba(98,29,48,.08)
+}
+.rd-face-pilot-stage .rd-face-ai-track.is-unknown .rd-face-ai-track-label{
+ background:rgba(139,35,60,.96);color:#fff
+}
+:root[data-rd-ui="v3"] .rd-face-ai-card .rd-face-ai-clock{
+ display:flex;align-items:center;justify-content:space-between;gap:14px;
+ flex-wrap:wrap;background:#152c9b;color:#fff;border:1px solid #3654d6;
+ border-radius:12px;padding:9px 13px;
+}
+:root[data-rd-ui="v3"] .rd-face-ai-card .rd-face-ai-clock small{
+ color:#e5ecff;font-size:12px;font-weight:700
+}
+:root[data-rd-ui="v3"] .rd-face-ai-card .rd-face-ai-clock strong{
+ color:#fff;font-size:clamp(18px,2.8vw,29px);
+ font-variant-numeric:tabular-nums;letter-spacing:.04em;line-height:1.15
+}
