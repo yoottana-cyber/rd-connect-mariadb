@@ -62,6 +62,13 @@
   };
   function explainUnknown(result){
    const checked=Number(result?.students_compared)||0;
+   // Diagnostics are an Admin-only similarity score, NEVER identity confidence.
+   // Do not expose the identity of a candidate that failed the safety gate.
+   const score=Number(result?.similarity),minimum=Number(result?.threshold);
+   const measured=Number.isFinite(score)&&Number.isFinite(minimum)&&
+    score>=0&&score<=1&&minimum>=0&&minimum<=1?
+    ' • คะแนนล่าสุด '+score.toFixed(3)+' / เกณฑ์ '+minimum.toFixed(3)+
+    ' (คะแนนความใกล้เคียง ไม่ใช่ความน่าจะเป็นว่าเป็นคนเดียวกัน)':'';
    switch(result?.reason){
     case 'model_migration_needed':
      return 'ยังไม่มีข้อมูลจำหน้ารุ่นใหม่ 1,024 ค่า • พบนักเรียนที่ลงทะเบียนด้วยโมเดลเก่า ให้เลือกนักเรียน แล้วสร้างข้อมูลจำหน้าจากภาพที่อนุมัติในหัวข้อสำหรับรูปเดิม';
@@ -72,10 +79,12 @@
      return 'ยังไม่มีนักเรียนที่พร้อมจับคู่ในฐานข้อมูล • ลงทะเบียนให้สำเร็จจนขึ้นว่า พร้อมสแกนเพื่อเสนอชื่อ ก่อน';
     case 'below_threshold':
      return 'เปรียบเทียบกับข้อมูลที่ลงทะเบียน '+checked+
-      ' รายแล้ว แต่คะแนนความใกล้เคียงยังไม่ถึงเกณฑ์ • ปรับแสง มองตรง และตรวจภาพลงทะเบียนเดิม ไม่ควรลดเกณฑ์เพื่อบังคับให้ขึ้นชื่อ';
+      ' รายแล้ว แต่คะแนนความใกล้เคียงยังไม่ถึงเกณฑ์'+measured+
+      ' • ปรับแสง มองตรง และตรวจภาพลงทะเบียนเดิม ไม่ควรลดเกณฑ์เพื่อบังคับให้ขึ้นชื่อ';
     case 'ambiguous_match':
      return 'เปรียบเทียบกับ '+checked+
-      ' รายแล้ว แต่มีผลใกล้เคียงกันมากจนไม่สามารถเลือกชื่อได้อย่างปลอดภัย • ให้เจ้าหน้าที่ตรวจสอบตัวบุคคลด้วยวิธีอื่น';
+      ' รายแล้ว แต่มีผลใกล้เคียงกันมากจนไม่สามารถเลือกชื่อได้อย่างปลอดภัย'+measured+
+      ' • ให้เจ้าหน้าที่ตรวจสอบตัวบุคคลด้วยวิธีอื่น';
     default:
      return 'ยังไม่พบชื่อที่น่าเชื่อถือจากข้อมูลที่ลงทะเบียน ('+checked+
       ' ราย) • โปรดตรวจสถานะการลงทะเบียนหรือใช้วิธียืนยันอื่น';
