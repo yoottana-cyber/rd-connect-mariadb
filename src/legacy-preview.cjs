@@ -683,7 +683,25 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
  }
  // Human browser model files are served from this installation ONLY.
  // Never fall back to public CDN at runtime or permit traversal/dynamic paths.
- const humanEnabled=compat&&cfg.env.RD_OPERATION_MODE==='live'&&
+ const faceApiAssets={
+  'faceapi-camera.js':['rd-care-faceapi-camera.js','text/javascript; charset=utf-8'],
+  'faceapi-camera.css':['rd-care-faceapi-camera.css','text/css; charset=utf-8'],
+  'faceapi-assets/face-api.js':['rd-care-faceapi-assets/face-api.js','text/javascript; charset=utf-8'],
+  'faceapi-assets/tiny_face_detector_model-weights_manifest.json':['rd-care-faceapi-assets/tiny_face_detector_model-weights_manifest.json','application/json; charset=utf-8'],
+  'faceapi-assets/tiny_face_detector_model.bin':['rd-care-faceapi-assets/tiny_face_detector_model.bin','application/octet-stream']
+ };
+ if(Object.hasOwn(faceApiAssets,name)){
+  if(!compat||cfg.env.RD_OPERATION_MODE!=='live'||cfg.env.RD_CARE_UI_VERSION!=='v3'||
+     facePilotMode(cfg.env)==='off'||cfg.env.RD_FACE_API_CAMERA_ENABLED!=='1')
+   return answer(res,404,{ok:false,error:'not_found'});
+  const [file,mime]=faceApiAssets[name];
+  let bytes;
+  try{bytes=fs.readFileSync(path.resolve(__dirname,file))}
+  catch{return answer(res,404,{ok:false,error:'faceapi_asset_missing'})}
+  res.writeHead(200,{...baseHeaders(),'Content-Type':mime,'Cache-Control':'no-store','Content-Length':bytes.length});
+  res.end(req.method==='HEAD'?undefined:bytes);return true;
+ }
+ const humanEnabled=cfg.env.RD_FACE_API_CAMERA_ENABLED!=='1'&&compat&&cfg.env.RD_OPERATION_MODE==='live'&&
   cfg.env.RD_CARE_UI_VERSION==='v3'&&
   cfg.env.RD_FACE_ENROLLMENT_ENABLED==='1'&&
   cfg.env.RD_FACE_RECOGNITION_ENABLED==='1'&&facePilotMode(cfg.env)!=='off';
@@ -978,6 +996,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   // V3 is explicitly enabled per deployment. No public query-string override.
   const v3=live&&!portalRoute&&!staffSafe&&cfg.env.RD_CARE_UI_VERSION==='v3';
   const facePilot=v3&&facePilotMode(cfg.env)!=='off';
+  const faceApiCamera=facePilot&&cfg.env.RD_FACE_API_CAMERA_ENABLED==='1';
   const professionalCss=live&&fs.existsSync(path.resolve(__dirname,'legacy-professional-ui.css'))?
    '<link rel="stylesheet" href="./professional-ui.css?rd_visual=20261109_dashboard_v3">':'';
   let output=html.replace('</head>',overlay+'\n'+professionalCss+'\n'+(live?'<link rel="stylesheet" href="./student-photo-addon.css?rd_photo=20261115_page80">':'')+
@@ -1003,7 +1022,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (v3?'<link rel="stylesheet" href="./dashboard-v3.css?rd_design=20261130_v3_05_mobile">':'')+
    (v3?'<link rel="stylesheet" href="./components-v3.css?rd_design=20261130_v3_01">':'')+
    (v3?'<link rel="stylesheet" href="./mobile-v3.css?rd_design=20261130_v3_05_mobile">':'')+
-   (facePilot?'<link rel="stylesheet" href="./face-pilot.css?rd_face=pilot_14_single_overlay">':'')+
+   (faceApiCamera?'<link rel="stylesheet" href="./faceapi-camera.css?rd_faceapi=1">':facePilot?'<link rel="stylesheet" href="./face-pilot.css?rd_face=pilot_14_single_overlay">':'')+
    (live&&!portalRoute&&!staffSafe?'<script defer src="./ui-svg-icons.js?rd_icons=20261116_svg_perf_contrast_v3"></script>':'')+
    (live?'<script defer src="./school-theme.js?rd_theme=20261116_v9&white=1"></script>':'')+
    (live?'<script defer src="./launch-screen.js?rd_launch=20261127_v1"></script>':'')+
@@ -1011,9 +1030,9 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live&&!v3&&!staffSafe?'<script defer src="./modern-school-ui.js?rd_design=20261130_v1"></script>':'')+
    (live&&!v3&&!staffSafe?'<script defer src="./modern-school-v2.js?rd_design=20261130_v2"></script>':'')+
    (v3?'<script defer src="./ui-v3.js?rd_design=20261130_v3_01"></script>':'')+
-   (facePilot?'<script defer src="./face-pilot.js?rd_face=pilot_14_single_overlay"></script>':'')+
-   (facePilot&&cfg.env.RD_FACE_ENROLLMENT_ENABLED==='1'?'<script defer src="./face-enrollment.js?rd_face=enroll_05_faceres_1024"></script>':'')+
-   (facePilot&&cfg.env.RD_FACE_ENROLLMENT_ENABLED==='1'&&cfg.env.RD_FACE_RECOGNITION_ENABLED==='1'?'<script defer src="./face-recognition.js?rd_face=recognition_11_single_overlay"></script>':'')+
+   (faceApiCamera?'<script defer src="./faceapi-camera.js?rd_faceapi=1"></script>':facePilot?'<script defer src="./face-pilot.js?rd_face=pilot_14_single_overlay"></script>':'')+
+   (facePilot&&!faceApiCamera&&cfg.env.RD_FACE_ENROLLMENT_ENABLED==='1'?'<script defer src="./face-enrollment.js?rd_face=enroll_05_faceres_1024"></script>':'')+
+   (facePilot&&!faceApiCamera&&cfg.env.RD_FACE_ENROLLMENT_ENABLED==='1'&&cfg.env.RD_FACE_RECOGNITION_ENABLED==='1'?'<script defer src="./face-recognition.js?rd_face=recognition_11_single_overlay"></script>':'')+
    (live?'\n<meta name="rd-connect-release" content="'+WebRelease.version+'">':'')+'\n</head>')
    .replace(entry,shim+'\n'+entry+(live?"\n<script defer src=\"./account-password-addon.js?rd_pwd=20261106_iso1\"></script>\n<script defer src=\"./portal-profile-addon.js?rd_portal_profile=20261109_v1\"></script>\n<script defer src=\"./account-push-recovery.js?rd_push=20261127_compact_v1\"></script>"+(portalRoute?'':"\n<script defer src=\"./advisor-coverage-addon.js?rd_advisors=20261107_v63\"></script>\n<script defer src=\"./personnel-import-addon.js?rd_personnel=20261117_admin_levels_v2\"></script>\n<script defer src=\"./personnel-profile-addon.js?rd_profile=20261117_stay_editor_v3\"></script>"):''));
   if(v3)output=output.replace('<html','<html data-rd-ui="v3"');
@@ -1331,7 +1350,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   data=Buffer.from(require('./rd-care-face-pilot-adapter.cjs')
    .patch(name,data.toString('utf8'),facePilotMode(cfg.env),
     cfg.env.RD_FACE_ENROLLMENT_ENABLED==='1',
-    cfg.env.RD_FACE_ENROLLMENT_ENABLED==='1'&&cfg.env.RD_FACE_RECOGNITION_ENABLED==='1'));
+    cfg.env.RD_FACE_ENROLLMENT_ENABLED==='1'&&cfg.env.RD_FACE_RECOGNITION_ENABLED==='1',
+    cfg.env.RD_FACE_API_CAMERA_ENABLED==='1'));
  }
  // Presentation-only admin daily-attendance clarity: API remains authoritative.
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&

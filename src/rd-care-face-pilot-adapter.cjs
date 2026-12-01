@@ -12,11 +12,11 @@ const CLEANUP=" if(!confirmAttendanceExit())return; // Even re-opening the curre
 const BOOT=" if(requested==='notifications'||requested==='advisorCenter'||requested==='lateGate'){";
 // The Executive LIVE adapter extends the authorized startup tabs first.
 const BOOT_EXEC=" if(requested==='notifications'||requested==='advisorCenter'||requested==='lateGate'||\n (requested==='executive'&&state.executiveAllowed)){";
-function patch(name,input,enabled=false,productionEnrollment=false,productionRecognition=false){
+function patch(name,input,enabled=false,productionEnrollment=false,productionRecognition=false,cameraOnly=false){
  const source=String(input);
  if(name!=='app.js'||!enabled||source.includes(MARK))return source;
- const access=productionEnrollment?ADMIN_ACCESS:(enabled==='admin'?ADMIN_ACCESS:ACCESS);
- const menuTitle=productionEnrollment?'ลงทะเบียนใบหน้านักเรียน':'ทดลองกล้องสแกนใบหน้า';
+ const access=cameraOnly||productionEnrollment?ADMIN_ACCESS:(enabled==='admin'?ADMIN_ACCESS:ACCESS);
+ const menuTitle=cameraOnly?'RD Face Key • กล้อง':productionEnrollment?'ลงทะเบียนใบหน้านักเรียน':'ทดลองกล้องสแกนใบหน้า';
  const boot=source.includes(BOOT_EXEC)?BOOT_EXEC:BOOT;
  const anchors=[NAV,SHOW,CLEANUP,boot,ALLOWED_STAFF_TAB];
  const missing=anchors.filter(x=>source.split(x).length!==2);
@@ -36,6 +36,17 @@ function patch(name,input,enabled=false,productionEnrollment=false,productionRec
  out=out.replace(boot,boot===BOOT_EXEC?
   boot.replace("requested==='lateGate'||", "requested==='lateGate'||requested==='facePilot'||"):
   boot.replace("lateGate'){", "lateGate'||requested==='facePilot'){"));
+ if(cameraOnly){
+  out=out.replace(SHOW,[
+   " if(tab==='facePilot'){",
+   "  if(!"+ADMIN_ACCESS+"){state.tab='dashboard';toast('เฉพาะผู้ดูแลระบบ',true);return loadDashboard()}",
+   "  mount('<section id=\"rdFacePilotRoot\" aria-label=\"RD Face Key\"></section>');",
+   "  if(typeof window.RDFacePilot?.open==='function')return window.RDFacePilot.open({host:document.getElementById('rdFacePilotRoot')});",
+   "  toast('ไม่พบไฟล์กล้อง FaceAPI',true);return;",
+   " }",SHOW
+  ].join('\n'));
+  return out+'\n'+MARK+'\n';
+ }
  const recognitionRows=productionRecognition?[
  "    recognition:state.user?.role==='admin'?{",
  "     status:id=>api('/api/face-recognition/status'+(id==null?'':'?student_id='+encodeURIComponent(id))),",

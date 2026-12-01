@@ -1,0 +1,12 @@
+# RD Face Key • FaceAPI (กล้องตรวจจับตำแหน่งเท่านั้น)
+
+ใช้ @vladmandic/face-api 1.7.15 (MIT; upstream archived) และ Tiny Face Detector. ไม่ระบุตัวนักเรียน ไม่สร้างเวกเตอร์ ไม่บันทึกภาพหรือเวลาเรียน ไม่มีการเปลี่ยนฐานข้อมูล. เมนูในแอปจำกัดบัญชี Admin; ไฟล์โมเดลเป็นไฟล์สาธารณะที่ไม่มีข้อมูลนักเรียน.
+
+## ติดตั้งบนเว็บจริง
+1. Pull สาขา feature/exact-original-ui-rar-20261104.
+2. บนเครื่อง Node.js 22+ ที่มีอินเทอร์เน็ต: node scripts/rd-faceapi-camera-preview.cjs --live-setup
+3. Deploy โค้ดและทั้งโฟลเดอร์ src/rd-care-faceapi-assets/ ไปยังโฮสต์เดิม; ไฟล์โมเดลไม่ได้อยู่ใน Git.
+4. ตั้ง environment ของ Node.js: RD_FACE_API_CAMERA_ENABLED=1, RD_FACE_PILOT_ENABLED=1, RD_FACE_RECOGNITION_ENABLED=0, RD_FACE_ENROLLMENT_ENABLED=0. ต้องใช้ RD_CARE_UI_VERSION=v3 และโหมด live เดิม. Restart Node.js แล้วเปิด PWA ใหม่.
+5. Admin → RD Face Key • กล้อง → เปิดกล้อง. ใช้ HTTPS. Full Screen ใช้ native หรือ CSS fallback. กล้องหยุดเมื่อออกจากหน้า/ซ่อนแท็บ.
+
+ปิด RD_FACE_API_CAMERA_ENABLED=0 หรือถอด flag เพื่อกลับ UI เดิม; ไม่ลบข้อมูลเดิม. ไม่เปิด flags ชีวมิติเดิมโดยไม่มีการอนุมัติ. ตรวจกล้องจริงบน iPad ก่อนใช้กับนักเรียน; FPS เป็นค่าประมาณ ไม่ใช่การรับรองความเร็ว.

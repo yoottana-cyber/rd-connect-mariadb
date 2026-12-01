@@ -27,3 +27,7 @@ src/.rd-care-face-assets-previous/
 src/rd-care-human-assets/
 src/rd-care-human-assets-previous/
 src/.human-install-*/
+
+# Local FaceAPI detector assets (install with --live-setup).
+src/rd-care-faceapi-assets/
+src/rd-care-faceapi-assets-*/

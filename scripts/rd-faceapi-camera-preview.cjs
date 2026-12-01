@@ -9,9 +9,9 @@ const assets={
  'tiny_face_detector_model-weights_manifest.json':['model/tiny_face_detector_model-weights_manifest.json','application/json',100,1000000],
  'tiny_face_detector_model.bin':['model/tiny_face_detector_model.bin','application/octet-stream',1000,5000000]
 };
-async function setup(){
- fs.mkdirSync(path.dirname(ROOT),{recursive:true});
- const tmp=fs.mkdtempSync(ROOT+'-');
+async function setup(root=ROOT){
+ fs.mkdirSync(path.dirname(root),{recursive:true});
+ const tmp=fs.mkdtempSync(root+'-');
  try{
   for(const [name,[remote,,min,max]] of Object.entries(assets)){
    const response=await fetch(BASE+remote,{redirect:'error',signal:AbortSignal.timeout(90000)});
@@ -30,8 +30,8 @@ async function setup(){
    }
    fs.writeFileSync(path.join(tmp,name),data);
   }
-  if(fs.existsSync(ROOT))throw Error('Asset directory already exists; remove it manually only if reinstalling.');
-  fs.renameSync(tmp,ROOT);
+  if(fs.existsSync(root))throw Error('Asset directory already exists; remove it manually only if reinstalling.');
+  fs.renameSync(tmp,root);
   console.log('Camera detection assets ready.');
  }finally{fs.rmSync(tmp,{recursive:true,force:true})}
 }
@@ -133,6 +133,6 @@ function serve(){
  server.listen(8765,'127.0.0.1',()=>console.log('Camera preview: http://127.0.0.1:8765'));
 }
 if(require.main===module){
- if(process.argv.includes('--setup'))setup().catch(e=>{console.error(e.message);process.exitCode=1});
+ if(process.argv.includes('--setup')||process.argv.includes('--live-setup'))setup(process.argv.includes('--live-setup')?path.resolve(__dirname,'../src/rd-care-faceapi-assets'):ROOT).catch(e=>{console.error(e.message);process.exitCode=1});
  else try{serve()}catch(e){console.error(e.message);process.exitCode=1}
 }
