@@ -33,7 +33,7 @@ function browser(role='admin'){
 }
 test('Admin enrollment and match use cookie session + current CSRF without legacy bearer',async()=>{
  const b=browser();
- for(const action of ['enroll','match','revoke','register-ready']){
+ for(const action of ['enroll','match','match-batch','revoke','register-ready']){
   const res=await b.fetch('./api/face-recognition/'+action,{
    method:'POST',
    headers:{'Content-Type':'application/json',Authorization:'Bearer OLD'},
@@ -69,6 +69,7 @@ test('teachers may not forward any recognition or reference request',async()=>{
   ['./api/face-recognition/reference',{method:'POST',body:'{}'}],
   ['./api/face-recognition/enroll',{method:'POST',body:'{}'}],
   ['./api/face-recognition/match',{method:'POST',body:'{}'}],
+  ['./api/face-recognition/match-batch',{method:'POST',body:'{}'}],
   ['./api/face-recognition/revoke',{method:'POST',body:'{}'}],
   ['./api/face-recognition/register-ready',{method:'POST',body:'{}'}]
  ]){
@@ -83,6 +84,7 @@ test('no unauthorized gallery export or wrong-method API escapes the bridge',asy
   ['./api/face-recognition/gallery',{}],
   ['./api/face-recognition/reference',{}],
   ['./api/face-recognition/match',{}],
+  ['./api/face-recognition/match-batch',{}],
   ['./api/face-recognition/all',{}]
  ]){
   const res=await b.fetch(uri,init);
