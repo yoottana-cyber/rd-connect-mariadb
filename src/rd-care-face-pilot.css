@@ -366,3 +366,11 @@
  color:#fff;font-size:clamp(18px,2.8vw,29px);
  font-variant-numeric:tabular-nums;letter-spacing:.04em;line-height:1.15
 }
+
+/* One camera, one overlay: the legacy blue MediaPipe box and manual caption
+   must not obscure the actual face-recognition result during AI scanning.
+   They return when AI scanning stops, to guide face enrollment again. */
+:root[data-rd-ui="v3"] .rd-face-pilot-stage.rd-face-ai-recognizing > canvas[data-face-overlay],
+:root[data-rd-ui="v3"] .rd-face-pilot-stage.rd-face-ai-recognizing > [data-face-camera-caption]{
+ display:none!important
+}
