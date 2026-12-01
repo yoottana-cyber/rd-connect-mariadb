@@ -182,6 +182,8 @@
  }
  function cameraStopped(reason){
   if(!state)return;
+  // Immediately clear any AI-suggested student name when camera stops.
+  window.RDFaceRecognitionUI?.cameraStopped?.();
   cancelTimer();
   clearManualLabel(state);
   state.faceCount=0;state.lastFaceAt=0;state.lastFaces=[];
@@ -628,11 +630,7 @@
      student:active.selected,video:within('[data-face-video]'),
      faces:active.lastFaces,count:active.faceCount,detectedAt:active.lastFaceAt
     }:null,
-    isCameraActive:()=>state===active&&cameraActive(),
-    confirmCandidate:row=>{
-     if(state!==active||!row||active.faceCount!==1||Date.now()-active.lastFaceAt>1800)return;
-     selectStudent(row);verify();
-    }
+    isCameraActive:()=>state===active&&cameraActive()
    });
   }
   active.visibility=()=>{
