@@ -132,6 +132,7 @@ test('ambiguous identical templates are unknown; no name leaks for ties',async()
  ]);
  const result=await R.match(db,{id:910002,role:'admin'},request(v),env);
  assert.equal(result.outcome,'unknown');
+ assert.equal(result.reason,'ambiguous_match');
  assert.equal(result.candidate,null);
 });
 test('Admin learns why an empty gallery cannot propose any student (without name leaks)',async()=>{
@@ -140,7 +141,7 @@ test('Admin learns why an empty gallery cannot propose any student (without name
   {approved_photos:1,incompatible_templates:0,expected:'descriptor_not_registered'},
   {approved_photos:0,incompatible_templates:0,expected:'no_approved_faces'}
  ];
- for(const x of cases){
+ for(const [index,x] of cases.entries()){
   let calls=0;
   const db={async execute(sql,args){
    calls++;
@@ -154,7 +155,7 @@ test('Admin learns why an empty gallery cannot propose any student (without name
    return [[]];
   }};
   const result=await R.match(db,{
-   id:912000+calls+x.approved_photos+x.incompatible_templates+Math.floor(Math.random()*1000000),
+   id:912000+index,
    role:'admin'},request(valid()),env);
   assert.equal(result.reason,x.expected);
   assert.equal(result.outcome,'unknown');
