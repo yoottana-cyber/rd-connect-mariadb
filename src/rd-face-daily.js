@@ -1,0 +1,97 @@
+// Volunteer pilot. Descriptors stay in this view's memory until the camera closes.
+(function(){
+ 'use strict';
+ const assets=new URL('faceapi-assets/',document.currentScript.src);
+ let modelLoad;
+ function models(){
+  if(!modelLoad)modelLoad=(async()=>{
+   if(!window.faceapi)await new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.onload=resolve;script.onerror=()=>{script.remove();reject(Error('โหลด FaceAPI ไม่สำเร็จ'))};
+    script.src=new URL('face-api.js',assets);document.head.append(script);
+   });
+   const api=window.faceapi;
+   await Promise.all([api.nets.tinyFaceDetector,api.nets.faceLandmark68TinyNet,api.nets.faceRecognitionNet]
+    .map(net=>net.isLoaded?undefined:net.loadFromUri(assets.href)));
+   return api;
+  })().catch(error=>{modelLoad=null;throw error});
+  return modelLoad;
+ }
+ function closest(api,descriptor,gallery){
+  const scores=Array.from(gallery,([id,ref])=>({id,d:api.euclideanDistance(descriptor,ref)}))
+   .filter(item=>Number.isFinite(item.d)).sort((a,b)=>a.d-b.d);
+  if(!scores.length||scores[0].d>0.45||scores[1]&&scores[1].d-scores[0].d<0.08)return null;
+  return scores[0].id;
+ }
+ function attach({list,roster,begin,active,confirmPresent}){
+  if(!list)return;
+  const panel=document.createElement('section');panel.className='card stack';
+  panel.innerHTML='<button class="button secondary" type="button" data-open>สแกนใบหน้า (ทดลอง)</button><div hidden data-body><p>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><video width="240" autoplay muted playsinline></video><div class="row"><select aria-label="รายชื่อจำลองสำหรับลงทะเบียน"></select><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><button type="button" data-scan>สแกนเพื่อเสนอชื่อ</button><button type="button" data-confirm hidden></button><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
+  list.before(panel);
+  const ownerDocument=panel.ownerDocument;
+  const find=selector=>panel.querySelector(selector);
+  const video=find('video'),select=find('select'),notice=find('[role=status]'),open=find('[data-open]'),
+   enroll=find('[data-enroll]'),scan=find('[data-scan]'),confirm=find('[data-confirm]'),body=find('[data-body]');
+  select.add(new Option('เลือกชื่อสำหรับลงทะเบียน',''));
+  for(const pupil of roster)select.add(new Option(pupil.roll_no+'. '+pupil.full_name,String(pupil.id)));
+  let epoch=0,stream=null,api=null,suggested=null,started=false;
+  const gallery=new Map();
+  function valid(token){return epoch===token && panel.isConnected && active()}
+  function clearSuggestion(){suggested=null;confirm.hidden=true}
+  function stop(){
+   ++epoch;stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;
+   for(const ref of gallery.values())ref.fill(0);
+   gallery.clear();clearSuggestion();body.hidden=true;open.disabled=false;api=null;
+   select.disabled=false;select.value='';notice.textContent='ปิดกล้องแล้ว สามารถเช็กชื่อด้วยมือได้';
+  }
+  const observer=new MutationObserver(()=>{if(!panel.isConnected){stop();observer.disconnect();window.removeEventListener('pagehide',stop);ownerDocument.removeEventListener('visibilitychange',onVisibility)}});
+  observer.observe(document.body,{subtree:true,childList:true});
+  function onVisibility(){if(document.hidden&&!body.hidden)stop()}
+  document.addEventListener('visibilitychange',onVisibility);
+  window.addEventListener('pagehide',stop);
+  open.onclick=async()=>{
+   if(!active())return;
+   const token=++epoch;open.disabled=true;body.hidden=false;enroll.disabled=scan.disabled=true;
+   notice.textContent='กำลังเตรียมกล้องและโมเดล…';
+   try{
+    const loaded=await models();if(!valid(token))return;
+    const camera=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+    if(!valid(token)){camera.getTracks().forEach(t=>t.stop());return}
+    stream=camera;video.srcObject=camera;await video.play();if(!valid(token))return;
+    api=loaded;if(!started){begin();started=true}
+    enroll.disabled=scan.disabled=false;notice.textContent='พร้อมลงทะเบียน • ผู้ที่ยังไม่ยืนยันมีสถานะรอตรวจสอบ';
+   }catch{if(epoch===token){stop();notice.textContent='เปิดกล้องไม่ได้ ตรวจสิทธิ์กล้อง HTTPS และไฟล์โมเดล หรือเช็กชื่อด้วยมือ'}}
+  };
+  async function capture(register){
+   clearSuggestion();
+   if(!api||!active()||scan.disabled)return;
+   const id=select.value;
+   if(register&&(!id||!window.confirm('อาสาสมัครยินยอมให้ใช้ใบหน้าในการทดลองครั้งนี้ และครูตรวจชื่อที่เลือกแล้ว?')))return;
+   if(!register&&!gallery.size){notice.textContent='กรุณาลงทะเบียนอาสาสมัครก่อนสแกน';return}
+   const token=epoch;enroll.disabled=scan.disabled=select.disabled=true;
+   try{
+    const faces=await api.detectAllFaces(video,new api.TinyFaceDetectorOptions()).withFaceLandmarks(true).withFaceDescriptors();
+    if(!valid(token))return;
+    if(faces.length!==1){notice.textContent='กรุณาให้เห็นใบหน้าชัดเจนเพียงหนึ่งคน แล้วลองอีกครั้ง';return}
+    const ref=faces[0].descriptor;
+    if(register){
+     gallery.get(id)?.fill(0);gallery.set(id,ref);notice.textContent='ลงทะเบียนแล้ว '+select.selectedOptions[0].text;return;
+    }
+    suggested=closest(api,ref,gallery);ref.fill(0);
+    if(suggested==null){notice.textContent='ไม่พบชื่อที่ตรงชัดเจน กรุณาสแกนใหม่หรือเช็กด้วยมือ';return}
+    const pupil=roster.find(s=>String(s.id)===suggested);
+    confirm.textContent='ยืนยันมาเรียน • '+pupil.full_name;confirm.hidden=false;
+    notice.textContent='ตรวจสอบชื่อและบุคคลก่อนกดยืนยัน';
+   }catch{if(valid(token))notice.textContent='อ่านใบหน้าไม่ได้ กรุณาลองใหม่หรือเช็กด้วยมือ'}
+   finally{if(epoch===token)enroll.disabled=scan.disabled=select.disabled=false}
+  }
+  enroll.onclick=()=>capture(true);scan.onclick=()=>capture(false);
+  confirm.onclick=()=>{
+   if(!active()||suggested==null)return;
+   const changed=confirmPresent(suggested);clearSuggestion();
+   notice.textContent=changed?'ยืนยันมาเรียนแล้ว รอกดบันทึกทั้งห้อง':'มีสถานะแล้ว หากต้องการแก้ไขให้เลือกด้วยมือ';
+  };
+  find('[data-stop]').onclick=stop;
+ }
+ window.RDFaceDaily={attach};
+})();
