@@ -8,7 +8,7 @@
  let loading=null;
  let model=null;
  const text=(node,value)=>{if(node)node.textContent=value};
- function mount({host,getCandidate,isCameraActive,status,reference,enroll,match,revoke,integratedRegistration=false}={}){
+ function mount({host,getCandidate,isCameraActive,status,reference,enroll,match,matchBatch,revoke,integratedRegistration=false}={}){
   if(!host||![getCandidate,isCameraActive,status,reference,enroll,match]
    .concat([revoke]).every(fn=>typeof fn==='function'))return;
   const section=document.createElement('section');
@@ -16,8 +16,8 @@
   section.setAttribute('data-face-ai-root','');
   section.setAttribute('aria-label','ระบบเสนอชื่อจากใบหน้า');
   section.innerHTML=[
-   '<h3>จำแนกใบหน้าและเสนอชื่อนักเรียน</h3>',
-   '<p class="rd-face-ai-notice">ใช้ข้อมูลใบหน้าของนักเรียนที่อนุมัติแล้วเท่านั้น ผลจาก AI เป็นเพียงชื่อที่เสนอให้เจ้าหน้าที่ตรวจสอบ ไม่ใช่หลักฐานยืนยันตัวตนและไม่เช็กชื่ออัตโนมัติ</p>',
+   '<h3>กล้องสแกนใบหน้าและแสดงชื่อนักเรียนอัตโนมัติ</h3>',
+   '<p class="rd-face-ai-notice">กล้องตรวจจับและแสดงชื่อนักเรียนที่ระบบจับคู่ผ่านเกณฑ์โดยอัตโนมัติ ไม่ต้องกดยืนยันทีละคน • ผลจาก AI ไม่ใช่หลักฐานยืนยันตัวตนและไม่บันทึกการมาเรียน</p>',
    '<p class="rd-face-ai-notice">เมื่อบันทึกใบหน้าและความยินยอมในแบบฟอร์มด้านบนสำเร็จ จะพร้อมให้กล้องเสนอชื่อได้เลย • AI ไม่ได้เช็กชื่อเข้าเรียนโดยอัตโนมัติ</p>',
    '<p data-face-ai-status role="status" aria-live="polite">กำลังตรวจความพร้อมของระบบจำหน้า…</p>',
    '<details data-face-ai-existing'+(integratedRegistration?'':' open')+'>',
@@ -35,11 +35,11 @@
    '</div></details>',
    '<div class="rd-face-ai-controls">',
    '<button type="button" class="button secondary" data-face-ai-revoke>ถอนข้อมูลจำหน้า (คงรูปลงทะเบียนเดิม)</button>',
-   '<button type="button" class="button" data-face-ai-start>เริ่มเสนอชื่อจากกล้อง</button>',
+   '<button type="button" class="button" data-face-ai-start>เริ่มสแกนและแสดงชื่ออัตโนมัติ</button>',
    '<button type="button" class="button secondary" data-face-ai-stop disabled>หยุดเสนอชื่อ</button>',
    '</div>',
    '<div data-face-ai-result hidden aria-live="polite">',
-   '<p><strong>ชื่อที่ AI เสนอจากใบหน้า (แสดงอัตโนมัติ)</strong></p>',
+   '<p><strong>ผลสแกนจากกล้อง (แสดงอัตโนมัติ ไม่ต้องกดยืนยัน)</strong></p>',
    '<p data-face-ai-name></p>',
    '<p data-face-ai-score></p>',
    '<small>ชื่อที่ AI เสนอ ไม่ใช่หลักฐานยืนยันตัวตน และไม่ได้บันทึกการมาเรียน</small>',
@@ -69,9 +69,16 @@
   overlayNote.textContent='ไม่ใช่การยืนยันตัวตน • ไม่บันทึกการมาเรียน';
   overlay.append(overlayLabel,overlayName,overlayMeta,overlayNote);
   cameraStage?.append(overlay);
+  // Multiple independent face labels track their own camera-space rectangles.
+  const multiLayer=document.createElement('div');
+  multiLayer.className='rd-face-ai-multi-layer';
+  multiLayer.setAttribute('data-face-ai-multi-layer','');
+  multiLayer.setAttribute('aria-hidden','true');
+  multiLayer.hidden=true;
+  cameraStage?.append(multiLayer);
   const state={section,getCandidate,isCameraActive,
-   status,reference,enroll,match,revoke,active:false,abort:false,timer:null,
-   busy:false,inferenceBusy:false,token:0,pending:null,lastId:null,stable:0,ready:false,overlay};
+   status,reference,enroll,match,matchBatch,revoke,active:false,abort:false,timer:null,
+   busy:false,inferenceBusy:false,token:0,pending:null,lastId:null,stable:0,ready:false,overlay,multiLayer,tracks:[]};
   instance=state;
   q('[data-face-ai-enroll]').disabled=true;
   q('[data-face-ai-start]').disabled=true;
@@ -158,6 +165,7 @@
    q('[data-face-ai-start]').disabled=!state.ready;
    q('[data-face-ai-stop]').disabled=true;
    hideCandidate();
+   clearMulti();
   }
   async function ensureEngine(){
    if(model)return model;
@@ -190,7 +198,7 @@
      filter:{enabled:false},
      face:{
       enabled:true,
-      detector:{enabled:true,modelPath:'blazeface.json',maxDetected:2,
+      detector:{enabled:true,modelPath:'blazeface.json',maxDetected:4,
        minConfidence:0.6,skipFrames:0,skipTime:0},
       mesh:{enabled:true,modelPath:'facemesh.json'},
       attention:{enabled:false},iris:{enabled:false},
@@ -418,8 +426,9 @@
     if(instance!==state)return;
     state.active=true;const token=++state.token;
     q('[data-face-ai-stop]').disabled=false;
-    message('เริ่มสแกนแล้ว • การแสดงชื่อจำเป็นต้องพบความสอดคล้องใน 2 ครั้ง');
-    void scanOnce(token);
+    message('กล้องเริ่มสแกนแล้ว • พบหลายคนได้พร้อมกันและแสดงชื่ออัตโนมัติเมื่อจับคู่ผ่าน 2 ครั้ง');
+    if(typeof state.matchBatch==='function')void scanManyOnce(token);
+    else void scanOnce(token);
    }catch{
     if(instance===state)message('เริ่มจำหน้าไม่ได้ ตรวจไฟล์ Human และการเปิดสิทธิ์โมดูลก่อน','warn');
     q('[data-face-ai-start]').disabled=false;
@@ -439,6 +448,7 @@
   const s=instance;
   s.stopScan?.();
   s.overlay?.remove();
+  s.multiLayer?.remove();
   instance=null;
  }
  window.RDFaceRecognitionUI=Object.freeze({mount,stop,cameraStopped,MODEL,
