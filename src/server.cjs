@@ -169,6 +169,8 @@ async function api(req,uri,p,res,cfg){
    return R.registerReady(db,u,await reqBody(req,400000),cfg.env);
   if(req.method==='POST'&&uri.pathname==='/api/face-recognition/enroll')
    return R.enroll(db,u,await reqBody(req,160000),cfg.env);
+  if(req.method==='POST'&&uri.pathname==='/api/face-recognition/match-batch')
+   return R.matchBatch(db,u,await reqBody(req,400000),cfg.env);
   if(req.method==='POST'&&uri.pathname==='/api/face-recognition/match')
    return R.match(db,u,await reqBody(req,160000),cfg.env);
   if(req.method==='POST'&&uri.pathname==='/api/face-recognition/revoke')
