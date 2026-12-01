@@ -71,10 +71,18 @@ function unseal(row,env){
 // Human FaceRes similarity semantics: Euclidean sum, 25x multiplier,
 // normalised into 0.2..0.8. Not an identity probability and not a universal
 // face threshold. Always show as "candidate requiring human verification".
-function similarity(a,b){
- if(a.length!==DIMS||b.length!==DIMS)return 0;
+// Keep full-precision squared Euclidean distance for ranking.
+ // Human's displayed normalized similarity can saturate at 1.0 for multiple
+ // different pupils and must never be used to sort or compare runner-ups.
+function distanceSquared(a,b){
+ if(a.length!==DIMS||b.length!==DIMS)return Number.POSITIVE_INFINITY;
  let sum=0;
  for(let i=0;i<DIMS;i++){const diff=a[i]-b[i];sum+=diff*diff}
+ return Number.isFinite(sum)?sum:Number.POSITIVE_INFINITY;
+}
+function similarity(a,b){
+ const sum=distanceSquared(a,b);
+ if(!Number.isFinite(sum))return 0;
  const dist=Math.round(100*25*sum)/100;
  if(dist===0)return 1;
  return Math.max(0,Math.min(1,(1-Math.sqrt(dist)/100-0.2)/0.6));
@@ -303,16 +311,25 @@ async function match(db,actor,body,env){
  }
  let best=null,second=null;
  for(const row of rows){
-  let score=0;
-  try{score=similarity(probe,unseal(row,env))}
-  catch{continue} // corrupt enrollment never qualifies
-  const point={row,score};
-  if(!best||score>best.score){second=best;best=point}
-  else if(!second||score>second.score)second=point;
+  let score=0,distance=Number.POSITIVE_INFINITY;
+  try{
+   const saved=unseal(row,env);
+   distance=distanceSquared(probe,saved);
+   if(!Number.isFinite(distance))continue;
+   score=similarity(probe,saved);
+  }catch{continue} // corrupt enrollment never qualifies
+  const point={row,score,distance};
+  // Rank by unrounded distance rather than normalized/clamped similarity.
+  if(!best||distance<best.distance){second=best;best=point}
+  else if(!second||distance<second.distance)second=point;
  }
- // A single best result is not enough. Require a conservative advantage
- // over the next candidate; identical and poorly separated results are unknown.
- const score=best?.score||0,gap=best?(score-(second?.score||0)):0;
+ const score=best?.score||0;
+ // Relative L2 separation avoids rejecting an unmistakable closest match
+ // merely because both Human display scores clamp to 1.0. This does not
+ // replace the minimum matching threshold or human confirmation.
+ const gap=best?second?
+  (Math.sqrt(second.distance)-Math.sqrt(best.distance))/
+   Math.max(Math.sqrt(second.distance),1e-9):1:0;
  const credible=score>=threshold&&gap>=margin;
  const student=credible?best.row:null;
  // Never return the identity or descriptor of a weak/ambiguous match.
@@ -327,6 +344,7 @@ async function match(db,actor,body,env){
   approved_photos:emptyGallery?.approved_photos??null,
   incompatible_templates:emptyGallery?.incompatible_templates??null,
   threshold,required_margin:margin,
+  relative_distance_margin:Math.round(gap*1000)/1000,
   similarity:Math.round(score*1000)/1000,
   second_similarity:Math.round((second?.score||0)*1000)/1000,
   candidate:student?{id:Number(student.student_id),student_no:student.student_no,
@@ -405,4 +423,4 @@ async function pruneExpired(db,limit=200){
  }catch(error){await db.rollback();throw error}
 }
 module.exports={MODEL,DIMS,MAX_GALLERY,enabled,guard,descriptor,consent,
- similarity,seal,unseal,checkReadiness,status,registerReady,enroll,match,reference,revoke,pruneExpired};
+ distanceSquared,similarity,seal,unseal,checkReadiness,status,registerReady,enroll,match,reference,revoke,pruneExpired};
