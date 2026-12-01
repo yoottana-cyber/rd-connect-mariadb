@@ -212,7 +212,14 @@
      marker.append(label,detail);
      recognized.push({name:String(identity.full_name),detail:detail.textContent});
     }else{
-     label.textContent=safe?'กำลังตรวจซ้ำ':'ไม่พบชื่อที่ผ่านเกณฑ์';
+     // Show a low match score instead of a false student name.
+     // These values are not identity probabilities.
+     const low=response?.reason==='below_threshold'&&
+      Number.isFinite(score)&&Number.isFinite(threshold)&&
+      score>=0&&score<=1&&threshold>=0&&threshold<=1;
+     label.textContent=safe?'กำลังตรวจซ้ำ':low?
+      'คะแนน '+score.toFixed(3)+' / '+threshold.toFixed(3)+' ไม่ผ่าน':
+      'ไม่พบชื่อที่ผ่านเกณฑ์';
      marker.append(label);
     }
     nodes.push(marker);
