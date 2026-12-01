@@ -545,9 +545,19 @@
     const aligned=faces.map(face=>Array.isArray(face.embedding)?
      results[cursor++]:{outcome:'unknown',reason:'face_descriptor_missing'});
     const visible=renderMulti(faces,aligned,video);
-    message('กล้องพบ '+faces.length+' ใบหน้า • แสดงชื่อ '+visible+
-     ' ราย (ผ่านเกณฑ์และตรวจซ้ำ 2 ครั้ง) • ไม่บันทึกการมาเรียน',
-     visible?'ok':'info');
+    if(visible){
+     message('กล้องพบ '+faces.length+' ใบหน้า • แสดงชื่อ '+visible+
+      ' ราย (ผ่านเกณฑ์และตรวจซ้ำ 2 ครั้ง) • ไม่บันทึกการมาเรียน','ok');
+    }else if(faces.length===1){
+     // A single rejected match needs its actual reason/score, not a vague
+     // "no name". No weak candidate identity is revealed.
+     message(aligned[0]?.reason==='face_descriptor_missing'?
+      explainScanError({message:'face_descriptor_missing'}):
+      explainUnknown(aligned[0]),'info');
+    }else{
+     message('กล้องพบ '+faces.length+
+      ' ใบหน้า แต่ยังไม่มีชื่อที่ผ่านเกณฑ์ • ตรวจภาพลงทะเบียนและแสงโดยไม่ลดเกณฑ์','info');
+    }
    }catch(error){
     if(instance!==state||token!==state.token)return;
     clearMulti();
