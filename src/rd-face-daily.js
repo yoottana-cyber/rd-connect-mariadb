@@ -63,9 +63,18 @@
   </aside></div>`;
   const toolbar=layout.querySelector('.gate-toolbar');
   toolbar.append(panel.querySelector('[data-facing]').parentElement,panel.querySelector('[data-usb]'),panel.querySelector('[data-open]'));
-  const manual=document.createElement('details');
-  manual.innerHTML='<summary>บันทึกเข้าโรงเรียนด้วยมือ</summary><form><label>เลขประจำตัวนักเรียน 5 หลัก <input name="student_no" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" required autocomplete="off"></label> <button type="submit">ค้นหา</button></form><p role="status"></p><button type="button" hidden>ยืนยันบันทึกเข้าโรงเรียน</button>';
-  toolbar.append(manual);
+  const manual=document.createElement('section'),toggle=document.createElement('button');
+  manual.className='gate-manual';manual.hidden=true;
+  toggle.type='button';toggle.className='gate-manual-toggle';toggle.textContent='บันทึกด้วยมือ';
+  toggle.setAttribute('aria-expanded','false');
+  toolbar.append(toggle);
+  toggle.onclick=()=>{
+   manual.hidden=!manual.hidden;
+   toggle.setAttribute('aria-expanded',String(!manual.hidden));
+   if(!manual.hidden)input.focus();
+  };
+  manual.innerHTML='<form><label>เลขประจำตัวนักเรียน 5 หลัก <input name="student_no" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" required autocomplete="off"></label> <button type="submit">ค้นหา</button></form><p role="status"></p><button type="button" hidden>ยืนยันบันทึกเข้าโรงเรียน</button>';
+
   const form=manual.querySelector('form'),input=form.elements.student_no,feedback=manual.querySelector('p'),confirm=manual.lastElementChild;
   let selected=null,sequence=0;
   input.oninput=()=>{sequence++;selected=null;confirm.hidden=true;feedback.textContent=''};
@@ -96,7 +105,7 @@
    finally{selected=null;confirm.hidden=true;confirm.disabled=input.disabled=false;input.focus();input.select()}
   };
   const idle=layout.querySelector('.gate-idle');
-  idle.before(toolbar);
+  idle.before(toolbar,manual);
   idle.after(body,notice);
   panel.append(layout);
   const clock=layout.querySelector('time'),latest=layout.querySelector('.gate-latest'),feed=layout.querySelector('ul'),empty=layout.querySelector('[data-empty]');
@@ -114,6 +123,7 @@
     const status=r=>statuses[r.status]||'รอตรวจสอบสถานะรายวัน';
     const rows=items.map(r=>{
      const row=document.createElement('li'),person=document.createElement('div'),meta=document.createElement('small'),stamp=document.createElement('time');
+     row.dataset.status=r.status||'pending';
      person.append(document.createTextNode(display(r)),meta);meta.textContent=status(r);stamp.textContent=r.time;
      row.append(person,stamp);return row;
     });
