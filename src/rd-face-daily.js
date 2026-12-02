@@ -63,7 +63,9 @@
   </aside></div>`;
   const toolbar=layout.querySelector('.gate-toolbar');
   toolbar.append(panel.querySelector('[data-facing]').parentElement,panel.querySelector('[data-usb]'),panel.querySelector('[data-open]'));
-  toolbar.before(body,notice);
+  const idle=layout.querySelector('.gate-idle');
+  idle.before(toolbar);
+  idle.after(body,notice);
   panel.append(layout);
   const clock=layout.querySelector('time'),latest=layout.querySelector('.gate-latest'),feed=layout.querySelector('ul'),empty=layout.querySelector('[data-empty]');
   const timeFormat=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',timeStyle:'medium',hourCycle:'h23'});
