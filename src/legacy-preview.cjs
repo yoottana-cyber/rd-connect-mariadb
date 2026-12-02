@@ -699,6 +699,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
   'faceapi-assets/tiny_face_detector_model.bin':['rd-care-faceapi-assets/tiny_face_detector_model.bin','application/octet-stream']
  };
  if(cfg.env.RD_FACE_DAILY_PILOT_ENABLED==='1'){
+  faceApiAssets['school-gate.css']=['rd-school-gate.css','text/css; charset=utf-8'];
   faceApiAssets['face-daily.js']=['rd-face-daily.js','text/javascript; charset=utf-8'];
   for(const model of ['face_landmark_68_tiny_model','face_recognition_model']){
    for(const suffix of ['-weights_manifest.json','.bin']){
@@ -1047,7 +1048,7 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    (live&&!v3&&!staffSafe?'<script defer src="./modern-school-ui.js?rd_design=20261130_v1"></script>':'')+
    (live&&!v3&&!staffSafe?'<script defer src="./modern-school-v2.js?rd_design=20261130_v2"></script>':'')+
    (v3?'<script defer src="./ui-v3.js?rd_design=20261130_v3_01"></script>':'')+
-   (faceApiCamera&&cfg.env.RD_FACE_DAILY_PILOT_ENABLED==='1'?'<script src="./face-daily.js"></script>':'')+
+   (faceApiCamera&&cfg.env.RD_FACE_DAILY_PILOT_ENABLED==='1'?'<link rel="stylesheet" href="./school-gate.css?v=20261202"><script src="./face-daily.js"></script>':'')+
    (faceApiCamera?'<script defer src="./faceapi-camera.js?rd_faceapi=6"></script>':facePilot?'<script defer src="./face-pilot.js?rd_face=pilot_14_single_overlay"></script>':'')+
    (facePilot&&cfg.env.RD_FACE_ENROLLMENT_ENABLED==='1'?'<script defer src="./face-enrollment.js?rd_face=enroll_06_compact"></script>':'')+
    (facePilot&&!faceApiCamera&&cfg.env.RD_FACE_ENROLLMENT_ENABLED==='1'&&cfg.env.RD_FACE_RECOGNITION_ENABLED==='1'?'<script defer src="./face-recognition.js?rd_face=recognition_11_single_overlay"></script>':'')+
