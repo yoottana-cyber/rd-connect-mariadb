@@ -31,18 +31,22 @@
  function attach({list,roster,begin,active,confirmPresent}){
   if(!list)return;
   const panel=document.createElement('section');panel.className='card stack';
-  panel.innerHTML='<button class="button secondary" type="button" data-open>สแกนใบหน้า (ทดลอง)</button><div hidden data-body><p>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><video width="240" autoplay muted playsinline></video><div class="row"><select aria-label="รายชื่อจำลองสำหรับลงทะเบียน"></select><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><button type="button" data-scan>สแกนเพื่อเสนอชื่อ</button><button type="button" data-confirm hidden></button><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
+  panel.innerHTML='<button class="button secondary" type="button" data-open>สแกนใบหน้า (ทดลอง)</button><div hidden data-body><p>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><div data-preview><video width="480" autoplay muted playsinline></video><span data-match hidden></span></div><div class="row"><select aria-label="รายชื่อจำลองสำหรับลงทะเบียน"></select><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><button type="button" data-scan>สแกนเพื่อเสนอชื่อ</button><button type="button" data-confirm hidden></button><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
   list.before(panel);
   const ownerDocument=panel.ownerDocument;
   const find=selector=>panel.querySelector(selector);
   const video=find('video'),select=find('select'),notice=find('[role=status]'),open=find('[data-open]'),
    enroll=find('[data-enroll]'),scan=find('[data-scan]'),confirm=find('[data-confirm]'),body=find('[data-body]');
+  const preview=find('[data-preview]'),match=find('[data-match]');
+  Object.assign(preview.style,{position:'relative',width:'100%',maxWidth:'480px'});
+  Object.assign(video.style,{display:'block',width:'100%',height:'auto'});
+  Object.assign(match.style,{position:'absolute',insetInline:'0',bottom:'0',background:'rgba(0,0,0,.82)',color:'white',padding:'.4rem .7rem',fontWeight:'600',overflowWrap:'anywhere',pointerEvents:'none'});
   select.add(new Option('เลือกชื่อสำหรับลงทะเบียน',''));
   for(const pupil of roster)select.add(new Option(pupil.roll_no+'. '+pupil.full_name,String(pupil.id)));
   let epoch=0,stream=null,api=null,suggested=null,started=false;
   const gallery=new Map();
   function valid(token){return epoch===token && panel.isConnected && active()}
-  function clearSuggestion(){suggested=null;confirm.hidden=true}
+  function clearSuggestion(){suggested=null;confirm.hidden=true;match.hidden=true;match.textContent=''}
   function stop(){
    ++epoch;stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;
    for(const ref of gallery.values())ref.fill(0);
@@ -103,6 +107,7 @@
     suggested=closest(api,ref,gallery);ref.fill(0);
     if(suggested==null){notice.textContent='ไม่พบชื่อที่ตรงชัดเจน กรุณาสแกนใหม่หรือเช็กด้วยมือ';return}
     const pupil=roster.find(s=>String(s.id)===suggested);
+    match.textContent='ผลสแกนล่าสุด • '+pupil.full_name;match.hidden=false;
     confirm.textContent='ยืนยันมาเรียน • '+pupil.full_name;confirm.hidden=false;
     notice.textContent='ตรวจสอบชื่อและบุคคลก่อนกดยืนยัน';
    }catch{if(valid(token))notice.textContent='อ่านใบหน้าไม่ได้ กรุณาลองใหม่หรือเช็กด้วยมือ'}
