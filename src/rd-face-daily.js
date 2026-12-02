@@ -31,26 +31,28 @@
  function attach({list,roster,begin,active,confirmPresent}){
   if(!list)return;
   const panel=document.createElement('section');panel.className='card stack';
-  panel.innerHTML='<button class="button secondary" type="button" data-open>สแกนใบหน้า (ทดลอง)</button><div hidden data-body><p>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><div data-preview><video width="480" autoplay muted playsinline></video><span data-match hidden></span></div><div class="row"><select aria-label="รายชื่อจำลองสำหรับลงทะเบียน"></select><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><button type="button" data-scan>สแกนเพื่อเสนอชื่อ</button><button type="button" data-confirm hidden></button><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
+  panel.innerHTML='<button class="button secondary" type="button" data-open>สแกนใบหน้า (ทดลอง)</button><div hidden data-body><p>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><div data-preview><video width="480" autoplay muted playsinline></video><div data-boxes aria-hidden="true"></div></div><div class="row"><select aria-label="รายชื่อจำลองสำหรับลงทะเบียน"></select><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><div class="row" data-candidates></div><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
   list.before(panel);
   const ownerDocument=panel.ownerDocument;
   const find=selector=>panel.querySelector(selector);
   const video=find('video'),select=find('select'),notice=find('[role=status]'),open=find('[data-open]'),
-   enroll=find('[data-enroll]'),scan=find('[data-scan]'),confirm=find('[data-confirm]'),body=find('[data-body]');
-  const preview=find('[data-preview]'),match=find('[data-match]');
-  Object.assign(preview.style,{position:'relative',width:'100%',maxWidth:'480px'});
+   enroll=find('[data-enroll]'),candidates=find('[data-candidates]'),body=find('[data-body]');
+  const preview=find('[data-preview]'),boxes=find('[data-boxes]');
+  Object.assign(preview.style,{position:'relative',width:'100%',maxWidth:'720px',overflow:'hidden'});
   Object.assign(video.style,{display:'block',width:'100%',height:'auto'});
-  Object.assign(match.style,{position:'absolute',insetInline:'0',bottom:'0',background:'rgba(0,0,0,.82)',color:'white',padding:'.4rem .7rem',fontWeight:'600',overflowWrap:'anywhere',pointerEvents:'none'});
+  Object.assign(boxes.style,{position:'absolute',inset:'0',pointerEvents:'none'});
   select.add(new Option('เลือกชื่อสำหรับลงทะเบียน',''));
   for(const pupil of roster)select.add(new Option(pupil.roll_no+'. '+pupil.full_name,String(pupil.id)));
-  let epoch=0,stream=null,api=null,suggested=null,started=false;
+  let epoch=0,stream=null,api=null,started=false,timer=null,enrollment=null;
   const gallery=new Map();
   function valid(token){return epoch===token && panel.isConnected && active()}
-  function clearSuggestion(){suggested=null;confirm.hidden=true;match.hidden=true;match.textContent=''}
+  const names=new Map(roster.map(pupil=>[String(pupil.id),pupil.full_name]));
+  const confirmed=new Set();
+  function clearResults(){boxes.replaceChildren();candidates.replaceChildren()}
   function stop(){
    ++epoch;stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;
    for(const ref of gallery.values())ref.fill(0);
-   gallery.clear();clearSuggestion();body.hidden=true;open.disabled=false;api=null;
+   gallery.clear();clearTimeout(timer);enrollment=null;clearResults();body.hidden=true;open.disabled=false;api=null;
    select.disabled=false;select.value='';notice.textContent='ปิดกล้องแล้ว สามารถเช็กชื่อด้วยมือได้';
   }
   const observer=new MutationObserver(()=>{if(!panel.isConnected){stop();observer.disconnect();window.removeEventListener('pagehide',stop);ownerDocument.removeEventListener('visibilitychange',onVisibility)}});
@@ -60,7 +62,7 @@
   window.addEventListener('pagehide',stop);
   open.onclick=async()=>{
    if(!active())return;
-   const token=++epoch;open.disabled=true;body.hidden=false;enroll.disabled=scan.disabled=true;
+   const token=++epoch;open.disabled=true;body.hidden=false;enroll.disabled=true;
    notice.textContent='กำลังเตรียมกล้องและโมเดล…';
    let stage='config';
    try{
@@ -74,7 +76,8 @@
     const loaded=await models();if(!valid(token))return;
     stage='roster';
     api=loaded;if(!started){begin();started=true}
-    enroll.disabled=scan.disabled=false;notice.textContent='พร้อมลงทะเบียน • ผู้ที่ยังไม่ยืนยันมีสถานะรอตรวจสอบ';
+    enroll.disabled=false;notice.textContent='กล้องกำลังสแกน • ลงทะเบียนอาสาสมัครเพื่อแสดงชื่อ';
+    void scanFrame(token);
    }catch(error){
     if(epoch!==token)return;
     stop();
@@ -89,35 +92,62 @@
     else notice.textContent=error.message;
    }
   };
-  async function capture(register){
-   clearSuggestion();
-   if(!api||!active()||scan.disabled)return;
-   const id=select.value;
-   if(register&&(!id||!window.confirm('อาสาสมัครยินยอมให้ใช้ใบหน้าในการทดลองครั้งนี้ และครูตรวจชื่อที่เลือกแล้ว?')))return;
-   if(!register&&!gallery.size){notice.textContent='กรุณาลงทะเบียนอาสาสมัครก่อนสแกน';return}
-   const token=epoch;enroll.disabled=scan.disabled=select.disabled=true;
+  function drawFace(face,id){
+   const box=face.detection.relativeBox;
+   const frame=document.createElement('div'),label=document.createElement('span');
+   const color=id?'#157347':'#ab2457';
+   Object.assign(frame.style,{position:'absolute',boxSizing:'border-box',border:'2px solid '+color,
+    left:box.x*100+'%',top:box.y*100+'%',width:box.width*100+'%',height:box.height*100+'%'});
+   Object.assign(label.style,{position:'absolute',left:'-2px',top:box.y*video.clientHeight>28?'-26px':'0',
+    background:color,color:'white',fontSize:'14px',lineHeight:'24px',padding:'0 4px',whiteSpace:'nowrap',
+    maxWidth:(1-box.x)*preview.clientWidth+'px',overflow:'hidden',textOverflow:'ellipsis'});
+   label.textContent=id?names.get(id):'ไม่ทราบชื่อ';
+   frame.append(label);boxes.append(frame);
+  }
+  function updateCandidates(ids){
+   const visible=new Set(ids.filter(id=>id&&!confirmed.has(id)));
+   for(const button of [...candidates.children])if(!visible.has(button.dataset.id))button.remove();
+   for(const id of visible){
+    if([...candidates.children].some(button=>button.dataset.id===id))continue;
+    const button=document.createElement('button');button.type='button';button.dataset.id=id;
+    button.textContent='ยืนยันมาเรียน • '+names.get(id);
+    button.onclick=()=>{
+     if(!active()||!button.isConnected)return;
+     const changed=confirmPresent(id);confirmed.add(id);button.remove();
+     notice.textContent=changed?'ยืนยันมาเรียนแล้ว รอกดบันทึกทั้งห้อง':'มีสถานะแล้ว หากต้องการแก้ไขให้เลือกด้วยมือ';
+    };
+    candidates.append(button);
+   }
+  }
+  async function scanFrame(token){
+   if(!valid(token)){if(epoch===token)stop();return}
+   const request=enrollment;
    try{
     const faces=await api.detectAllFaces(video,new api.TinyFaceDetectorOptions()).withFaceLandmarks(true).withFaceDescriptors();
     if(!valid(token))return;
-    if(faces.length!==1){notice.textContent='กรุณาให้เห็นใบหน้าชัดเจนเพียงหนึ่งคน แล้วลองอีกครั้ง';return}
-    const ref=faces[0].descriptor;
-    if(register){
-     gallery.get(id)?.fill(0);gallery.set(id,ref);notice.textContent='ลงทะเบียนแล้ว '+select.selectedOptions[0].text;return;
+    if(request){
+     if(faces.length===1){
+      gallery.get(request)?.fill(0);gallery.set(request,faces[0].descriptor.slice());
+      notice.textContent='ลงทะเบียนแล้ว • '+names.get(request);
+     }else notice.textContent='ลงทะเบียนทีละคน กรุณาให้เห็นเพียงหนึ่งใบหน้าแล้วกดอีกครั้ง';
+     enrollment=null;enroll.disabled=select.disabled=false;
     }
-    suggested=closest(api,ref,gallery);ref.fill(0);
-    if(suggested==null){notice.textContent='ไม่พบชื่อที่ตรงชัดเจน กรุณาสแกนใหม่หรือเช็กด้วยมือ';return}
-    const pupil=roster.find(s=>String(s.id)===suggested);
-    match.textContent='ผลสแกนล่าสุด • '+pupil.full_name;match.hidden=false;
-    confirm.textContent='ยืนยันมาเรียน • '+pupil.full_name;confirm.hidden=false;
-    notice.textContent='ตรวจสอบชื่อและบุคคลก่อนกดยืนยัน';
-   }catch{if(valid(token))notice.textContent='อ่านใบหน้าไม่ได้ กรุณาลองใหม่หรือเช็กด้วยมือ'}
-   finally{if(epoch===token)enroll.disabled=scan.disabled=select.disabled=false}
+    const ids=faces.map(face=>closest(api,face.descriptor,gallery));
+    const unique=ids.map(id=>id&&ids.indexOf(id)===ids.lastIndexOf(id)?id:null);
+    boxes.replaceChildren();
+    faces.forEach((face,i)=>{drawFace(face,unique[i]);face.descriptor.fill(0)});
+    updateCandidates(unique);
+   }catch{
+    if(valid(token)){stop();notice.textContent='อ่านภาพไม่ได้ กรุณาเปิดกล้องอีกครั้งหรือเช็กชื่อด้วยมือ'}
+   }finally{
+    if(valid(token))timer=setTimeout(()=>scanFrame(token),150);
+    else if(epoch===token)stop();
+   }
   }
-  enroll.onclick=()=>capture(true);scan.onclick=()=>capture(false);
-  confirm.onclick=()=>{
-   if(!active()||suggested==null)return;
-   const changed=confirmPresent(suggested);clearSuggestion();
-   notice.textContent=changed?'ยืนยันมาเรียนแล้ว รอกดบันทึกทั้งห้อง':'มีสถานะแล้ว หากต้องการแก้ไขให้เลือกด้วยมือ';
+  enroll.onclick=()=>{
+   if(!api||!active()||!select.value||enrollment)return;
+   if(!window.confirm('ตรวจสอบชื่อและความยินยอมของอาสาสมัครแล้ว?'))return;
+   enrollment=select.value;enroll.disabled=select.disabled=true;
   };
   find('[data-stop]').onclick=stop;
  }
