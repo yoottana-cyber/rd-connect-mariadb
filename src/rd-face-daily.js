@@ -22,6 +22,24 @@
   })().catch(error=>{modelLoad=null;throw error});
   return modelLoad;
  }
+ function storeError(error){
+  const code=error.errorCode||error.message;
+  const known={
+   face_enrollment_key_missing:'บริการ Node.js อ่าน RD_FACE_ENROLLMENT_KEY ไม่ได้ หรือค่าไม่ใช่เลขฐานสิบหก 64 ตัว ตรวจคีย์เดิมแล้วรีสตาร์ตบริการ',
+   daily_face_table_missing:'ไม่พบตารางที่ใช้ตรวจใบหน้า ตรวจ face_daily_templates ในฐานข้อมูลของ RD Care และนำเข้า db/face_daily_templates.sql หากยังไม่มี',
+   daily_face_schema_mismatch:'คอลัมน์ตารางไม่ตรงกับรุ่นที่ติดตั้ง ให้ผู้ดูแลเทียบกับ db/face_daily_templates.sql',
+   daily_face_db_access_denied:'บัญชี MariaDB ของ RD Care ไม่มีสิทธิ์อ่านตารางที่ใช้ตรวจใบหน้า',
+   not_assigned:'บัญชีนี้ไม่ได้รับมอบหมายให้เช็กชื่อรายวันของห้องที่เลือก',
+   forbidden:'บัญชีนี้ไม่มีสิทธิ์เปิดทะเบียนใบหน้าของห้องนี้',
+   csrf_required:'กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่',
+   legacy_api_not_yet_mapped:'อัปเดต src/legacy-compat-preview.js บนเซิร์ฟเวอร์แล้วโหลดหน้าใหม่',
+   unknown_api:'บริการยังไม่รู้จัก API ฐานข้อมูลใบหน้า ตรวจรุ่น src/server.cjs และรีสตาร์ต Node.js'
+  };
+  if(Object.hasOwn(known,code))return known[code]+' ('+code+')';
+  if(error.httpStatus===401)return 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่';
+  const label=/^[a-zA-Z0-9_-]{1,64}$/.test(code)?' • '+code:'';
+  return 'ตรวจฐานข้อมูลใบหน้าไม่สำเร็จ'+(error.httpStatus?' • HTTP '+error.httpStatus:' • ตรวจการเชื่อมต่อ')+label+' ดูผลคำขอ daily-face/status';
+ }
  function closest(api,descriptor,gallery){
   const scores=Array.from(gallery,([id,ref])=>({id,d:api.euclideanDistance(descriptor,ref)}))
    .filter(item=>Number.isFinite(item.d)).sort((a,b)=>a.d-b.d);
@@ -87,7 +105,7 @@
       const status=await faceStore('status');if(!valid(token))return;
       count=status.total;persistent=true;
      }catch(error){
-      if(error.errorCode!=='daily_store_disabled')throw Error('เปิดฐานข้อมูลใบหน้าไม่ได้ ตรวจตาราง face_daily_templates และ RD_FACE_ENROLLMENT_KEY');
+      if((error.errorCode||error.message)!=='daily_store_disabled')throw Error(storeError(error));
      }
     }
     if(!valid(token))return;

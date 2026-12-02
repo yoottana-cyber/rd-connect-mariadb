@@ -41,8 +41,15 @@ async function handle(db,u,env,action,body){
  }
  const from=' FROM face_daily_templates t JOIN students s ON s.id=t.student_id WHERE s.classroom_id=? AND s.active=1 AND t.expires_on>=?';
  if(action==='status'){
-  const [rows]=await db.execute('SELECT COUNT(*) AS total'+from,[room,today]);
-  return {total:Number(rows[0].total)};
+  try{
+   const [rows]=await db.execute('SELECT COUNT(*) AS total'+from,[room,today]);
+   return {total:Number(rows[0].total)};
+  }catch(error){
+   if(error.code==='ER_NO_SUCH_TABLE')throw C.err(503,'daily_face_table_missing');
+   if(error.code==='ER_BAD_FIELD_ERROR')throw C.err(503,'daily_face_schema_mismatch');
+   if(error.code==='ER_TABLEACCESS_DENIED_ERROR')throw C.err(503,'daily_face_db_access_denied');
+   throw error;
+  }
  }
  if(action!=='match')throw C.err(404,'unknown_api');
  if(!Array.isArray(body.faces)||body.faces.length>16)throw C.err(400,'invalid_face_batch');
