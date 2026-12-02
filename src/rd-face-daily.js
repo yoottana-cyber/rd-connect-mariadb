@@ -12,7 +12,13 @@
    });
    const api=window.faceapi;
    if(!api?.nets)throw Error('โหลดไลบรารี face-api.js ไม่สำเร็จ');
-   await api.tf.ready().catch(()=>{throw Error('เริ่มระบบประมวลผล FaceAPI ไม่สำเร็จ ลองใช้เบราว์เซอร์อื่น')});
+   let ready=false;
+   for(const backend of ['webgl','cpu']){
+    try{
+     if(await api.tf.setBackend(backend)){await api.tf.ready();ready=true;break}
+    }catch{/* Try the next available backend. */}
+   }
+   if(!ready)throw Error('เริ่มระบบประมวลผล FaceAPI ไม่สำเร็จ ลองใช้เบราว์เซอร์อื่น');
    for(const [net,file] of [[api.nets.tinyFaceDetector,'tiny_face_detector_model'],
     [api.nets.faceLandmark68TinyNet,'face_landmark_68_tiny_model'],[api.nets.faceRecognitionNet,'face_recognition_model']]){
     try{if(!net.isLoaded)await net.loadFromUri(assets.href)}
@@ -49,16 +55,18 @@
  function attach({list,roster,begin,active,confirmPresent,savePresent,faceStore,admin=false}){
   if(!list)return;
   const panel=document.createElement('section');panel.className='card stack';
-  panel.innerHTML='<label>กล้องที่ใช้ <select data-facing><option value="environment">กล้องหลัง</option><option value="user">กล้องหน้า</option></select></label><button class="button secondary" type="button" data-open>เปิดกล้องเช็กชื่อ</button><div hidden data-body><p data-help>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><div data-preview><video width="480" autoplay muted playsinline></video><div data-boxes aria-hidden="true"></div></div><div class="row" data-tools><select data-pupil aria-label="รายชื่อสำหรับลงทะเบียน"></select><div data-consent hidden><label>เลขอ้างอิงเอกสารยินยอม <input data-ref maxlength="100"></label> <label>วันที่ลงนาม <input type="date" data-signed></label> <label>วันหมดอายุ <input type="date" data-expires></label> <button type="button" data-remove>ลบข้อมูลใบหน้าของคนที่เลือก</button></div><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><label><input type="checkbox" data-auto> บันทึกมาเรียนอัตโนมัติ</label><div class="row" data-candidates></div><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
+  panel.innerHTML='<label>กล้องที่ใช้ <select data-facing><option value="environment">กล้องหลัง</option><option value="user">กล้องหน้า</option></select></label><button class="button secondary" type="button" data-open>เปิดกล้องเช็กชื่อ</button><div hidden data-body><p data-help>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><div data-preview><video width="480" autoplay muted playsinline></video><div data-boxes aria-hidden="true"></div></div><small data-tracking></small><div class="row" data-tools><select data-pupil aria-label="รายชื่อสำหรับลงทะเบียน"></select><div data-consent hidden><label>เลขอ้างอิงเอกสารยินยอม <input data-ref maxlength="100"></label> <label>วันที่ลงนาม <input type="date" data-signed></label> <label>วันหมดอายุ <input type="date" data-expires></label> <button type="button" data-remove>ลบข้อมูลใบหน้าของคนที่เลือก</button></div><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><label><input type="checkbox" data-auto> บันทึกมาเรียนอัตโนมัติ</label><div class="row" data-candidates></div><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
   list.before(panel);
   const ownerDocument=panel.ownerDocument;
   const find=selector=>panel.querySelector(selector);
   const video=find('video'),select=find('[data-pupil]'),notice=find('[role=status]'),open=find('[data-open]'),
    enroll=find('[data-enroll]'),candidates=find('[data-candidates]'),body=find('[data-body]');
-  const preview=find('[data-preview]'),boxes=find('[data-boxes]');
+  const preview=find('[data-preview]'),boxes=find('[data-boxes]'),tracking=find('[data-tracking]');
+  const snapshot=document.createElement('canvas');
+  const context=snapshot.getContext('2d');
   Object.assign(preview.style,{position:'relative',width:'100%',maxWidth:'720px',overflow:'hidden'});
   Object.assign(video.style,{display:'block',width:'100%',height:'auto'});
-  Object.assign(boxes.style,{position:'absolute',inset:'0',pointerEvents:'none'});
+  Object.assign(boxes.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
   const facing=find('[data-facing]'),controls=find('[data-tools]');
   const touch=window.matchMedia?.('(pointer: coarse)').matches;
   facing.value=touch?'environment':'user';
@@ -84,6 +92,7 @@
    ++epoch;stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;
    for(const ref of gallery.values())ref.fill(0);
    persistent=false;permission=null;auto.checked=false;auto.disabled=true;streak.clear();
+   snapshot.width=snapshot.height=0;tracking.textContent='';
    gallery.clear();clearTimeout(timer);enrollment=null;clearResults();body.hidden=true;open.disabled=false;facing.disabled=false;api=null;
    select.disabled=false;select.value='';notice.textContent='ปิดกล้องแล้ว สามารถเช็กชื่อด้วยมือได้';
   }
@@ -154,7 +163,7 @@
    Object.assign(label.style,{position:'absolute',left:'-2px',top:box.y*video.clientHeight>28?'-26px':'0',
     background:color,color:'white',fontSize:'14px',lineHeight:'24px',padding:'0 4px',whiteSpace:'nowrap',
     maxWidth:(1-box.x)*preview.clientWidth+'px',overflow:'hidden',textOverflow:'ellipsis'});
-   label.textContent=id?names.get(id):'ไม่ทราบชื่อ';
+   label.textContent=id===undefined?'พบใบหน้า':id?names.get(id):'ไม่ทราบชื่อ';
    frame.append(label);boxes.append(frame);
   }
   function updateCandidates(ids){
@@ -175,8 +184,25 @@
   async function scanFrame(token){
    if(!valid(token)){if(epoch===token)stop();return}
    const request=enrollment;
+   let stage='frame';
    try{
-    const faces=await api.detectAllFaces(video,new api.TinyFaceDetectorOptions()).withFaceLandmarks(true).withFaceDescriptors();
+    if(video.readyState<2||!video.videoWidth||!video.videoHeight){
+     tracking.textContent='กำลังรอเฟรมจากกล้อง';streak.clear();clearResults();return;
+    }
+    const scale=Math.min(1,720/Math.max(video.videoWidth,video.videoHeight));
+    const w=Math.max(1,Math.round(video.videoWidth*scale)),h=Math.max(1,Math.round(video.videoHeight*scale));
+    if(snapshot.width!==w||snapshot.height!==h){snapshot.width=w;snapshot.height=h}
+    context.drawImage(video,0,0,w,h);
+    stage='detect';
+    const detections=await api.detectAllFaces(snapshot,new api.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.35}));
+    if(!valid(token))return;
+    boxes.replaceChildren();
+    tracking.textContent=detections.length?'พบ '+detections.length+' ใบหน้า':'ยังไม่พบใบหน้า • หันกล้องให้เห็นใบหน้าตรงและมีแสงด้านหน้า';
+    const located=detections.map(detection=>({detection}));
+    located.forEach(face=>drawFace(face));
+    if(!located.length){streak.clear();updateCandidates([]);return}
+    stage='descriptor';
+    const faces=await new api.DetectAllFaceLandmarksTask(Promise.resolve(located),snapshot,true).withFaceDescriptors();
     if(!valid(token))return;
     if(request){
      if(faces.length===1){
@@ -193,6 +219,7 @@
     }
     let ids;
     if(persistent&&faces.length){
+     stage='match';
      ids=(await faceStore('match',{faces:faces.slice(0,16).map(face=>Array.from(face.descriptor))})).ids;
      if(!valid(token))return;
      ids=faces.map((_,i)=>names.has(ids[i])?ids[i]:null);
@@ -219,8 +246,12 @@
       break;
      }
     }
-   }catch{
-    if(valid(token)){stop();notice.textContent='อ่านภาพไม่ได้ กรุณาเปิดกล้องอีกครั้งหรือเช็กชื่อด้วยมือ'}
+   }catch(error){
+    if(valid(token)){
+     streak.clear();updateCandidates([]);
+     if(stage==='match'){tracking.textContent='ตรวจพบใบหน้า แต่เทียบชื่อไม่ได้ • '+storeError(error)}
+     else{stop();notice.textContent=({frame:'อ่านเฟรมกล้องไม่ได้',detect:'ประมวลผลการตรวจจับใบหน้าไม่ได้',descriptor:'ตรวจพบใบหน้า แต่อ่านลักษณะใบหน้าไม่ได้'})[stage]+' • ลองเปิดกล้องอีกครั้งใน Safari หรือ Chrome'}
+    }
    }finally{
     if(valid(token))timer=setTimeout(()=>scanFrame(token),persistent?500:150);
     else if(epoch===token)stop();
