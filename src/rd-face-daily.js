@@ -55,7 +55,7 @@
  function attach({list,roster,begin,active,confirmPresent,savePresent,faceStore,admin=false,registration=null}){
   if(!list)return;
   const panel=document.createElement('section');panel.className='card stack';
-  panel.innerHTML='<label>กล้องที่ใช้ <select data-facing><option value="environment">กล้องหลัง</option><option value="user">กล้องหน้า</option></select></label><button class="button secondary" type="button" data-open>เปิดกล้องเช็กชื่อ</button><div hidden data-body><p data-help>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><div data-preview><video width="480" autoplay muted playsinline></video><div data-boxes aria-hidden="true"></div></div><small data-tracking></small><div class="row" data-tools><select data-pupil aria-label="รายชื่อสำหรับลงทะเบียน"></select><div data-consent hidden><label>เลขอ้างอิงเอกสารยินยอม <input data-ref maxlength="100"></label> <label>วันที่ลงนาม <input type="date" data-signed></label> <label>วันหมดอายุ <input type="date" data-expires></label> <button type="button" data-remove>ลบข้อมูลใบหน้าของคนที่เลือก</button></div><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><label><input type="checkbox" data-auto> บันทึกมาเรียนอัตโนมัติ</label><div class="row" data-candidates></div><button type="button" data-flip disabled>สลับกล้อง</button><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
+  panel.innerHTML='<label>กล้องที่ใช้ <select data-facing><option value="usb">กล้อง USB / เว็บแคม</option><option value="environment">กล้องหลัง</option><option value="user">กล้องหน้า</option></select></label><div data-usb hidden><label>ชื่อกล้อง <select data-device></select></label> <button type="button" data-refresh>ค้นหาเว็บแคมอีกครั้ง</button></div><button class="button secondary" type="button" data-open>เปิดกล้องเช็กชื่อ</button><div hidden data-body><p data-help>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><div data-preview><video width="480" autoplay muted playsinline></video><div data-boxes aria-hidden="true"></div></div><small data-tracking></small><div class="row" data-tools><select data-pupil aria-label="รายชื่อสำหรับลงทะเบียน"></select><div data-consent hidden><label>เลขอ้างอิงเอกสารยินยอม <input data-ref maxlength="100"></label> <label>วันที่ลงนาม <input type="date" data-signed></label> <label>วันหมดอายุ <input type="date" data-expires></label> <button type="button" data-remove>ลบข้อมูลใบหน้าของคนที่เลือก</button></div><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><label><input type="checkbox" data-auto> บันทึกมาเรียนอัตโนมัติ</label><div class="row" data-candidates></div><button type="button" data-flip disabled>สลับกล้อง</button><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
   list.before(panel);
   const ownerDocument=panel.ownerDocument;
   const find=selector=>panel.querySelector(selector);
@@ -76,6 +76,40 @@
    if(result.available&&panel.isConnected)facing.add(new Option('กล้อง IP หน้าโรงเรียน (Hikvision)','rtsp'));
   }).catch(()=>{});
   facing.value=touch?'environment':'user';
+  const usb=find('[data-usb]'),device=find('[data-device]'),refresh=find('[data-refresh]');
+  let discovery=0;
+  async function discover(){
+   const ticket=++discovery,previous=device.value;
+   const current=()=>ticket===discovery&&facing.value==='usb'&&panel.isConnected;
+   device.replaceChildren();open.disabled=refresh.disabled=true;
+   notice.textContent='กำลังค้นหาเว็บแคม…';
+   let probe;
+   try{
+    const media=navigator.mediaDevices;
+    let cameras=(await media.enumerateDevices()).filter(d=>d.kind==='videoinput');
+    if(!current())return;
+    if(!cameras.length||cameras.some(d=>!d.label||!d.deviceId)){
+     probe=await media.getUserMedia({video:true,audio:false});
+     if(!current())return;
+     cameras=(await media.enumerateDevices()).filter(d=>d.kind==='videoinput');
+    }
+    if(!current())return;
+    cameras.filter(d=>d.deviceId).forEach((d,i)=>device.add(new Option(d.label||'กล้อง '+(i+1),d.deviceId)));
+    if(Array.from(device.options).some(o=>o.value===previous))device.value=previous;
+    notice.textContent=device.value?'เลือกชื่อเว็บแคมที่เสียบกับเครื่องนี้ แล้วกดเปิดกล้อง':'ไม่พบเว็บแคม เสียบสาย USB แล้วกดค้นหาอีกครั้ง';
+   }catch(error){
+    if(current())notice.textContent=error.name==='NotAllowedError'?'กรุณาอนุญาตให้เว็บไซต์ใช้กล้อง แล้วกดค้นหาอีกครั้ง':'ค้นหากล้องไม่ได้ ตรวจสาย USB และเปิดเว็บไซต์ผ่าน HTTPS';
+   }finally{
+    probe?.getTracks().forEach(track=>track.stop());
+    if(current()){refresh.disabled=false;open.disabled=!device.value}
+   }
+  }
+  facing.onchange=()=>{
+   ++discovery;usb.hidden=facing.value!=='usb';
+   if(!usb.hidden)return discover();
+   open.disabled=false;notice.textContent='';
+  };
+  refresh.onclick=discover;
   Object.assign(controls.style,{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%, 15rem),1fr))',gap:'.65rem',alignItems:'center',marginTop:'.65rem'});
   Object.assign(panel.style,{minWidth:'0',maxWidth:'100%',boxSizing:'border-box'});
   for(const input of panel.querySelectorAll('select,button,input:not([type="checkbox"])')){
@@ -166,6 +200,7 @@
    ++epoch;flipRequested=false;flip.disabled=true;releaseCamera();
    for(const ref of gallery.values())ref.fill(0);
    persistent=false;permission=null;auto.checked=false;auto.disabled=true;streak.clear();
+   device.disabled=refresh.disabled=false;
    lastGateFrame=0;snapshot.style.display='none';video.style.display='block';flip.hidden=false;
    snapshot.width=snapshot.height=0;tracking.textContent='';
    gallery.clear();clearTimeout(timer);enrollment=null;clearResults();body.hidden=true;open.disabled=false;facing.disabled=false;api=null;
@@ -178,7 +213,7 @@
   window.addEventListener('pagehide',stop);
   open.onclick=async()=>{
    if(!active())return;
-   const token=++epoch;open.disabled=true;facing.disabled=true;body.hidden=false;enroll.disabled=true;
+   const token=++epoch;device.disabled=refresh.disabled=true;open.disabled=true;facing.disabled=true;body.hidden=false;enroll.disabled=true;
    notice.textContent='กำลังเตรียมกล้องและโมเดล…';
    let stage='config';
    try{
@@ -188,11 +223,14 @@
     }else{
     if(!navigator.mediaDevices?.getUserMedia)throw Error('เบราว์เซอร์นี้ไม่รองรับกล้อง ลองเปิดลิงก์ใน Chrome หรือ Safari');
     stage='camera';notice.textContent='กำลังขอใช้กล้อง…';
-    const captureOptions={facingMode:{ideal:facing.value},width:{ideal:640},height:{ideal:480}};
+    const isUsb=facing.value==='usb';
+    const captureOptions={width:{ideal:640},height:{ideal:480}};
+    if(isUsb){captureOptions.deviceId={exact:device.value};flip.hidden=true}
+    else captureOptions.facingMode={ideal:facing.value};
     let camera;
     try{camera=await navigator.mediaDevices.getUserMedia({video:captureOptions,audio:false})}
     catch(error){
-     if(error.name!=='OverconstrainedError'||!valid(token))throw error;
+     if(isUsb||error.name!=='OverconstrainedError'||!valid(token))throw error;
      camera=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
     }
     if(!valid(token)){camera.getTracks().forEach(t=>t.stop());return}
@@ -227,6 +265,7 @@
     const cameraErrors={
      NotAllowedError:'เบราว์เซอร์ปฏิเสธกล้อง ตรวจสิทธิ์กล้องของเว็บไซต์และระบบปฏิบัติการ',
      NotFoundError:'ไม่พบอุปกรณ์กล้อง ตรวจการเชื่อมต่อแล้วลองอีกครั้ง',
+     OverconstrainedError:'ไม่พบเว็บแคมที่เลือก กรุณาเสียบกล้องแล้วกดค้นหาอีกครั้ง',
      NotReadableError:'อ่านกล้องไม่ได้ ปิดแอปหรือแท็บที่ใช้กล้องอยู่ แล้วลองอีกครั้ง'
     };
     if(stage==='camera')notice.textContent=cameraErrors[error.name]||'ขอใช้กล้องไม่สำเร็จ ('+error.name+')';
