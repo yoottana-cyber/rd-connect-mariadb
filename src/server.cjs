@@ -141,6 +141,9 @@ async function api(req,uri,p,res,cfg){
  }
  const db=await p.getConnection();try{
  const u=await activeAccount(db,req);if(req.method==='POST')csrf(req,u);
+ const dailyFace=uri.pathname.match(/^\/api\/daily-face\/(status|register|remove|match)$/);
+ if(dailyFace&&req.method==='POST')
+  return require('./rd-face-daily-store.cjs').handle(db,u,cfg.env,dailyFace[1],await reqBody(req,100000));
  // Separate biometric enrollment feature: ADMIN ONLY, explicit opt-in,
  // authenticated HttpOnly session and the existing CSRF protection.
  if(uri.pathname.startsWith('/api/face-enrollment/')){

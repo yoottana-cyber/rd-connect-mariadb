@@ -462,6 +462,14 @@
    if(r.ok){csrf=null;staffId=null;staffRole=null}
    return r;
   }
+  if(method==='POST'&&/^daily-face\/(status|register|remove|match)$/.test(route)){
+   if(!csrf){
+    const check=await upstream('me');if(!check.ok)return check;
+    csrf=(await check.json()).csrf;
+   }
+   if(!csrf)return problem('csrf_required',403);
+   return upstream(route,'POST',init);
+  }
   if(method==='POST'&&route==='attendance/face-present'){
    let body;
    try{body=JSON.parse(init.body)}catch{return problem('invalid_lab_daily_attendance',400)}

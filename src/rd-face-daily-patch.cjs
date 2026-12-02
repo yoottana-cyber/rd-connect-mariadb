@@ -15,6 +15,8 @@ module.exports = function patchDailyScanner(source) {
     for(const s of roster)if(!state.faceReviewed.has(String(s.id)))state.statuses[s.id]=null;
     updateAttendanceControls();
    },
+   admin:state.user?.role==='admin',
+   faceStore:(action,body={})=>api('/api/daily-face/'+action,{method:'POST',body:{...body,classroom_id:room}}),
    savePresent:async id=>{
     if(state.statuses[id]!=null)return false;
     const result=await api('/api/attendance/face-present',{method:'POST',body:{date:day,classroom_id:room,student_id:id}});

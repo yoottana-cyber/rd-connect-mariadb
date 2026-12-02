@@ -57,10 +57,11 @@ async function verify(p){
    throw Error('push_receipt_foreign_key_mismatch');
   receiptFkParts=refs.length;
  }
- const expected=TABLES.length+(optional?1:0)+(scoreInstalled?3:0)+(adjustmentInstalled?2:0)+
+ const dailyFace=actual.tables.includes('face_daily_templates')?1:0;
+ const expected=dailyFace+TABLES.length+(optional?1:0)+(scoreInstalled?3:0)+(adjustmentInstalled?2:0)+
   (affairsInstalled?2:0)+(termInstalled?1:0)+(studentMessagesInstalled?1:0)+
   (pushReceiptsInstalled?1:0);
- const expectedFk=FK+(optional?2:0)+(scoreInstalled?3:0)+(adjustmentInstalled?2:0)+
+ const expectedFk=dailyFace+FK+(optional?2:0)+(scoreInstalled?3:0)+(adjustmentInstalled?2:0)+
   (affairsInstalled?4:0)+(termInstalled?1:0)+(studentMessagesInstalled?3:0)+
   receiptFkParts;
  if(actual.tables.length!==expected||TABLES.some(x=>!actual.tables.includes(x))||actual.fks!==expectedFk)

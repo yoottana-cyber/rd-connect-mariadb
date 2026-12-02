@@ -28,10 +28,10 @@
   if(!scores.length||scores[0].d>0.45||scores[1]&&scores[1].d-scores[0].d<0.08)return null;
   return scores[0].id;
  }
- function attach({list,roster,begin,active,confirmPresent,savePresent}){
+ function attach({list,roster,begin,active,confirmPresent,savePresent,faceStore,admin=false}){
   if(!list)return;
   const panel=document.createElement('section');panel.className='card stack';
-  panel.innerHTML='<button class="button secondary" type="button" data-open>สแกนใบหน้า (ทดลอง)</button><div hidden data-body><p>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><div data-preview><video width="480" autoplay muted playsinline></video><div data-boxes aria-hidden="true"></div></div><div class="row"><select aria-label="รายชื่อจำลองสำหรับลงทะเบียน"></select><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><label><input type="checkbox" data-auto> บันทึกมาเรียนอัตโนมัติ</label><div class="row" data-candidates></div><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
+  panel.innerHTML='<button class="button secondary" type="button" data-open>สแกนใบหน้า (ทดลอง)</button><div hidden data-body><p data-help>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><div data-preview><video width="480" autoplay muted playsinline></video><div data-boxes aria-hidden="true"></div></div><div class="row"><select aria-label="รายชื่อจำลองสำหรับลงทะเบียน"></select><div data-consent hidden><label>เลขอ้างอิงเอกสารยินยอม <input data-ref maxlength="100"></label> <label>วันที่ลงนาม <input type="date" data-signed></label> <label>วันหมดอายุ <input type="date" data-expires></label> <button type="button" data-remove>ลบข้อมูลใบหน้าของคนที่เลือก</button></div><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><label><input type="checkbox" data-auto> บันทึกมาเรียนอัตโนมัติ</label><div class="row" data-candidates></div><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
   list.before(panel);
   const ownerDocument=panel.ownerDocument;
   const find=selector=>panel.querySelector(selector);
@@ -44,6 +44,7 @@
   select.add(new Option('เลือกชื่อสำหรับลงทะเบียน',''));
   for(const pupil of roster)select.add(new Option(pupil.roll_no+'. '+pupil.full_name,String(pupil.id)));
   let epoch=0,stream=null,api=null,started=false,timer=null,enrollment=null;
+  let persistent=false,permission=null;
   const gallery=new Map();
   function valid(token){return epoch===token && panel.isConnected && active()}
   const names=new Map(roster.map(pupil=>[String(pupil.id),pupil.full_name]));
@@ -55,7 +56,7 @@
   function stop(){
    ++epoch;stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;
    for(const ref of gallery.values())ref.fill(0);
-   auto.checked=false;auto.disabled=true;streak.clear();
+   persistent=false;permission=null;auto.checked=false;auto.disabled=true;streak.clear();
    gallery.clear();clearTimeout(timer);enrollment=null;clearResults();body.hidden=true;open.disabled=false;api=null;
    select.disabled=false;select.value='';notice.textContent='ปิดกล้องแล้ว สามารถเช็กชื่อด้วยมือได้';
   }
@@ -79,8 +80,23 @@
     stage='model';notice.textContent='กล้องพร้อมแล้ว กำลังโหลดโมเดลสำหรับเช็กชื่อ…';
     const loaded=await models();if(!valid(token))return;
     stage='roster';
+    let count=0;
+    stage='store';
+    if(faceStore){
+     try{
+      const status=await faceStore('status');if(!valid(token))return;
+      count=status.total;persistent=true;
+     }catch(error){
+      if(error.errorCode!=='daily_store_disabled')throw Error('เปิดฐานข้อมูลใบหน้าไม่ได้ ตรวจตาราง face_daily_templates และ RD_FACE_ENROLLMENT_KEY');
+     }
+    }
+    if(!valid(token))return;
+    find('[data-consent]').hidden=!persistent||!admin;
+    select.hidden=enroll.hidden=persistent&&!admin;
+    enroll.textContent=persistent?'ลงทะเบียนใบหน้าในฐานข้อมูล':'ลงทะเบียนอาสาสมัคร';
+    find('[data-help]').textContent=persistent?'ใช้ข้อมูลใบหน้าที่ลงทะเบียนไว้ในฐานข้อมูลของห้องนี้':'ทดลองด้วยรายชื่อจำลอง ข้อมูลใบหน้าล้างเมื่อปิดกล้อง';
     api=loaded;if(!started){begin();started=true}
-    enroll.disabled=false;notice.textContent='กล้องกำลังสแกน • ลงทะเบียนอาสาสมัครเพื่อแสดงชื่อ';
+    enroll.disabled=false;auto.disabled=!count||typeof savePresent!=='function';notice.textContent=persistent?'พร้อมสแกน • ลงทะเบียนแล้ว '+count+' คน':'กล้องกำลังสแกน • ลงทะเบียนอาสาสมัครเพื่อแสดงชื่อ';
     void scanFrame(token);
    }catch(error){
     if(epoch!==token)return;
@@ -131,12 +147,23 @@
     if(!valid(token))return;
     if(request){
      if(faces.length===1){
-      gallery.get(request)?.fill(0);gallery.set(request,faces[0].descriptor.slice());auto.disabled=typeof savePresent!=='function';
+      if(persistent){
+       try{await faceStore('register',{student_id:request,embedding:Array.from(faces[0].descriptor),...permission})}
+       catch(error){if(valid(token)){enrollment=null;permission=null;enroll.disabled=select.disabled=false;notice.textContent='บันทึกใบหน้าไม่สำเร็จ ตรวจข้อมูลยินยอม • '+error.message}return}
+       if(!valid(token))return;
+      }else{gallery.get(request)?.fill(0);gallery.set(request,faces[0].descriptor.slice())}
+      if(persistent){find('[data-ref]').value='';find('[data-signed]').value='';find('[data-expires]').value=''}
+      auto.disabled=typeof savePresent!=='function';
       notice.textContent='ลงทะเบียนแล้ว • '+names.get(request);
      }else notice.textContent='ลงทะเบียนทีละคน กรุณาให้เห็นเพียงหนึ่งใบหน้าแล้วกดอีกครั้ง';
-     enrollment=null;auto.disabled=!gallery.size||typeof savePresent!=='function';enroll.disabled=select.disabled=false;
+     permission=null;enrollment=null;auto.disabled=(!persistent&&!gallery.size)||typeof savePresent!=='function';enroll.disabled=select.disabled=false;
     }
-    const ids=faces.map(face=>closest(api,face.descriptor,gallery));
+    let ids;
+    if(persistent&&faces.length){
+     ids=(await faceStore('match',{faces:faces.slice(0,16).map(face=>Array.from(face.descriptor))})).ids;
+     if(!valid(token))return;
+     ids=faces.map((_,i)=>names.has(ids[i])?ids[i]:null);
+    }else ids=faces.map(face=>closest(api,face.descriptor,gallery));
     const unique=ids.map(id=>id&&ids.indexOf(id)===ids.lastIndexOf(id)?id:null);
     boxes.replaceChildren();
     faces.forEach((face,i)=>{drawFace(face,unique[i]);face.descriptor.fill(0)});
@@ -162,14 +189,26 @@
    }catch{
     if(valid(token)){stop();notice.textContent='อ่านภาพไม่ได้ กรุณาเปิดกล้องอีกครั้งหรือเช็กชื่อด้วยมือ'}
    }finally{
-    if(valid(token))timer=setTimeout(()=>scanFrame(token),150);
+    if(valid(token))timer=setTimeout(()=>scanFrame(token),persistent?500:150);
     else if(epoch===token)stop();
    }
   }
   enroll.onclick=()=>{
    if(!api||!active()||auto.checked||!select.value||enrollment)return;
-   if(!window.confirm('ตรวจสอบชื่อและความยินยอมของอาสาสมัครแล้ว?'))return;
+   if(persistent){
+    const ref=find('[data-ref]').value.trim(),signed=find('[data-signed]').value,expires=find('[data-expires]').value;
+    if(!ref||!signed||!expires){notice.textContent='กรอกเลขเอกสาร วันที่ลงนาม และวันหมดอายุ';return}
+    if(!window.confirm('ยืนยันตัวบุคคล '+names.get(select.value)+' และตรวจเอกสารความยินยอมของผู้ปกครองและนักเรียนสำหรับการจดจำใบหน้าเพื่อเช็กชื่อแล้ว?'))return;
+    permission={recognition_guardian_consent_verified:true,recognition_student_assent_verified:true,recognition_purpose_acknowledged:true,recognition_consent_reference:ref,recognition_consent_date:signed,recognition_expires_on:expires};
+   }else if(!window.confirm('ตรวจสอบชื่อและความยินยอมของอาสาสมัครแล้ว?'))return;
    enrollment=select.value;auto.disabled=true;enroll.disabled=select.disabled=true;
+  };
+  find('[data-remove]').onclick=async()=>{
+   const id=select.value;
+   if(!persistent||!admin||!id||enrollment||!window.confirm('ลบข้อมูลใบหน้าที่บันทึกไว้ของ '+names.get(id)+'?'))return;
+   stop();
+   try{await faceStore('remove',{student_id:id});notice.textContent='ลบข้อมูลใบหน้าแล้ว • '+names.get(id)}
+   catch(error){notice.textContent='ลบไม่สำเร็จ • '+error.message}
   };
   find('[data-stop]').onclick=stop;
  }
