@@ -19,19 +19,34 @@ async function handle(db,u,env,action,body){
   const row=await D.one(db,'SELECT COUNT(*) AS total'+gallery,[day]);return {total:Number(row.total)};
  }
  if(action==='match'){
-  if(!Array.isArray(body.faces)||body.faces.length!==1)throw C.err(400,'gate_one_face_required');
-  const probe=vector(body.faces[0]),rows=await D.rows(db,'SELECT t.student_id,t.nonce,t.auth_tag,t.encrypted_vector,s.full_name,c.label'+gallery,[day]);
-  let best=Infinity,second=Infinity,winner=null;
-  try{for(const row of rows){
-   const cipher=crypt(key,row.student_id,row.nonce,row.auth_tag);
-   const bytes=Buffer.concat([cipher.update(row.encrypted_vector),cipher.final()]);
-   let sum=0;for(let i=0;i<512;i+=4)sum+=(bytes.readFloatLE(i)-probe.readFloatLE(i))**2;
-   bytes.fill(0);const distance=Math.sqrt(sum);
-   if(distance<best){second=best;best=distance;winner=row}else if(distance<second)second=distance;
-  }}finally{probe.fill(0)}
-  if(!winner||best>0.45||second-best<0.08)return {ids:[null]};
-  const id=String(winner.student_id),expires=Date.now()+15000;
-  return {ids:[id],day,name:winner.full_name,room:winner.label,expires,proof:proof(key,u,id,day,expires,winner.auth_tag)};
+  if(!Array.isArray(body.faces)||body.faces.length<1||body.faces.length>4)throw C.err(400,'gate_face_count');
+  const probes=[];
+  try{
+   for(const face of body.faces)probes.push(vector(face));
+   const ranks=probes.map(()=>({best:Infinity,second:Infinity,winner:null}));
+   const rows=await D.rows(db,'SELECT t.student_id,t.nonce,t.auth_tag,t.encrypted_vector,s.full_name,c.label'+gallery,[day]);
+   for(const row of rows){
+    const cipher=crypt(key,row.student_id,row.nonce,row.auth_tag);
+    const bytes=Buffer.concat([cipher.update(row.encrypted_vector),cipher.final()]);
+    try{
+     probes.forEach((probe,index)=>{
+      let sum=0;
+      for(let i=0;i<512;i+=4)sum+=(bytes.readFloatLE(i)-probe.readFloatLE(i))**2;
+      const distance=Math.sqrt(sum),rank=ranks[index];
+      if(distance<rank.best){rank.second=rank.best;rank.best=distance;rank.winner=row}
+      else if(distance<rank.second)rank.second=distance;
+     });
+    }finally{bytes.fill(0)}
+   }
+   const winners=ranks.map(({best,second,winner})=>best<=0.45&&second-best>=0.08?winner:null);
+   const expires=Date.now()+15000;
+   const matches=winners.map(row=>{
+    if(!row||winners.indexOf(row)!==winners.lastIndexOf(row))return null;
+    const id=String(row.student_id);
+    return {id,name:row.full_name,room:row.label,expires,proof:proof(key,u,id,day,expires,row.auth_tag)};
+   });
+   return {...(matches.length===1?matches[0]:{}),day,ids:matches.map(match=>match?.id||null),matches};
+  }finally{for(const probe of probes)probe.fill(0)}
  }
  if(action!=='arrive')throw C.err(404,'unknown_api');
  const id=C.id(body.student_id);

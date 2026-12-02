@@ -3,13 +3,15 @@ const {handle}=require('../src/rd-school-gate.cjs');
 const {crypt,vector}=require('../src/rd-face-daily-store.cjs');
 const env={RD_FACE_DAILY_STORE_ENABLED:'1',RD_FACE_ENROLLMENT_KEY:'af'.repeat(32),RD_GATE_CAMERA_STAFF_IDS:'12'};
 const embedding=Array(128).fill(.1),teacher={id:12,role:'teacher'};
-function database(cutoff='23:59'){
- const nonce=crypto.randomBytes(12),cipher=crypt(Buffer.from(env.RD_FACE_ENROLLMENT_KEY,'hex'),42,nonce);
- const row={student_id:42,full_name:'Test',label:'2/5',nonce,encrypted_vector:Buffer.concat([cipher.update(vector(embedding)),cipher.final()]),auth_tag:cipher.getAuthTag()};
+function template(id,values,room){
+ const nonce=crypto.randomBytes(12),cipher=crypt(Buffer.from(env.RD_FACE_ENROLLMENT_KEY,'hex'),id,nonce);
+ return {student_id:id,full_name:'Test '+id,label:room,nonce,encrypted_vector:Buffer.concat([cipher.update(vector(values)),cipher.final()]),auth_tag:cipher.getAuthTag()};
+}
+function database(cutoff='23:59',gallery=[template(42,embedding,'2/5')]){
  const db={daily:null,first:null,beginTransaction:async()=>{},commit:async()=>{},rollback:async()=>{},
   async execute(sql,args){
-   if(sql.startsWith('SELECT t.student_id'))return [[row]];
-   if(sql.startsWith('SELECT t.auth_tag'))return [[row]];
+   if(sql.startsWith('SELECT t.student_id'))return [gallery];
+   if(sql.startsWith('SELECT t.auth_tag'))return [gallery.filter(row=>String(row.student_id)===String(args.at(-1)))];
    if(sql.startsWith('INSERT INTO gate_arrivals')){this.first??=args[2];return [{}]}
    if(sql.startsWith('SELECT arrived_time'))return [[{arrived_time:this.first}]];
    if(sql.startsWith('SELECT setting_value'))return [[{setting_value:cutoff}]];
@@ -22,7 +24,7 @@ function database(cutoff='23:59'){
 test('match across rooms; only an authorized duty user can record a fresh match',async()=>{
  const db=database(),call=(u,a,b)=>handle(db,u,env,a,b);
  await assert.rejects(call({role:'teacher',id:13},'match',{faces:[embedding]}),{code:'gate_duty_required'});
- await assert.rejects(call(teacher,'match',{faces:[embedding,embedding]}),{code:'gate_one_face_required'});
+ for(const faces of [[],Array(5).fill(embedding)])await assert.rejects(call(teacher,'match',{faces}),{code:'gate_face_count'});
  const result=await call(teacher,'match',{faces:[embedding]});assert.equal(result.room,'2/5');
  const body={student_id:42,expires:result.expires,proof:result.proof};
  await assert.rejects(call(teacher,'arrive',{...body,proof:'00'.repeat(32)}),{code:'gate_rescan'});
@@ -33,4 +35,19 @@ test('after cutoff records first arrival for late review without defaulting to p
  const db=database('00:00');const match=await handle(db,teacher,env,'match',{faces:[embedding]});
  const result=await handle(db,teacher,env,'arrive',{student_id:42,expires:match.expires,proof:match.proof});
  assert(result.late);assert.equal(result.status,null);assert.ok(result.time);
+});
+
+test('four faces retain frame order and get separate student-bound proofs',async()=>{
+ const vectors=[.1,.2,.3,.4].map(n=>Array(128).fill(n));
+ const db=database('23:59',vectors.map((v,i)=>template(42+i,v,'2/'+i)));
+ const scan=faces=>handle(db,teacher,env,'match',{faces});
+ const {ids,matches}=await scan([...vectors].reverse());
+ assert.deepEqual(ids,['45','44','43','42']);
+ assert.deepEqual(matches.map(m=>m.room),['2/3','2/2','2/1','2/0']);
+ const first=matches[0];
+ await assert.rejects(handle(db,teacher,env,'arrive',{...first,student_id:44}),{code:'gate_rescan'});
+ for(const person of matches)assert.ok((await handle(db,teacher,env,'arrive',{...person,student_id:person.id})).time);
+ const mixed=await scan([vectors[0],vectors[0],Array(128).fill(.9),vectors[1]]);
+ assert.deepEqual(mixed.ids,[null,null,null,'43']);
+ assert.deepEqual(mixed.matches.slice(0,3),[null,null,null]);
 });

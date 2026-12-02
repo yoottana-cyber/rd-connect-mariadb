@@ -355,7 +355,7 @@
      if(registration&&request){enrollment=null;permission=null;enroll.disabled=select.disabled=false;notice.textContent='ยังไม่พบใบหน้า กรุณามองกล้องแล้วกดลงทะเบียนอีกครั้ง'}
      streak.clear();updateCandidates([]);return
     }
-    if(gate&&located.length!==1){streak.clear();tracking.textContent='กรุณาเข้าจุดสแกนทีละคน';return}
+    if(gate&&located.length>4){streak.clear();tracking.textContent='พบเกิน 4 ใบหน้า กรุณาแบ่งกลุ่มสแกนครั้งละไม่เกิน 4 คน';return}
     if(registration&&!request)return;
     stage='descriptor';
     const faces=await new api.DetectAllFaceLandmarksTask(Promise.resolve(located),snapshot,true).withFaceDescriptors();
@@ -384,10 +384,14 @@
      const match=await faceStore('match',{faces:faces.slice(0,16).map(face=>Array.from(face.descriptor))});
      if(!valid(token))return;
      ids=match.ids;
-     if(gate&&ids[0]){
+     if(gate){
       if(receiptDay!==match.day){saved.clear();gateReceipts.clear();streak.clear();receiptDay=match.day}
-      names.set(ids[0],match.name+' • '+match.room);
-      recentProof.clear();recentProof.set(ids[0],{student_id:ids[0],proof:match.proof,expires:match.expires});
+      recentProof.clear();
+      for(const person of match.matches){
+       if(!person)continue;
+       names.set(person.id,person.name+' • '+person.room);
+       recentProof.set(person.id,{student_id:person.id,proof:person.proof,expires:person.expires});
+      }
      }
      if(!valid(token))return;
      ids=faces.map((_,i)=>names.has(ids[i])?ids[i]:null);
@@ -400,7 +404,7 @@
     for(const id of streak.keys())if(!visible.has(id))streak.delete(id);
     for(const id of visible){
      if(!valid(token)||!auto.checked)continue;
-     if(saved.has(id)){if(gate)notice.textContent=gateReceipts.get(id);continue}
+     if(saved.has(id))continue;
      const count=(streak.get(id)||0)+1;streak.set(id,count);
      if(count<3)continue;
      try{
@@ -408,8 +412,8 @@
        const result=await faceStore('arrive',recentProof.get(id));
        if(!valid(token))return;
        const statuses={present:'มา',late:'สาย',absent:'ขาด',leave:'ลา'};
-       notice.textContent=names.get(id)+' • เข้า '+result.time+' น. • '+(result.status?'รายวัน: '+statuses[result.status]:'หลังเวลาเกณฑ์ กรุณาดำเนินการที่เมนูมาสาย');
-       gateReceipts.set(id,notice.textContent);saved.add(id);continue;
+       const receipt=names.get(id)+' • เข้า '+result.time+' น. • '+(result.status?'รายวัน: '+statuses[result.status]:'หลังเวลาเกณฑ์ กรุณาดำเนินการที่เมนูมาสาย');
+       gateReceipts.set(id,receipt);saved.add(id);continue;
       }
       const changed=await savePresent(id);
       saved.add(id);
@@ -422,6 +426,10 @@
       }
       break;
      }
+    }
+    if(gate&&valid(token)){
+     const receipts=Array.from(visible,id=>gateReceipts.get(id)).filter(Boolean);
+     notice.textContent=receipts.join(' | ')||'กำลังรอชื่อที่ตรงกัน 3 รอบติดกัน';
     }
    }catch(error){
     if(valid(token)){
