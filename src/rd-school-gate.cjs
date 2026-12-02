@@ -13,6 +13,18 @@ async function handle(db,u,env,action,body){
  if(action==='camera-status')return {available:Boolean(env.RD_GATE_CAMERA_RTSP_URL)};
  if(action==='camera-frame')return require('./rd-hikvision.cjs').readConfigured(env,Number(body.after)||0);
  const key=Buffer.from(env.RD_FACE_ENROLLMENT_KEY,'hex'),now=new Date(),day=C.bkkNow(now).day;
+ const manual=action==='manual-arrive';
+ if(manual||action==='lookup'){
+  if(typeof body.student_no!=='string'||!/^\d{5}$/.test(body.student_no))throw C.err(400,'invalid_student_no');
+ }
+ if(action==='lookup'){
+  const hits=await D.rows(db,`SELECT s.id,s.full_name,c.label,g.arrived_time
+   FROM students s JOIN classrooms c ON c.id=s.classroom_id AND c.active=1
+   LEFT JOIN gate_arrivals g ON g.student_id=s.id AND g.school_date=?
+   WHERE s.active=1 AND s.student_no=? LIMIT 2`,[day,body.student_no]);
+  if(hits.length!==1)return {student:null};
+  return {student:hits[0]};
+ }
  if(action==='status'&&body?.view==='arrivals'){
   const rows=await D.rows(db,`SELECT s.full_name,c.label,g.arrived_time,d.status,
    (SELECT COUNT(*) FROM gate_arrivals WHERE school_date=?) AS total
@@ -57,19 +69,26 @@ async function handle(db,u,env,action,body){
    return {...(matches.length===1?matches[0]:{}),day,ids:matches.map(match=>match?.id||null),matches};
   }finally{for(const probe of probes)probe.fill(0)}
  }
- if(action!=='arrive')throw C.err(404,'unknown_api');
+ if(!manual&&action!=='arrive')throw C.err(404,'unknown_api');
  const id=C.id(body.student_id);
- if(!Number.isSafeInteger(body.expires)||body.expires<Date.now()||body.expires>Date.now()+15000||!/^[a-f0-9]{64}$/.test(body.proof||''))throw C.err(409,'gate_rescan');
+ if(!manual&&(!Number.isSafeInteger(body.expires)||body.expires<Date.now()||body.expires>Date.now()+15000||!/^[a-f0-9]{64}$/.test(body.proof||'')))throw C.err(409,'gate_rescan');
  await db.beginTransaction();
  try{
-  const student=await D.one(db,'SELECT t.auth_tag'+gallery+' AND s.id=? FOR UPDATE',[day,id]);
+  if(manual){
+   const current=await D.one(db,`SELECT s.id FROM students s JOIN classrooms c ON c.id=s.classroom_id
+    WHERE s.id=? AND s.student_no=? AND s.active=1 AND c.active=1 FOR UPDATE`,[id,body.student_no]);
+   if(!current)throw C.err(409,'student_changed');
+  }else{
+   const student=await D.one(db,'SELECT t.auth_tag'+gallery+' AND s.id=? FOR UPDATE',[day,id]);
   if(!student||!crypto.timingSafeEqual(Buffer.from(proof(key,u,id,day,body.expires,student.auth_tag),'hex'),Buffer.from(body.proof,'hex')))throw C.err(409,'gate_rescan');
+  }
   const time=now.toLocaleTimeString('en-GB',{timeZone:'Asia/Bangkok',hour12:false});
   const previous=await D.one(db,'SELECT arrived_time FROM gate_arrivals WHERE school_date=? AND student_id=? FOR UPDATE',[day,id]);
   await db.execute('INSERT INTO gate_arrivals(school_date,student_id,arrived_time,recorded_by) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE student_id=VALUES(student_id)',[day,id,time,u.id]);
   const first=await D.one(db,'SELECT arrived_time FROM gate_arrivals WHERE school_date=? AND student_id=?',[day,id]);
   const late=first.arrived_time.slice(0,5)>=await lateCutoff(db);
   if(!late)await db.execute("INSERT INTO daily_attendance(student_id,school_date,status,recorded_by) VALUES(?,?,'present',?) ON DUPLICATE KEY UPDATE student_id=VALUES(student_id)",[id,day,u.id]);
+  if(manual&&!previous)await D.log(db,u.id,'gate_manual_arrival','student',id);
   const daily=await D.one(db,'SELECT status FROM daily_attendance WHERE student_id=? AND school_date=?',[id,day]);
   await db.commit();return {ok:true,already:Boolean(previous),time:first.arrived_time,status:daily?.status||null,late};
  }catch(error){await db.rollback();throw error}

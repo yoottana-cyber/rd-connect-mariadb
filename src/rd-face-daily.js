@@ -63,6 +63,38 @@
   </aside></div>`;
   const toolbar=layout.querySelector('.gate-toolbar');
   toolbar.append(panel.querySelector('[data-facing]').parentElement,panel.querySelector('[data-usb]'),panel.querySelector('[data-open]'));
+  const manual=document.createElement('details');
+  manual.innerHTML='<summary>บันทึกเข้าโรงเรียนด้วยมือ</summary><form><label>เลขประจำตัวนักเรียน 5 หลัก <input name="student_no" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" required autocomplete="off"></label> <button type="submit">ค้นหา</button></form><p role="status"></p><button type="button" hidden>ยืนยันบันทึกเข้าโรงเรียน</button>';
+  toolbar.append(manual);
+  const form=manual.querySelector('form'),input=form.elements.student_no,feedback=manual.querySelector('p'),confirm=manual.lastElementChild;
+  let selected=null,sequence=0;
+  input.oninput=()=>{sequence++;selected=null;confirm.hidden=true;feedback.textContent=''};
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(input.disabled||!form.reportValidity())return;
+   const ticket=++sequence,code=input.value;
+   selected=null;confirm.hidden=true;feedback.textContent='กำลังค้นหา…';
+   try{
+    const {student}=await request('lookup',{student_no:code});
+    if(ticket!==sequence)return;
+    if(!student){feedback.textContent='ไม่พบรายชื่อที่ยืนยันได้ กรุณาตรวจเลขประจำตัว';return}
+    const name=student.full_name+' • '+student.label;
+    feedback.textContent=name+(student.arrived_time?' • เข้าแล้ว '+student.arrived_time+' น.':'');
+    selected={id:student.id,code,name};confirm.hidden=!!student.arrived_time;
+   }catch{if(ticket===sequence)feedback.textContent='ค้นหาไม่ได้ กรุณาลองอีกครั้ง'}
+  };
+  confirm.onclick=async()=>{
+   if(!selected||confirm.disabled)return;
+   const {id,code,name}=selected;
+   input.disabled=confirm.disabled=true;
+   try{
+    const result=await request('manual-arrive',{student_id:id,student_no:code});
+    feedback.textContent=name+' • '+(result.already?'เข้าแล้ว ':'บันทึกแล้ว ')+result.time+' น.'+
+     (result.status?' • รายวัน: '+({present:'มา',late:'สาย',absent:'ขาด',leave:'ลา'}[result.status]||result.status):' • หลังเวลาเกณฑ์ กรุณาตรวจที่เมนูมาสาย');
+    void refresh();
+   }catch{feedback.textContent='ยังยืนยันผลไม่ได้ กรุณาค้นหารหัสอีกครั้งเพื่อตรวจเวลาเข้า'}
+   finally{selected=null;confirm.hidden=true;confirm.disabled=input.disabled=false;input.focus();input.select()}
+  };
   const idle=layout.querySelector('.gate-idle');
   idle.before(toolbar);
   idle.after(body,notice);

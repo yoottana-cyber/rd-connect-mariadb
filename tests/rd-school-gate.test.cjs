@@ -10,6 +10,9 @@ function template(id,values,room){
 function database(cutoff='23:59',gallery=[template(42,embedding,'2/5')]){
  const db={daily:null,first:null,beginTransaction:async()=>{},commit:async()=>{},rollback:async()=>{},
   async execute(sql,args){
+   if(sql.startsWith('SELECT s.id,s.full_name'))return [args[1]==='01234'?[{id:42,full_name:'Test',label:'2/5',arrived_time:this.first}]:[]];
+   if(sql.startsWith('SELECT s.id FROM students'))return [String(args[0])==='42'&&args[1]==='01234'?[{id:42}]:[]];
+   if(sql.startsWith('INSERT INTO audit_logs')){(this.logs??=[]).push(args);return [{}]}
    if(sql.startsWith('SELECT t.student_id'))return [gallery];
    if(sql.startsWith('SELECT t.auth_tag'))return [gallery.filter(row=>String(row.student_id)===String(args.at(-1)))];
    if(sql.startsWith('INSERT INTO gate_arrivals')){this.first??=args[2];return [{}]}
@@ -63,4 +66,18 @@ test('daily dashboard loads the persisted total and latest arrivals for duty sta
  rows.push({full_name:'Student',label:'2/5',arrived_time:'07:42:00',status:'present',total:15});
  const result=await read(teacher);
  assert.equal(result.total,15);assert.deepEqual(result.recent,[{name:'Student',room:'2/5',time:'07:42:00',status:'present'}]);
+});
+
+test('manual lookup and arrival share daily records and audit the first entry',async()=>{
+ const db=database('00:00',[]),body={student_id:42,student_no:'01234'};
+ const call=(action,payload=body)=>handle(db,teacher,env,action,payload);
+ await assert.rejects(handle(db,{id:19,role:'teacher'},env,'manual-arrive',body),{code:'gate_duty_required'});
+ await assert.rejects(call('lookup',{student_no:'1234'}),{code:'invalid_student_no'});
+ assert.equal((await call('lookup')).student.id,42);
+ assert.equal((await call('lookup',{student_no:'99999'})).student,null);
+ await assert.rejects(call('manual-arrive',{...body,student_id:43}),{code:'student_changed'});
+ const first=await call('manual-arrive');assert(!first.already);assert(first.late);assert.equal(first.status,null);
+ assert.equal((await call('lookup')).student.arrived_time,first.time);
+ assert((await call('manual-arrive')).already);
+ assert.deepEqual(db.logs,[[12,'gate_manual_arrival','student','42']]);
 });
