@@ -12,11 +12,11 @@ const CLEANUP=" if(!confirmAttendanceExit())return; // Even re-opening the curre
 const BOOT=" if(requested==='notifications'||requested==='advisorCenter'||requested==='lateGate'){";
 // The Executive LIVE adapter extends the authorized startup tabs first.
 const BOOT_EXEC=" if(requested==='notifications'||requested==='advisorCenter'||requested==='lateGate'||\n (requested==='executive'&&state.executiveAllowed)){";
-function patch(name,input,enabled=false,productionEnrollment=false,productionRecognition=false,cameraOnly=false){
+function patch(name,input,enabled=false,productionEnrollment=false,productionRecognition=false,cameraOnly=false,dailyStore=false){
  const source=String(input);
  if(name!=='app.js'||!enabled||source.includes(MARK))return source;
  const access=cameraOnly||productionEnrollment?ADMIN_ACCESS:(enabled==='admin'?ADMIN_ACCESS:ACCESS);
- const menuTitle=cameraOnly?'RD Face Key • กล้อง':productionEnrollment?'ลงทะเบียนใบหน้านักเรียน':'ทดลองกล้องสแกนใบหน้า';
+ const menuTitle=cameraOnly&&dailyStore?'ลงทะเบียนใบหน้า':cameraOnly?'RD Face Key • กล้อง':productionEnrollment?'ลงทะเบียนใบหน้านักเรียน':'ทดลองกล้องสแกนใบหน้า';
  const boot=source.includes(BOOT_EXEC)?BOOT_EXEC:BOOT;
  const anchors=[NAV,SHOW,CLEANUP,boot,ALLOWED_STAFF_TAB];
  const missing=anchors.filter(x=>source.split(x).length!==2);
@@ -41,7 +41,10 @@ function patch(name,input,enabled=false,productionEnrollment=false,productionRec
    " if(tab==='facePilot'){",
    "  if(!"+ADMIN_ACCESS+"){state.tab='dashboard';toast('เฉพาะผู้ดูแลระบบ',true);return loadDashboard()}",
    "  mount('<section id=\"rdFacePilotRoot\" aria-label=\"RD Face Key\"></section>');",
-   "  if(typeof window.RDFacePilot?.open==='function')return window.RDFacePilot.open({host:document.getElementById('rdFacePilotRoot'),openDaily:()=>safeRun(()=>showTab('attendance')),openLateQr:()=>safeRun(()=>showTab('lateGate')),"+
+   ...(dailyStore?[
+    "  const root=document.getElementById('rdFacePilotRoot');",
+   ]:[]),
+   (dailyStore?"  const openLegacy=()=>{root.replaceChildren();return window.RDFacePilot.open({host:root,":"  if(typeof window.RDFacePilot?.open==='function')return window.RDFacePilot.open({host:document.getElementById('rdFacePilotRoot'),")+"openDaily:()=>safeRun(()=>showTab('attendance')),openLateQr:()=>safeRun(()=>showTab('lateGate')),"+
    (productionEnrollment?[
     "search:query=>api('/api/legacy-preview/student-search?query='+encodeURIComponent(query)),",
     "enrollment:{status:id=>api('/api/face-enrollment/status?student_id='+encodeURIComponent(id)),",
@@ -51,6 +54,10 @@ function patch(name,input,enabled=false,productionEnrollment=false,productionRec
     "revoke:body=>api('/api/face-enrollment/revoke',{method:'POST',body})}"
    ].join(''):"")+
    "});",
+   ...(dailyStore?[
+    "  };",
+    "  return window.RDFaceDaily.manage({root,rooms:state.rooms,openLegacy,rosterFor:id=>api('/api/students?classroom_id='+encodeURIComponent(id)+'&date='+dateToday()),storeFor:(id,action,body)=>api('/api/daily-face/'+action,{method:'POST',body:{...body,classroom_id:id}})});"
+   ]:[]),
    "  toast('ไม่พบไฟล์กล้อง FaceAPI',true);return;",
    " }",SHOW
   ].join('\n'));

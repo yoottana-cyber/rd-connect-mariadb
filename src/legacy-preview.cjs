@@ -1369,7 +1369,8 @@ function preview(req,res,uri,cfg,baseHeaders,answer){
    .patch(name,data.toString('utf8'),facePilotMode(cfg.env),
     cfg.env.RD_FACE_ENROLLMENT_ENABLED==='1',
     cfg.env.RD_FACE_ENROLLMENT_ENABLED==='1'&&cfg.env.RD_FACE_RECOGNITION_ENABLED==='1',
-    cfg.env.RD_FACE_API_CAMERA_ENABLED==='1'));
+    cfg.env.RD_FACE_API_CAMERA_ENABLED==='1',
+    cfg.env.RD_FACE_DAILY_PILOT_ENABLED==='1'&&cfg.env.RD_FACE_DAILY_STORE_ENABLED==='1'));
  }
  if(compat&&cfg.env.RD_OPERATION_MODE==='live'&&cfg.env.RD_CARE_UI_VERSION==='v3'&&
     facePilotMode(cfg.env)!=='off'&&cfg.env.RD_FACE_API_CAMERA_ENABLED==='1'&&

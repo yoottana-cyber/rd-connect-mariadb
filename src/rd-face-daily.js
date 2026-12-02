@@ -52,7 +52,7 @@
   if(!scores.length||scores[0].d>0.45||scores[1]&&scores[1].d-scores[0].d<0.08)return null;
   return scores[0].id;
  }
- function attach({list,roster,begin,active,confirmPresent,savePresent,faceStore,admin=false}){
+ function attach({list,roster,begin,active,confirmPresent,savePresent,faceStore,admin=false,registration=null}){
   if(!list)return;
   const panel=document.createElement('section');panel.className='card stack';
   panel.innerHTML='<label>กล้องที่ใช้ <select data-facing><option value="environment">กล้องหลัง</option><option value="user">กล้องหน้า</option></select></label><button class="button secondary" type="button" data-open>เปิดกล้องเช็กชื่อ</button><div hidden data-body><p data-help>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><div data-preview><video width="480" autoplay muted playsinline></video><div data-boxes aria-hidden="true"></div></div><small data-tracking></small><div class="row" data-tools><select data-pupil aria-label="รายชื่อสำหรับลงทะเบียน"></select><div data-consent hidden><label>เลขอ้างอิงเอกสารยินยอม <input data-ref maxlength="100"></label> <label>วันที่ลงนาม <input type="date" data-signed></label> <label>วันหมดอายุ <input type="date" data-expires></label> <button type="button" data-remove>ลบข้อมูลใบหน้าของคนที่เลือก</button></div><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><label><input type="checkbox" data-auto> บันทึกมาเรียนอัตโนมัติ</label><div class="row" data-candidates></div><button type="button" data-flip disabled>สลับกล้อง</button><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
@@ -76,8 +76,38 @@
    Object.assign(input.style,{maxWidth:'100%',minWidth:'0',minHeight:'44px',boxSizing:'border-box',fontSize:'1rem'});
   }
   for(const label of panel.querySelectorAll('[data-consent] label'))label.style.display='block';
+  const updateRoster=()=>{
+   if(!registration)return;
+   const chosen=select.value;
+   select.replaceChildren(new Option('เลือกนักเรียน',''));
+   for(const pupil of roster){
+    const ready=registration.ids.has(String(pupil.id));
+    if(registration.filter.checked&&ready)continue;
+    select.add(new Option(pupil.roll_no+'. '+pupil.full_name+(ready?' • พร้อมสแกน':' • ยังไม่ลงทะเบียน'),String(pupil.id)));
+   }
+   select.value=chosen;
+   if(!select.value&&select.options.length>1)select.selectedIndex=1;
+   registration.count.textContent='พร้อมสแกน '+roster.filter(s=>registration.ids.has(String(s.id))).length+' จาก '+roster.length+' คน';
+  };
+  select.hidden=enroll.hidden=true;
+  if(registration){
+   open.before(select);
+   select.hidden=false;
+   open.textContent='เปิดกล้องลงทะเบียน';
+   find('[data-auto]').parentElement.hidden=true;
+   registration.filter.onchange=updateRoster;
+   registration.next.onclick=()=>{
+    const options=Array.from(select.options).slice(1);
+    const index=options.findIndex(o=>o.value===registration.last);
+    const ordered=options.slice(index+1).concat(options.slice(0,index+1));
+    const next=ordered.find(o=>!registration.ids.has(o.value));
+    if(next){select.value=next.value;notice.textContent='คนถัดไป • '+next.text}
+    else notice.textContent='ลงทะเบียนครบแล้ว';
+   };
+  }
   select.add(new Option('เลือกชื่อสำหรับลงทะเบียน',''));
   for(const pupil of roster)select.add(new Option(pupil.roll_no+'. '+pupil.full_name,String(pupil.id)));
+  updateRoster();
   let epoch=0,stream=null,api=null,started=false,timer=null,enrollment=null;
   let persistent=false,permission=null;
   const gallery=new Map();
@@ -171,12 +201,14 @@
      }
     }
     if(!valid(token))return;
-    find('[data-consent]').hidden=!persistent||!admin;
-    select.hidden=enroll.hidden=persistent&&!admin;
+    if(registration&&!persistent)throw Error('ยังไม่ได้เปิดฐานข้อมูลใบหน้า');
+    find('[data-consent]').hidden=!registration||!persistent||!admin;
+    select.hidden=enroll.hidden=persistent&&!registration;
     enroll.textContent=persistent?'ลงทะเบียนใบหน้าในฐานข้อมูล':'ลงทะเบียนอาสาสมัคร';
     find('[data-help]').textContent=persistent?'ใช้ข้อมูลใบหน้าที่ลงทะเบียนไว้ในฐานข้อมูลของห้องนี้':'ทดลองด้วยรายชื่อจำลอง ข้อมูลใบหน้าล้างเมื่อปิดกล้อง';
     api=loaded;flip.disabled=false;if(!started){begin();started=true}
     enroll.disabled=false;auto.disabled=!count||typeof savePresent!=='function';notice.textContent=persistent?'พร้อมสแกน • ลงทะเบียนแล้ว '+count+' คน':'กล้องกำลังสแกน • ลงทะเบียนอาสาสมัครเพื่อแสดงชื่อ';
+    if(registration)notice.textContent='เลือกนักเรียนและตรวจเอกสารก่อนบันทึกใบหน้า';
     void scanFrame(token);
    }catch(error){
     if(epoch!==token)return;
@@ -243,16 +275,24 @@
     tracking.textContent=detections.length?'พบ '+detections.length+' ใบหน้า':'ยังไม่พบใบหน้า • หันกล้องให้เห็นใบหน้าตรงและมีแสงด้านหน้า';
     const located=detections.map(detection=>({detection}));
     located.forEach(face=>drawFace(face));
-    if(!located.length){streak.clear();updateCandidates([]);return}
+    if(!located.length){
+     if(registration&&request){enrollment=null;permission=null;enroll.disabled=select.disabled=false;notice.textContent='ยังไม่พบใบหน้า กรุณามองกล้องแล้วกดลงทะเบียนอีกครั้ง'}
+     streak.clear();updateCandidates([]);return
+    }
+    if(registration&&!request)return;
     stage='descriptor';
     const faces=await new api.DetectAllFaceLandmarksTask(Promise.resolve(located),snapshot,true).withFaceDescriptors();
     if(!valid(token))return;
     if(request){
      if(faces.length===1){
       if(persistent){
+       if(!window.confirm('บันทึกใบหน้าที่ถ่ายให้ '+names.get(request)+' ในฐานข้อมูล?')){
+        enrollment=null;permission=null;enroll.disabled=select.disabled=false;return;
+       }
        try{await faceStore('register',{student_id:request,embedding:Array.from(faces[0].descriptor),...permission})}
        catch(error){if(valid(token)){enrollment=null;permission=null;enroll.disabled=select.disabled=false;notice.textContent='บันทึกใบหน้าไม่สำเร็จ ตรวจข้อมูลยินยอม • '+error.message}return}
        if(!valid(token))return;
+       if(registration){registration.ids.add(request);registration.last=request;updateRoster()}
       }else{gallery.get(request)?.fill(0);gallery.set(request,faces[0].descriptor.slice())}
       if(persistent){find('[data-ref]').value='';find('[data-signed]').value='';find('[data-expires]').value=''}
       auto.disabled=typeof savePresent!=='function';
@@ -260,6 +300,7 @@
      }else notice.textContent='ลงทะเบียนทีละคน กรุณาให้เห็นเพียงหนึ่งใบหน้าแล้วกดอีกครั้ง';
      permission=null;enrollment=null;auto.disabled=(!persistent&&!gallery.size)||typeof savePresent!=='function';enroll.disabled=select.disabled=false;
     }
+    if(registration){faces.forEach(face=>face.descriptor.fill(0));return}
     let ids;
     if(persistent&&faces.length){
      stage='match';
@@ -314,11 +355,33 @@
    const id=select.value;
    if(!persistent||!admin||!id||enrollment||!window.confirm('ลบข้อมูลใบหน้าที่บันทึกไว้ของ '+names.get(id)+'?'))return;
    stop();
-   try{await faceStore('remove',{student_id:id});notice.textContent='ลบข้อมูลใบหน้าแล้ว • '+names.get(id)}
+   try{await faceStore('remove',{student_id:id});if(registration){registration.ids.delete(id);updateRoster()}notice.textContent='ลบข้อมูลใบหน้าแล้ว • '+names.get(id)}
    catch(error){notice.textContent='ลบไม่สำเร็จ • '+error.message}
   };
   find('[data-stop]').textContent='ปิดกล้อง';
   find('[data-stop]').onclick=stop;
  }
- window.RDFaceDaily={attach};
+ function manage({root,rooms,rosterFor,storeFor,openLegacy}){
+  root.innerHTML='<section class="card stack"><h2>ลงทะเบียนใบหน้า</h2><label>ห้องเรียน <select data-room></select></label><p data-count role="status"></p><label><input type="checkbox" data-filter checked> เฉพาะผู้ที่ยังไม่ลงทะเบียน</label><div data-scanner></div><button type="button" class="button secondary" data-next>คนถัดไป</button><button type="button" class="button ghost" data-legacy>เปิดเครื่องมือภาพถ่าย RD Face Key เดิม</button></section>';
+  const el=q=>root.querySelector(q),room=el('[data-room]'),slot=el('[data-scanner]'),filter=el('[data-filter]'),next=el('[data-next]'),count=el('[data-count]');
+  for(const r of rooms)room.add(new Option(r.label,String(r.id)));
+  async function load(){
+   const id=room.value,anchor=document.createElement('div');
+   slot.replaceChildren(anchor);next.disabled=true;filter.disabled=true;
+   if(!id){count.textContent='ไม่พบห้องเรียน';return}
+   count.textContent='กำลังโหลดรายชื่อนักเรียน…';
+   const current=()=>anchor.isConnected&&room.value===id;
+   const faceStore=(action,body={})=>storeFor(id,action,body);
+   try{
+    const [data,status]=await Promise.all([rosterFor(id),faceStore('status',{include_registered:true})]);
+    if(!current())return;
+    if(!Array.isArray(status.registered))throw Error('กรุณาอัปเดตบริการทะเบียนใบหน้าบนเซิร์ฟเวอร์');
+    attach({list:anchor,roster:data.items,active:current,begin(){},admin:true,faceStore,
+     registration:{ids:new Set(status.registered.map(String)),filter,next,count,last:null}});
+    next.disabled=filter.disabled=false;
+   }catch(error){if(current())count.textContent=error.message}
+  }
+  room.onchange=load;el('[data-legacy]').onclick=openLegacy;return load();
+ }
+ window.RDFaceDaily={attach,manage};
 })();

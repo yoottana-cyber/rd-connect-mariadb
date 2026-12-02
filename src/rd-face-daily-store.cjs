@@ -42,6 +42,11 @@ async function handle(db,u,env,action,body){
  const from=' FROM face_daily_templates t JOIN students s ON s.id=t.student_id WHERE s.classroom_id=? AND s.active=1 AND t.expires_on>=?';
  if(action==='status'){
   try{
+   if(body.include_registered===true){
+    S.admin(u);
+    const [rows]=await db.execute('SELECT t.student_id'+from,[room,today]);
+    return {total:rows.length,registered:rows.map(row=>String(row.student_id))};
+   }
    const [rows]=await db.execute('SELECT COUNT(*) AS total'+from,[room,today]);
    return {total:Number(rows[0].total)};
   }catch(error){
