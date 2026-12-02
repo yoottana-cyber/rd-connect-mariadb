@@ -141,6 +141,9 @@ async function api(req,uri,p,res,cfg){
  }
  const db=await p.getConnection();try{
  const u=await activeAccount(db,req);if(req.method==='POST')csrf(req,u);
+ const gateCamera=uri.pathname.match(/^\/api\/daily-face\/(camera-status|camera-frame)$/);
+ if(gateCamera&&req.method==='POST')
+  return require('./rd-hikvision.cjs').handle(db,u,cfg.env,gateCamera[1],await reqBody(req,2048));
  const dailyFace=uri.pathname.match(/^\/api\/daily-face\/(status|register|remove|match)$/);
  if(dailyFace&&req.method==='POST')
   return require('./rd-face-daily-store.cjs').handle(db,u,cfg.env,dailyFace[1],await reqBody(req,100000));
@@ -1176,6 +1179,6 @@ async function start(env=process.env){const cfg=config(env);const p=D.pool(env);
  if(state?.setting_value!==SHA)throw Error('schema_not_verified');
  const room=await D.one(p,'SELECT COUNT(*) AS n FROM classrooms');
  if(Number(room?.n)!==48)throw Error('school_catalog_incomplete');
- const server=http.createServer((req,res)=>void handle(req,res,{p,cfg}));const port=Number(env.PORT||3000);if(!Number.isInteger(port)||port<1||port>65535)throw Error('invalid_port');let stopPush=null;server.listen(port,()=>{console.log('RD CONNECT REBUILD '+operationMode(env).toUpperCase()+' SERVER — PARTIAL FEATURES');stopPush=startLivePushWorker(p,env)});server.on('close',()=>{void (async()=>{if(stopPush)await stopPush();await p.end()})().catch(()=>console.error('RD_CONNECT_DB_CLOSE_ERROR'))});return server}catch(e){await p.end();throw e}}
+ const server=http.createServer((req,res)=>void handle(req,res,{p,cfg}));const port=Number(env.PORT||3000);if(!Number.isInteger(port)||port<1||port>65535)throw Error('invalid_port');let stopPush=null;server.listen(port,()=>{console.log('RD CONNECT REBUILD '+operationMode(env).toUpperCase()+' SERVER — PARTIAL FEATURES');stopPush=startLivePushWorker(p,env)});server.on('close',()=>{require('./rd-hikvision.cjs').close();void (async()=>{if(stopPush)await stopPush();await p.end()})().catch(()=>console.error('RD_CONNECT_DB_CLOSE_ERROR'))});return server}catch(e){await p.end();throw e}}
 if(require.main===module)start().catch(e=>{console.error('RD_REBUILD_START_STOPPED',/^[a-z_]+$/.test(e.message)?e.message:'configuration_or_database');process.exitCode=1});
 module.exports={operationMode,writeEnabled,config,answer,reqBody,cookie,normalized,activeAccount,csrf,handle,startLivePushWorker,start};

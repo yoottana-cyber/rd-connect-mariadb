@@ -64,11 +64,17 @@
   const preview=find('[data-preview]'),boxes=find('[data-boxes]'),tracking=find('[data-tracking]');
   const snapshot=document.createElement('canvas');
   const context=snapshot.getContext('2d');
+  let lastGateFrame=0;
+  Object.assign(snapshot.style,{display:'none',width:'100%',height:'auto'});
+  video.after(snapshot);
   Object.assign(preview.style,{position:'relative',width:'100%',maxWidth:'720px',overflow:'hidden'});
   Object.assign(video.style,{display:'block',width:'100%',height:'auto'});
   Object.assign(boxes.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
   const facing=find('[data-facing]'),controls=find('[data-tools]');
   const touch=window.matchMedia?.('(pointer: coarse)').matches;
+  if(faceStore)faceStore('camera-status').then(result=>{
+   if(result.available&&panel.isConnected)facing.add(new Option('กล้อง IP หน้าโรงเรียน (Hikvision)','rtsp'));
+  }).catch(()=>{});
   facing.value=touch?'environment':'user';
   Object.assign(controls.style,{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%, 15rem),1fr))',gap:'.65rem',alignItems:'center',marginTop:'.65rem'});
   Object.assign(panel.style,{minWidth:'0',maxWidth:'100%',boxSizing:'border-box'});
@@ -160,6 +166,7 @@
    ++epoch;flipRequested=false;flip.disabled=true;releaseCamera();
    for(const ref of gallery.values())ref.fill(0);
    persistent=false;permission=null;auto.checked=false;auto.disabled=true;streak.clear();
+   lastGateFrame=0;snapshot.style.display='none';video.style.display='block';flip.hidden=false;
    snapshot.width=snapshot.height=0;tracking.textContent='';
    gallery.clear();clearTimeout(timer);enrollment=null;clearResults();body.hidden=true;open.disabled=false;facing.disabled=false;api=null;
    select.disabled=false;select.value='';notice.textContent='ปิดกล้องแล้ว สามารถเช็กชื่อด้วยมือได้';
@@ -176,6 +183,9 @@
    let stage='config';
    try{
     if(!window.isSecureContext)throw Error('กรุณาเปิดหน้าเช็กชื่อผ่าน HTTPS เพื่อใช้กล้อง');
+    if(facing.value==='rtsp'){
+     video.style.display='none';snapshot.style.display='block';flip.hidden=true;
+    }else{
     if(!navigator.mediaDevices?.getUserMedia)throw Error('เบราว์เซอร์นี้ไม่รองรับกล้อง ลองเปิดลิงก์ใน Chrome หรือ Safari');
     stage='camera';notice.textContent='กำลังขอใช้กล้อง…';
     const captureOptions={facingMode:{ideal:facing.value},width:{ideal:640},height:{ideal:480}};
@@ -187,6 +197,7 @@
     }
     if(!valid(token)){camera.getTracks().forEach(t=>t.stop());return}
     stream=camera;video.srcObject=camera;stage='video';await video.play();if(!valid(token))return;
+    }
     stage='model';notice.textContent='กล้องพร้อมแล้ว กำลังโหลดโมเดลสำหรับเช็กชื่อ…';
     const loaded=await models();if(!valid(token))return;
     stage='roster';
@@ -230,7 +241,7 @@
    const color=id?'#157347':'#ab2457';
    Object.assign(frame.style,{position:'absolute',boxSizing:'border-box',border:'2px solid '+color,
     left:box.x*100+'%',top:box.y*100+'%',width:box.width*100+'%',height:box.height*100+'%'});
-   Object.assign(label.style,{position:'absolute',left:'-2px',top:box.y*video.clientHeight>28?'-26px':'0',
+   Object.assign(label.style,{position:'absolute',left:'-2px',top:box.y*preview.clientHeight>28?'-26px':'0',
     background:color,color:'white',fontSize:'14px',lineHeight:'24px',padding:'0 4px',whiteSpace:'nowrap',
     maxWidth:(1-box.x)*preview.clientWidth+'px',overflow:'hidden',textOverflow:'ellipsis'});
    label.textContent=id===undefined?'พบใบหน้า':id?names.get(id):'ไม่ทราบชื่อ';
@@ -261,13 +272,32 @@
      if(valid(token)){flipRequested=false;flip.disabled=false}
      return;
     }
-    if(video.readyState<2||!video.videoWidth||!video.videoHeight){
-     tracking.textContent='กำลังรอเฟรมจากกล้อง';streak.clear();clearResults();return;
+    if(facing.value==='rtsp'){
+     stage='ip';
+     const frame=await faceStore('camera-frame',{after:lastGateFrame});
+     if(!valid(token))return;
+     if(!frame.jpeg){
+      tracking.textContent='กำลังรอภาพใหม่จากกล้อง IP';
+      context.clearRect(0,0,snapshot.width,snapshot.height);
+      clearResults();streak.clear();return;
+     }
+     const image=new Image();
+     image.src='data:image/jpeg;base64,'+frame.jpeg;
+     await image.decode();if(!valid(token))return;
+     lastGateFrame=frame.sequence;
+     if(snapshot.width!==image.naturalWidth||snapshot.height!==image.naturalHeight){
+      snapshot.width=image.naturalWidth;snapshot.height=image.naturalHeight;
+     }
+     context.drawImage(image,0,0);
+    }else{
+     if(video.readyState<2||!video.videoWidth||!video.videoHeight){
+      tracking.textContent='กำลังรอเฟรมจากกล้อง';streak.clear();clearResults();return;
+     }
+     const scale=Math.min(1,720/Math.max(video.videoWidth,video.videoHeight));
+     const w=Math.max(1,Math.round(video.videoWidth*scale)),h=Math.max(1,Math.round(video.videoHeight*scale));
+     if(snapshot.width!==w||snapshot.height!==h){snapshot.width=w;snapshot.height=h}
+     context.drawImage(video,0,0,w,h);
     }
-    const scale=Math.min(1,720/Math.max(video.videoWidth,video.videoHeight));
-    const w=Math.max(1,Math.round(video.videoWidth*scale)),h=Math.max(1,Math.round(video.videoHeight*scale));
-    if(snapshot.width!==w||snapshot.height!==h){snapshot.width=w;snapshot.height=h}
-    context.drawImage(video,0,0,w,h);
     stage='detect';
     const detections=await api.detectAllFaces(snapshot,new api.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.35}));
     if(!valid(token))return;
@@ -334,6 +364,13 @@
     if(valid(token)){
      streak.clear();updateCandidates([]);
      if(stage==='match'){tracking.textContent='ตรวจพบใบหน้า แต่เทียบชื่อไม่ได้ • '+storeError(error)}
+     else if(stage==='ip'){
+      stop();
+      const hints={ip_camera_ffmpeg_missing:'ไม่พบ FFmpeg บนเครื่อง Node.js',ip_camera_config:'ตรวจการตั้งค่า RTSP บนเซิร์ฟเวอร์',
+       ip_camera_timeout:'กล้องไม่ส่งภาพ ตรวจเครือข่ายและสตรีม',ip_camera_unavailable:'เชื่อมต่อกล้องไม่ได้ ตรวจเครือข่าย บัญชีกล้อง และช่อง RTSP',
+       ip_camera_forbidden:'บัญชีนี้ไม่มีสิทธิ์เปิดกล้องประตู'};
+      notice.textContent='กล้อง IP • '+(hints[error.errorCode]||'รับภาพไม่ได้ ตรวจการเชื่อมต่อกล้องแล้วเปิดอีกครั้ง');
+     }
      else{stop();notice.textContent=({frame:'อ่านเฟรมกล้องไม่ได้',detect:'ประมวลผลการตรวจจับใบหน้าไม่ได้',descriptor:'ตรวจพบใบหน้า แต่อ่านลักษณะใบหน้าไม่ได้'})[stage]+' • ลองเปิดกล้องอีกครั้งใน Safari หรือ Chrome'}
     }
    }finally{
