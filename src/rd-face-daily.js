@@ -55,7 +55,7 @@
  function attach({list,roster,begin,active,confirmPresent,savePresent,faceStore,admin=false}){
   if(!list)return;
   const panel=document.createElement('section');panel.className='card stack';
-  panel.innerHTML='<label>กล้องที่ใช้ <select data-facing><option value="environment">กล้องหลัง</option><option value="user">กล้องหน้า</option></select></label><button class="button secondary" type="button" data-open>เปิดกล้องเช็กชื่อ</button><div hidden data-body><p data-help>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><div data-preview><video width="480" autoplay muted playsinline></video><div data-boxes aria-hidden="true"></div></div><small data-tracking></small><div class="row" data-tools><select data-pupil aria-label="รายชื่อสำหรับลงทะเบียน"></select><div data-consent hidden><label>เลขอ้างอิงเอกสารยินยอม <input data-ref maxlength="100"></label> <label>วันที่ลงนาม <input type="date" data-signed></label> <label>วันหมดอายุ <input type="date" data-expires></label> <button type="button" data-remove>ลบข้อมูลใบหน้าของคนที่เลือก</button></div><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><label><input type="checkbox" data-auto> บันทึกมาเรียนอัตโนมัติ</label><div class="row" data-candidates></div><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
+  panel.innerHTML='<label>กล้องที่ใช้ <select data-facing><option value="environment">กล้องหลัง</option><option value="user">กล้องหน้า</option></select></label><button class="button secondary" type="button" data-open>เปิดกล้องเช็กชื่อ</button><div hidden data-body><p data-help>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><div data-preview><video width="480" autoplay muted playsinline></video><div data-boxes aria-hidden="true"></div></div><small data-tracking></small><div class="row" data-tools><select data-pupil aria-label="รายชื่อสำหรับลงทะเบียน"></select><div data-consent hidden><label>เลขอ้างอิงเอกสารยินยอม <input data-ref maxlength="100"></label> <label>วันที่ลงนาม <input type="date" data-signed></label> <label>วันหมดอายุ <input type="date" data-expires></label> <button type="button" data-remove>ลบข้อมูลใบหน้าของคนที่เลือก</button></div><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><label><input type="checkbox" data-auto> บันทึกมาเรียนอัตโนมัติ</label><div class="row" data-candidates></div><button type="button" data-flip disabled>สลับกล้อง</button><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
   list.before(panel);
   const ownerDocument=panel.ownerDocument;
   const find=selector=>panel.querySelector(selector);
@@ -88,8 +88,46 @@
   auto.disabled=true;
   auto.onchange=()=>{streak.clear();enroll.disabled=select.disabled=auto.checked;candidates.replaceChildren();notice.textContent=auto.checked?'เปิดบันทึกอัตโนมัติ • กรุณามองกล้อง':'ปิดบันทึกอัตโนมัติแล้ว'};
   function clearResults(){boxes.replaceChildren();candidates.replaceChildren()}
+  const flip=find('[data-flip]');
+  let flipRequested=false;
+  function releaseCamera(){
+   stream?.getTracks().forEach(track=>track.stop());
+   stream=null;video.srcObject=null;
+  }
+  async function replaceCamera(constraint,token){
+   const next=await navigator.mediaDevices.getUserMedia({audio:false,video:{...constraint,width:{ideal:640},height:{ideal:480}}});
+   if(!valid(token)){next.getTracks().forEach(track=>track.stop());return}
+   stream=next;video.srcObject=next;await video.play();
+  }
+  async function flipCamera(token){
+   const current=stream.getVideoTracks()[0]?.getSettings?.()||{};
+   const previous=current.facingMode||facing.value;
+   const target=previous==='user'?'environment':'user';
+   clearResults();streak.clear();tracking.textContent='กำลังสลับกล้อง…';
+   releaseCamera();
+   try{
+    await replaceCamera({facingMode:{exact:target}},token);
+    if(valid(token)){
+     facing.value=target;
+     notice.textContent=target==='environment'?'กำลังใช้กล้องหลัง':'กำลังใช้กล้องหน้า';
+    }
+   }catch{
+    if(!valid(token))return;
+    releaseCamera();
+    try{
+     await replaceCamera(current.deviceId?{deviceId:{exact:current.deviceId}}:{facingMode:{ideal:previous}},token);
+     if(valid(token))notice.textContent='เปิดกล้องอีกด้านไม่ได้ กลับมาใช้กล้องเดิมแล้ว';
+    }catch{
+     if(valid(token)){stop();notice.textContent='เชื่อมต่อกล้องไม่ได้ กรุณาเลือกกล้องแล้วเปิดอีกครั้ง'}
+    }
+   }
+  }
+  flip.onclick=()=>{
+   if(!api||!active()||flip.disabled||enrollment)return;
+   flipRequested=true;flip.disabled=true;notice.textContent='กำลังสลับกล้อง…';
+  };
   function stop(){
-   ++epoch;stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;
+   ++epoch;flipRequested=false;flip.disabled=true;releaseCamera();
    for(const ref of gallery.values())ref.fill(0);
    persistent=false;permission=null;auto.checked=false;auto.disabled=true;streak.clear();
    snapshot.width=snapshot.height=0;tracking.textContent='';
@@ -137,7 +175,7 @@
     select.hidden=enroll.hidden=persistent&&!admin;
     enroll.textContent=persistent?'ลงทะเบียนใบหน้าในฐานข้อมูล':'ลงทะเบียนอาสาสมัคร';
     find('[data-help]').textContent=persistent?'ใช้ข้อมูลใบหน้าที่ลงทะเบียนไว้ในฐานข้อมูลของห้องนี้':'ทดลองด้วยรายชื่อจำลอง ข้อมูลใบหน้าล้างเมื่อปิดกล้อง';
-    api=loaded;if(!started){begin();started=true}
+    api=loaded;flip.disabled=false;if(!started){begin();started=true}
     enroll.disabled=false;auto.disabled=!count||typeof savePresent!=='function';notice.textContent=persistent?'พร้อมสแกน • ลงทะเบียนแล้ว '+count+' คน':'กล้องกำลังสแกน • ลงทะเบียนอาสาสมัครเพื่อแสดงชื่อ';
     void scanFrame(token);
    }catch(error){
@@ -186,6 +224,11 @@
    const request=enrollment;
    let stage='frame';
    try{
+    if(flipRequested){
+     await flipCamera(token);
+     if(valid(token)){flipRequested=false;flip.disabled=false}
+     return;
+    }
     if(video.readyState<2||!video.videoWidth||!video.videoHeight){
      tracking.textContent='กำลังรอเฟรมจากกล้อง';streak.clear();clearResults();return;
     }
@@ -258,7 +301,7 @@
    }
   }
   enroll.onclick=()=>{
-   if(!api||!active()||auto.checked||!select.value||enrollment)return;
+   if(!api||!active()||flipRequested||auto.checked||!select.value||enrollment)return;
    if(persistent){
     const ref=find('[data-ref]').value.trim(),signed=find('[data-signed]').value,expires=find('[data-expires]').value;
     if(!ref||!signed||!expires){notice.textContent='กรอกเลขเอกสาร วันที่ลงนาม และวันหมดอายุ';return}
@@ -274,7 +317,7 @@
    try{await faceStore('remove',{student_id:id});notice.textContent='ลบข้อมูลใบหน้าแล้ว • '+names.get(id)}
    catch(error){notice.textContent='ลบไม่สำเร็จ • '+error.message}
   };
-  find('[data-stop]').textContent='ปิดกล้อง / เปลี่ยนกล้อง';
+  find('[data-stop]').textContent='ปิดกล้อง';
   find('[data-stop]').onclick=stop;
  }
  window.RDFaceDaily={attach};
