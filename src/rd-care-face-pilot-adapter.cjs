@@ -45,7 +45,7 @@ function patch(name,input,enabled=false,productionEnrollment=false,productionRec
   out=out.replace(SHOW,[
    " if(tab==='schoolGate'){",
    "  if(!"+gateAccess+")return loadDashboard();",
-   "  mount('<section class=\"card stack\"><h2>สแกนเข้าโรงเรียน</h2><p>สแกนพร้อมกันได้สูงสุด 4 คนต่อกล้อง กรุณาหันหน้าเข้ากล้อง ระบบค้นหาจากทุกห้องที่ลงทะเบียนใบหน้าไว้</p><div id=\"rdGateAnchor\"></div></section>');",
+   "  mount('<div id=\"rdGateAnchor\"></div>');",
    "  return window.RDFaceDaily.gate({anchor:document.getElementById('rdGateAnchor'),active:()=>state.tab==='schoolGate',request:(action,body={})=>api('/api/school-gate/'+action,{method:'POST',body})});",
    " }",SHOW
   ].join('\n'));

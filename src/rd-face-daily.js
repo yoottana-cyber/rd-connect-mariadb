@@ -53,6 +53,64 @@
   if(!scores.length||scores[0].d>0.45||scores[1]&&scores[1].d-scores[0].d<0.08)return null;
   return scores[0].id;
  }
+ function gateDashboard(panel,body,notice){
+  panel.classList.add('rd-gate');
+  const layout=document.createElement('div');
+  layout.innerHTML=`<style>
+   .rd-gate{--gate-blue:#263faf;padding:clamp(12px,2vw,26px);container-type:inline-size}
+   .rd-gate .gate-toolbar{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+   .rd-gate .gate-toolbar label{display:inline-grid;gap:4px;font-size:.87rem}
+   .rd-gate .gate-toolbar select{width:min(100%,18rem)}
+   .rd-gate button{border:1px solid #cad3df;border-radius:9px;padding:7px 14px;cursor:pointer}
+   .rd-gate [data-open]{background:var(--gate-blue);color:white}
+   .rd-gate .gate-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(240px,1fr);gap:18px;align-items:start}
+   .rd-gate .gate-side,.rd-gate .gate-main{display:grid;gap:12px;min-width:0}
+   .rd-gate .gate-card,.rd-gate .gate-main{border:1px solid #d9e1eb;border-radius:15px;padding:16px}
+   .rd-gate .gate-clock{color:white;background:linear-gradient(120deg,#273fb1,#172e89);border:0}
+   .rd-gate .gate-clock time{display:block;font:bold clamp(2.1rem,4vw,4rem)/1.15 system-ui;font-variant-numeric:tabular-nums}
+   .rd-gate .gate-card h3,.rd-gate .gate-main h3{font-size:1rem;margin:0 0 8px}
+   .rd-gate .gate-idle{aspect-ratio:16/9;display:grid;place-items:center;background:#172333;color:#ebf1ff;border-radius:10px}
+   .rd-gate .gate-main:has([data-body]:not([hidden])) .gate-idle{display:none}
+   .rd-gate [data-preview]{max-width:100%!important;border-radius:10px;background:#172333}
+   .rd-gate [data-tools]{display:flex!important;flex-wrap:wrap}
+   .rd-gate [hidden]{display:none!important}
+   .rd-gate .gate-latest strong,.rd-gate .gate-latest small,.rd-gate li small{display:block}
+   .rd-gate .gate-latest strong{font-size:1.22rem}
+   .rd-gate .gate-feed{list-style:none;padding:0;margin:0}
+   .rd-gate .gate-feed li{padding:9px 0;border-top:1px solid #d9e1eb}
+   .rd-gate [role=status]{margin:0}
+   @container (max-width:720px){.rd-gate .gate-grid{grid-template-columns:minmax(0,1fr)}}
+  </style><div class="gate-toolbar"></div><div class="gate-grid"><section class="gate-main"><h3>กล้องหน้าโรงเรียน</h3><div class="gate-idle">เปิดกล้องเพื่อเริ่มสแกน</div></section><aside class="gate-side">
+  <div class="gate-card gate-clock"><time></time><span></span></div>
+  <section class="gate-card gate-latest"><h3>บันทึกล่าสุด</h3><strong>รอการสแกน</strong><small></small></section>
+  <section class="gate-card"><h3>รายการล่าสุดที่จุดนี้</h3><span data-empty>ยังไม่มีรายการในรอบนี้</span><ul class="gate-feed"></ul></section>
+  </aside></div>`;
+  const toolbar=layout.querySelector('.gate-toolbar'),main=layout.querySelector('.gate-main');
+  toolbar.append(panel.querySelector('[data-facing]').parentElement,panel.querySelector('[data-usb]'),panel.querySelector('[data-open]'));
+  main.append(body,notice);
+  panel.append(layout);
+  const clock=layout.querySelector('time'),latest=layout.querySelector('.gate-latest'),feed=layout.querySelector('ul'),empty=layout.querySelector('[data-empty]');
+  const timeFormat=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',timeStyle:'medium',hourCycle:'h23'});
+  const dateFormat=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'full'});
+  let lastDay;
+  function reset(){
+   feed.replaceChildren();empty.hidden=false;
+   latest.querySelector('strong').textContent='รอการสแกน';latest.querySelector('small').textContent='';
+  }
+  function tick(){
+   const now=new Date(),day=dateFormat.format(now);
+   if(lastDay!==day){reset();clock.nextElementSibling.textContent=day;lastDay=day}
+   clock.textContent=timeFormat.format(now);
+  }
+  tick();const timer=setInterval(tick,1000);
+  return {dispose:()=>clearInterval(timer),record(name,detail){
+   tick();
+   latest.querySelector('strong').textContent=name;latest.querySelector('small').textContent=detail;
+   const row=document.createElement('li'),meta=document.createElement('small');
+   row.append(document.createTextNode(name),meta);meta.textContent=detail;feed.prepend(row);empty.hidden=true;
+   if(feed.children.length>8)feed.lastElementChild.remove();
+  }};
+ }
  function attach({list,roster,begin,active,confirmPresent,savePresent,faceStore,admin=false,registration=null,gate=false}){
   if(!list)return;
   const panel=document.createElement('section');panel.className='card stack';
@@ -209,7 +267,8 @@
    recentProof.clear();gallery.clear();clearTimeout(timer);enrollment=null;clearResults();body.hidden=true;open.disabled=false;facing.disabled=false;api=null;
    select.disabled=false;select.value='';notice.textContent='ปิดกล้องแล้ว สามารถเช็กชื่อด้วยมือได้';
   }
-  const observer=new MutationObserver(()=>{if(!panel.isConnected){stop();observer.disconnect();window.removeEventListener('pagehide',stop);ownerDocument.removeEventListener('visibilitychange',onVisibility)}});
+  const dashboard=gate?gateDashboard(panel,body,notice):null;
+  const observer=new MutationObserver(()=>{if(!panel.isConnected){dashboard?.dispose();stop();observer.disconnect();window.removeEventListener('pagehide',stop);ownerDocument.removeEventListener('visibilitychange',onVisibility)}});
   observer.observe(document.body,{subtree:true,childList:true});
   function onVisibility(){if(document.hidden&&!body.hidden)stop()}
   document.addEventListener('visibilitychange',onVisibility);
@@ -261,7 +320,7 @@
     api=loaded;flip.disabled=false;if(!started){begin();started=true}
     enroll.disabled=false;auto.disabled=!count||typeof savePresent!=='function';notice.textContent=persistent?'พร้อมสแกน • ลงทะเบียนแล้ว '+count+' คน':'กล้องกำลังสแกน • ลงทะเบียนอาสาสมัครเพื่อแสดงชื่อ';
     if(gate){auto.checked=true;auto.hidden=true;auto.parentElement.hidden=true;enroll.hidden=select.hidden=true;
-     find('[data-help]').textContent='สแกนข้ามห้อง • บันทึกเวลาเข้าครั้งแรกเมื่อพบชื่อเดิม 3 รอบติดกัน';
+     find('[data-help]').textContent='สแกนพร้อมกันได้สูงสุด 4 คน • บันทึกเวลาเข้าเมื่อพบชื่อเดิม 3 รอบติดกัน';
      notice.textContent='พร้อมสแกน • มีข้อมูลใบหน้า '+count+' คน';
     }
     if(registration)notice.textContent='เลือกนักเรียนและตรวจเอกสารก่อนบันทึกใบหน้า';
@@ -412,8 +471,9 @@
        const result=await faceStore('arrive',recentProof.get(id));
        if(!valid(token))return;
        const statuses={present:'มา',late:'สาย',absent:'ขาด',leave:'ลา'};
-       const receipt=names.get(id)+' • เข้า '+result.time+' น. • '+(result.status?'รายวัน: '+statuses[result.status]:'หลังเวลาเกณฑ์ กรุณาดำเนินการที่เมนูมาสาย');
-       gateReceipts.set(id,receipt);saved.add(id);continue;
+       const detail='เข้า '+result.time+' น. • '+(result.status?'รายวัน: '+statuses[result.status]:'หลังเวลาเกณฑ์ กรุณาดำเนินการที่เมนูมาสาย');
+       dashboard.record(names.get(id),detail);
+       gateReceipts.set(id,names.get(id)+' • '+detail);saved.add(id);continue;
       }
       const changed=await savePresent(id);
       saved.add(id);
