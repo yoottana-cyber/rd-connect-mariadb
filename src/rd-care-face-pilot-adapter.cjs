@@ -12,7 +12,7 @@ const CLEANUP=" if(!confirmAttendanceExit())return; // Even re-opening the curre
 const BOOT=" if(requested==='notifications'||requested==='advisorCenter'||requested==='lateGate'){";
 // The Executive LIVE adapter extends the authorized startup tabs first.
 const BOOT_EXEC=" if(requested==='notifications'||requested==='advisorCenter'||requested==='lateGate'||\n (requested==='executive'&&state.executiveAllowed)){";
-function patch(name,input,enabled=false,productionEnrollment=false,productionRecognition=false,cameraOnly=false,dailyStore=false){
+function patch(name,input,enabled=false,productionEnrollment=false,productionRecognition=false,cameraOnly=false,dailyStore=false,gateIds=""){
  const source=String(input);
  if(name!=='app.js'||!enabled||source.includes(MARK))return source;
  const access=cameraOnly||productionEnrollment?ADMIN_ACCESS:(enabled==='admin'?ADMIN_ACCESS:ACCESS);
@@ -36,6 +36,20 @@ function patch(name,input,enabled=false,productionEnrollment=false,productionRec
  out=out.replace(boot,boot===BOOT_EXEC?
   boot.replace("requested==='lateGate'||", "requested==='lateGate'||requested==='facePilot'||"):
   boot.replace("lateGate'){", "lateGate'||requested==='facePilot'){"));
+ if(cameraOnly&&dailyStore){
+  const ids=String(gateIds||'').split(',').map(x=>x.trim()).filter(x=>/^[1-9]\d*$/.test(x));
+  const gateAccess="(state.user?.role==='admin'||"+JSON.stringify(ids)+".includes(String(state.user?.id)))";
+  out=out.replace(NAV,NAV+"...("+gateAccess+"?[['schoolGate','สแกนเข้าโรงเรียน','🏫']]:[]),");
+  out=out.replace(ALLOWED_STAFF_TAB," if(tab==='schoolGate')return "+gateAccess+";\n"+ALLOWED_STAFF_TAB);
+  out=out.replace("requested==='facePilot'","requested==='schoolGate'||requested==='facePilot'");
+  out=out.replace(SHOW,[
+   " if(tab==='schoolGate'){",
+   "  if(!"+gateAccess+")return loadDashboard();",
+   "  mount('<section class=\"card stack\"><h2>สแกนเข้าโรงเรียน</h2><p>ให้นักเรียนเข้าจุดสแกนทีละคน ระบบค้นหาจากทุกห้องที่ลงทะเบียนใบหน้าไว้</p><div id=\"rdGateAnchor\"></div></section>');",
+   "  return window.RDFaceDaily.gate({anchor:document.getElementById('rdGateAnchor'),active:()=>state.tab==='schoolGate',request:(action,body={})=>api('/api/school-gate/'+action,{method:'POST',body})});",
+   " }",SHOW
+  ].join('\n'));
+ }
  if(cameraOnly){
   out=out.replace(SHOW,[
    " if(tab==='facePilot'){",

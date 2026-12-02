@@ -62,4 +62,4 @@ async function handle(db,u,env,action,body){
  if(!allowed)throw C.err(403,'ip_camera_forbidden');
  return shared.read(env,Number(body.after)||0);
 }
-module.exports={handle,reader,relay,close:shared.close};
+module.exports={handle,reader,relay,readConfigured:(env,after)=>shared.read(env,after),close:shared.close};

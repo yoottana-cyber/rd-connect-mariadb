@@ -141,6 +141,8 @@ async function api(req,uri,p,res,cfg){
  }
  const db=await p.getConnection();try{
  const u=await activeAccount(db,req);if(req.method==='POST')csrf(req,u);
+ const schoolGate=uri.pathname.match(/^\/api\/school-gate\/(status|match|arrive|camera-status|camera-frame)$/);
+ if(schoolGate&&req.method==='POST')return require('./rd-school-gate.cjs').handle(db,u,cfg.env,schoolGate[1],await reqBody(req,18000));
  const gateCamera=uri.pathname.match(/^\/api\/daily-face\/(camera-status|camera-frame)$/);
  if(gateCamera&&req.method==='POST')
   return require('./rd-hikvision.cjs').handle(db,u,cfg.env,gateCamera[1],await reqBody(req,2048));

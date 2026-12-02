@@ -18,6 +18,7 @@ const GROUPS=[
   "pages": [
    "attendance",
    "facePilot",
+   "schoolGate",
    "periodAttendance",
    "periodCheckin",
    "myTimetable",

@@ -58,10 +58,11 @@ async function verify(p){
   receiptFkParts=refs.length;
  }
  const dailyFace=actual.tables.includes('face_daily_templates')?1:0;
- const expected=dailyFace+TABLES.length+(optional?1:0)+(scoreInstalled?3:0)+(adjustmentInstalled?2:0)+
+ const gate=actual.tables.includes('gate_arrivals')?1:0;
+ const expected=gate+dailyFace+TABLES.length+(optional?1:0)+(scoreInstalled?3:0)+(adjustmentInstalled?2:0)+
   (affairsInstalled?2:0)+(termInstalled?1:0)+(studentMessagesInstalled?1:0)+
   (pushReceiptsInstalled?1:0);
- const expectedFk=dailyFace+FK+(optional?2:0)+(scoreInstalled?3:0)+(adjustmentInstalled?2:0)+
+ const expectedFk=2*gate+dailyFace+FK+(optional?2:0)+(scoreInstalled?3:0)+(adjustmentInstalled?2:0)+
   (affairsInstalled?4:0)+(termInstalled?1:0)+(studentMessagesInstalled?3:0)+
   receiptFkParts;
  if(actual.tables.length!==expected||TABLES.some(x=>!actual.tables.includes(x))||actual.fks!==expectedFk)

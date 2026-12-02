@@ -75,4 +75,4 @@ async function handle(db,u,env,action,body){
   return {ids};
  }finally{for(const item of gallery)item.bytes.fill(0);for(const probe of probes)probe.fill(0)}
 }
-module.exports={handle};
+module.exports={handle,vector,crypt};
