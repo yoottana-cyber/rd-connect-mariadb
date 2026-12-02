@@ -57,32 +57,39 @@
   panel.classList.add('rd-gate');
   const layout=document.createElement('div');
   layout.innerHTML=`<style>
-   .rd-gate{container-type:inline-size;--ink:#172c37;--muted:#506573;--line:#d6e2e5;--pine:#096850;color:var(--ink);background:#f3f7f7;padding:clamp(10px,1.4vw,22px)}
-   .rd-gate .gate-grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(250px,1fr);gap:16px;align-items:start}
+   .rd-gate{container-type:inline-size;--ink:#172c37;--muted:#506573;--line:#d6e2e5;--accent:#2848c9;color:var(--ink);background:#f3f5fb;padding:clamp(10px,1.4vw,22px)}
+   .rd-gate .gate-grid{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(250px,1fr);gap:16px;align-items:start}
    .rd-gate .gate-side{display:grid;gap:14px;min-width:0}
    .rd-gate .gate-main,.rd-gate .gate-card{min-width:0;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 4px 16px #1737410b;padding:clamp(14px,1.4vw,22px)}
    .rd-gate .gate-main h3,.rd-gate .gate-card h3{color:inherit;margin:0 0 12px;font-size:1.06rem;font-weight:700}
    .rd-gate .gate-main h3{display:flex;align-items:center;gap:10px;font-size:1.18rem}
-   .rd-gate .gate-main h3::before{content:"";height:20px;width:5px;background:var(--pine);border-radius:5px}
+   .rd-gate .gate-main h3::before{content:"";height:20px;width:5px;background:var(--accent);border-radius:5px}
    .rd-gate .gate-toolbar,.rd-gate [data-usb]{display:flex;flex-wrap:wrap;align-items:end;gap:8px;min-width:0}
    .rd-gate .gate-toolbar{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
    .rd-gate .gate-toolbar label{display:grid;gap:4px;min-width:0;max-width:100%;color:var(--muted);font-size:.86rem;font-weight:600}
    .rd-gate .gate-toolbar select{width:min(100%,17rem);color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:9px;padding:6px 10px}
    .rd-gate button{border:1px solid var(--line);background:#f5f8f8;color:var(--ink);border-radius:9px;padding:8px 14px;cursor:pointer}
-   .rd-gate button:not(:disabled):hover{border-color:var(--pine)}
+   .rd-gate button:not(:disabled):hover{border-color:var(--accent)}
    .rd-gate button:focus-visible,.rd-gate select:focus-visible{outline:3px solid #11977d;outline-offset:2px}
    .rd-gate button:disabled{opacity:.55;cursor:default}
-   .rd-gate [data-open]{background:var(--pine);border-color:var(--pine);color:white;font-weight:700}
-   .rd-gate .gate-clock{color:white;background:radial-gradient(ellipse at 100% 0%,#306e75 0%,transparent 58%),linear-gradient(125deg,#152c49,#164854);border:0;padding:clamp(18px,2vw,30px)}
+   .rd-gate [data-open]{background:var(--accent);border-color:var(--accent);color:white;font-weight:700}
+   .rd-gate .gate-clock{color:white;background:radial-gradient(ellipse at 100% 0%,#6550ff 0%,transparent 58%),linear-gradient(125deg,#132bac,#2521dd);border:0;padding:clamp(18px,2vw,30px)}
    .rd-gate .gate-clock time{display:block;font:700 clamp(2.65rem,5cqw,5rem)/1.12 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.035em}
    .rd-gate .gate-clock span{display:block;margin-top:8px;color:#d6e9ec}
-   .rd-gate .gate-latest{border-top:4px solid var(--pine);background:linear-gradient(120deg,#ebf7f1,#fff)}
+   .rd-gate .gate-latest{display:grid;align-content:center;text-align:center;min-height:9rem;background:white}
    .rd-gate .gate-latest strong,.rd-gate .gate-latest small,.rd-gate li small{display:block;overflow-wrap:anywhere}
    .rd-gate .gate-latest strong{font-size:clamp(1.3rem,2.1cqw,2rem);line-height:1.4}
-   .rd-gate .gate-latest small{font-size:1rem;margin-top:6px;color:#275e50}
-   .rd-gate .gate-feed{list-style:none;padding:0;margin:0}
-   .rd-gate .gate-feed li{position:relative;padding:10px 0 10px 18px;border-top:1px solid var(--line);font-weight:600}
-   .rd-gate .gate-feed li::before{content:"";position:absolute;left:0;top:1.15em;width:7px;height:7px;border-radius:50%;background:#29806c}
+   .rd-gate .gate-latest small{font-size:1rem;margin-top:6px;color:#394a6a}
+   .rd-gate .gate-feed{list-style:none;padding:0;margin:0;max-height:21rem;overflow-y:auto}
+   .rd-gate .gate-feed li{display:grid;grid-template-columns:2rem minmax(0,1fr) auto;align-items:center;gap:.65rem;padding:10px 0;border-top:1px solid var(--line);font-weight:600}
+   .rd-gate .gate-feed li::before,.rd-gate .gate-latest::before{content:"✓";display:grid;place-items:center;width:2rem;height:2rem;border-radius:50%;color:white;background:var(--accent)}
+   .rd-gate .gate-latest::before{content:"◎";margin:0 auto .5rem}
+   .rd-gate .gate-latest.has-record::before{content:"✓"}
+   .rd-gate .gate-feed time{font-variant-numeric:tabular-nums;color:#334578}
+   .rd-gate .gate-list{border-top:3px solid var(--accent)}
+   .rd-gate .gate-list h3{display:flex;justify-content:space-between;gap:8px}
+   .rd-gate [data-total]{color:#435797;font-size:.9rem}
+   .rd-gate [data-preview][data-live]::after{content:"●  LIVE";position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:2;background:#142033db;color:white;border-radius:20px;padding:3px 10px;font:700 12px/1.5 system-ui;pointer-events:none}
    .rd-gate li small,.rd-gate [data-empty],.rd-gate [data-help],.rd-gate [data-tracking]{color:var(--muted);font-weight:400}
    .rd-gate .gate-idle{aspect-ratio:16/9;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;background:radial-gradient(ellipse at center,#244750,#142a36 70%);color:white;border-radius:12px}
    .rd-gate .gate-idle::before{content:"";width:60px;height:48px;border:2px dashed #86bcaf;border-radius:12px}
@@ -97,7 +104,7 @@
   </style><div class="gate-grid"><section class="gate-main"><h3>กล้องหน้าโรงเรียน</h3><div class="gate-idle">เปิดกล้องเพื่อเริ่มสแกน</div><div class="gate-toolbar"></div></section><aside class="gate-side">
   <div class="gate-card gate-clock"><time></time><span></span></div>
   <section class="gate-card gate-latest"><h3>บันทึกล่าสุด</h3><strong>รอการสแกน</strong><small></small></section>
-  <section class="gate-card"><h3>รายการล่าสุดที่จุดนี้</h3><span data-empty>ยังไม่มีรายการในรอบนี้</span><ul class="gate-feed"></ul></section>
+  <section class="gate-card gate-list"><h3>สแกนแล้วในรอบนี้ <span data-total>0 คน</span></h3><span data-empty>ยังไม่มีรายการในรอบนี้</span><ul class="gate-feed"></ul></section>
   </aside></div>`;
   const toolbar=layout.querySelector('.gate-toolbar');
   toolbar.append(panel.querySelector('[data-facing]').parentElement,panel.querySelector('[data-usb]'),panel.querySelector('[data-open]'));
@@ -106,9 +113,10 @@
   const clock=layout.querySelector('time'),latest=layout.querySelector('.gate-latest'),feed=layout.querySelector('ul'),empty=layout.querySelector('[data-empty]');
   const timeFormat=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',timeStyle:'medium',hourCycle:'h23'});
   const dateFormat=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'full'});
-  let lastDay;
+  let lastDay,total=0;
+  const tally=layout.querySelector("[data-total]");
   function reset(){
-   feed.replaceChildren();empty.hidden=false;
+   feed.replaceChildren();empty.hidden=false;total=0;tally.textContent="0 คน";latest.classList.remove("has-record");
    latest.querySelector('strong').textContent='รอการสแกน';latest.querySelector('small').textContent='';
   }
   function tick(){
@@ -117,11 +125,13 @@
    clock.textContent=timeFormat.format(now);
   }
   tick();const timer=setInterval(tick,1000);
-  return {dispose:()=>clearInterval(timer),record(name,detail){
+  return {dispose:()=>clearInterval(timer),record(name,detail,time,status){
    tick();
    latest.querySelector('strong').textContent=name;latest.querySelector('small').textContent=detail;
-   const row=document.createElement('li'),meta=document.createElement('small');
-   row.append(document.createTextNode(name),meta);meta.textContent=detail;feed.prepend(row);empty.hidden=true;
+   latest.classList.add('has-record');tally.textContent=++total+' คน';
+   const row=document.createElement('li'),person=document.createElement('div'),meta=document.createElement('small'),stamp=document.createElement('time');
+   person.append(document.createTextNode(name),meta);meta.textContent=status;stamp.textContent=time;
+   row.append(person,stamp);feed.prepend(row);empty.hidden=true;
    if(feed.children.length>8)feed.lastElementChild.remove();
   }};
  }
@@ -272,6 +282,7 @@
    flipRequested=true;flip.disabled=true;notice.textContent='กำลังสลับกล้อง…';
   };
   function stop(){
+   if(gate)preview.removeAttribute("data-live");
    ++epoch;flipRequested=false;flip.disabled=true;releaseCamera();
    for(const ref of gallery.values())ref.fill(0);
    persistent=false;permission=null;auto.checked=false;auto.disabled=true;streak.clear();
@@ -333,7 +344,7 @@
     find('[data-help]').textContent=persistent?'ใช้ข้อมูลใบหน้าที่ลงทะเบียนไว้ในฐานข้อมูลของห้องนี้':'ทดลองด้วยรายชื่อจำลอง ข้อมูลใบหน้าล้างเมื่อปิดกล้อง';
     api=loaded;flip.disabled=false;if(!started){begin();started=true}
     enroll.disabled=false;auto.disabled=!count||typeof savePresent!=='function';notice.textContent=persistent?'พร้อมสแกน • ลงทะเบียนแล้ว '+count+' คน':'กล้องกำลังสแกน • ลงทะเบียนอาสาสมัครเพื่อแสดงชื่อ';
-    if(gate){auto.checked=true;auto.hidden=true;auto.parentElement.hidden=true;enroll.hidden=select.hidden=true;
+    if(gate){preview.setAttribute("data-live","");auto.checked=true;auto.hidden=true;auto.parentElement.hidden=true;enroll.hidden=select.hidden=true;
      find('[data-help]').textContent='สแกนพร้อมกันได้สูงสุด 4 คน • บันทึกเวลาเข้าเมื่อพบชื่อเดิม 3 รอบติดกัน';
      notice.textContent='พร้อมสแกน • มีข้อมูลใบหน้า '+count+' คน';
     }
@@ -486,7 +497,7 @@
        if(!valid(token))return;
        const statuses={present:'มา',late:'สาย',absent:'ขาด',leave:'ลา'};
        const detail='เข้า '+result.time+' น. • '+(result.status?'รายวัน: '+statuses[result.status]:'หลังเวลาเกณฑ์ กรุณาดำเนินการที่เมนูมาสาย');
-       dashboard.record(names.get(id),detail);
+       dashboard.record(names.get(id),detail,result.time,result.status?statuses[result.status]:'หลังเวลาเกณฑ์');
        gateReceipts.set(id,names.get(id)+' • '+detail);saved.add(id);continue;
       }
       const changed=await savePresent(id);
