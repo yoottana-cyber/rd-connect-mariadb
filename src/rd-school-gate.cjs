@@ -13,6 +13,15 @@ async function handle(db,u,env,action,body){
  if(action==='camera-status')return {available:Boolean(env.RD_GATE_CAMERA_RTSP_URL)};
  if(action==='camera-frame')return require('./rd-hikvision.cjs').readConfigured(env,Number(body.after)||0);
  const key=Buffer.from(env.RD_FACE_ENROLLMENT_KEY,'hex'),now=new Date(),day=C.bkkNow(now).day;
+ if(action==='status'&&body?.view==='arrivals'){
+  const rows=await D.rows(db,`SELECT s.full_name,c.label,g.arrived_time,d.status,
+   (SELECT COUNT(*) FROM gate_arrivals WHERE school_date=?) AS total
+   FROM gate_arrivals g JOIN students s ON s.id=g.student_id
+   LEFT JOIN classrooms c ON c.id=s.classroom_id
+   LEFT JOIN daily_attendance d ON d.school_date=g.school_date AND d.student_id=g.student_id
+   WHERE g.school_date=? ORDER BY g.arrived_time DESC,g.student_id DESC LIMIT 8`,[day,day]);
+  return {day,total:Number(rows[0]?.total||0),recent:rows.map(r=>({name:r.full_name,room:r.label,time:r.arrived_time,status:r.status}))};
+ }
  if(action==='status'){
   try{await db.execute('SELECT arrived_time FROM gate_arrivals LIMIT 0')}
   catch(e){if(e.code==='ER_NO_SUCH_TABLE')throw C.err(503,'gate_schema_missing');throw e}
@@ -56,12 +65,13 @@ async function handle(db,u,env,action,body){
   const student=await D.one(db,'SELECT t.auth_tag'+gallery+' AND s.id=? FOR UPDATE',[day,id]);
   if(!student||!crypto.timingSafeEqual(Buffer.from(proof(key,u,id,day,body.expires,student.auth_tag),'hex'),Buffer.from(body.proof,'hex')))throw C.err(409,'gate_rescan');
   const time=now.toLocaleTimeString('en-GB',{timeZone:'Asia/Bangkok',hour12:false});
+  const previous=await D.one(db,'SELECT arrived_time FROM gate_arrivals WHERE school_date=? AND student_id=? FOR UPDATE',[day,id]);
   await db.execute('INSERT INTO gate_arrivals(school_date,student_id,arrived_time,recorded_by) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE student_id=VALUES(student_id)',[day,id,time,u.id]);
   const first=await D.one(db,'SELECT arrived_time FROM gate_arrivals WHERE school_date=? AND student_id=?',[day,id]);
   const late=first.arrived_time.slice(0,5)>=await lateCutoff(db);
   if(!late)await db.execute("INSERT INTO daily_attendance(student_id,school_date,status,recorded_by) VALUES(?,?,'present',?) ON DUPLICATE KEY UPDATE student_id=VALUES(student_id)",[id,day,u.id]);
   const daily=await D.one(db,'SELECT status FROM daily_attendance WHERE student_id=? AND school_date=?',[id,day]);
-  await db.commit();return {ok:true,time:first.arrived_time,status:daily?.status||null,late};
+  await db.commit();return {ok:true,already:Boolean(previous),time:first.arrived_time,status:daily?.status||null,late};
  }catch(error){await db.rollback();throw error}
 }
 module.exports={handle};

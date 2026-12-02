@@ -53,13 +53,13 @@
   if(!scores.length||scores[0].d>0.45||scores[1]&&scores[1].d-scores[0].d<0.08)return null;
   return scores[0].id;
  }
- function gateDashboard(panel,body,notice){
+ function gateDashboard(panel,body,notice,request){
   panel.classList.add('rd-gate');
   const layout=document.createElement('div');
   layout.innerHTML=`<div class="gate-grid"><section class="gate-main"><h3>กล้องหน้าโรงเรียน</h3><div class="gate-idle">เปิดกล้องเพื่อเริ่มสแกน</div><div class="gate-toolbar"></div></section><aside class="gate-side">
   <div class="gate-card gate-clock"><time></time><span></span></div>
   <section class="gate-card gate-latest"><h3>บันทึกล่าสุด</h3><strong>รอการสแกน</strong><small></small></section>
-  <section class="gate-card gate-list"><h3>สแกนแล้วในรอบนี้ <span data-total>0 คน</span></h3><span data-empty>ยังไม่มีรายการในรอบนี้</span><ul class="gate-feed"></ul></section>
+  <section class="gate-card gate-list"><h3>เข้าโรงเรียนวันนี้ <span data-total>—</span></h3><span data-empty>กำลังโหลดยอดวันนี้</span><ul class="gate-feed"></ul></section>
   </aside></div>`;
   const toolbar=layout.querySelector('.gate-toolbar');
   toolbar.append(panel.querySelector('[data-facing]').parentElement,panel.querySelector('[data-usb]'),panel.querySelector('[data-open]'));
@@ -70,27 +70,43 @@
   const clock=layout.querySelector('time'),latest=layout.querySelector('.gate-latest'),feed=layout.querySelector('ul'),empty=layout.querySelector('[data-empty]');
   const timeFormat=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',timeStyle:'medium',hourCycle:'h23'});
   const dateFormat=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'full'});
-  let lastDay,total=0;
-  const tally=layout.querySelector("[data-total]");
-  function reset(){
-   feed.replaceChildren();empty.hidden=false;total=0;tally.textContent="0 คน";latest.classList.remove("has-record");
-   latest.querySelector('strong').textContent='รอการสแกน';latest.querySelector('small').textContent='';
+  let lastDay,version=0,disposed=false;
+  const tally=layout.querySelector('[data-total]');
+  async function refresh(){
+   const ticket=++version;
+   try{
+    const summary=await request('status',{view:'arrivals'});
+    if(disposed||ticket!==version)return;
+    const items=summary.recent,first=items[0],statuses={present:'มา',late:'สาย',absent:'ขาด',leave:'ลา'};
+    const display=r=>[r.name,r.room].filter(Boolean).join(' • ');
+    const status=r=>statuses[r.status]||'รอตรวจสอบสถานะรายวัน';
+    const rows=items.map(r=>{
+     const row=document.createElement('li'),person=document.createElement('div'),meta=document.createElement('small'),stamp=document.createElement('time');
+     person.append(document.createTextNode(display(r)),meta);meta.textContent=status(r);stamp.textContent=r.time;
+     row.append(person,stamp);return row;
+    });
+    feed.replaceChildren(...rows);tally.textContent=summary.total+' คน';
+    empty.hidden=!!first;empty.textContent='ยังไม่มีรายการเข้าโรงเรียนวันนี้';
+    latest.classList.toggle('has-record',!!first);
+    latest.querySelector('strong').textContent=first?display(first):'รอการสแกน';
+    latest.querySelector('small').textContent=first?'เข้า '+first.time+' น. • '+status(first):'';
+   }catch{
+    if(disposed||ticket!==version)return;
+    empty.hidden=false;empty.textContent='อัปเดตยอดวันนี้ไม่ได้ กำลังรอลองใหม่';
+   }
   }
   function tick(){
    const now=new Date(),day=dateFormat.format(now);
-   if(lastDay!==day){reset();clock.nextElementSibling.textContent=day;lastDay=day}
+   if(lastDay!==day){
+    lastDay=day;clock.nextElementSibling.textContent=day;tally.textContent='—';feed.replaceChildren();
+    latest.classList.remove('has-record');latest.querySelector('strong').textContent='รอการสแกน';latest.querySelector('small').textContent='';
+    empty.hidden=false;empty.textContent='กำลังโหลดยอดวันนี้';void refresh();
+   }
    clock.textContent=timeFormat.format(now);
   }
-  tick();const timer=setInterval(tick,1000);
-  return {dispose:()=>clearInterval(timer),record(name,detail,time,status){
-   tick();
-   latest.querySelector('strong').textContent=name;latest.querySelector('small').textContent=detail;
-   latest.classList.add('has-record');tally.textContent=++total+' คน';
-   const row=document.createElement('li'),person=document.createElement('div'),meta=document.createElement('small'),stamp=document.createElement('time');
-   person.append(document.createTextNode(name),meta);meta.textContent=status;stamp.textContent=time;
-   row.append(person,stamp);feed.prepend(row);empty.hidden=true;
-   if(feed.children.length>8)feed.lastElementChild.remove();
-  }};
+  tick();const timer=setInterval(tick,1000),poll=setInterval(refresh,15000);
+  return {refresh,dispose(){disposed=true;clearInterval(timer);clearInterval(poll)}};
+
  }
  function attach({list,roster,begin,active,confirmPresent,savePresent,faceStore,admin=false,registration=null,gate=false}){
   if(!list)return;
@@ -249,7 +265,7 @@
    recentProof.clear();gallery.clear();clearTimeout(timer);enrollment=null;clearResults();body.hidden=true;open.disabled=false;facing.disabled=false;api=null;
    select.disabled=false;select.value='';notice.textContent='ปิดกล้องแล้ว สามารถเช็กชื่อด้วยมือได้';
   }
-  const dashboard=gate?gateDashboard(panel,body,notice):null;
+  const dashboard=gate?gateDashboard(panel,body,notice,faceStore):null;
   const observer=new MutationObserver(()=>{if(!panel.isConnected){dashboard?.dispose();stop();observer.disconnect();window.removeEventListener('pagehide',stop);ownerDocument.removeEventListener('visibilitychange',onVisibility)}});
   observer.observe(document.body,{subtree:true,childList:true});
   function onVisibility(){if(document.hidden&&!body.hidden)stop()}
@@ -325,13 +341,18 @@
   function drawFace(face,id){
    const box=face.detection.relativeBox;
    const frame=document.createElement('div'),label=document.createElement('span');
-   const color=id?'#157347':'#ab2457';
+   const receipt=gate&&id?gateReceipts.get(id):null;
+   const color=receipt?'#157347':gate&&id?'#8a6000':id?'#157347':'#ab2457';
    Object.assign(frame.style,{position:'absolute',boxSizing:'border-box',border:'2px solid '+color,
     left:box.x*100+'%',top:box.y*100+'%',width:box.width*100+'%',height:box.height*100+'%'});
    Object.assign(label.style,{position:'absolute',left:'-2px',top:box.y*preview.clientHeight>28?'-26px':'0',
     background:color,color:'white',fontSize:'14px',lineHeight:'24px',padding:'0 4px',whiteSpace:'nowrap',
     maxWidth:(1-box.x)*preview.clientWidth+'px',overflow:'hidden',textOverflow:'ellipsis'});
    label.textContent=id===undefined?'พบใบหน้า':id?names.get(id):'ไม่ทราบชื่อ';
+   if(gate&&id){
+    frame.dataset.student=id;
+    label.textContent=names.get(id)+' • '+(receipt?(streak.has(id)&&!receipt.already?'บันทึกแล้ว ':'เข้าแล้ว ')+receipt.time:'กำลังตรวจสอบ');
+   }
    frame.append(label);boxes.append(frame);
   }
   function updateCandidates(ids){
@@ -454,8 +475,14 @@
        if(!valid(token))return;
        const statuses={present:'มา',late:'สาย',absent:'ขาด',leave:'ลา'};
        const detail='เข้า '+result.time+' น. • '+(result.status?'รายวัน: '+statuses[result.status]:'หลังเวลาเกณฑ์ กรุณาดำเนินการที่เมนูมาสาย');
-       dashboard.record(names.get(id),detail,result.time,result.status?statuses[result.status]:'หลังเวลาเกณฑ์');
-       gateReceipts.set(id,names.get(id)+' • '+detail);saved.add(id);continue;
+       gateReceipts.set(id,{time:result.time,already:result.already,text:names.get(id)+' • '+detail});
+       saved.add(id);
+       const frame=Array.from(boxes.children).find(box=>box.dataset.student===id);
+       if(frame){
+        frame.style.borderColor=frame.firstChild.style.background='#157347';
+        frame.firstChild.textContent=names.get(id)+' • '+(result.already?'เข้าแล้ว ':'บันทึกแล้ว ')+result.time;
+       }
+       void dashboard.refresh();continue;
       }
       const changed=await savePresent(id);
       saved.add(id);
@@ -470,7 +497,7 @@
      }
     }
     if(gate&&valid(token)){
-     const receipts=Array.from(visible,id=>gateReceipts.get(id)).filter(Boolean);
+     const receipts=Array.from(visible,id=>gateReceipts.get(id)?.text).filter(Boolean);
      notice.textContent=receipts.join(' | ')||'กำลังรอชื่อที่ตรงกัน 3 รอบติดกัน';
     }
    }catch(error){

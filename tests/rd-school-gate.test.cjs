@@ -13,7 +13,7 @@ function database(cutoff='23:59',gallery=[template(42,embedding,'2/5')]){
    if(sql.startsWith('SELECT t.student_id'))return [gallery];
    if(sql.startsWith('SELECT t.auth_tag'))return [gallery.filter(row=>String(row.student_id)===String(args.at(-1)))];
    if(sql.startsWith('INSERT INTO gate_arrivals')){this.first??=args[2];return [{}]}
-   if(sql.startsWith('SELECT arrived_time'))return [[{arrived_time:this.first}]];
+   if(sql.startsWith('SELECT arrived_time'))return [this.first?[{arrived_time:this.first}]:[]];
    if(sql.startsWith('SELECT setting_value'))return [[{setting_value:cutoff}]];
    if(sql.startsWith('INSERT INTO daily_attendance')){this.daily??='present';return [{}]}
    if(sql.startsWith('SELECT status'))return [[{status:this.daily}]];
@@ -29,7 +29,7 @@ test('match across rooms; only an authorized duty user can record a fresh match'
  const body={student_id:42,expires:result.expires,proof:result.proof};
  await assert.rejects(call(teacher,'arrive',{...body,proof:'00'.repeat(32)}),{code:'gate_rescan'});
  db.daily='leave';const saved=await call(teacher,'arrive',body);assert.equal(saved.status,'leave');
- const repeat=await call(teacher,'arrive',body);assert.equal(repeat.time,saved.time);
+ const repeat=await call(teacher,'arrive',body);assert.equal(repeat.time,saved.time);assert.equal(saved.already,false);assert.equal(repeat.already,true);
 });
 test('after cutoff records first arrival for late review without defaulting to present',async()=>{
  const db=database('00:00');const match=await handle(db,teacher,env,'match',{faces:[embedding]});
@@ -50,4 +50,17 @@ test('four faces retain frame order and get separate student-bound proofs',async
  const mixed=await scan([vectors[0],vectors[0],Array(128).fill(.9),vectors[1]]);
  assert.deepEqual(mixed.ids,[null,null,null,'43']);
  assert.deepEqual(mixed.matches.slice(0,3),[null,null,null]);
+});
+
+test('daily dashboard loads the persisted total and latest arrivals for duty staff',async()=>{
+ const rows=[],db={async execute(sql,args){
+  assert.match(sql,/ORDER BY g.arrived_time DESC,g.student_id DESC LIMIT 8/);
+  assert.equal(args[0],args[1]);return [rows];
+ }};
+ const read=u=>handle(db,u,env,'status',{view:'arrivals'});
+ await assert.rejects(read({id:13,role:'teacher'}),{code:'gate_duty_required'});
+ assert.equal((await read(teacher)).total,0);
+ rows.push({full_name:'Student',label:'2/5',arrived_time:'07:42:00',status:'present',total:15});
+ const result=await read(teacher);
+ assert.equal(result.total,15);assert.deepEqual(result.recent,[{name:'Student',room:'2/5',time:'07:42:00',status:'present'}]);
 });
