@@ -11,8 +11,13 @@
     script.src=new URL('face-api.js',assets);document.head.append(script);
    });
    const api=window.faceapi;
-   await Promise.all([api.nets.tinyFaceDetector,api.nets.faceLandmark68TinyNet,api.nets.faceRecognitionNet]
-    .map(net=>net.isLoaded?undefined:net.loadFromUri(assets.href)));
+   if(!api?.nets)throw Error('โหลดไลบรารี face-api.js ไม่สำเร็จ');
+   await api.tf.ready().catch(()=>{throw Error('เริ่มระบบประมวลผล FaceAPI ไม่สำเร็จ ลองใช้เบราว์เซอร์อื่น')});
+   for(const [net,file] of [[api.nets.tinyFaceDetector,'tiny_face_detector_model'],
+    [api.nets.faceLandmark68TinyNet,'face_landmark_68_tiny_model'],[api.nets.faceRecognitionNet,'face_recognition_model']]){
+    try{if(!net.isLoaded)await net.loadFromUri(assets.href)}
+    catch{throw Error('โหลดโมเดล '+file+' ไม่สำเร็จ ให้ผู้ดูแลตรวจไฟล์ manifest และ .bin ใน faceapi-assets')}
+   }
    return api;
   })().catch(error=>{modelLoad=null;throw error});
   return modelLoad;
@@ -53,14 +58,32 @@
    if(!active())return;
    const token=++epoch;open.disabled=true;body.hidden=false;enroll.disabled=scan.disabled=true;
    notice.textContent='กำลังเตรียมกล้องและโมเดล…';
+   let stage='config';
    try{
-    const loaded=await models();if(!valid(token))return;
+    if(!window.isSecureContext)throw Error('กรุณาเปิดหน้าเช็กชื่อผ่าน HTTPS เพื่อใช้กล้อง');
+    if(!navigator.mediaDevices?.getUserMedia)throw Error('เบราว์เซอร์นี้ไม่รองรับกล้อง ลองเปิดลิงก์ใน Chrome หรือ Safari');
+    stage='camera';notice.textContent='กำลังขอใช้กล้อง…';
     const camera=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
     if(!valid(token)){camera.getTracks().forEach(t=>t.stop());return}
-    stream=camera;video.srcObject=camera;await video.play();if(!valid(token))return;
+    stream=camera;video.srcObject=camera;stage='video';await video.play();if(!valid(token))return;
+    stage='model';notice.textContent='กล้องพร้อมแล้ว กำลังโหลดโมเดลสำหรับเช็กชื่อ…';
+    const loaded=await models();if(!valid(token))return;
+    stage='roster';
     api=loaded;if(!started){begin();started=true}
     enroll.disabled=scan.disabled=false;notice.textContent='พร้อมลงทะเบียน • ผู้ที่ยังไม่ยืนยันมีสถานะรอตรวจสอบ';
-   }catch{if(epoch===token){stop();notice.textContent='เปิดกล้องไม่ได้ ตรวจสิทธิ์กล้อง HTTPS และไฟล์โมเดล หรือเช็กชื่อด้วยมือ'}}
+   }catch(error){
+    if(epoch!==token)return;
+    stop();
+    const cameraErrors={
+     NotAllowedError:'เบราว์เซอร์ปฏิเสธกล้อง ตรวจสิทธิ์กล้องของเว็บไซต์และระบบปฏิบัติการ',
+     NotFoundError:'ไม่พบอุปกรณ์กล้อง ตรวจการเชื่อมต่อแล้วลองอีกครั้ง',
+     NotReadableError:'อ่านกล้องไม่ได้ ปิดแอปหรือแท็บที่ใช้กล้องอยู่ แล้วลองอีกครั้ง'
+    };
+    if(stage==='camera')notice.textContent=cameraErrors[error.name]||'ขอใช้กล้องไม่สำเร็จ ('+error.name+')';
+    else if(stage==='video')notice.textContent='เปิดภาพจากกล้องไม่ได้ ('+error.name+')';
+    else if(stage==='roster')notice.textContent='กล้องและโมเดลพร้อม แต่เตรียมรายชื่อไม่สำเร็จ ลองโหลดหน้ารายชื่อใหม่';
+    else notice.textContent=error.message;
+   }
   };
   async function capture(register){
    clearSuggestion();
