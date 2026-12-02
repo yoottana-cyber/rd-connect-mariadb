@@ -49,16 +49,25 @@
  function attach({list,roster,begin,active,confirmPresent,savePresent,faceStore,admin=false}){
   if(!list)return;
   const panel=document.createElement('section');panel.className='card stack';
-  panel.innerHTML='<button class="button secondary" type="button" data-open>สแกนใบหน้า (ทดลอง)</button><div hidden data-body><p data-help>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><div data-preview><video width="480" autoplay muted playsinline></video><div data-boxes aria-hidden="true"></div></div><div class="row"><select aria-label="รายชื่อจำลองสำหรับลงทะเบียน"></select><div data-consent hidden><label>เลขอ้างอิงเอกสารยินยอม <input data-ref maxlength="100"></label> <label>วันที่ลงนาม <input type="date" data-signed></label> <label>วันหมดอายุ <input type="date" data-expires></label> <button type="button" data-remove>ลบข้อมูลใบหน้าของคนที่เลือก</button></div><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><label><input type="checkbox" data-auto> บันทึกมาเรียนอัตโนมัติ</label><div class="row" data-candidates></div><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
+  panel.innerHTML='<label>กล้องที่ใช้ <select data-facing><option value="environment">กล้องหลัง</option><option value="user">กล้องหน้า</option></select></label><button class="button secondary" type="button" data-open>เปิดกล้องเช็กชื่อ</button><div hidden data-body><p data-help>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><div data-preview><video width="480" autoplay muted playsinline></video><div data-boxes aria-hidden="true"></div></div><div class="row" data-tools><select data-pupil aria-label="รายชื่อสำหรับลงทะเบียน"></select><div data-consent hidden><label>เลขอ้างอิงเอกสารยินยอม <input data-ref maxlength="100"></label> <label>วันที่ลงนาม <input type="date" data-signed></label> <label>วันหมดอายุ <input type="date" data-expires></label> <button type="button" data-remove>ลบข้อมูลใบหน้าของคนที่เลือก</button></div><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><label><input type="checkbox" data-auto> บันทึกมาเรียนอัตโนมัติ</label><div class="row" data-candidates></div><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
   list.before(panel);
   const ownerDocument=panel.ownerDocument;
   const find=selector=>panel.querySelector(selector);
-  const video=find('video'),select=find('select'),notice=find('[role=status]'),open=find('[data-open]'),
+  const video=find('video'),select=find('[data-pupil]'),notice=find('[role=status]'),open=find('[data-open]'),
    enroll=find('[data-enroll]'),candidates=find('[data-candidates]'),body=find('[data-body]');
   const preview=find('[data-preview]'),boxes=find('[data-boxes]');
   Object.assign(preview.style,{position:'relative',width:'100%',maxWidth:'720px',overflow:'hidden'});
   Object.assign(video.style,{display:'block',width:'100%',height:'auto'});
   Object.assign(boxes.style,{position:'absolute',inset:'0',pointerEvents:'none'});
+  const facing=find('[data-facing]'),controls=find('[data-tools]');
+  const touch=window.matchMedia?.('(pointer: coarse)').matches;
+  facing.value=touch?'environment':'user';
+  Object.assign(controls.style,{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%, 15rem),1fr))',gap:'.65rem',alignItems:'center',marginTop:'.65rem'});
+  Object.assign(panel.style,{minWidth:'0',maxWidth:'100%',boxSizing:'border-box'});
+  for(const input of panel.querySelectorAll('select,button,input:not([type="checkbox"])')){
+   Object.assign(input.style,{maxWidth:'100%',minWidth:'0',minHeight:'44px',boxSizing:'border-box',fontSize:'1rem'});
+  }
+  for(const label of panel.querySelectorAll('[data-consent] label'))label.style.display='block';
   select.add(new Option('เลือกชื่อสำหรับลงทะเบียน',''));
   for(const pupil of roster)select.add(new Option(pupil.roll_no+'. '+pupil.full_name,String(pupil.id)));
   let epoch=0,stream=null,api=null,started=false,timer=null,enrollment=null;
@@ -75,7 +84,7 @@
    ++epoch;stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;
    for(const ref of gallery.values())ref.fill(0);
    persistent=false;permission=null;auto.checked=false;auto.disabled=true;streak.clear();
-   gallery.clear();clearTimeout(timer);enrollment=null;clearResults();body.hidden=true;open.disabled=false;api=null;
+   gallery.clear();clearTimeout(timer);enrollment=null;clearResults();body.hidden=true;open.disabled=false;facing.disabled=false;api=null;
    select.disabled=false;select.value='';notice.textContent='ปิดกล้องแล้ว สามารถเช็กชื่อด้วยมือได้';
   }
   const observer=new MutationObserver(()=>{if(!panel.isConnected){stop();observer.disconnect();window.removeEventListener('pagehide',stop);ownerDocument.removeEventListener('visibilitychange',onVisibility)}});
@@ -85,14 +94,20 @@
   window.addEventListener('pagehide',stop);
   open.onclick=async()=>{
    if(!active())return;
-   const token=++epoch;open.disabled=true;body.hidden=false;enroll.disabled=true;
+   const token=++epoch;open.disabled=true;facing.disabled=true;body.hidden=false;enroll.disabled=true;
    notice.textContent='กำลังเตรียมกล้องและโมเดล…';
    let stage='config';
    try{
     if(!window.isSecureContext)throw Error('กรุณาเปิดหน้าเช็กชื่อผ่าน HTTPS เพื่อใช้กล้อง');
     if(!navigator.mediaDevices?.getUserMedia)throw Error('เบราว์เซอร์นี้ไม่รองรับกล้อง ลองเปิดลิงก์ใน Chrome หรือ Safari');
     stage='camera';notice.textContent='กำลังขอใช้กล้อง…';
-    const camera=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+    const captureOptions={facingMode:{ideal:facing.value},width:{ideal:640},height:{ideal:480}};
+    let camera;
+    try{camera=await navigator.mediaDevices.getUserMedia({video:captureOptions,audio:false})}
+    catch(error){
+     if(error.name!=='OverconstrainedError'||!valid(token))throw error;
+     camera=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+    }
     if(!valid(token)){camera.getTracks().forEach(t=>t.stop());return}
     stream=camera;video.srcObject=camera;stage='video';await video.play();if(!valid(token))return;
     stage='model';notice.textContent='กล้องพร้อมแล้ว กำลังโหลดโมเดลสำหรับเช็กชื่อ…';
@@ -148,7 +163,7 @@
    for(const id of visible){
     if([...candidates.children].some(button=>button.dataset.id===id))continue;
     const button=document.createElement('button');button.type='button';button.dataset.id=id;
-    button.textContent='ยืนยันมาเรียน • '+names.get(id);
+    button.style.minHeight='44px';button.textContent='ยืนยันมาเรียน • '+names.get(id);
     button.onclick=()=>{
      if(!active()||!button.isConnected)return;
      const changed=confirmPresent(id);confirmed.add(id);button.remove();
@@ -228,6 +243,7 @@
    try{await faceStore('remove',{student_id:id});notice.textContent='ลบข้อมูลใบหน้าแล้ว • '+names.get(id)}
    catch(error){notice.textContent='ลบไม่สำเร็จ • '+error.message}
   };
+  find('[data-stop]').textContent='ปิดกล้อง / เปลี่ยนกล้อง';
   find('[data-stop]').onclick=stop;
  }
  window.RDFaceDaily={attach};
