@@ -28,10 +28,10 @@
   if(!scores.length||scores[0].d>0.45||scores[1]&&scores[1].d-scores[0].d<0.08)return null;
   return scores[0].id;
  }
- function attach({list,roster,begin,active,confirmPresent}){
+ function attach({list,roster,begin,active,confirmPresent,savePresent}){
   if(!list)return;
   const panel=document.createElement('section');panel.className='card stack';
-  panel.innerHTML='<button class="button secondary" type="button" data-open>สแกนใบหน้า (ทดลอง)</button><div hidden data-body><p>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><div data-preview><video width="480" autoplay muted playsinline></video><div data-boxes aria-hidden="true"></div></div><div class="row"><select aria-label="รายชื่อจำลองสำหรับลงทะเบียน"></select><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><div class="row" data-candidates></div><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
+  panel.innerHTML='<button class="button secondary" type="button" data-open>สแกนใบหน้า (ทดลอง)</button><div hidden data-body><p>ทดลองด้วยครูอาสาและรายชื่อจำลอง ข้อมูลใบหน้าอยู่ในหน่วยความจำและล้างเมื่อปิดกล้อง</p><div data-preview><video width="480" autoplay muted playsinline></video><div data-boxes aria-hidden="true"></div></div><div class="row"><select aria-label="รายชื่อจำลองสำหรับลงทะเบียน"></select><button type="button" data-enroll>ลงทะเบียนอาสาสมัคร</button><label><input type="checkbox" data-auto> บันทึกมาเรียนอัตโนมัติ</label><div class="row" data-candidates></div><button type="button" data-stop>ปิดกล้อง</button></div></div><p role="status" aria-live="polite"></p>';
   list.before(panel);
   const ownerDocument=panel.ownerDocument;
   const find=selector=>panel.querySelector(selector);
@@ -47,11 +47,15 @@
   const gallery=new Map();
   function valid(token){return epoch===token && panel.isConnected && active()}
   const names=new Map(roster.map(pupil=>[String(pupil.id),pupil.full_name]));
-  const confirmed=new Set();
+  const confirmed=new Set(),saved=new Set(),streak=new Map();
+  const auto=find('[data-auto]');
+  auto.disabled=true;
+  auto.onchange=()=>{streak.clear();enroll.disabled=select.disabled=auto.checked;candidates.replaceChildren();notice.textContent=auto.checked?'เปิดบันทึกอัตโนมัติ • กรุณามองกล้อง':'ปิดบันทึกอัตโนมัติแล้ว'};
   function clearResults(){boxes.replaceChildren();candidates.replaceChildren()}
   function stop(){
    ++epoch;stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;
    for(const ref of gallery.values())ref.fill(0);
+   auto.checked=false;auto.disabled=true;streak.clear();
    gallery.clear();clearTimeout(timer);enrollment=null;clearResults();body.hidden=true;open.disabled=false;api=null;
    select.disabled=false;select.value='';notice.textContent='ปิดกล้องแล้ว สามารถเช็กชื่อด้วยมือได้';
   }
@@ -127,16 +131,34 @@
     if(!valid(token))return;
     if(request){
      if(faces.length===1){
-      gallery.get(request)?.fill(0);gallery.set(request,faces[0].descriptor.slice());
+      gallery.get(request)?.fill(0);gallery.set(request,faces[0].descriptor.slice());auto.disabled=typeof savePresent!=='function';
       notice.textContent='ลงทะเบียนแล้ว • '+names.get(request);
      }else notice.textContent='ลงทะเบียนทีละคน กรุณาให้เห็นเพียงหนึ่งใบหน้าแล้วกดอีกครั้ง';
-     enrollment=null;enroll.disabled=select.disabled=false;
+     enrollment=null;auto.disabled=!gallery.size||typeof savePresent!=='function';enroll.disabled=select.disabled=false;
     }
     const ids=faces.map(face=>closest(api,face.descriptor,gallery));
     const unique=ids.map(id=>id&&ids.indexOf(id)===ids.lastIndexOf(id)?id:null);
     boxes.replaceChildren();
     faces.forEach((face,i)=>{drawFace(face,unique[i]);face.descriptor.fill(0)});
-    updateCandidates(unique);
+    if(!auto.checked){updateCandidates(unique);return}
+    const visible=new Set(unique.filter(Boolean));
+    for(const id of streak.keys())if(!visible.has(id))streak.delete(id);
+    for(const id of visible){
+     if(saved.has(id)||!valid(token)||!auto.checked)continue;
+     const count=(streak.get(id)||0)+1;streak.set(id,count);
+     if(count<3)continue;
+     try{
+      const changed=await savePresent(id);
+      saved.add(id);
+      if(valid(token))notice.textContent=(changed?'บันทึกมาเรียนแล้ว • ':'มีสถานะอยู่แล้ว • ')+names.get(id);
+     }catch{
+      if(valid(token)){
+       auto.checked=false;auto.onchange();
+       notice.textContent='ยังยืนยันผลบันทึกของ '+names.get(id)+' ไม่ได้ ระบบหยุดบันทึกอัตโนมัติ กรุณาโหลดรายชื่อตรวจสถานะก่อนเริ่มใหม่';
+      }
+      break;
+     }
+    }
    }catch{
     if(valid(token)){stop();notice.textContent='อ่านภาพไม่ได้ กรุณาเปิดกล้องอีกครั้งหรือเช็กชื่อด้วยมือ'}
    }finally{
@@ -145,9 +167,9 @@
    }
   }
   enroll.onclick=()=>{
-   if(!api||!active()||!select.value||enrollment)return;
+   if(!api||!active()||auto.checked||!select.value||enrollment)return;
    if(!window.confirm('ตรวจสอบชื่อและความยินยอมของอาสาสมัครแล้ว?'))return;
-   enrollment=select.value;enroll.disabled=select.disabled=true;
+   enrollment=select.value;auto.disabled=true;enroll.disabled=select.disabled=true;
   };
   find('[data-stop]').onclick=stop;
  }

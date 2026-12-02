@@ -15,6 +15,16 @@ module.exports = function patchDailyScanner(source) {
     for(const s of roster)if(!state.faceReviewed.has(String(s.id)))state.statuses[s.id]=null;
     updateAttendanceControls();
    },
+   savePresent:async id=>{
+    if(state.statuses[id]!=null)return false;
+    const result=await api('/api/attendance/face-present',{method:'POST',body:{date:day,classroom_id:room,student_id:id}});
+    if(result.ok!==true||result.count!==1)throw Error('ยังตรวจสอบผลบันทึกไม่ได้');
+    if(state.students===roster&&state.tab==='attendance'&&state.roomId===room&&state.date===day){
+     if(state.statuses[id]==null)state.statuses[id]='present';
+     state.faceReviewed.add(String(id));updateAttendanceControls();
+    }
+    return true;
+   },
    confirmPresent:id=>{
     if(state.statuses[id])return false;
     state.statuses[id]='present';state.faceReviewed.add(String(id));updateAttendanceControls();return true;

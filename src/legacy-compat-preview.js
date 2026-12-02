@@ -462,6 +462,21 @@
    if(r.ok){csrf=null;staffId=null;staffRole=null}
    return r;
   }
+  if(method==='POST'&&route==='attendance/face-present'){
+   let body;
+   try{body=JSON.parse(init.body)}catch{return problem('invalid_lab_daily_attendance',400)}
+   if(body?.date!==todayBkk()||![body.classroom_id,body.student_id].every(id=>/^[1-9]\d{0,9}$/.test(String(id))))
+    return problem('invalid_lab_daily_attendance',400);
+   if(!csrf){
+    const check=await upstream('me');if(!check.ok)return check;
+    const account=await check.json();if(!asStaff(account.account))return problem('staff_role_required',403);
+    csrf=account.csrf;
+   }
+   if(!csrf)return problem('csrf_required',403);
+   return upstream('attendance/daily','POST',{headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({school_date:body.date,classroom_id:body.classroom_id,
+     entries:[{student_id:body.student_id,status:'present',expected_status:null}]})});
+  }
   if(method==='POST'&&route==='attendance'){
    let body;
    try{body=JSON.parse(init.body)}catch{return problem('invalid_lab_daily_attendance',400)}
