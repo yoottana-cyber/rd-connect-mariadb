@@ -57,37 +57,51 @@
   panel.classList.add('rd-gate');
   const layout=document.createElement('div');
   layout.innerHTML=`<style>
-   .rd-gate{--gate-blue:#263faf;padding:clamp(12px,2vw,26px);container-type:inline-size}
-   .rd-gate .gate-toolbar{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin-bottom:16px}
-   .rd-gate .gate-toolbar label{display:inline-grid;gap:4px;font-size:.87rem}
-   .rd-gate .gate-toolbar select{width:min(100%,18rem)}
-   .rd-gate button{border:1px solid #cad3df;border-radius:9px;padding:7px 14px;cursor:pointer}
-   .rd-gate [data-open]{background:var(--gate-blue);color:white}
-   .rd-gate .gate-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(240px,1fr);gap:18px;align-items:start}
-   .rd-gate .gate-side,.rd-gate .gate-main{display:grid;gap:12px;min-width:0}
-   .rd-gate .gate-card,.rd-gate .gate-main{border:1px solid #d9e1eb;border-radius:15px;padding:16px}
-   .rd-gate .gate-clock{color:white;background:linear-gradient(120deg,#273fb1,#172e89);border:0}
-   .rd-gate .gate-clock time{display:block;font:bold clamp(2.1rem,4vw,4rem)/1.15 system-ui;font-variant-numeric:tabular-nums}
-   .rd-gate .gate-card h3,.rd-gate .gate-main h3{font-size:1rem;margin:0 0 8px}
-   .rd-gate .gate-idle{aspect-ratio:16/9;display:grid;place-items:center;background:#172333;color:#ebf1ff;border-radius:10px}
+   .rd-gate{container-type:inline-size;--ink:#172c37;--muted:#506573;--line:#d6e2e5;--pine:#096850;color:var(--ink);background:#f3f7f7;padding:clamp(10px,1.4vw,22px)}
+   .rd-gate .gate-grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(250px,1fr);gap:16px;align-items:start}
+   .rd-gate .gate-side{display:grid;gap:14px;min-width:0}
+   .rd-gate .gate-main,.rd-gate .gate-card{min-width:0;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 4px 16px #1737410b;padding:clamp(14px,1.4vw,22px)}
+   .rd-gate .gate-main h3,.rd-gate .gate-card h3{color:inherit;margin:0 0 12px;font-size:1.06rem;font-weight:700}
+   .rd-gate .gate-main h3{display:flex;align-items:center;gap:10px;font-size:1.18rem}
+   .rd-gate .gate-main h3::before{content:"";height:20px;width:5px;background:var(--pine);border-radius:5px}
+   .rd-gate .gate-toolbar,.rd-gate [data-usb]{display:flex;flex-wrap:wrap;align-items:end;gap:8px;min-width:0}
+   .rd-gate .gate-toolbar{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+   .rd-gate .gate-toolbar label{display:grid;gap:4px;min-width:0;max-width:100%;color:var(--muted);font-size:.86rem;font-weight:600}
+   .rd-gate .gate-toolbar select{width:min(100%,17rem);color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:9px;padding:6px 10px}
+   .rd-gate button{border:1px solid var(--line);background:#f5f8f8;color:var(--ink);border-radius:9px;padding:8px 14px;cursor:pointer}
+   .rd-gate button:not(:disabled):hover{border-color:var(--pine)}
+   .rd-gate button:focus-visible,.rd-gate select:focus-visible{outline:3px solid #11977d;outline-offset:2px}
+   .rd-gate button:disabled{opacity:.55;cursor:default}
+   .rd-gate [data-open]{background:var(--pine);border-color:var(--pine);color:white;font-weight:700}
+   .rd-gate .gate-clock{color:white;background:radial-gradient(ellipse at 100% 0%,#306e75 0%,transparent 58%),linear-gradient(125deg,#152c49,#164854);border:0;padding:clamp(18px,2vw,30px)}
+   .rd-gate .gate-clock time{display:block;font:700 clamp(2.65rem,5cqw,5rem)/1.12 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+   .rd-gate .gate-clock span{display:block;margin-top:8px;color:#d6e9ec}
+   .rd-gate .gate-latest{border-top:4px solid var(--pine);background:linear-gradient(120deg,#ebf7f1,#fff)}
+   .rd-gate .gate-latest strong,.rd-gate .gate-latest small,.rd-gate li small{display:block;overflow-wrap:anywhere}
+   .rd-gate .gate-latest strong{font-size:clamp(1.3rem,2.1cqw,2rem);line-height:1.4}
+   .rd-gate .gate-latest small{font-size:1rem;margin-top:6px;color:#275e50}
+   .rd-gate .gate-feed{list-style:none;padding:0;margin:0}
+   .rd-gate .gate-feed li{position:relative;padding:10px 0 10px 18px;border-top:1px solid var(--line);font-weight:600}
+   .rd-gate .gate-feed li::before{content:"";position:absolute;left:0;top:1.15em;width:7px;height:7px;border-radius:50%;background:#29806c}
+   .rd-gate li small,.rd-gate [data-empty],.rd-gate [data-help],.rd-gate [data-tracking]{color:var(--muted);font-weight:400}
+   .rd-gate .gate-idle{aspect-ratio:16/9;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;background:radial-gradient(ellipse at center,#244750,#142a36 70%);color:white;border-radius:12px}
+   .rd-gate .gate-idle::before{content:"";width:60px;height:48px;border:2px dashed #86bcaf;border-radius:12px}
    .rd-gate .gate-main:has([data-body]:not([hidden])) .gate-idle{display:none}
-   .rd-gate [data-preview]{max-width:100%!important;border-radius:10px;background:#172333}
+   .rd-gate [data-preview]{max-width:100%!important;border-radius:12px;background:#142a36}
    .rd-gate [data-tools]{display:flex!important;flex-wrap:wrap}
    .rd-gate [hidden]{display:none!important}
-   .rd-gate .gate-latest strong,.rd-gate .gate-latest small,.rd-gate li small{display:block}
-   .rd-gate .gate-latest strong{font-size:1.22rem}
-   .rd-gate .gate-feed{list-style:none;padding:0;margin:0}
-   .rd-gate .gate-feed li{padding:9px 0;border-top:1px solid #d9e1eb}
-   .rd-gate [role=status]{margin:0}
-   @container (max-width:720px){.rd-gate .gate-grid{grid-template-columns:minmax(0,1fr)}}
-  </style><div class="gate-toolbar"></div><div class="gate-grid"><section class="gate-main"><h3>กล้องหน้าโรงเรียน</h3><div class="gate-idle">เปิดกล้องเพื่อเริ่มสแกน</div></section><aside class="gate-side">
+   .rd-gate [role=status]{margin:10px 0 0;font-weight:600;overflow-wrap:anywhere}
+   .rd-gate [role=status]:empty{display:none}
+   @container (max-width:760px){.rd-gate .gate-grid{grid-template-columns:minmax(0,1fr)}}
+   @container (max-width:440px){.rd-gate .gate-toolbar>*{width:100%}.rd-gate .gate-toolbar select,.rd-gate [data-usb] label{width:100%}}
+  </style><div class="gate-grid"><section class="gate-main"><h3>กล้องหน้าโรงเรียน</h3><div class="gate-idle">เปิดกล้องเพื่อเริ่มสแกน</div><div class="gate-toolbar"></div></section><aside class="gate-side">
   <div class="gate-card gate-clock"><time></time><span></span></div>
   <section class="gate-card gate-latest"><h3>บันทึกล่าสุด</h3><strong>รอการสแกน</strong><small></small></section>
   <section class="gate-card"><h3>รายการล่าสุดที่จุดนี้</h3><span data-empty>ยังไม่มีรายการในรอบนี้</span><ul class="gate-feed"></ul></section>
   </aside></div>`;
-  const toolbar=layout.querySelector('.gate-toolbar'),main=layout.querySelector('.gate-main');
+  const toolbar=layout.querySelector('.gate-toolbar');
   toolbar.append(panel.querySelector('[data-facing]').parentElement,panel.querySelector('[data-usb]'),panel.querySelector('[data-open]'));
-  main.append(body,notice);
+  toolbar.before(body,notice);
   panel.append(layout);
   const clock=layout.querySelector('time'),latest=layout.querySelector('.gate-latest'),feed=layout.querySelector('ul'),empty=layout.querySelector('[data-empty]');
   const timeFormat=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',timeStyle:'medium',hourCycle:'h23'});
