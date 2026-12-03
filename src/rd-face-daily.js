@@ -235,12 +235,13 @@
    find('[data-auto]').parentElement.hidden=true;
    registration.filter.onchange=updateRoster;
    registration.next.onclick=()=>{
-    const options=Array.from(select.options).slice(1);
-    const index=options.findIndex(o=>o.value===registration.last);
-    const ordered=options.slice(index+1).concat(options.slice(0,index+1));
-    const next=ordered.find(o=>!registration.ids.has(o.value));
-    if(next){select.value=next.value;notice.textContent='คนถัดไป • '+next.text}
-    else notice.textContent='ลงทะเบียนครบแล้ว';
+    if(enrollment)return;
+    const index=roster.findIndex(p=>String(p.id)===(select.value||registration.last));
+    const next=roster.slice(index+1).concat(roster.slice(0,index+1)).find(p=>!registration.ids.has(String(p.id)));
+    if(next){
+     if(select.value!==String(next.id))for(const field of ['[data-ref]','[data-signed]','[data-expires]'])find(field).value='';
+     select.value=String(next.id);notice.textContent='คนถัดไป • '+next.full_name;
+    }else{select.value='';notice.textContent='ลงทะเบียนครบแล้ว'}
    };
   }
   select.add(new Option('เลือกชื่อสำหรับลงทะเบียน',''));
@@ -478,6 +479,12 @@
       if(persistent){find('[data-ref]').value='';find('[data-signed]').value='';find('[data-expires]').value=''}
       auto.disabled=typeof savePresent!=='function';
       notice.textContent='ลงทะเบียนแล้ว • '+names.get(request);
+      if(registration){
+       enrollment=null;
+       select.value=request;
+       registration.next.onclick();
+       notice.textContent='บันทึก '+names.get(request)+' แล้ว • '+notice.textContent;
+      }
      }else notice.textContent='ลงทะเบียนทีละคน กรุณาให้เห็นเพียงหนึ่งใบหน้าแล้วกดอีกครั้ง';
      permission=null;enrollment=null;auto.disabled=(!persistent&&!gallery.size)||typeof savePresent!=='function';enroll.disabled=select.disabled=false;
     }
@@ -565,6 +572,14 @@
    if(persistent){
     const ref=find('[data-ref]').value.trim(),signed=find('[data-signed]').value,expires=find('[data-expires]').value;
     if(!ref||!signed||!expires){notice.textContent='กรอกเลขเอกสาร วันที่ลงนาม และวันหมดอายุ';return}
+    const today=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+    const limit=new Date(Date.parse(signed)+366*86400000).toISOString().slice(0,10);
+    if(signed>today){notice.textContent='วันที่ลงนามต้องไม่เกินวันนี้';return}
+    if(expires<=today||expires<=signed){notice.textContent='วันหมดอายุต้องอยู่หลังวันนี้และหลังวันที่ลงนาม';return}
+    if(expires>limit){
+     notice.textContent='ระบบรองรับไม่เกิน 366 วันจากวันที่ลงนาม • วันหมดอายุล่าสุดที่รับได้คือ '+new Intl.DateTimeFormat('th-TH',{dateStyle:'long',timeZone:'UTC'}).format(new Date(limit))+' กรุณาตรวจสอบกับเอกสารก่อนบันทึก';
+     return;
+    }
     if(!window.confirm('ยืนยันตัวบุคคล '+names.get(select.value)+' และตรวจเอกสารความยินยอมของผู้ปกครองและนักเรียนสำหรับการจดจำใบหน้าเพื่อเช็กชื่อแล้ว?'))return;
     permission={recognition_guardian_consent_verified:true,recognition_student_assent_verified:true,recognition_purpose_acknowledged:true,recognition_consent_reference:ref,recognition_consent_date:signed,recognition_expires_on:expires};
    }else if(!window.confirm('ตรวจสอบชื่อและความยินยอมของอาสาสมัครแล้ว?'))return;
