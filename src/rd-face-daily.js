@@ -243,7 +243,7 @@
    select.value=chosen;
    if(!select.value&&select.options.length>1)select.selectedIndex=1;
    showSelection();
-   registration.count.textContent='พร้อมสแกน '+roster.filter(s=>registration.ids.has(String(s.id))).length+' จาก '+roster.length+' คน';
+   registration.showProgress(roster,registration.ids);
   };
   select.hidden=enroll.hidden=true;
   if(registration){
@@ -642,11 +642,22 @@
   find('[data-stop]').onclick=stop;
  }
  function manage({root,rooms,rosterFor,storeFor,openLegacy}){
-  root.innerHTML='<section class="card stack rd-enrollment"><div class="enrollment-room"><label>ห้องเรียน <select data-room></select></label><p data-count role="status"></p><label><input type="checkbox" data-filter checked> เฉพาะผู้ที่ยังไม่ลงทะเบียน</label></div><div data-scanner></div><div class="enrollment-footer"><button type="button" class="button secondary" data-next>คนถัดไป</button><button type="button" class="button ghost" data-legacy>เปิดเครื่องมือภาพถ่าย RD Face Key เดิม</button></div></section>';
+  root.innerHTML='<section class="card stack rd-enrollment"><div class="enrollment-room"><label>ห้องเรียน <select data-room></select></label><div><p data-count role="status"></p><progress data-progress hidden aria-label="ความคืบหน้าการลงทะเบียน"></progress></div><label><input type="checkbox" data-filter checked> เฉพาะผู้ที่ยังไม่ลงทะเบียน</label></div><details data-pending hidden><summary>ดูรายชื่อที่ยังไม่ลงทะเบียน</summary><ul></ul></details><div data-scanner></div><div class="enrollment-footer"><button type="button" class="button secondary" data-next>คนถัดไป</button><button type="button" class="button ghost" data-legacy>เปิดเครื่องมือภาพถ่าย RD Face Key เดิม</button></div></section>';
   const el=q=>root.querySelector(q),room=el('[data-room]'),slot=el('[data-scanner]'),filter=el('[data-filter]'),next=el('[data-next]'),count=el('[data-count]');
+  const progress=el('[data-progress]'),pending=el('[data-pending]');
+  function showProgress(roster,ids){
+   const missing=roster.filter(p=>!ids.has(String(p.id))),done=roster.length-missing.length;
+   count.textContent='ลงทะเบียนแล้ว '+done+' จาก '+roster.length+' คน • เหลือ '+missing.length+' คน';
+   progress.max=Math.max(1,roster.length);progress.value=done;progress.hidden=!roster.length;
+   pending.hidden=!missing.length;
+   pending.querySelector('ul').replaceChildren(...missing.map(p=>{
+    const li=document.createElement('li');li.textContent=[p.roll_no+'. '+p.full_name,p.student_no].filter(Boolean).join(' • ');return li;
+   }));
+  }
   for(const r of rooms)room.add(new Option(r.label,String(r.id)));
   async function load(){
    const id=room.value,anchor=document.createElement('div');
+   progress.hidden=pending.hidden=true;pending.open=false;pending.querySelector('ul').replaceChildren();
    slot.replaceChildren(anchor);next.disabled=true;filter.disabled=true;
    if(!id){count.textContent='ไม่พบห้องเรียน';return}
    count.textContent='กำลังโหลดรายชื่อนักเรียน…';
@@ -657,7 +668,7 @@
     if(!current())return;
     if(!Array.isArray(status.registered))throw Error('กรุณาอัปเดตบริการทะเบียนใบหน้าบนเซิร์ฟเวอร์');
     attach({list:anchor,roster:data.items,active:current,begin(){},admin:true,faceStore,
-     registration:{room:room.selectedOptions[0]?.text,ids:new Set(status.registered.map(String)),filter,next,count,last:null}});
+     registration:{room:room.selectedOptions[0]?.text,ids:new Set(status.registered.map(String)),filter,next,showProgress,last:null}});
     next.disabled=filter.disabled=false;
    }catch(error){if(current())count.textContent=error.message}
   }
