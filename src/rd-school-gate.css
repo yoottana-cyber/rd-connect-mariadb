@@ -118,3 +118,40 @@
  .rd-enrollment .enrollment-setup>label:first-child{flex-basis:100%}
  .rd-enrollment .enrollment-setup>*{max-width:100%}
 }
+
+/* Gate records and correction review */
+.rd-gate .gate-review,.rd-gate .gate-archive{padding:0;overflow:hidden}
+.rd-gate .gate-archive{margin-top:16px}
+.rd-gate .gate-review summary,.rd-gate .gate-archive summary{display:list-item;cursor:pointer;padding:16px 20px;font-weight:700;color:#203657}
+.rd-gate .gate-archive summary{font-size:1.1rem}
+.rd-gate .gate-review summary::marker,.rd-gate .gate-archive summary::marker{color:#3559ab}
+.rd-gate .gate-review[open]>div{padding:12px 20px;border-top:1px solid var(--line)}
+.rd-gate .gate-side>p:empty{display:none}
+.rd-gate .gate-archive form{display:grid;grid-template-columns:minmax(9rem,1fr) minmax(7rem,.8fr) minmax(10rem,2fr) auto;align-items:end;gap:12px;background:#f4f7fc;border-block:1px solid #dbe4ef;padding:16px 20px}
+.rd-gate .gate-archive label{display:grid;gap:5px;min-width:0;font-size:.9rem;font-weight:650;color:#34465f}
+.rd-gate .gate-archive input{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:8px 12px;border:1px solid #c7d4e4;border-radius:9px;background:white;color:#203657;font:inherit}
+.rd-gate .gate-archive form button{min-height:44px;padding-inline:24px;background:#264fb5;border-color:#264fb5;color:white;font-weight:700}
+.rd-gate .gate-archive :is(summary,input):focus-visible,.rd-gate .gate-review summary:focus-visible{outline:3px solid #4975bf;outline-offset:-3px}
+.rd-gate .archive-section{margin:0;padding:16px 20px;color:#203657}
+.rd-gate .archive-section+.archive-section{border-top:1px solid #dbe4ef}
+.rd-gate .archive-section>header{position:static;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;justify-content:space-between;background:transparent;box-shadow:none}
+.rd-gate .archive-section h4,.rd-gate .archive-section p{margin:0}
+.rd-gate .archive-section p,.rd-gate .archive-section small{color:#54677b;font-size:.875rem}
+.rd-gate .archive-section ol{list-style:none;padding:0;margin:10px 0 0;max-height:28rem;overflow:auto}
+.rd-gate .archive-section ol:empty{display:none}
+.rd-gate .archive-section li{display:grid;grid-template-columns:minmax(6rem,8rem) minmax(0,1fr) auto;align-items:center;gap:6px 16px;padding:10px 4px;border-top:1px solid #e1e8ef;overflow-wrap:anywhere}
+.rd-gate .archive-stamp strong{font-variant-numeric:tabular-nums;color:#2a4781}
+.rd-gate .archive-section li button,.rd-gate .gate-feed button{background:white;color:#4a607a;font-size:.85rem;padding:6px 10px}
+.rd-gate .archive-decision{background:#fbeded;color:#823c45;padding:4px 10px;border-radius:8px;font-size:.88rem}
+.rd-gate .archive-decision[data-decision=approved]{background:#e3f3ec;color:#215f47}
+.rd-gate .archive-pages:not([hidden]){display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+@container(max-width:760px){
+ .rd-gate .gate-archive form{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container(max-width:480px){
+ .rd-gate .gate-archive form,.rd-gate .archive-section{padding:12px}
+ .rd-gate .gate-archive form{grid-template-columns:minmax(0,1fr)}
+ .rd-gate .archive-section li{grid-template-columns:6rem minmax(0,1fr);gap:4px 10px}
+ .rd-gate .archive-section li>:last-child{grid-column:2;justify-self:start}
+ .rd-gate .archive-section li button{min-height:44px}
+}

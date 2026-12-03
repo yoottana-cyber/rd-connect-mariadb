@@ -110,7 +110,7 @@
   panel.append(layout);
   const clock=layout.querySelector('time'),latest=layout.querySelector('.gate-latest'),feed=layout.querySelector('ul'),empty=layout.querySelector('[data-empty]');
   const review=document.createElement('details'),queue=document.createElement('div'),message=document.createElement('p');
-  review.hidden=true;review.innerHTML='<summary>ตรวจคำขอแก้ไขเวลาเข้า</summary>';review.append(queue);
+  review.className='gate-card gate-review';review.hidden=true;review.innerHTML='<summary>ตรวจคำขอแก้ไขเวลาเข้า</summary>';review.append(queue);
   layout.querySelector('.gate-side').append(review,message);
   async function report(id,name,time,day){
    const code=window.prompt('แจ้งสแกนผิดคน: '+name+' • '+time+' น.\nเลขประจำตัว 5 หลักของนักเรียนที่เข้าจริง');
@@ -148,41 +148,57 @@
   }
   review.ontoggle=()=>{if(review.open)void loadQueue()};
   const archive=document.createElement('details');
-  archive.className='gate-card';
-  archive.innerHTML='<summary>ค้นหาเวลาเข้าและประวัติการแก้ไข</summary><form><label>วันที่เข้า <input type="date" name="day"></label> <label>ห้องเรียน <input name="room" maxlength="80" placeholder="เช่น ม.3/8"></label> <label>ชื่อหรือรหัสนักเรียน <input name="term" maxlength="120"></label> <button>ค้นหา</button></form>';
+  archive.className='gate-card gate-archive';
+  archive.innerHTML='<summary>ค้นหาเวลาเข้าและประวัติการแก้ไข</summary><form><label>วันที่เข้า <input type="date" name="day"></label> <label>ห้องเรียน <input name="room" maxlength="80" placeholder="เช่น ม.3/8"></label> <label>ชื่อหรือรหัสนักเรียน <input name="term" maxlength="120" placeholder="ค้นหาชื่อหรือเลขประจำตัว"></label> <button>ค้นหา</button></form>';
   layout.append(archive);
   const filters=archive.querySelector('form'),dateInput=filters.elements.day;
   let applied={},archiveLoaded=false;
+  const shortDate=new Intl.DateTimeFormat('th-TH',{dateStyle:'medium',timeZone:'UTC'});
+  function archiveText(tag,value){
+   const element=document.createElement(tag);
+   element.textContent=value;
+   return element;
+  }
   function archiveSection(view,title){
    const section=document.createElement('section'),heading=document.createElement('h4'),results=document.createElement('ol');
    const note=document.createElement('p'),prev=document.createElement('button'),next=document.createElement('button');
    heading.textContent=title;note.setAttribute('role','status');
    prev.textContent='ก่อนหน้า';next.textContent='ถัดไป';
-   section.append(heading,note,results,prev,next);archive.append(section);
+   const header=document.createElement('header'),pager=document.createElement('div');
+   section.className='archive-section';pager.className='archive-pages';pager.hidden=true;
+   header.append(heading,note);pager.append(prev,next);
+   section.append(header,results,pager);archive.append(section);
    let page=0,serial=0;
    async function show(index){
     const ticket=++serial;
     section.hidden=view==='history'&&review.hidden;
     if(section.hidden)return;
-    prev.disabled=next.disabled=true;results.replaceChildren();note.textContent='กำลังค้นหา…';
+    pager.hidden=true;prev.disabled=next.disabled=true;results.replaceChildren();note.textContent='กำลังค้นหา…';
     try{
      const data=await request('status',{...applied,view,page:index});
      if(ticket!==serial||disposed)return;
      page=index;
-     note.textContent=data.items.length?'หน้า '+(page+1):'ไม่พบรายการ';
+     note.textContent=data.items.length?'หน้า '+(page+1):'ไม่พบรายการตามเงื่อนไข';
      results.start=page*50+1;
      for(const row of data.items){
       const item=document.createElement('li');
+      const stamp=document.createElement('div'),person=document.createElement('div');
+      stamp.className='archive-stamp';person.className='archive-person';
+      stamp.append(archiveText('strong',row.time),archiveText('small',shortDate.format(new Date(row.day+'T00:00:00Z'))));
+      item.append(stamp,person);
       if(view==='history'){
-       item.textContent=[row.day,row.time,row.original_name+' ('+row.original_no+') → '+row.corrected_name+' ('+row.corrected_no+')',row.decision==='approved'?'อนุมัติ':'ปฏิเสธ','เหตุผล '+row.reason,'ผู้ตรวจ '+(row.reviewer||row.reviewed_by||'—')].join(' • ');
+       person.append(archiveText('strong',row.original_name+' ('+row.original_no+') → '+row.corrected_name+' ('+row.corrected_no+')'),
+        archiveText('small','เหตุผล '+row.reason+' • ผู้ตรวจ '+(row.reviewer||row.reviewed_by||'—')));
+       const decision=archiveText('span',row.decision==='approved'?'อนุมัติ':'ปฏิเสธ');
+       decision.className='archive-decision';decision.dataset.decision=row.decision;item.append(decision);
       }else{
-       item.textContent=[row.day,row.time,row.name,row.student_no,row.room].filter(Boolean).join(' • ')+' ';
-       const button=document.createElement('button');button.type='button';button.textContent='แจ้งผิดคน';
+       person.append(archiveText('strong',row.name),archiveText('small',[row.room,'รหัส '+row.student_no].filter(Boolean).join(' • ')));
+       const button=archiveText('button','แจ้งผิดคน');button.type='button';
        button.onclick=()=>report(row.id,row.name,row.time,row.day);item.append(button);
       }
       results.append(item);
      }
-     prev.disabled=page===0;next.disabled=!data.more;
+     prev.disabled=page===0;next.disabled=!data.more;pager.hidden=page===0&&!data.more;
     }catch{if(ticket===serial)note.textContent='โหลดรายการไม่ได้ กรุณากดค้นหาอีกครั้ง'}
    }
    prev.onclick=()=>show(page-1);next.onclick=()=>show(page+1);
