@@ -137,7 +137,7 @@
       button.onclick=async()=>{
        if(!window.confirm(label+'คำขอนี้? เมื่ออนุมัติ ให้ตรวจหลักฐานช่องทางอื่นก่อนแก้สถานะรายวันของคนเดิมในเมนูเช็กชื่อรายวัน'))return;
        button.disabled=true;
-       try{await request('resolve',{id:r.id,decision});await loadQueue();void refresh()}
+       try{await request('resolve',{id:r.id,decision});await loadQueue();if(archive.open){void showRecords(0);void showHistory(0)}void refresh()}
        catch{button.disabled=false;message.textContent='ดำเนินการไม่ได้ กรุณาเปิดรายการตรวจอีกครั้ง'}
       };
       entry.append(button);
@@ -147,6 +147,56 @@
    }catch{queue.textContent='โหลดคำขอไม่ได้ ตรวจสิทธิ์และตาราง gate_corrections'}
   }
   review.ontoggle=()=>{if(review.open)void loadQueue()};
+  const archive=document.createElement('details');
+  archive.className='gate-card';
+  archive.innerHTML='<summary>ค้นหาเวลาเข้าและประวัติการแก้ไข</summary><form><label>วันที่เข้า <input type="date" name="day"></label> <label>ห้องเรียน <input name="room" maxlength="80" placeholder="เช่น ม.3/8"></label> <label>ชื่อหรือรหัสนักเรียน <input name="term" maxlength="120"></label> <button>ค้นหา</button></form>';
+  layout.append(archive);
+  const filters=archive.querySelector('form'),dateInput=filters.elements.day;
+  let applied={},archiveLoaded=false;
+  function archiveSection(view,title){
+   const section=document.createElement('section'),heading=document.createElement('h4'),results=document.createElement('ol');
+   const note=document.createElement('p'),prev=document.createElement('button'),next=document.createElement('button');
+   heading.textContent=title;note.setAttribute('role','status');
+   prev.textContent='ก่อนหน้า';next.textContent='ถัดไป';
+   section.append(heading,note,results,prev,next);archive.append(section);
+   let page=0,serial=0;
+   async function show(index){
+    const ticket=++serial;
+    section.hidden=view==='history'&&review.hidden;
+    if(section.hidden)return;
+    prev.disabled=next.disabled=true;results.replaceChildren();note.textContent='กำลังค้นหา…';
+    try{
+     const data=await request('status',{...applied,view,page:index});
+     if(ticket!==serial||disposed)return;
+     page=index;
+     note.textContent=data.items.length?'หน้า '+(page+1):'ไม่พบรายการ';
+     results.start=page*50+1;
+     for(const row of data.items){
+      const item=document.createElement('li');
+      if(view==='history'){
+       item.textContent=[row.day,row.time,row.original_name+' ('+row.original_no+') → '+row.corrected_name+' ('+row.corrected_no+')',row.decision==='approved'?'อนุมัติ':'ปฏิเสธ','เหตุผล '+row.reason,'ผู้ตรวจ '+(row.reviewer||row.reviewed_by||'—')].join(' • ');
+      }else{
+       item.textContent=[row.day,row.time,row.name,row.student_no,row.room].filter(Boolean).join(' • ')+' ';
+       const button=document.createElement('button');button.type='button';button.textContent='แจ้งผิดคน';
+       button.onclick=()=>report(row.id,row.name,row.time,row.day);item.append(button);
+      }
+      results.append(item);
+     }
+     prev.disabled=page===0;next.disabled=!data.more;
+    }catch{if(ticket===serial)note.textContent='โหลดรายการไม่ได้ กรุณากดค้นหาอีกครั้ง'}
+   }
+   prev.onclick=()=>show(page-1);next.onclick=()=>show(page+1);
+   return show;
+  }
+  const showRecords=archiveSection('records','รายการเข้าโรงเรียน'),showHistory=archiveSection('history','ประวัติคำขอที่ตรวจแล้ว');
+  function searchArchive(){
+   archiveLoaded=true;
+   applied={day:dateInput.value,term:filters.elements.term.value.trim(),room:filters.elements.room.value.trim()};
+   void showRecords(0);void showHistory(0);
+  }
+  filters.onsubmit=event=>{event.preventDefault();searchArchive()};
+  archive.hidden=true;
+  archive.ontoggle=()=>{if(archive.open&&!archiveLoaded)searchArchive()};
   const timeFormat=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',timeStyle:'medium',hourCycle:'h23'});
   const dateFormat=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'full'});
   let lastDay,version=0,disposed=false;
@@ -157,6 +207,8 @@
     const summary=await request('status',{view:'arrivals'});
     if(disposed||ticket!==version)return;
     review.hidden=!summary.canReview;
+    if(archive.hidden){dateInput.value=summary.day;archive.hidden=false}
+    dateInput.max=summary.day;
     const items=summary.recent,first=items[0],statuses={present:'มา',late:'สาย',absent:'ขาด',leave:'ลา'};
     const display=r=>[r.name,r.room].filter(Boolean).join(' • ');
     const status=r=>statuses[r.status]||'รอตรวจสอบสถานะรายวัน';

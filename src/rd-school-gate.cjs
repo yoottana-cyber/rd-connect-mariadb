@@ -17,6 +17,42 @@ async function handle(db,u,env,action,body){
  if(manual||action==='lookup'){
   if(typeof body.student_no!=='string'||!/^\d{5}$/.test(body.student_no))throw C.err(400,'invalid_student_no');
  }
+ if(action==='status'&&['records','history'].includes(body.view)){
+  const history=body.view==='history';
+  if(history)S.admin(u);
+  const page=body.page??0;
+  if(!Number.isSafeInteger(page)||page<0||page>1000000)throw C.err(400,'invalid_page');
+  const term=String(body.term||'').trim(),room=String(body.room||'').trim();
+  if(term.length>120||room.length>80)throw C.err(400,'invalid_filter');
+  const conditions=[],params=[];
+  if(history)conditions.push("r.decision IN ('approved','rejected')");
+  if(body.day){
+   const selected=C.ymd(body.day);
+   if(selected>day)throw C.err(400,'invalid_day');
+   conditions.push((history?'r':'g')+'.school_date=?');params.push(selected);
+  }
+  if(room){
+   conditions.push(history?'(c.label=? OR ct.label=?)':'c.label=?');
+   params.push(room);if(history)params.push(room);
+  }
+  if(term){
+   const fields=history?['s.full_name','s.student_no','t.full_name','t.student_no']:['s.full_name','s.student_no'];
+   conditions.push('('+fields.map(field=>'LOCATE(?, '+field+')>0').join(' OR ')+')');
+   params.push(...fields.map(()=>term));
+  }
+  const query=history?`SELECT DATE_FORMAT(r.school_date,'%Y-%m-%d') day,r.arrived_time time,
+   s.full_name original_name,s.student_no original_no,t.full_name corrected_name,t.student_no corrected_no,
+   r.reason,r.decision,a.display_name reviewer,r.reviewed_by
+   FROM gate_corrections r JOIN students s ON s.id=r.original_id JOIN students t ON t.id=r.corrected_id
+   LEFT JOIN classrooms c ON c.id=s.classroom_id LEFT JOIN classrooms ct ON ct.id=t.classroom_id
+   LEFT JOIN accounts a ON a.id=r.reviewed_by`:`SELECT DATE_FORMAT(g.school_date,'%Y-%m-%d') day,g.arrived_time time,
+   s.id,s.full_name name,s.student_no,c.label room FROM gate_arrivals g JOIN students s ON s.id=g.student_id
+   LEFT JOIN classrooms c ON c.id=s.classroom_id`;
+  const order=history?'r.reviewed_at DESC,r.id DESC':'g.school_date DESC,g.arrived_time DESC,g.student_id DESC';
+  const where=conditions.length?' WHERE '+conditions.join(' AND '):'';
+  const items=await D.rows(db,query+where+' ORDER BY '+order+' LIMIT 51 OFFSET '+(page*50),params);
+  return {items:items.slice(0,50),more:items.length>50};
+ }
  if(action==='reviews'){
   S.admin(u);
   return {items:await D.rows(db,`SELECT r.id,DATE_FORMAT(r.school_date,'%Y-%m-%d') AS day,r.arrived_time,r.reason,
@@ -30,14 +66,14 @@ async function handle(db,u,env,action,body){
   await db.beginTransaction();
   try{
    if(action==='report'){
-    const id=C.id(body.id),reason=String(body.reason||'').trim();
-    if(!reason||reason.length>300||!/^\d{5}$/.test(body.code)||body.day!==day)throw C.err(400,'invalid_report');
+    const reportDay=C.ymd(body.day),id=C.id(body.id),reason=String(body.reason||'').trim();
+    if(!reason||reason.length>300||!/^\d{5}$/.test(body.code)||reportDay>day)throw C.err(400,'invalid_report');
     const target=await D.one(db,'SELECT id FROM students WHERE student_no=? AND active=1',[body.code]);
-    const source=await D.one(db,'SELECT arrived_time,recorded_by FROM gate_arrivals WHERE student_id=? AND school_date=? FOR UPDATE',[id,day]);
+    const source=await D.one(db,'SELECT arrived_time,recorded_by FROM gate_arrivals WHERE student_id=? AND school_date=? FOR UPDATE',[id,reportDay]);
     if(!target||String(target.id)===String(id)||!source||source.arrived_time!==body.time)throw C.err(409,'invalid_source_or_target');
-    const pending=await D.one(db,"SELECT id FROM gate_corrections WHERE school_date=? AND original_id=? AND decision='pending' FOR UPDATE",[day,id]);
+    const pending=await D.one(db,"SELECT id FROM gate_corrections WHERE school_date=? AND original_id=? AND decision='pending' FOR UPDATE",[reportDay,id]);
     if(pending)throw C.err(409,'report_already_pending');
-    await db.execute('INSERT INTO gate_corrections(school_date,original_id,corrected_id,arrived_time,original_actor,reason,reported_by) VALUES(?,?,?,?,?,?,?)',[day,id,target.id,source.arrived_time,source.recorded_by,reason,u.id]);
+    await db.execute('INSERT INTO gate_corrections(school_date,original_id,corrected_id,arrived_time,original_actor,reason,reported_by) VALUES(?,?,?,?,?,?,?)',[reportDay,id,target.id,source.arrived_time,source.recorded_by,reason,u.id]);
    }else{
     if(!['approved','rejected'].includes(body.decision))throw C.err(400,'invalid_decision');
     const r=await D.one(db,"SELECT *,DATE_FORMAT(school_date,'%Y-%m-%d') AS day FROM gate_corrections WHERE id=? AND decision='pending' FOR UPDATE",[C.id(body.id)]);
