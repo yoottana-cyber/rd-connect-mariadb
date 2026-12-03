@@ -229,7 +229,20 @@
   };
   select.hidden=enroll.hidden=true;
   if(registration){
-   open.before(select);
+   panel.classList.add('rd-enrollment-panel');
+   const bar=document.createElement('div');
+   bar.className='enrollment-setup';
+   const pupilLabel=document.createElement('label');
+   pupilLabel.textContent='นักเรียนที่จะลงทะเบียน';pupilLabel.append(select);
+   panel.prepend(bar);bar.append(pupilLabel,facing.parentElement,find('[data-usb]'),open);
+   const camera=document.createElement('div');
+   camera.className='enrollment-camera';
+   body.prepend(camera);camera.append(preview,tracking);
+   const cameraButtons=document.createElement('div');
+   cameraButtons.className='enrollment-camera-buttons';
+   camera.append(cameraButtons);cameraButtons.append(find('[data-flip]'),find('[data-stop]'));
+   const heading=document.createElement('h3');heading.textContent='เอกสารยินยอม';
+   controls.prepend(heading);
    select.hidden=false;
    open.textContent='เปิดกล้องลงทะเบียน';
    find('[data-auto]').parentElement.hidden=true;
@@ -591,7 +604,7 @@
   find('[data-stop]').onclick=stop;
  }
  function manage({root,rooms,rosterFor,storeFor,openLegacy}){
-  root.innerHTML='<section class="card stack"><h2>ลงทะเบียนใบหน้า</h2><label>ห้องเรียน <select data-room></select></label><p data-count role="status"></p><label><input type="checkbox" data-filter checked> เฉพาะผู้ที่ยังไม่ลงทะเบียน</label><div data-scanner></div><button type="button" class="button secondary" data-next>คนถัดไป</button><button type="button" class="button ghost" data-legacy>เปิดเครื่องมือภาพถ่าย RD Face Key เดิม</button></section>';
+  root.innerHTML='<section class="card stack rd-enrollment"><div class="enrollment-room"><label>ห้องเรียน <select data-room></select></label><p data-count role="status"></p><label><input type="checkbox" data-filter checked> เฉพาะผู้ที่ยังไม่ลงทะเบียน</label></div><div data-scanner></div><div class="enrollment-footer"><button type="button" class="button secondary" data-next>คนถัดไป</button><button type="button" class="button ghost" data-legacy>เปิดเครื่องมือภาพถ่าย RD Face Key เดิม</button></div></section>';
   const el=q=>root.querySelector(q),room=el('[data-room]'),slot=el('[data-scanner]'),filter=el('[data-filter]'),next=el('[data-next]'),count=el('[data-count]');
   for(const r of rooms)room.add(new Option(r.label,String(r.id)));
   async function load(){
