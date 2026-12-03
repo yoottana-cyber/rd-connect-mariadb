@@ -70,7 +70,7 @@ function patch(name,input,enabled=false,productionEnrollment=false,productionRec
    "});",
    ...(dailyStore?[
     "  };",
-    "  return window.RDFaceDaily.manage({root,rooms:state.rooms,openLegacy,rosterFor:id=>api('/api/students?classroom_id='+encodeURIComponent(id)+'&date='+dateToday()),storeFor:(id,action,body)=>api('/api/daily-face/'+action,{method:'POST',body:{...body,classroom_id:id}})});"
+    "  return window.RDFaceDaily.manage({root,rooms:state.rooms,openLegacy,testMatch:body=>api('/api/school-gate/match',{method:'POST',body}),rosterFor:id=>api('/api/students?classroom_id='+encodeURIComponent(id)+'&date='+dateToday()),storeFor:(id,action,body)=>api('/api/daily-face/'+action,{method:'POST',body:{...body,classroom_id:id}})});"
    ]:[]),
    "  toast('ไม่พบไฟล์กล้อง FaceAPI',true);return;",
    " }",SHOW

@@ -64,6 +64,7 @@ async function handle(db,u,env,action,body){
    const matches=winners.map(row=>{
     if(!row||winners.indexOf(row)!==winners.lastIndexOf(row))return null;
     const id=String(row.student_id);
+    if(body.preview_only===true)return {id,name:row.full_name,room:row.label};
     return {id,name:row.full_name,room:row.label,expires,proof:proof(key,u,id,day,expires,row.auth_tag)};
    });
    return {...(matches.length===1?matches[0]:{}),day,ids:matches.map(match=>match?.id||null),matches};

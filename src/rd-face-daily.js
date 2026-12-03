@@ -214,6 +214,7 @@
    Object.assign(input.style,{maxWidth:'100%',minWidth:'0',minHeight:'44px',boxSizing:'border-box',fontSize:'1rem'});
   }
   for(const label of panel.querySelectorAll('[data-consent] label'))label.style.display='block';
+  let trial=null,testButton,retakeButton,testNote,testPanel;
   let identity,readiness,goodFrames=0,imageHint='รอภาพจากกล้อง';
   function enrollmentHint(){
    const ref=find('[data-ref]').value.trim(),signed=find('[data-signed]').value,expires=find('[data-expires]').value;
@@ -261,6 +262,23 @@
    camera.append(cameraButtons);cameraButtons.append(find('[data-flip]'),find('[data-stop]'));
    const heading=document.createElement('h3');heading.textContent='เอกสารยินยอม';
    controls.prepend(heading);
+   testPanel=document.createElement('section');testPanel.hidden=true;
+   testPanel.innerHTML='<h3>ทดสอบคนที่เพิ่งลงทะเบียน</h3><p role="status"></p><button type="button">เริ่มทดสอบ</button> <button type="button" hidden>ถ่ายใหม่</button>';
+   [testButton,retakeButton]=testPanel.querySelectorAll('button');
+   testNote=testPanel.querySelector('p');controls.append(testPanel);
+   testButton.onclick=()=>{
+    if(enrollment||!api)return;
+    if(trial){endTrial('ยกเลิกการทดสอบแล้ว');return}
+    trial={id:registration.last,left:false,count:0,last:null};
+    testButton.textContent='ยกเลิกทดสอบ';retakeButton.hidden=true;
+    testNote.textContent='ชื่อที่คาดไว้: '+names.get(trial.id)+' • ถอยออกจากกรอบก่อน';
+   };
+   retakeButton.onclick=()=>{
+    if(enrollment||trial||!registration.last)return;
+    registration.filter.checked=false;updateRoster();select.value=registration.last;
+    select.dispatchEvent(new Event('change'));retakeButton.hidden=true;
+    notice.textContent='ถ่ายใหม่ • ตรวจชื่อ รหัส และห้อง แล้วกรอกเอกสารก่อนกดลงทะเบียน';
+   };
    identity=document.createElement('strong');readiness=document.createElement('small');
    enroll.before(identity,readiness);
    select.addEventListener('change',()=>{
@@ -336,7 +354,11 @@
    if(!api||!active()||flip.disabled||enrollment)return;
    flipRequested=true;flip.disabled=true;notice.textContent='กำลังสลับกล้อง…';
   };
+  function endTrial(message){
+   trial=null;testButton.textContent='เริ่มทดสอบ';testNote.textContent=message;
+  }
   function stop(){
+   if(trial)endTrial('ปิดการทดสอบแล้ว');
    if(gate)preview.removeAttribute("data-live");
    ++epoch;flipRequested=false;flip.disabled=true;releaseCamera();
    for(const ref of gallery.values())ref.fill(0);
@@ -454,7 +476,7 @@
   }
   async function scanFrame(token){
    if(!valid(token)){if(epoch===token)stop();return}
-   const request=enrollment;
+   const request=enrollment,attempt=trial;
    let stage='frame';
    try{
     if(flipRequested){
@@ -506,15 +528,35 @@
       notice.textContent=imageHint+' แล้วกดลงทะเบียนอีกครั้ง';return;
      }
     }
+    if(attempt){
+     if(trial!==attempt)return;
+     if(!located.length){attempt.left=true;testNote.textContent='ชื่อที่คาดไว้: '+names.get(attempt.id)+' • กลับเข้ากรอบคนเดียว'}
+     if(!attempt.left||located.length!==1){attempt.count=0;return}
+    }
     if(!located.length){
      if(registration&&request){enrollment=null;permission=null;enroll.disabled=select.disabled=false;notice.textContent='ยังไม่พบใบหน้า กรุณามองกล้องแล้วกดลงทะเบียนอีกครั้ง'}
      streak.clear();updateCandidates([]);return
     }
     if(gate&&located.length>4){streak.clear();tracking.textContent='พบเกิน 4 ใบหน้า กรุณาแบ่งกลุ่มสแกนครั้งละไม่เกิน 4 คน';return}
-    if(registration&&!request)return;
+    if(registration&&!request&&!attempt)return;
     stage='descriptor';
     const faces=await new api.DetectAllFaceLandmarksTask(Promise.resolve(located),snapshot,true).withFaceDescriptors();
     if(!valid(token))return;
+    if(attempt){
+     try{
+      if(trial!==attempt||faces.length!==1)return;
+      const result=await registration.testMatch({faces:[Array.from(faces[0].descriptor)],preview_only:true});
+      if(!valid(token)||trial!==attempt)return;
+      const person=result.matches[0],id=person?.id||null;
+      attempt.count=attempt.last===id?attempt.count+1:1;attempt.last=id;
+      if(attempt.count>=3){
+       endTrial('ชื่อที่คาดไว้: '+names.get(attempt.id)+' • ระบบอ่านได้: '+(person?person.name+' • '+person.room:'ไม่พบชื่อ')+' • '+(id===attempt.id?'ตรงกัน':'กรุณาตรวจสอบ'));
+       retakeButton.hidden=id===attempt.id;
+      }
+     }catch{if(valid(token)&&trial===attempt)endTrial('เทียบชื่อไม่สำเร็จ กรุณาทดสอบอีกครั้ง')}
+     finally{faces.forEach(face=>face.descriptor.fill(0))}
+     return;
+    }
     if(request){
      if(faces.length===1){
       if(persistent){
@@ -524,7 +566,7 @@
        try{await faceStore('register',{student_id:request,embedding:Array.from(faces[0].descriptor),...permission})}
        catch(error){if(valid(token)){enrollment=null;permission=null;enroll.disabled=select.disabled=false;notice.textContent='บันทึกใบหน้าไม่สำเร็จ ตรวจข้อมูลยินยอม • '+error.message}return}
        if(!valid(token))return;
-       if(registration){registration.ids.add(request);registration.last=request;updateRoster()}
+       if(registration){registration.ids.add(request);registration.last=request;testPanel.hidden=false;retakeButton.hidden=true;testNote.textContent='คนที่เพิ่งบันทึก: '+names.get(request);updateRoster()}
       }else{gallery.get(request)?.fill(0);gallery.set(request,faces[0].descriptor.slice())}
       if(persistent){find('[data-ref]').value='';find('[data-signed]').value='';find('[data-expires]').value=''}
       auto.disabled=typeof savePresent!=='function';
@@ -618,7 +660,7 @@
    }
   }
   enroll.onclick=()=>{
-   if(!api||!active()||flipRequested||auto.checked||!select.value||enrollment)return;
+   if(trial||!api||!active()||flipRequested||auto.checked||!select.value||enrollment)return;
    if(registration&&enrollmentHint()){notice.textContent=enrollmentHint();return}
    if(persistent){
     const ref=find('[data-ref]').value.trim(),signed=find('[data-signed]').value,expires=find('[data-expires]').value;
@@ -641,7 +683,7 @@
   find('[data-stop]').textContent='ปิดกล้อง';
   find('[data-stop]').onclick=stop;
  }
- function manage({root,rooms,rosterFor,storeFor,openLegacy}){
+ function manage({root,rooms,rosterFor,storeFor,openLegacy,testMatch}){
   root.innerHTML='<section class="card stack rd-enrollment"><div class="enrollment-room"><label>ห้องเรียน <select data-room></select></label><div><p data-count role="status"></p><progress data-progress hidden aria-label="ความคืบหน้าการลงทะเบียน"></progress></div><label><input type="checkbox" data-filter checked> เฉพาะผู้ที่ยังไม่ลงทะเบียน</label></div><details data-pending hidden><summary>ดูรายชื่อที่ยังไม่ลงทะเบียน</summary><ul></ul></details><div data-scanner></div><div class="enrollment-footer"><button type="button" class="button secondary" data-next>คนถัดไป</button><button type="button" class="button ghost" data-legacy>เปิดเครื่องมือภาพถ่าย RD Face Key เดิม</button></div></section>';
   const el=q=>root.querySelector(q),room=el('[data-room]'),slot=el('[data-scanner]'),filter=el('[data-filter]'),next=el('[data-next]'),count=el('[data-count]');
   const progress=el('[data-progress]'),pending=el('[data-pending]');
@@ -668,7 +710,7 @@
     if(!current())return;
     if(!Array.isArray(status.registered))throw Error('กรุณาอัปเดตบริการทะเบียนใบหน้าบนเซิร์ฟเวอร์');
     attach({list:anchor,roster:data.items,active:current,begin(){},admin:true,faceStore,
-     registration:{room:room.selectedOptions[0]?.text,ids:new Set(status.registered.map(String)),filter,next,showProgress,last:null}});
+     registration:{testMatch,room:room.selectedOptions[0]?.text,ids:new Set(status.registered.map(String)),filter,next,showProgress,last:null}});
     next.disabled=filter.disabled=false;
    }catch(error){if(current())count.textContent=error.message}
   }
