@@ -41,8 +41,7 @@ function consent(body){
   throw C.err(400,'face_recognition_consent_reference_required');
  const signed=C.ymd(body.recognition_consent_date);
  const expires=C.ymd(body.recognition_expires_on),today=C.bkkNow().day;
- if(signed>today||expires<=today||expires<=signed||
-    (Date.parse(expires)-Date.parse(signed))>366*86400000)
+ if(signed>today||expires<=today||expires<=signed)
   throw C.err(400,'face_recognition_consent_window_invalid');
  return {ref,signed,expires};
 }

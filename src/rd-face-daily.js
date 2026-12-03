@@ -573,13 +573,8 @@
     const ref=find('[data-ref]').value.trim(),signed=find('[data-signed]').value,expires=find('[data-expires]').value;
     if(!ref||!signed||!expires){notice.textContent='กรอกเลขเอกสาร วันที่ลงนาม และวันหมดอายุ';return}
     const today=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
-    const limit=new Date(Date.parse(signed)+366*86400000).toISOString().slice(0,10);
     if(signed>today){notice.textContent='วันที่ลงนามต้องไม่เกินวันนี้';return}
     if(expires<=today||expires<=signed){notice.textContent='วันหมดอายุต้องอยู่หลังวันนี้และหลังวันที่ลงนาม';return}
-    if(expires>limit){
-     notice.textContent='ระบบรองรับไม่เกิน 366 วันจากวันที่ลงนาม • วันหมดอายุล่าสุดที่รับได้คือ '+new Intl.DateTimeFormat('th-TH',{dateStyle:'long',timeZone:'UTC'}).format(new Date(limit))+' กรุณาตรวจสอบกับเอกสารก่อนบันทึก';
-     return;
-    }
     if(!window.confirm('ยืนยันตัวบุคคล '+names.get(select.value)+' และตรวจเอกสารความยินยอมของผู้ปกครองและนักเรียนสำหรับการจดจำใบหน้าเพื่อเช็กชื่อแล้ว?'))return;
     permission={recognition_guardian_consent_verified:true,recognition_student_assent_verified:true,recognition_purpose_acknowledged:true,recognition_consent_reference:ref,recognition_consent_date:signed,recognition_expires_on:expires};
    }else if(!window.confirm('ตรวจสอบชื่อและความยินยอมของอาสาสมัครแล้ว?'))return;
