@@ -109,6 +109,44 @@
   idle.after(body,notice);
   panel.append(layout);
   const clock=layout.querySelector('time'),latest=layout.querySelector('.gate-latest'),feed=layout.querySelector('ul'),empty=layout.querySelector('[data-empty]');
+  const review=document.createElement('details'),queue=document.createElement('div'),message=document.createElement('p');
+  review.hidden=true;review.innerHTML='<summary>ตรวจคำขอแก้ไขเวลาเข้า</summary>';review.append(queue);
+  layout.querySelector('.gate-side').append(review,message);
+  async function report(id,name,time,day){
+   const code=window.prompt('แจ้งสแกนผิดคน: '+name+' • '+time+' น.\nเลขประจำตัว 5 หลักของนักเรียนที่เข้าจริง');
+   if(!code)return;
+   try{
+    const {student}=await request('lookup',{student_no:code.trim()});
+    if(!student||String(student.id)===String(id)){message.textContent='กรุณาตรวจรหัสนักเรียนที่เข้าจริง';return}
+    const reason=window.prompt('แจ้งแก้จาก '+name+' เป็น '+student.full_name+' • '+student.label+'\nระบุเหตุผลเพื่อส่งให้ผู้ดูแลตรวจสอบ');
+    if(!reason?.trim())return;
+    await request('report',{id,day,time,code:code.trim(),reason:reason.trim()});
+    message.textContent='ส่งคำขอแล้ว • รอผู้ดูแลตรวจสอบ';
+    if(review.open)void loadQueue();
+   }catch{message.textContent='ส่งคำขอไม่ได้ กรุณาตรวจรายการและคำขอที่รอตรวจ'}
+  }
+  async function loadQueue(){
+   try{
+    const {items}=await request('reviews',{});queue.replaceChildren();
+    if(!items.length)queue.textContent='ไม่มีคำขอรอตรวจ';
+    for(const r of items){
+     const entry=document.createElement('p');
+     entry.textContent=r.day+' • '+r.arrived_time+' • '+r.original_name+' ('+r.original_no+') → '+r.corrected_name+' ('+r.corrected_no+') • '+r.reason+' • สถานะรายวันเดิม: '+(r.daily_status||'ยังไม่มี')+' ';
+     for(const [decision,label] of [['approved','อนุมัติ'],['rejected','ปฏิเสธ']]){
+      const button=document.createElement('button');button.type='button';button.textContent=label;
+      button.onclick=async()=>{
+       if(!window.confirm(label+'คำขอนี้? เมื่ออนุมัติ ให้ตรวจหลักฐานช่องทางอื่นก่อนแก้สถานะรายวันของคนเดิมในเมนูเช็กชื่อรายวัน'))return;
+       button.disabled=true;
+       try{await request('resolve',{id:r.id,decision});await loadQueue();void refresh()}
+       catch{button.disabled=false;message.textContent='ดำเนินการไม่ได้ กรุณาเปิดรายการตรวจอีกครั้ง'}
+      };
+      entry.append(button);
+     }
+     queue.append(entry);
+    }
+   }catch{queue.textContent='โหลดคำขอไม่ได้ ตรวจสิทธิ์และตาราง gate_corrections'}
+  }
+  review.ontoggle=()=>{if(review.open)void loadQueue()};
   const timeFormat=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',timeStyle:'medium',hourCycle:'h23'});
   const dateFormat=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'full'});
   let lastDay,version=0,disposed=false;
@@ -118,6 +156,7 @@
    try{
     const summary=await request('status',{view:'arrivals'});
     if(disposed||ticket!==version)return;
+    review.hidden=!summary.canReview;
     const items=summary.recent,first=items[0],statuses={present:'มา',late:'สาย',absent:'ขาด',leave:'ลา'};
     const display=r=>[r.name,r.room].filter(Boolean).join(' • ');
     const status=r=>statuses[r.status]||'รอตรวจสอบสถานะรายวัน';
@@ -125,7 +164,9 @@
      const row=document.createElement('li'),person=document.createElement('div'),meta=document.createElement('small'),stamp=document.createElement('time');
      row.dataset.status=r.status||'pending';
      person.append(document.createTextNode(display(r)),meta);meta.textContent=status(r);stamp.textContent=r.time;
-     row.append(person,stamp);return row;
+     const flag=document.createElement('button');flag.type='button';flag.textContent='แจ้งผิดคน';
+     flag.onclick=()=>report(r.id,display(r),r.time,summary.day);
+     person.append(flag);row.append(person,stamp);return row;
     });
     feed.replaceChildren(...rows);tally.textContent=summary.total+' คน';
     empty.hidden=!!first;empty.textContent='ยังไม่มีรายการเข้าโรงเรียนวันนี้';
@@ -535,6 +576,7 @@
     }
     if(!located.length){
      if(registration&&request){enrollment=null;permission=null;enroll.disabled=select.disabled=false;notice.textContent='ยังไม่พบใบหน้า กรุณามองกล้องแล้วกดลงทะเบียนอีกครั้ง'}
+     if(gate){saved.clear();gateReceipts.clear()}
      streak.clear();updateCandidates([]);return
     }
     if(gate&&located.length>4){streak.clear();tracking.textContent='พบเกิน 4 ใบหน้า กรุณาแบ่งกลุ่มสแกนครั้งละไม่เกิน 4 คน';return}
@@ -566,7 +608,7 @@
        try{await faceStore('register',{student_id:request,embedding:Array.from(faces[0].descriptor),...permission})}
        catch(error){if(valid(token)){enrollment=null;permission=null;enroll.disabled=select.disabled=false;notice.textContent='บันทึกใบหน้าไม่สำเร็จ ตรวจข้อมูลยินยอม • '+error.message}return}
        if(!valid(token))return;
-       if(registration){registration.ids.add(request);registration.last=request;testPanel.hidden=false;retakeButton.hidden=true;testNote.textContent='คนที่เพิ่งบันทึก: '+names.get(request);updateRoster()}
+       if(registration){registration.ids.add(request);void registration.refreshExpiry().catch(()=>{});registration.last=request;testPanel.hidden=false;retakeButton.hidden=true;testNote.textContent='คนที่เพิ่งบันทึก: '+names.get(request);updateRoster()}
       }else{gallery.get(request)?.fill(0);gallery.set(request,faces[0].descriptor.slice())}
       if(persistent){find('[data-ref]').value='';find('[data-signed]').value='';find('[data-expires]').value=''}
       auto.disabled=typeof savePresent!=='function';
@@ -604,7 +646,7 @@
     faces.forEach((face,i)=>{drawFace(face,unique[i]);face.descriptor.fill(0)});
     if(!auto.checked){updateCandidates(unique);return}
     const visible=new Set(unique.filter(Boolean));
-    for(const id of streak.keys())if(!visible.has(id))streak.delete(id);
+    for(const id of streak.keys())if(!visible.has(id)){streak.delete(id);if(gate){saved.delete(id);gateReceipts.delete(id)}}
     for(const id of visible){
      if(!valid(token)||!auto.checked)continue;
      if(saved.has(id))continue;
@@ -677,17 +719,25 @@
    const id=select.value;
    if(!persistent||!admin||!id||enrollment||!window.confirm('ลบข้อมูลใบหน้าที่บันทึกไว้ของ '+names.get(id)+'?'))return;
    stop();
-   try{await faceStore('remove',{student_id:id});if(registration){registration.ids.delete(id);updateRoster()}notice.textContent='ลบข้อมูลใบหน้าแล้ว • '+names.get(id)}
+   try{await faceStore('remove',{student_id:id});if(registration){registration.ids.delete(id);void registration.refreshExpiry().catch(()=>{});updateRoster()}notice.textContent='ลบข้อมูลใบหน้าแล้ว • '+names.get(id)}
    catch(error){notice.textContent='ลบไม่สำเร็จ • '+error.message}
   };
   find('[data-stop]').textContent='ปิดกล้อง';
   find('[data-stop]').onclick=stop;
  }
  function manage({root,rooms,rosterFor,storeFor,openLegacy,testMatch}){
-  root.innerHTML='<section class="card stack rd-enrollment"><div class="enrollment-room"><label>ห้องเรียน <select data-room></select></label><div><p data-count role="status"></p><progress data-progress hidden aria-label="ความคืบหน้าการลงทะเบียน"></progress></div><label><input type="checkbox" data-filter checked> เฉพาะผู้ที่ยังไม่ลงทะเบียน</label></div><details data-pending hidden><summary>ดูรายชื่อที่ยังไม่ลงทะเบียน</summary><ul></ul></details><div data-scanner></div><div class="enrollment-footer"><button type="button" class="button secondary" data-next>คนถัดไป</button><button type="button" class="button ghost" data-legacy>เปิดเครื่องมือภาพถ่าย RD Face Key เดิม</button></div></section>';
+  root.innerHTML='<section class="card stack rd-enrollment"><div class="enrollment-room"><label>ห้องเรียน <select data-room></select></label><div><p data-count role="status"></p><progress data-progress hidden aria-label="ความคืบหน้าการลงทะเบียน"></progress></div><label><input type="checkbox" data-filter checked> เฉพาะผู้ที่ยังไม่ลงทะเบียน</label></div><details data-pending hidden><summary>ดูรายชื่อที่ยังไม่ลงทะเบียน</summary><ul></ul></details><details data-expiry hidden><summary></summary><ul></ul></details><div data-scanner></div><div class="enrollment-footer"><button type="button" class="button secondary" data-next>คนถัดไป</button><button type="button" class="button ghost" data-legacy>เปิดเครื่องมือภาพถ่าย RD Face Key เดิม</button></div></section>';
   const el=q=>root.querySelector(q),room=el('[data-room]'),slot=el('[data-scanner]'),filter=el('[data-filter]'),next=el('[data-next]'),count=el('[data-count]');
   const progress=el('[data-progress]'),pending=el('[data-pending]');
+  const expiry=el('[data-expiry]');let expiryRows=[];
   function showProgress(roster,ids){
+   const expired=expiryRows.filter(r=>Number(r.expired)).length;
+   expiry.hidden=!expiryRows.length;
+   expiry.querySelector('summary').textContent='ใกล้หมดอายุใน 30 วัน '+(expiryRows.length-expired)+' คน • หมดอายุแล้ว '+expired+' คน';
+   expiry.querySelector('ul').replaceChildren(...expiryRows.map(row=>{
+    const item=document.createElement('li'),pupil=roster.find(p=>String(p.id)===String(row.student_id));
+    item.textContent=(pupil?.full_name||row.student_id)+' • '+(Number(row.expired)?'หมดอายุแล้ว':'ใกล้หมดอายุ')+' • '+row.expires;return item;
+   }));
    const missing=roster.filter(p=>!ids.has(String(p.id))),done=roster.length-missing.length;
    count.textContent='ลงทะเบียนแล้ว '+done+' จาก '+roster.length+' คน • เหลือ '+missing.length+' คน';
    progress.max=Math.max(1,roster.length);progress.value=done;progress.hidden=!roster.length;
@@ -699,7 +749,7 @@
   for(const r of rooms)room.add(new Option(r.label,String(r.id)));
   async function load(){
    const id=room.value,anchor=document.createElement('div');
-   progress.hidden=pending.hidden=true;pending.open=false;pending.querySelector('ul').replaceChildren();
+   expiry.hidden=true;expiry.open=false;expiryRows=[];progress.hidden=pending.hidden=true;pending.open=false;pending.querySelector('ul').replaceChildren();
    slot.replaceChildren(anchor);next.disabled=true;filter.disabled=true;
    if(!id){count.textContent='ไม่พบห้องเรียน';return}
    count.textContent='กำลังโหลดรายชื่อนักเรียน…';
@@ -709,8 +759,12 @@
     const [data,status]=await Promise.all([rosterFor(id),faceStore('status',{include_registered:true})]);
     if(!current())return;
     if(!Array.isArray(status.registered))throw Error('กรุณาอัปเดตบริการทะเบียนใบหน้าบนเซิร์ฟเวอร์');
+    expiryRows=status.expiry||[];
     attach({list:anchor,roster:data.items,active:current,begin(){},admin:true,faceStore,
-     registration:{testMatch,room:room.selectedOptions[0]?.text,ids:new Set(status.registered.map(String)),filter,next,showProgress,last:null}});
+     registration:{testMatch,refreshExpiry:async()=>{
+      const fresh=await faceStore('status',{include_registered:true});
+      if(current()){expiryRows=fresh.expiry||[];showProgress(data.items,new Set(fresh.registered.map(String)))}
+     },room:room.selectedOptions[0]?.text,ids:new Set(status.registered.map(String)),filter,next,showProgress,last:null}});
     next.disabled=filter.disabled=false;
    }catch(error){if(current())count.textContent=error.message}
   }

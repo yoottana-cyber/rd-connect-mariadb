@@ -17,6 +17,42 @@ async function handle(db,u,env,action,body){
  if(manual||action==='lookup'){
   if(typeof body.student_no!=='string'||!/^\d{5}$/.test(body.student_no))throw C.err(400,'invalid_student_no');
  }
+ if(action==='reviews'){
+  S.admin(u);
+  return {items:await D.rows(db,`SELECT r.id,DATE_FORMAT(r.school_date,'%Y-%m-%d') AS day,r.arrived_time,r.reason,
+   s.full_name AS original_name,t.full_name AS corrected_name,s.student_no AS original_no,t.student_no AS corrected_no,d.status AS daily_status
+   FROM gate_corrections r JOIN students s ON s.id=r.original_id JOIN students t ON t.id=r.corrected_id
+   LEFT JOIN daily_attendance d ON d.school_date=r.school_date AND d.student_id=r.original_id
+   WHERE r.decision='pending' ORDER BY r.id LIMIT 100`,[])};
+ }
+ if(action==='report'||action==='resolve'){
+  if(action==='resolve')S.admin(u);
+  await db.beginTransaction();
+  try{
+   if(action==='report'){
+    const id=C.id(body.id),reason=String(body.reason||'').trim();
+    if(!reason||reason.length>300||!/^\d{5}$/.test(body.code)||body.day!==day)throw C.err(400,'invalid_report');
+    const target=await D.one(db,'SELECT id FROM students WHERE student_no=? AND active=1',[body.code]);
+    const source=await D.one(db,'SELECT arrived_time,recorded_by FROM gate_arrivals WHERE student_id=? AND school_date=? FOR UPDATE',[id,day]);
+    if(!target||String(target.id)===String(id)||!source||source.arrived_time!==body.time)throw C.err(409,'invalid_source_or_target');
+    const pending=await D.one(db,"SELECT id FROM gate_corrections WHERE school_date=? AND original_id=? AND decision='pending' FOR UPDATE",[day,id]);
+    if(pending)throw C.err(409,'report_already_pending');
+    await db.execute('INSERT INTO gate_corrections(school_date,original_id,corrected_id,arrived_time,original_actor,reason,reported_by) VALUES(?,?,?,?,?,?,?)',[day,id,target.id,source.arrived_time,source.recorded_by,reason,u.id]);
+   }else{
+    if(!['approved','rejected'].includes(body.decision))throw C.err(400,'invalid_decision');
+    const r=await D.one(db,"SELECT *,DATE_FORMAT(school_date,'%Y-%m-%d') AS day FROM gate_corrections WHERE id=? AND decision='pending' FOR UPDATE",[C.id(body.id)]);
+    if(!r)throw C.err(409,'report_closed');
+    if(body.decision==='approved'){
+     const [removed]=await db.execute('DELETE FROM gate_arrivals WHERE school_date=? AND student_id=? AND arrived_time=? AND recorded_by=?',[r.day,r.original_id,r.arrived_time,r.original_actor]);
+     if(!removed.affectedRows)throw C.err(409,'arrival_changed');
+     await db.execute('INSERT INTO gate_arrivals(school_date,student_id,arrived_time,recorded_by) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE arrived_time=LEAST(arrived_time,VALUES(arrived_time))',[r.day,r.corrected_id,r.arrived_time,u.id]);
+     if(r.arrived_time.slice(0,5)<await lateCutoff(db))await db.execute("INSERT INTO daily_attendance(student_id,school_date,status,recorded_by) VALUES(?,?,'present',?) ON DUPLICATE KEY UPDATE student_id=VALUES(student_id)",[r.corrected_id,r.day,u.id]);
+    }
+    await db.execute('UPDATE gate_corrections SET decision=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?',[body.decision,u.id,r.id]);
+   }
+   await db.commit();return {ok:true};
+  }catch(error){await db.rollback();throw error}
+ }
  if(action==='lookup'){
   const hits=await D.rows(db,`SELECT s.id,s.full_name,c.label,g.arrived_time
    FROM students s JOIN classrooms c ON c.id=s.classroom_id AND c.active=1
@@ -26,13 +62,13 @@ async function handle(db,u,env,action,body){
   return {student:hits[0]};
  }
  if(action==='status'&&body?.view==='arrivals'){
-  const rows=await D.rows(db,`SELECT s.full_name,c.label,g.arrived_time,d.status,
+  const rows=await D.rows(db,`SELECT s.id,s.full_name,c.label,g.arrived_time,d.status,
    (SELECT COUNT(*) FROM gate_arrivals WHERE school_date=?) AS total
    FROM gate_arrivals g JOIN students s ON s.id=g.student_id
    LEFT JOIN classrooms c ON c.id=s.classroom_id
    LEFT JOIN daily_attendance d ON d.school_date=g.school_date AND d.student_id=g.student_id
    WHERE g.school_date=? ORDER BY g.arrived_time DESC,g.student_id DESC LIMIT 8`,[day,day]);
-  return {day,total:Number(rows[0]?.total||0),recent:rows.map(r=>({name:r.full_name,room:r.label,time:r.arrived_time,status:r.status}))};
+  return {canReview:u.role==='admin',day,total:Number(rows[0]?.total||0),recent:rows.map(r=>({id:r.id,name:r.full_name,room:r.label,time:r.arrived_time,status:r.status}))};
  }
  if(action==='status'){
   try{await db.execute('SELECT arrived_time FROM gate_arrivals LIMIT 0')}

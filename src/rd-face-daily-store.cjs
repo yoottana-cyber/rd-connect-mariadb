@@ -45,7 +45,11 @@ async function handle(db,u,env,action,body){
    if(body.include_registered===true){
     S.admin(u);
     const [rows]=await db.execute('SELECT t.student_id'+from,[room,today]);
-    return {total:rows.length,registered:rows.map(row=>String(row.student_id))};
+    const [expiry]=await db.execute(`SELECT t.student_id,DATE_FORMAT(t.expires_on,'%Y-%m-%d') AS expires,
+     t.expires_on<? AS expired FROM face_daily_templates t JOIN students s ON s.id=t.student_id
+     WHERE s.classroom_id=? AND s.active=1 AND t.expires_on<=DATE_ADD(?,INTERVAL 30 DAY)
+     ORDER BY t.expires_on,s.student_no`,[today,room,today]);
+    return {expiry,total:rows.length,registered:rows.map(row=>String(row.student_id))};
    }
    const [rows]=await db.execute('SELECT COUNT(*) AS total'+from,[room,today]);
    return {total:Number(rows[0].total)};

@@ -63,9 +63,9 @@ test('daily dashboard loads the persisted total and latest arrivals for duty sta
  const read=u=>handle(db,u,env,'status',{view:'arrivals'});
  await assert.rejects(read({id:13,role:'teacher'}),{code:'gate_duty_required'});
  assert.equal((await read(teacher)).total,0);
- rows.push({full_name:'Student',label:'2/5',arrived_time:'07:42:00',status:'present',total:15});
+ rows.push({id:42,full_name:'Student',label:'2/5',arrived_time:'07:42:00',status:'present',total:15});
  const result=await read(teacher);
- assert.equal(result.total,15);assert.deepEqual(result.recent,[{name:'Student',room:'2/5',time:'07:42:00',status:'present'}]);
+ assert.equal(result.total,15);assert.deepEqual(result.recent,[{id:42,name:'Student',room:'2/5',time:'07:42:00',status:'present'}]);
 });
 
 test('manual lookup and arrival share daily records and audit the first entry',async()=>{
@@ -80,4 +80,16 @@ test('manual lookup and arrival share daily records and audit the first entry',a
  assert.equal((await call('lookup')).student.arrived_time,first.time);
  assert((await call('manual-arrive')).already);
  assert.deepEqual(db.logs,[[12,'gate_manual_arrival','student','42']]);
+});
+
+test('correction approval is admin-only and rolls back a stale arrival',async()=>{
+ const db=database();let rolled=false;db.rollback=async()=>{rolled=true};
+ const payload={id:1,decision:'approved'};
+ await assert.rejects(handle(db,teacher,env,'resolve',payload),{code:'forbidden'});
+ db.execute=async sql=>{
+  if(sql.startsWith('SELECT *,DATE_FORMAT'))return [[{id:1,day:'2026-12-03',original_id:42,corrected_id:43,original_actor:12,arrived_time:'07:00:00'}]];
+  if(sql.startsWith('DELETE FROM gate_arrivals'))return [{affectedRows:0}];
+  throw Error('Unexpected write');
+ };
+ await assert.rejects(handle(db,{id:1,role:'admin'},env,'resolve',payload),{code:'arrival_changed'});assert(rolled);
 });

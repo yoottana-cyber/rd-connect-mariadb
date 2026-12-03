@@ -462,7 +462,7 @@
    if(r.ok){csrf=null;staffId=null;staffRole=null}
    return r;
   }
-  if(method==='POST'&&(/^school-gate\/(lookup|manual-arrive|status|match|arrive|camera-status|camera-frame)$/.test(route)||/^daily-face\/(status|register|remove|match|camera-status|camera-frame)$/.test(route))){
+  if(method==='POST'&&(/^school-gate\/(report|reviews|resolve|lookup|manual-arrive|status|match|arrive|camera-status|camera-frame)$/.test(route)||/^daily-face\/(status|register|remove|match|camera-status|camera-frame)$/.test(route))){
    if(!csrf){
     const check=await upstream('me');if(!check.ok)return check;
     csrf=(await check.json()).csrf;
