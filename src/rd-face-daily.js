@@ -214,6 +214,23 @@
    Object.assign(input.style,{maxWidth:'100%',minWidth:'0',minHeight:'44px',boxSizing:'border-box',fontSize:'1rem'});
   }
   for(const label of panel.querySelectorAll('[data-consent] label'))label.style.display='block';
+  let identity,readiness,goodFrames=0,imageHint='รอภาพจากกล้อง';
+  function enrollmentHint(){
+   const ref=find('[data-ref]').value.trim(),signed=find('[data-signed]').value,expires=find('[data-expires]').value;
+   const today=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+   if(!select.value)return 'เลือกนักเรียนก่อนบันทึก';
+   if(imageHint)return imageHint;
+   if(!/^[a-zA-Z0-9ก-๙ _./-]{6,100}$/.test(ref))return 'ตรวจเลขอ้างอิงเอกสารยินยอม (6–100 ตัวอักษร)';
+   if(!signed||!expires)return 'กรอกวันที่ลงนามและวันหมดอายุ';
+   if(signed>today||expires<=today||expires<=signed)return 'ตรวจวันที่ลงนามและวันหมดอายุอีกครั้ง';
+   return '';
+  }
+  function showSelection(){
+   goodFrames=0;imageHint='รอภาพจากกล้อง';
+   const pupil=roster.find(p=>String(p.id)===select.value);
+   identity.textContent=pupil?[pupil.full_name,pupil.student_no&&'รหัส '+pupil.student_no,registration.room].filter(Boolean).join(' • '):'ยังไม่ได้เลือกนักเรียน';
+   readiness.textContent=enrollmentHint();
+  }
   const updateRoster=()=>{
    if(!registration)return;
    const chosen=select.value;
@@ -225,6 +242,7 @@
    }
    select.value=chosen;
    if(!select.value&&select.options.length>1)select.selectedIndex=1;
+   showSelection();
    registration.count.textContent='พร้อมสแกน '+roster.filter(s=>registration.ids.has(String(s.id))).length+' จาก '+roster.length+' คน';
   };
   select.hidden=enroll.hidden=true;
@@ -243,6 +261,13 @@
    camera.append(cameraButtons);cameraButtons.append(find('[data-flip]'),find('[data-stop]'));
    const heading=document.createElement('h3');heading.textContent='เอกสารยินยอม';
    controls.prepend(heading);
+   identity=document.createElement('strong');readiness=document.createElement('small');
+   enroll.before(identity,readiness);
+   select.addEventListener('change',()=>{
+    for(const field of ['[data-ref]','[data-signed]','[data-expires]'])find(field).value='';
+    showSelection();
+   });
+   find('[data-consent]').addEventListener('input',()=>{readiness.textContent=enrollmentHint()||'พร้อมบันทึก'});
    select.hidden=false;
    open.textContent='เปิดกล้องลงทะเบียน';
    find('[data-auto]').parentElement.hidden=true;
@@ -255,6 +280,7 @@
      if(select.value!==String(next.id))for(const field of ['[data-ref]','[data-signed]','[data-expires]'])find(field).value='';
      select.value=String(next.id);notice.textContent='คนถัดไป • '+next.full_name;
     }else{select.value='';notice.textContent='ลงทะเบียนครบแล้ว'}
+    showSelection();
    };
   }
   select.add(new Option('เลือกชื่อสำหรับลงทะเบียน',''));
@@ -271,7 +297,7 @@
   const auto=find('[data-auto]');
   auto.disabled=true;
   auto.onchange=()=>{streak.clear();enroll.disabled=select.disabled=auto.checked;candidates.replaceChildren();notice.textContent=auto.checked?'เปิดบันทึกอัตโนมัติ • กรุณามองกล้อง':'ปิดบันทึกอัตโนมัติแล้ว'};
-  function clearResults(){boxes.replaceChildren();candidates.replaceChildren()}
+  function clearResults(){if(registration){goodFrames=0;imageHint='รอภาพจากกล้อง';readiness.textContent=imageHint}boxes.replaceChildren();candidates.replaceChildren()}
   const flip=find('[data-flip]');
   let flipRequested=false;
   function releaseCamera(){
@@ -469,6 +495,17 @@
     tracking.textContent=detections.length?'พบ '+detections.length+' ใบหน้า':'ยังไม่พบใบหน้า • หันกล้องให้เห็นใบหน้าตรงและมีแสงด้านหน้า';
     const located=detections.map(detection=>({detection}));
     located.forEach(face=>drawFace(face));
+    if(registration){
+     const box=detections[0]?.relativeBox;
+     const sizeOK=detections.length===1&&box.width>=0.15&&box.height>=0.15;
+     goodFrames=sizeOK?Math.min(2,goodFrames+1):0;
+     imageHint=!located.length?'หันหน้าเข้ากล้อง':located.length>1?'ให้เพื่อนถอยออกจากกรอบ':!sizeOK?'ขยับเข้าใกล้กล้องอีกนิด':goodFrames<2?'มองกล้องค้างไว้':'';
+     readiness.textContent=enrollmentHint()||'พร้อมบันทึก';
+     if(request&&imageHint){
+      enrollment=null;permission=null;enroll.disabled=select.disabled=false;
+      notice.textContent=imageHint+' แล้วกดลงทะเบียนอีกครั้ง';return;
+     }
+    }
     if(!located.length){
      if(registration&&request){enrollment=null;permission=null;enroll.disabled=select.disabled=false;notice.textContent='ยังไม่พบใบหน้า กรุณามองกล้องแล้วกดลงทะเบียนอีกครั้ง'}
      streak.clear();updateCandidates([]);return
@@ -582,6 +619,7 @@
   }
   enroll.onclick=()=>{
    if(!api||!active()||flipRequested||auto.checked||!select.value||enrollment)return;
+   if(registration&&enrollmentHint()){notice.textContent=enrollmentHint();return}
    if(persistent){
     const ref=find('[data-ref]').value.trim(),signed=find('[data-signed]').value,expires=find('[data-expires]').value;
     if(!ref||!signed||!expires){notice.textContent='กรอกเลขเอกสาร วันที่ลงนาม และวันหมดอายุ';return}
@@ -619,7 +657,7 @@
     if(!current())return;
     if(!Array.isArray(status.registered))throw Error('กรุณาอัปเดตบริการทะเบียนใบหน้าบนเซิร์ฟเวอร์');
     attach({list:anchor,roster:data.items,active:current,begin(){},admin:true,faceStore,
-     registration:{ids:new Set(status.registered.map(String)),filter,next,count,last:null}});
+     registration:{room:room.selectedOptions[0]?.text,ids:new Set(status.registered.map(String)),filter,next,count,last:null}});
     next.disabled=filter.disabled=false;
    }catch(error){if(current())count.textContent=error.message}
   }
