@@ -2,6 +2,8 @@
 (function(){
  'use strict';
  const assets=new URL('faceapi-assets/',document.currentScript.src);
+ // Private, cookie-guarded student portrait API (same base as the photo add-on).
+ const photoBase=new URL('.',document.currentScript.src).pathname.replace(/\/original-ui\/$/,'/');
  let modelLoad;
  function models(){
   if(!modelLoad)modelLoad=(async()=>{
@@ -46,6 +48,48 @@
   if(error.httpStatus===401)return 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่';
   const label=/^[a-zA-Z0-9_-]{1,64}$/.test(code)?' • '+code:'';
   return 'ตรวจฐานข้อมูลใบหน้าไม่สำเร็จ'+(error.httpStatus?' • HTTP '+error.httpStatus:' • ตรวจการเชื่อมต่อ')+label+' ดูผลคำขอ daily-face/status';
+ }
+ // Decode a still image without blob: URLs (CSP img-src allows only 'self' and data:).
+ function readImage(blob){
+  const viaDataUrl=()=>new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onerror=()=>reject(Error('อ่านไฟล์รูปไม่ได้'));
+   reader.onload=()=>{
+    const image=new Image();
+    image.onload=()=>resolve(image);
+    image.onerror=()=>reject(Error('เบราว์เซอร์เปิดไฟล์นี้ไม่ได้ ใช้ไฟล์ JPG, PNG หรือ WebP'));
+    image.src=reader.result;
+   };
+   reader.readAsDataURL(blob);
+  });
+  return typeof createImageBitmap==='function'?createImageBitmap(blob).catch(viaDataUrl):viaDataUrl();
+ }
+ // Exactly one clear face is required. Only the 128-value descriptor leaves this
+ // function; the photo itself is never uploaded or kept by the registration.
+ async function photoFace(api,source,preview){
+  const width=source.width||source.naturalWidth,height=source.height||source.naturalHeight;
+  if(!width||!height)throw Error('อ่านขนาดรูปไม่ได้');
+  const scale=Math.min(1,1024/Math.max(width,height));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
+  canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
+  source.close?.();
+  try{
+   const faces=await api.detectAllFaces(canvas,new api.TinyFaceDetectorOptions({inputSize:512,scoreThreshold:0.5}))
+    .withFaceLandmarks(true).withFaceDescriptors();
+   if(!faces.length)throw Error('ไม่พบใบหน้าในรูป ใช้รูปหน้าตรงที่เห็นใบหน้าชัดเจน');
+   if(faces.length>1){faces.forEach(face=>face.descriptor.fill(0));throw Error('พบ '+faces.length+' ใบหน้าในรูป ใช้รูปที่มีนักเรียนคนเดียว')}
+   const face=faces[0],box=face.detection.box;
+   if(box.width<64||box.height<64){face.descriptor.fill(0);throw Error('ใบหน้าในรูปเล็กหรือไม่ชัดพอ ใช้รูปที่ใกล้ใบหน้ามากขึ้น')}
+   const side=Math.min(Math.max(box.width,box.height)*1.4,canvas.width,canvas.height);
+   const sx=Math.max(0,Math.min(canvas.width-side,box.x+box.width/2-side/2));
+   const sy=Math.max(0,Math.min(canvas.height-side,box.y+box.height/2-side/2));
+   const context=preview.getContext('2d');
+   context.clearRect(0,0,preview.width,preview.height);
+   context.drawImage(canvas,sx,sy,side,side,0,0,preview.width,preview.height);
+   const descriptor=face.descriptor.slice();face.descriptor.fill(0);
+   return descriptor;
+  }finally{canvas.width=canvas.height=0}
  }
  function closest(api,descriptor,gallery){
   const scores=Array.from(gallery,([id,ref])=>({id,d:api.euclideanDistance(descriptor,ref)}))
@@ -324,19 +368,28 @@
   }
   for(const label of panel.querySelectorAll('[data-consent] label'))label.style.display='block';
   let trial=null,testButton,retakeButton,testNote,testPanel;
+  let cameraBox=null,photoPending=null,photoBusy=false,photoSeq=0,photoUi=null;
   let identity,readiness,goodFrames=0,imageHint='รอภาพจากกล้อง';
   function enrollmentHint(){
-   const ref=find('[data-ref]').value.trim(),signed=find('[data-signed]').value,expires=find('[data-expires]').value;
-   const today=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
    if(!select.value)return 'เลือกนักเรียนก่อนบันทึก';
    if(imageHint)return imageHint;
+   return consentHint();
+  }
+  function consentHint(){
+   const ref=find('[data-ref]').value.trim(),signed=find('[data-signed]').value,expires=find('[data-expires]').value;
+   const today=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
    if(!/^[a-zA-Z0-9ก-๙ _./-]{6,100}$/.test(ref))return 'ตรวจเลขอ้างอิงเอกสารยินยอม (6–100 ตัวอักษร)';
    if(!signed||!expires)return 'กรอกวันที่ลงนามและวันหมดอายุ';
    if(signed>today||expires<=today||expires<=signed)return 'ตรวจวันที่ลงนามและวันหมดอายุอีกครั้ง';
    return '';
   }
+  function clearPhoto(){
+   photoPending?.descriptor.fill(0);photoPending=null;
+   if(photoUi){photoUi.result.hidden=true;photoUi.ack.checked=false;photoUi.status.textContent='';photoUi.file.value=''}
+  }
   function showSelection(){
-   goodFrames=0;imageHint='รอภาพจากกล้อง';
+   if(photoPending&&photoPending.id!==select.value)clearPhoto();
+   goodFrames=0;imageHint=cameraBox?.hidden===false?'รอภาพจากกล้อง':'เปิดกล้อง หรือลงทะเบียนจากรูปด้านล่าง';
    const pupil=roster.find(p=>String(p.id)===select.value);
    identity.textContent=pupil?[pupil.full_name,pupil.student_no&&'รหัส '+pupil.student_no,registration.room].filter(Boolean).join(' • '):'ยังไม่ได้เลือกนักเรียน';
    readiness.textContent=enrollmentHint();
@@ -366,6 +419,9 @@
    const camera=document.createElement('div');
    camera.className='enrollment-camera';
    body.prepend(camera);camera.append(preview,tracking);
+   // Consent and photo registration stay usable while the camera is closed.
+   cameraBox=camera;camera.hidden=true;body.hidden=false;body.classList.add('camera-off');
+   find('[data-consent]').hidden=!admin;
    const cameraButtons=document.createElement('div');
    cameraButtons.className='enrollment-camera-buttons';
    camera.append(cameraButtons);cameraButtons.append(find('[data-flip]'),find('[data-stop]'));
@@ -376,7 +432,8 @@
    [testButton,retakeButton]=testPanel.querySelectorAll('button');
    testNote=testPanel.querySelector('p');controls.append(testPanel);
    testButton.onclick=()=>{
-    if(enrollment||!api)return;
+    if(enrollment||photoBusy)return;
+    if(!api){testNote.textContent='เปิดกล้องลงทะเบียนก่อน แล้วกดเริ่มทดสอบ';return}
     if(trial){endTrial('ยกเลิกการทดสอบแล้ว');return}
     trial={id:registration.last,left:false,count:0,last:null};
     testButton.textContent='ยกเลิกทดสอบ';retakeButton.hidden=true;
@@ -390,6 +447,78 @@
    };
    identity=document.createElement('strong');readiness=document.createElement('small');
    enroll.before(identity,readiness);
+   const photoPanel=document.createElement('section');
+   photoPanel.className='enrollment-photo';
+   photoPanel.innerHTML='<h3>หรือลงทะเบียนจากรูปนักเรียน</h3><small>ใช้รูปหน้าตรงที่เห็นนักเรียนคนเดียว ไม่ต้องเปิดกล้อง • บันทึกเฉพาะข้อมูลใบหน้าที่เข้ารหัส ไม่อัปโหลดรูป</small><div class="enrollment-photo-actions"><button type="button" data-photo-system>ใช้รูปนักเรียนในระบบ</button><label>เลือกไฟล์รูป <input type="file" accept="image/jpeg,image/png,image/webp" data-photo-file></label></div><div class="enrollment-photo-result" data-photo-result hidden><canvas width="160" height="160" role="img" aria-label="ใบหน้าที่ตรวจพบในรูป"></canvas><div><label><input type="checkbox" data-photo-ack> ตรวจแล้วว่าใบหน้าในรูปเป็นนักเรียนที่เลือก</label><button type="button" data-photo-save>บันทึกใบหน้าจากรูปนี้</button></div></div><p role="status" aria-live="polite" data-photo-status></p>';
+   enroll.after(photoPanel);
+   const pick=selector=>photoPanel.querySelector(selector);
+   photoUi={system:pick('[data-photo-system]'),file:pick('[data-photo-file]'),result:pick('[data-photo-result]'),
+    canvas:pick('canvas'),ack:pick('[data-photo-ack]'),save:pick('[data-photo-save]'),status:pick('[data-photo-status]')};
+   const busyPhoto=value=>{photoBusy=value;photoUi.system.disabled=photoUi.file.disabled=photoUi.save.disabled=value};
+   async function usePhoto(load,label){
+    const id=select.value;
+    if(!id){photoUi.status.textContent='เลือกนักเรียนก่อน';return}
+    if(photoBusy||enrollment||trial)return;
+    const ticket=++photoSeq,current=()=>ticket===photoSeq&&select.value===id&&panel.isConnected;
+    clearPhoto();busyPhoto(true);
+    photoUi.status.textContent='กำลังเปิด'+label+'และโหลดโมเดล…';
+    try{
+     const loaded=await models(),source=await load(id);
+     if(!current()){source.close?.();return}
+     photoUi.status.textContent='กำลังตรวจใบหน้าในรูป…';
+     const descriptor=await photoFace(loaded,source,photoUi.canvas);
+     if(!current()){descriptor.fill(0);return}
+     photoPending={id,descriptor};photoUi.result.hidden=false;
+     photoUi.status.textContent='พบใบหน้า 1 คนใน'+label+' • ตรวจว่าเป็น '+names.get(id)+' แล้วกดบันทึก';
+    }catch(error){if(ticket===photoSeq)photoUi.status.textContent=error.message}
+    finally{if(ticket===photoSeq)busyPhoto(false)}
+   }
+   photoUi.system.onclick=()=>usePhoto(async id=>{
+    const response=await fetch(photoBase+'api/student-photos/'+encodeURIComponent(id)+'/image',{credentials:'same-origin',cache:'no-store'});
+    if(response.status===404)throw Error('นักเรียนคนนี้ยังไม่มีรูปในระบบ • เลือกไฟล์รูปแทน');
+    if(response.status===401)throw Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+    if(!response.ok)throw Error('โหลดรูปนักเรียนไม่ได้ (HTTP '+response.status+')');
+    return readImage(await response.blob());
+   },'รูปในระบบ');
+   photoUi.file.onchange=()=>{
+    const file=photoUi.file.files?.[0];
+    if(!file)return;
+    if(!/^image\/(jpeg|png|webp)$/.test(file.type)){photoUi.file.value='';photoUi.status.textContent='ใช้ไฟล์ JPG, PNG หรือ WebP';return}
+    if(file.size>15*1024*1024){photoUi.file.value='';photoUi.status.textContent='ไฟล์รูปใหญ่เกิน 15 MB';return}
+    void usePhoto(()=>readImage(file),'ไฟล์รูป');
+   };
+   photoUi.save.onclick=async()=>{
+    const id=select.value,pending=photoPending;
+    if(photoBusy||enrollment||trial||!pending||pending.id!==id)return;
+    const hint=consentHint();
+    if(hint){photoUi.status.textContent=hint;return}
+    if(!photoUi.ack.checked){photoUi.status.textContent='ติ๊กยืนยันว่าใบหน้าในรูปเป็นนักเรียนที่เลือกก่อน';return}
+    const name=names.get(id);
+    if(!window.confirm('บันทึกใบหน้าจากรูปให้ '+name+' และตรวจเอกสารความยินยอมของผู้ปกครองและนักเรียนสำหรับการจดจำใบหน้าเพื่อเช็กชื่อแล้ว?'))return;
+    busyPhoto(true);photoUi.status.textContent='กำลังบันทึกในฐานข้อมูล…';
+    try{
+     await faceStore('register',{student_id:id,embedding:Array.from(pending.descriptor),
+      recognition_guardian_consent_verified:true,recognition_student_assent_verified:true,recognition_purpose_acknowledged:true,
+      recognition_consent_reference:find('[data-ref]').value.trim(),recognition_consent_date:find('[data-signed]').value,
+      recognition_expires_on:find('[data-expires]').value});
+    }catch(error){
+     busyPhoto(false);
+     const code=error.errorCode||error.message;
+     const consentErrors={face_recognition_consent_reference_required:'ตรวจเลขอ้างอิงเอกสารยินยอม',
+      face_recognition_consent_window_invalid:'ตรวจวันที่ลงนามและวันหมดอายุอีกครั้ง',invalid_face_vector:'ข้อมูลใบหน้าจากรูปไม่ถูกต้อง ลองรูปอื่น',
+      student_not_in_room:'นักเรียนไม่อยู่ในห้องนี้แล้ว โหลดรายชื่อใหม่'};
+     photoUi.status.textContent='บันทึกไม่สำเร็จ • '+(consentErrors[code]||storeError(error));
+     return;
+    }
+    busyPhoto(false);
+    if(!panel.isConnected)return;
+    registration.ids.add(id);void registration.refreshExpiry().catch(()=>{});
+    registration.last=id;testPanel.hidden=false;retakeButton.hidden=true;
+    testNote.textContent='คนที่เพิ่งบันทึกจากรูป: '+name+' • เปิดกล้องแล้วกดเริ่มทดสอบเพื่อตรวจว่าระบบจำได้';
+    for(const field of ['[data-ref]','[data-signed]','[data-expires]'])find(field).value='';
+    clearPhoto();updateRoster();select.value=id;registration.next.onclick();
+    notice.textContent='บันทึก '+name+' จากรูปแล้ว • '+notice.textContent;
+   };
    select.addEventListener('change',()=>{
     for(const field of ['[data-ref]','[data-signed]','[data-expires]'])find(field).value='';
     showSelection();
@@ -475,18 +604,20 @@
    device.disabled=refresh.disabled=false;
    lastGateFrame=0;snapshot.style.display='none';video.style.display='block';flip.hidden=false;
    snapshot.width=snapshot.height=0;tracking.textContent='';
-   recentProof.clear();gallery.clear();clearTimeout(timer);enrollment=null;clearResults();body.hidden=true;open.disabled=false;facing.disabled=false;api=null;
-   select.disabled=false;select.value='';notice.textContent='ปิดกล้องแล้ว สามารถเช็กชื่อด้วยมือได้';
+   recentProof.clear();gallery.clear();clearTimeout(timer);enrollment=null;clearResults();body.hidden=!registration;open.disabled=false;
+   if(cameraBox){cameraBox.hidden=true;enroll.hidden=true;body.classList.add('camera-off')}facing.disabled=false;api=null;
+   select.disabled=false;if(registration)showSelection();else select.value='';notice.textContent='ปิดกล้องแล้ว สามารถเช็กชื่อด้วยมือได้';
   }
   const dashboard=gate?gateDashboard(panel,body,notice,faceStore):null;
   const observer=new MutationObserver(()=>{if(!panel.isConnected){dashboard?.dispose();stop();observer.disconnect();window.removeEventListener('pagehide',stop);ownerDocument.removeEventListener('visibilitychange',onVisibility)}});
   observer.observe(document.body,{subtree:true,childList:true});
-  function onVisibility(){if(document.hidden&&!body.hidden)stop()}
+  function onVisibility(){if(document.hidden&&(cameraBox?!cameraBox.hidden:!body.hidden))stop()}
   document.addEventListener('visibilitychange',onVisibility);
   window.addEventListener('pagehide',stop);
   open.onclick=async()=>{
    if(!active())return;
    const token=++epoch;device.disabled=refresh.disabled=true;open.disabled=true;facing.disabled=true;body.hidden=false;enroll.disabled=true;
+   if(cameraBox){cameraBox.hidden=false;body.classList.remove('camera-off')}
    notice.textContent='กำลังเตรียมกล้องและโมเดล…';
    let stage='config';
    try{
@@ -770,7 +901,7 @@
    }
   }
   enroll.onclick=()=>{
-   if(trial||!api||!active()||flipRequested||auto.checked||!select.value||enrollment)return;
+   if(trial||photoBusy||!api||!active()||flipRequested||auto.checked||!select.value||enrollment)return;
    if(registration&&enrollmentHint()){notice.textContent=enrollmentHint();return}
    if(persistent){
     const ref=find('[data-ref]').value.trim(),signed=find('[data-signed]').value,expires=find('[data-expires]').value;

@@ -112,6 +112,17 @@
 .rd-enrollment button:disabled{opacity:.55;cursor:default}
 .rd-enrollment .enrollment-footer{justify-content:space-between}
 .rd-enrollment [hidden]{display:none!important}
+.rd-enrollment [data-body].camera-off:not([hidden]){grid-template-columns:minmax(0,1fr)}
+.rd-enrollment .enrollment-photo{display:grid;gap:10px;padding-top:12px;border-top:1px solid var(--enroll-line)}
+.rd-enrollment .enrollment-photo small{color:#4a5d78}
+.rd-enrollment .enrollment-photo-actions{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px}
+.rd-enrollment .enrollment-photo-actions label{display:grid;gap:5px;color:#344963;font-size:.93rem;font-weight:650;min-width:0}
+.rd-enrollment .enrollment-photo-result:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.rd-enrollment .enrollment-photo-result canvas{width:120px;height:120px;border-radius:12px;border:1px solid var(--enroll-line);background:#fff}
+.rd-enrollment .enrollment-photo-result>div{display:grid;gap:8px;flex:1 1 12rem}
+.rd-enrollment [data-photo-save]{background:var(--enroll-blue)!important;color:#fff!important;border-color:var(--enroll-blue)!important;font-weight:700}
+.rd-enrollment [data-photo-status]{margin:0;color:#20365b}
+.rd-enrollment [data-photo-status]:empty{display:none}
 @container(max-width:740px){
  .rd-enrollment [data-body]:not([hidden]){grid-template-columns:minmax(0,1fr)}
  .rd-enrollment .enrollment-room label:last-child{margin-inline-start:0}
